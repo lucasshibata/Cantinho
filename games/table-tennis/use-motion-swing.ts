@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPumpDetector } from "./pump-detector";
+import { createSwingDetector } from "./swing-detector";
 
 /**
  * - checking: listening, waiting for the first sensor reading
  * - needs-permission: iOS; a tap must call `requestPermission()`
- * - active: strokes are being detected
+ * - active: swings are being detected
  * - denied: the user refused the sensors
  * - insecure: page is not HTTPS (browsers hide the sensors)
  * - unsupported: no motion sensor (e.g. a PC)
@@ -34,32 +34,29 @@ function initialStatus(): MotionStatus {
   return iosPermission() ? "needs-permission" : "checking";
 }
 
-export interface MotionPump {
+export interface MotionSwing {
   status: MotionStatus;
   /** Must run inside a tap handler (iOS). */
   requestPermission(): Promise<void>;
-  /** Latest smoothed vertical acceleration, for a force meter (read in rAF, not render). */
-  readonly verticalRef: { readonly current: number };
 }
 
 /**
- * Listens to the accelerometer while `enabled` and calls `onPump` for every stroke.
- * `onPump` may change between renders without restarting the sensor.
+ * Listens to the accelerometer while `enabled` and calls `onSwing(power)` for every swing.
+ * `onSwing` may change between renders without restarting the sensor.
  */
-export function useMotionPump(enabled: boolean, onPump: () => void): MotionPump {
+export function useMotionSwing(enabled: boolean, onSwing: (power: number) => void): MotionSwing {
   const [status, setStatus] = useState<MotionStatus>(initialStatus);
-  const onPumpRef = useRef(onPump);
-  const verticalRef = useRef(0);
+  const onSwingRef = useRef(onSwing);
 
   useEffect(() => {
-    onPumpRef.current = onPump;
-  }, [onPump]);
+    onSwingRef.current = onSwing;
+  }, [onSwing]);
 
   const listening = enabled && (status === "checking" || status === "active");
 
   useEffect(() => {
     if (!listening) return;
-    const detector = createPumpDetector();
+    const detector = createSwingDetector();
     let gotReading = false;
     const timeout = setTimeout(() => {
       if (!gotReading) setStatus("unsupported");
@@ -72,9 +69,8 @@ export function useMotionPump(enabled: boolean, onPump: () => void): MotionPump 
         gotReading = true;
         setStatus("active");
       }
-      const stroke = detector.push({ x: a.x, y: a.y, z: a.z, t: event.timeStamp });
-      verticalRef.current = detector.vertical;
-      if (stroke) onPumpRef.current();
+      const swing = detector.push({ x: a.x, y: a.y, z: a.z, t: event.timeStamp });
+      if (swing) onSwingRef.current(swing.power);
     };
 
     window.addEventListener("devicemotion", onMotion);
@@ -95,5 +91,5 @@ export function useMotionPump(enabled: boolean, onPump: () => void): MotionPump 
     }
   }, []);
 
-  return { status, requestPermission, verticalRef };
+  return { status, requestPermission };
 }

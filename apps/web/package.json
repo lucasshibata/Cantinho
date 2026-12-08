@@ -14,7 +14,8 @@
   "dependencies": {
     "@colyseus/sdk": "^0.18.10",
     "@party-games/characters": "workspace:*",
-    "@party-games/game-balloon-pump": "workspace:*",
+    "@party-games/game-bowling": "workspace:*",
+    "@party-games/game-table-tennis": "workspace:*",
     "@party-games/game-elemental-cards": "workspace:*",
     "@party-games/game-most-likely": "workspace:*",
     "@party-games/game-sdk": "workspace:*",

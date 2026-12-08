@@ -1,5 +1,5 @@
 {
-  "name": "@party-games/game-balloon-pump",
+  "name": "@party-games/game-table-tennis",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,18 +14,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@party-games/characters": "workspace:*",
     "@party-games/game-sdk": "workspace:*",
     "@party-games/protocol": "workspace:*",
-    "@party-games/ui": "workspace:*",
-    "three": "^0.187.0"
+    "@party-games/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
-    "@types/three": "^0.187.0",
     "react": "^19.3.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

@@ -28,10 +28,16 @@ function widenController<PV, I>(
 }
 
 const gameRegistry: Record<string, GameComponents> = {
-  "balloon-pump": {
-    Host: widenHost(dynamic(() => import("@party-games/game-balloon-pump/host"), { ssr: false })),
+  bowling: {
+    Host: widenHost(dynamic(() => import("@party-games/game-bowling/host"), { ssr: false })),
     Controller: widenController(
-      dynamic(() => import("@party-games/game-balloon-pump/controller"), { ssr: false }),
+      dynamic(() => import("@party-games/game-bowling/controller"), { ssr: false }),
+    ),
+  },
+  "table-tennis": {
+    Host: widenHost(dynamic(() => import("@party-games/game-table-tennis/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-table-tennis/controller"), { ssr: false }),
     ),
   },
   "most-likely": {

@@ -31,7 +31,7 @@ Se o celular não abrir a página, confira o navegador: os que passam o tráfego
 
 ### Jogos de movimento (HTTPS local)
 
-Os jogos da seção "Jogos de movimento" (ex.: Enche Balão) leem o acelerômetro do celular, e os navegadores só liberam os sensores em páginas HTTPS. Para jogar na rede local:
+Os jogos da seção "Jogos de movimento" (Ping Pong e Boliche) leem o acelerômetro do celular, e os navegadores só liberam os sensores em páginas HTTPS. Para jogar na rede local:
 
 ```bash
 pnpm dev:https
@@ -39,7 +39,7 @@ pnpm dev:https
 
 O script gera um certificado autoassinado para `localhost` e os IPs do PC (pasta `.certs/`, fora do git), sobe o `pnpm dev` e serve tudo por uma origem só: `https://<IP do PC>:3443`. O realtime passa pelo caminho `/realtime` da mesma origem, então basta aceitar o aviso de certificado uma vez em cada aparelho ("Avançado" → "Continuar"), inclusive no iPhone. Libere a porta 3443 no firewall, como as outras.
 
-No iPhone, o jogo pede para tocar em "Ativar o movimento" (permissão do iOS). Sem sensor (PC, permissão negada ou página sem HTTPS), o controle mostra um botão "Bombear!" para tocar.
+No iPhone, o jogo pede para tocar em "Ativar o movimento" (permissão do iOS). Sem sensor (PC, permissão negada ou página sem HTTPS), o controle mostra uma alternativa na tela (botão "Raquetada!" no Ping Pong; medidor de força e botões de efeito no Boliche).
 
 ## Docker
 
@@ -60,7 +60,8 @@ Pare o `pnpm dev` antes, pois as portas são as mesmas. Abra a TV por `http://<I
 | `packages/game-sdk`     | Contrato `Game` que todo jogo implementa, mais utilitários de teste |
 | `packages/ui`           | Componentes visuais compartilhados                                  |
 | `packages/characters`   | Bonecos 3D (three.js) que representam os avatares em todo o app     |
-| `games/balloon-pump`    | Enche Balão (movimento: bombear o celular, 1 a 8 jogadores)         |
+| `games/bowling`         | Boliche 3D (movimento: balançar o celular, 1 a 6 jogadores)         |
+| `games/table-tennis`    | Ping Pong (movimento: o celular é a raquete, 2 jogadores)           |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
 | `games/most-likely`     | Quem é mais provável…                                               |
 | `games/symbol-match`    | Acha o Igual (estilo Dobble, 2 a 8 jogadores)                       |
