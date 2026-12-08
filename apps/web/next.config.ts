@@ -1,0 +1,17 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  // Workspace packages ship TypeScript sources, so Next must compile them.
+  transpilePackages: [
+    "@party-games/protocol",
+    "@party-games/game-sdk",
+    "@party-games/ui",
+    "@party-games/game-buzzer",
+    "@party-games/game-most-likely",
+  ],
+  // Dev server is opened from phones on the LAN.
+  allowedDevOrigins: ["*.local", "192.168.*.*", "10.*.*.*", "172.16.*.*"],
+};
+
+export default nextConfig;

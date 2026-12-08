@@ -1,0 +1,138 @@
+"use client";
+
+import {
+  ClientMessage,
+  isValidRoomCode,
+  type HostSnapshot,
+  type RoomPhase,
+} from "@party-games/protocol";
+import { BigButton, Toast } from "@party-games/ui";
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { ConnectionOverlay } from "@/components/shared/connection-overlay";
+import { LoadingScreen } from "@/components/shared/loading-screen";
+import { MessageScreen } from "@/components/shared/message-screen";
+import { useWakeLock } from "@/lib/device/wake-lock";
+import { getGameComponents } from "@/games/registry";
+import { useHostRoom } from "@/lib/realtime/hooks";
+import { playCue, unlockAudio } from "@/lib/sound";
+import { strings } from "@/lib/strings";
+import { HostLobby } from "./host-lobby";
+import { HostScoreboard } from "./host-scoreboard";
+import { HostToolbar } from "./host-toolbar";
+
+/** Scales all rem-based sizes with the screen so the TV layout stays readable from the couch. */
+function useTvScale(): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = "clamp(12px, min(1.05vw, 1.9vh), 44px)";
+    return () => {
+      root.style.fontSize = previous;
+    };
+  }, []);
+}
+
+/** Plays audio cues for room transitions (joins, game start, scoreboard). */
+function useHostSounds(snapshot: HostSnapshot | null): void {
+  const previous = useRef<{ players: number; phase: RoomPhase } | null>(null);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    const before = previous.current;
+    if (before) {
+      if (snapshot.players.length > before.players) playCue("join");
+      if (snapshot.phase !== before.phase) {
+        if (snapshot.phase === "playing") playCue("start");
+        else if (snapshot.phase === "scoreboard") playCue("scoreboard");
+      }
+    }
+    previous.current = { players: snapshot.players.length, phase: snapshot.phase };
+  }, [snapshot]);
+
+  useEffect(() => {
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    return () => window.removeEventListener("pointerdown", unlockAudio);
+  }, []);
+}
+
+function HostGameView({
+  snapshot,
+  lastEvent,
+}: {
+  snapshot: HostSnapshot;
+  lastEvent: { key: number; event: unknown } | null;
+}) {
+  if (!snapshot.game) return <LoadingScreen label={strings.host.loading} />;
+  const { Host } = getGameComponents(snapshot.game.id);
+  return <Host view={snapshot.game.view} players={snapshot.players} lastEvent={lastEvent} />;
+}
+
+export function HostRoom({ code }: { code: string }) {
+  const validCode = isValidRoomCode(code);
+  const { status, snapshot, error, lastEvent, send, session } = useHostRoom(
+    validCode ? code : "----",
+  );
+  const connected = validCode && (status === "connected" || status === "reconnecting");
+
+  useTvScale();
+  useWakeLock(connected);
+  useHostSounds(snapshot);
+
+  if (!validCode || status === "closed") {
+    return (
+      <MessageScreen emoji="🛑" title={strings.closed.title} body={strings.closed.body}>
+        <Link
+          href="/host/nova"
+          className="block min-h-14 rounded-2xl bg-pop-pink px-6 py-4 text-center text-xl font-extrabold text-white shadow-[0_6px_0_0_#9d0d56]"
+        >
+          {strings.closed.createNew}
+        </Link>
+        <Link href="/" className="text-center font-bold text-white/70 underline">
+          {strings.closed.home}
+        </Link>
+      </MessageScreen>
+    );
+  }
+
+  if (status === "idle" || status === "connecting" || !snapshot) {
+    return (
+      <LoadingScreen
+        label={status === "reconnecting" ? strings.connection.reconnecting : strings.host.loading}
+      />
+    );
+  }
+
+  return (
+    <main className="safe-area flex min-h-dvh flex-col gap-[1.5rem] p-[2rem]">
+      <header className="flex items-center justify-between">
+        <p className="title-pop text-[2.25rem] text-pop-yellow">{strings.app.name}</p>
+        <HostToolbar />
+      </header>
+
+      {snapshot.phase === "lobby" && <HostLobby snapshot={snapshot} send={send} />}
+      {snapshot.phase === "playing" && <HostGameView snapshot={snapshot} lastEvent={lastEvent} />}
+      {snapshot.phase === "scoreboard" && <HostScoreboard snapshot={snapshot} send={send} />}
+
+      {snapshot.phase === "playing" && (
+        <div className="flex justify-center">
+          <BigButton
+            variant="ghost"
+            block={false}
+            onClick={() => send(ClientMessage.ReturnToLobby, {})}
+            className="text-[1rem]"
+          >
+            {strings.host.backToLobby}
+          </BigButton>
+        </div>
+      )}
+
+      <Toast
+        toastKey={error?.key ?? 0}
+        message={error?.message ?? null}
+        onDismiss={() => session?.clearError()}
+      />
+      {status === "reconnecting" && <ConnectionOverlay />}
+    </main>
+  );
+}

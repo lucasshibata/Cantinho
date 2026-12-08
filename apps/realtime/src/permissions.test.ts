@@ -1,0 +1,56 @@
+import { ErrorCode } from "@party-games/protocol";
+import { describe, expect, it } from "vitest";
+import {
+  checkGameInput,
+  checkKick,
+  checkReturnToLobby,
+  checkSelectGame,
+  checkStartGame,
+  checkUpdateProfile,
+} from "./permissions";
+
+const host = { role: "host", isVip: false } as const;
+const vip = { role: "player", isVip: true } as const;
+const guest = { role: "player", isVip: false } as const;
+const game = { id: "g", name: "G", description: "", minPlayers: 2, maxPlayers: 4 };
+
+describe("permissions", () => {
+  it("select game: host/VIP in lobby only", () => {
+    expect(checkSelectGame(host, "lobby")).toBeNull();
+    expect(checkSelectGame(vip, "lobby")).toBeNull();
+    expect(checkSelectGame(guest, "lobby")).toBe(ErrorCode.NotAllowed);
+    expect(checkSelectGame(host, "playing")).toBe(ErrorCode.WrongPhase);
+  });
+
+  it("start game: checks role, phase, selection and player count", () => {
+    expect(checkStartGame(guest, "lobby", game, 3)).toBe(ErrorCode.NotAllowed);
+    expect(checkStartGame(host, "scoreboard", game, 3)).toBe(ErrorCode.WrongPhase);
+    expect(checkStartGame(host, "lobby", null, 3)).toBe(ErrorCode.UnknownGame);
+    expect(checkStartGame(host, "lobby", game, 1)).toBe(ErrorCode.NotEnoughPlayers);
+    expect(checkStartGame(host, "lobby", game, 5)).toBe(ErrorCode.TooManyPlayers);
+    expect(checkStartGame(vip, "lobby", game, 2)).toBeNull();
+  });
+
+  it("return to lobby: not from lobby", () => {
+    expect(checkReturnToLobby(host, "lobby")).toBe(ErrorCode.WrongPhase);
+    expect(checkReturnToLobby(host, "playing")).toBeNull();
+    expect(checkReturnToLobby(guest, "scoreboard")).toBe(ErrorCode.NotAllowed);
+  });
+
+  it("kick: host only", () => {
+    expect(checkKick(host)).toBeNull();
+    expect(checkKick(vip)).toBe(ErrorCode.NotAllowed);
+  });
+
+  it("game input: participants while playing", () => {
+    expect(checkGameInput(true, "playing")).toBeNull();
+    expect(checkGameInput(true, "lobby")).toBe(ErrorCode.WrongPhase);
+    expect(checkGameInput(false, "playing")).toBe(ErrorCode.NotAllowed);
+  });
+
+  it("update profile: players in lobby", () => {
+    expect(checkUpdateProfile(guest, "lobby")).toBeNull();
+    expect(checkUpdateProfile(guest, "playing")).toBe(ErrorCode.WrongPhase);
+    expect(checkUpdateProfile(host, "lobby")).toBe(ErrorCode.NotAllowed);
+  });
+});

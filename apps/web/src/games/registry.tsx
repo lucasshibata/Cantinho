@@ -1,0 +1,64 @@
+"use client";
+
+import type { ControllerViewProps, HostViewProps } from "@party-games/game-sdk";
+import dynamic from "next/dynamic";
+import type { ComponentType } from "react";
+import { strings } from "@/lib/strings";
+
+export type HostComponent = ComponentType<HostViewProps<unknown>>;
+export type ControllerComponent = ComponentType<ControllerViewProps<unknown, unknown>>;
+
+export interface GameComponents {
+  Host: HostComponent;
+  Controller: ControllerComponent;
+}
+
+/*
+ * Each game package default-exports its components from `./host` and `./controller`.
+ * Views are `unknown` at the protocol level, so the typed components are widened here once.
+ */
+function widenHost<HV>(component: ComponentType<HostViewProps<HV>>): HostComponent {
+  return component as unknown as HostComponent;
+}
+
+function widenController<PV, I>(
+  component: ComponentType<ControllerViewProps<PV, I>>,
+): ControllerComponent {
+  return component as unknown as ControllerComponent;
+}
+
+const gameRegistry: Record<string, GameComponents> = {
+  buzzer: {
+    Host: widenHost(dynamic(() => import("@party-games/game-buzzer/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-buzzer/controller"), { ssr: false }),
+    ),
+  },
+  "most-likely": {
+    Host: widenHost(dynamic(() => import("@party-games/game-most-likely/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-most-likely/controller"), { ssr: false }),
+    ),
+  },
+};
+
+function UnknownGameView({ view }: { view: unknown }) {
+  return (
+    <div className="mx-auto max-w-3xl rounded-3xl bg-white/10 p-6">
+      <h2 className="text-2xl font-black">{strings.unknownGame.title}</h2>
+      <p className="mt-2 text-white/70">{strings.unknownGame.note}</p>
+      <pre className="mt-4 max-h-[50vh] overflow-auto rounded-xl bg-black/40 p-4 text-sm">
+        {JSON.stringify(view, null, 2)}
+      </pre>
+    </div>
+  );
+}
+
+const fallback: GameComponents = {
+  Host: ({ view }) => <UnknownGameView view={view} />,
+  Controller: ({ view }) => <UnknownGameView view={view} />,
+};
+
+export function getGameComponents(gameId: string): GameComponents {
+  return Object.hasOwn(gameRegistry, gameId) ? (gameRegistry[gameId] ?? fallback) : fallback;
+}

@@ -1,0 +1,113 @@
+import type { PublicPlayer } from "@party-games/protocol";
+
+/**
+ * Player as seen by a game. Same shape as the public player in the protocol,
+ * so games can show names/avatars/colors in their views.
+ */
+export type GamePlayer = Readonly<PublicPlayer>;
+
+/** Cancels a scheduled callback. Safe to call more than once. */
+export type Cancel = () => void;
+
+/** Why a participant stopped being active: dropped (may come back) or gone for good. */
+export type LeaveReason = "disconnected" | "left";
+
+/** Points earned by each player in one game, keyed by player id. */
+export type GameScores = Readonly<Record<string, number>>;
+
+/**
+ * What a game sees of the room. Implemented by `apps/realtime` (on top of Colyseus)
+ * and by `createTestRoom` (for unit tests). Games never touch Colyseus directly.
+ */
+export interface Room<S> {
+  /** The game's own mutable state, created by `Game.createState`. */
+  state: S;
+  /**
+   * Participants: the players present when the game started (includes temporarily
+   * disconnected ones). Players who join mid-game are spectators until the next game.
+   */
+  readonly players: readonly GamePlayer[];
+  /** Looks up a participant by id. */
+  getPlayer(playerId: string): GamePlayer | undefined;
+  /** Milliseconds, monotonic within the room. Use it instead of Date.now(). */
+  now(): number;
+  /** Random float in [0, 1). Seedable in tests. Use it instead of Math.random(). */
+  random(): number;
+  /** Runs `callback` after `ms`. Pending callbacks are cancelled when the game ends. */
+  schedule(ms: number, callback: () => void): Cancel;
+  /**
+   * Pushes the current views to host and controllers.
+   * The runtime already syncs after every input, join/leave and scheduled callback,
+   * so games only need this inside `tick` (or when mutating state elsewhere).
+   */
+  sync(): void;
+  /** Sends a one-off event (sound/animation cue) to the host and all controllers. */
+  emit(event: unknown): void;
+  /**
+   * Finishes the game: the room adds `scores` to the totals and shows the scoreboard.
+   * Include every current participant (0 allowed); ids of players who left are ignored.
+   */
+  endGame(scores: GameScores): void;
+}
+
+/**
+ * Contract every game implements (see CLAUDE.md, "Contrato de um jogo").
+ *
+ * Type params: S = server state, I = validated input, HV = host view, PV = player view.
+ * Views must be plain JSON-serializable objects: they are sent over the network.
+ */
+export interface Game<S, I, HV, PV> {
+  id: string;
+  /** Display name (pt-BR). */
+  name: string;
+  /** One-line description (pt-BR) for the lobby. */
+  description: string;
+  minPlayers: number;
+  maxPlayers: number;
+
+  /** Builds the initial state for a match with these players. Must be pure. */
+  createState(players: readonly GamePlayer[], random: () => number): S;
+
+  /**
+   * Validates an untrusted input coming from a controller.
+   * Return null to reject it (the runtime answers with an `invalid_input` error).
+   */
+  parseInput(input: unknown): I | null;
+
+  onStart(room: Room<S>): void;
+  /** A participant reconnected while this game is running (`player.connected` is true). */
+  onPlayerJoin(room: Room<S>, player: GamePlayer): void;
+  /**
+   * A participant dropped (`reason` "disconnected": `player.connected` is false, may come back)
+   * or left for good (`reason` "left": no longer in `room.players`; their points are discarded).
+   * Games must not wait forever for absent players.
+   */
+  onPlayerLeave(room: Room<S>, player: GamePlayer, reason: LeaveReason): void;
+  /** A validated input from a participant. Check the phase of the game before acting. */
+  onInput(room: Room<S>, player: GamePlayer, input: I): void;
+
+  /** Real-time games only: called `tickRate` times per second. `dt` is in milliseconds. */
+  tick?(room: Room<S>, dt: number): void;
+  /** Ticks per second (20 to 60). Required when `tick` is defined. */
+  tickRate?: number;
+
+  /**
+   * What the TV shows. Must not leak secrets meant for single players.
+   * Clients don't share the server clock: send durations (e.g. `remainingMs`), not timestamps.
+   */
+  getHostView(room: Room<S>): HV;
+  /** What one phone shows. `player` may be a spectator who is not in `room.players`. */
+  getPlayerView(room: Room<S>, player: GamePlayer): PV;
+}
+
+/**
+ * Erases the generics so the runtime can keep games of different types in one registry.
+ * Safe because the runtime only passes values produced by the same game.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- registry needs variance escape hatch
+export type AnyGame = Game<any, any, unknown, unknown>;
+
+/** Identity helper that gives type inference when declaring a game. */
+export function defineGame<S, I, HV, PV>(game: Game<S, I, HV, PV>): Game<S, I, HV, PV> {
+  return game;
+}

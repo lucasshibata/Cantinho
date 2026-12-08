@@ -1,0 +1,69 @@
+# party-games
+
+Jogos de festa para jogar com amigos, no estilo Jackbox: a TV (ou o PC) mostra o jogo e cada pessoa usa o próprio celular como controle, entrando pelo navegador com um código de 4 letras ou QR code.
+
+Guia de arquitetura e convenções: [CLAUDE.md](CLAUDE.md).
+
+## Requisitos
+
+- Node.js 22 ou superior
+- pnpm 12 (`npm i -g pnpm` ou `corepack enable`)
+
+## Começando
+
+```bash
+pnpm install
+cp apps/web/.env.example apps/web/.env.local            # opcional
+cp apps/realtime/.env.example apps/realtime/.env.local  # opcional
+pnpm dev
+```
+
+- Web: http://localhost:3000
+- Realtime (Colyseus): ws://localhost:2567
+
+### Jogando com celulares na mesma rede
+
+Os celulares precisam alcançar o PC pela rede local. Abra o host pelo IP do PC (ex.: `http://192.168.0.10:3000`), não por `localhost`: assim o QR code e a conexão realtime apontam para um endereço que o celular consegue acessar. Se o firewall do Windows perguntar, libere as portas 3000 e 2567 na rede privada.
+
+Se houver um antivírus com firewall próprio (Kaspersky, Norton, Avast…), ele substitui o Firewall do Windows: a liberação das portas precisa ser feita nele.
+
+Se o celular não abrir a página, confira o navegador: os que passam o tráfego por VPN ou proxy próprio (Opera/Opera GX com VPN ou economia de dados, modos "lite") não alcançam IPs da rede local. Desative a VPN do navegador ou use Chrome/Safari.
+
+## Docker
+
+```bash
+docker compose up --build   # web em :3000 e realtime em :2567, em modo produção
+docker compose down
+```
+
+Pare o `pnpm dev` antes, pois as portas são as mesmas. Abra a TV por `http://<IP do PC>:3000`. Para produção, defina `NEXT_PUBLIC_REALTIME_URL` (ex.: `wss://...`) antes do build, pois ela é embutida no bundle do navegador.
+
+## Estrutura
+
+| Pasta               | O que é                                                             |
+| ------------------- | ------------------------------------------------------------------- |
+| `apps/web`          | Next.js: landing, `/host/[sala]` (TV) e `/j/[codigo]` (celular)     |
+| `apps/realtime`     | Servidor Colyseus: salas, lobby, reconexão e execução dos jogos     |
+| `packages/protocol` | Tipos e constantes de todas as mensagens entre cliente e servidor   |
+| `packages/game-sdk` | Contrato `Game` que todo jogo implementa, mais utilitários de teste |
+| `packages/ui`       | Componentes visuais compartilhados                                  |
+| `games/buzzer`      | Quem aperta primeiro                                                |
+| `games/most-likely` | Quem é mais provável…                                               |
+
+## Comandos
+
+```bash
+pnpm dev         # web + realtime em paralelo
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm format
+```
+
+## Criando um jogo novo
+
+1. Crie `games/<nome>/` com `package.json` (exports `./server`, `./host`, `./controller`) e `tsconfig.json`, copiando de um jogo existente.
+2. `server.ts`: `export default defineGame({...})` seguindo o contrato de `@party-games/game-sdk`. Mantenha as regras em funções puras e teste com `createTestRoom` (`@party-games/game-sdk/testing`).
+3. `host.tsx` e `controller.tsx`: componentes `"use client"` com default export, recebendo `HostViewProps` e `ControllerViewProps`.
+4. Registre o jogo em `apps/realtime/src/game-registry.ts` e em `apps/web/src/games/registry.tsx`, e adicione o pacote às dependências dos dois apps.

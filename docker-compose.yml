@@ -1,0 +1,39 @@
+# Run: docker compose up --build
+# Then open http://<PC IP on the LAN>:3000 on the TV/PC and scan the QR code with the phones.
+name: party-games
+
+services:
+  realtime:
+    build:
+      context: .
+      target: realtime
+    environment:
+      PORT: "2567"
+    ports:
+      - "2567:2567"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:2567/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        # Empty = the browser uses ws://<same host as the page>:2567 (works on the LAN).
+        NEXT_PUBLIC_REALTIME_URL: ${NEXT_PUBLIC_REALTIME_URL:-}
+        NEXT_PUBLIC_PUBLIC_URL: ${NEXT_PUBLIC_PUBLIC_URL:-}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    depends_on:
+      realtime:
+        condition: service_healthy

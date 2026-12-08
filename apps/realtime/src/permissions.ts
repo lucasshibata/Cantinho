@@ -1,0 +1,56 @@
+import { ErrorCode, type ClientRole, type GameInfo, type RoomPhase } from "@party-games/protocol";
+
+/** Who is sending a message, as known by the server. */
+export interface Sender {
+  role: ClientRole;
+  isVip: boolean;
+}
+
+/** Host and VIP can drive the room (pick/start games, go back to lobby). */
+export function canControlRoom(sender: Sender): boolean {
+  return sender.role === "host" || sender.isVip;
+}
+
+export type Check = ErrorCode | null;
+
+export function checkSelectGame(sender: Sender, phase: RoomPhase): Check {
+  if (!canControlRoom(sender)) return ErrorCode.NotAllowed;
+  if (phase !== "lobby") return ErrorCode.WrongPhase;
+  return null;
+}
+
+export function checkStartGame(
+  sender: Sender,
+  phase: RoomPhase,
+  selected: GameInfo | null,
+  connectedPlayers: number,
+): Check {
+  if (!canControlRoom(sender)) return ErrorCode.NotAllowed;
+  if (phase !== "lobby") return ErrorCode.WrongPhase;
+  if (!selected) return ErrorCode.UnknownGame;
+  if (connectedPlayers < selected.minPlayers) return ErrorCode.NotEnoughPlayers;
+  if (connectedPlayers > selected.maxPlayers) return ErrorCode.TooManyPlayers;
+  return null;
+}
+
+export function checkReturnToLobby(sender: Sender, phase: RoomPhase): Check {
+  if (!canControlRoom(sender)) return ErrorCode.NotAllowed;
+  if (phase === "lobby") return ErrorCode.WrongPhase;
+  return null;
+}
+
+export function checkKick(sender: Sender): Check {
+  return sender.role === "host" ? null : ErrorCode.NotAllowed;
+}
+
+export function checkGameInput(isParticipant: boolean, phase: RoomPhase): Check {
+  if (phase !== "playing") return ErrorCode.WrongPhase;
+  if (!isParticipant) return ErrorCode.NotAllowed;
+  return null;
+}
+
+export function checkUpdateProfile(sender: Sender, phase: RoomPhase): Check {
+  if (sender.role !== "player") return ErrorCode.NotAllowed;
+  if (phase !== "lobby") return ErrorCode.WrongPhase;
+  return null;
+}

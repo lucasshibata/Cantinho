@@ -1,0 +1,187 @@
+import type { Avatar } from "./constants";
+
+/* ------------------------------------------------------------------ */
+/* Roles and join options                                              */
+/* ------------------------------------------------------------------ */
+
+export type ClientRole = "host" | "player";
+
+/** Options passed to `client.create(ROOM_NAME, options)` by the host. */
+export interface HostCreateOptions {
+  role: "host";
+}
+
+/** Options passed to `client.joinById(code, options)` by a player. */
+export interface PlayerJoinOptions {
+  role: "player";
+  name: string;
+  avatar?: Avatar;
+}
+
+export type JoinOptions = HostCreateOptions | PlayerJoinOptions;
+
+/* ------------------------------------------------------------------ */
+/* Shared state shapes                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Room lifecycle: lobby -> (game selected in lobby) -> playing -> scoreboard -> lobby. */
+export type RoomPhase = "lobby" | "playing" | "scoreboard";
+
+export interface PublicPlayer {
+  /** Stable for the whole session (survives reconnection). */
+  id: string;
+  name: string;
+  avatar: Avatar;
+  color: string;
+  connected: boolean;
+  /** Accumulated score across games in this room. */
+  score: number;
+  /** First player to join; may be given extra powers (e.g. start game from phone). */
+  isVip: boolean;
+}
+
+export interface GameInfo {
+  id: string;
+  name: string;
+  /** Short pt-BR description for the lobby. */
+  description: string;
+  minPlayers: number;
+  maxPlayers: number;
+}
+
+export interface ScoreEntry {
+  playerId: string;
+  /** Points earned in the game that just ended. */
+  gained: number;
+  /** Total after this game. */
+  total: number;
+  rank: number;
+}
+
+interface BaseSnapshot {
+  code: string;
+  phase: RoomPhase;
+  hostConnected: boolean;
+  players: PublicPlayer[];
+  availableGames: GameInfo[];
+  selectedGameId: string | null;
+  /** Filled while phase === "scoreboard". */
+  lastResults: ScoreEntry[] | null;
+}
+
+/** Full room state sent to the host. `game.view` is the game's host view (opaque here). */
+export interface HostSnapshot extends BaseSnapshot {
+  game: { id: string; view: unknown } | null;
+}
+
+/** Room state sent to one player. `game.view` is the game's per-player view (opaque here). */
+export interface PlayerSnapshot extends BaseSnapshot {
+  /** The receiving player's id. */
+  you: string;
+  /** True when the receiving player takes part in the running game (false: spectator or no game). */
+  isParticipant: boolean;
+  game: { id: string; view: unknown } | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Messages: client -> server                                          */
+/* ------------------------------------------------------------------ */
+
+export const ClientMessage = {
+  /** Host (or VIP player) picks a game in the lobby. */
+  SelectGame: "select_game",
+  /** Host (or VIP player) starts the selected game. */
+  StartGame: "start_game",
+  /** Host (or VIP player) aborts a running game / leaves scoreboard, back to lobby. */
+  ReturnToLobby: "return_to_lobby",
+  /** Host removes a player. */
+  KickPlayer: "kick_player",
+  /** Player sends an input to the running game. Payload validated by the game. */
+  GameInput: "game_input",
+  /** Player changes name/avatar while in the lobby. */
+  UpdateProfile: "update_profile",
+  /** Keep-alive / latency probe. */
+  Ping: "ping",
+} as const;
+export type ClientMessageType = (typeof ClientMessage)[keyof typeof ClientMessage];
+
+export interface ClientMessagePayloads {
+  [ClientMessage.SelectGame]: { gameId: string };
+  [ClientMessage.StartGame]: Record<string, never>;
+  [ClientMessage.ReturnToLobby]: Record<string, never>;
+  [ClientMessage.KickPlayer]: { playerId: string };
+  [ClientMessage.GameInput]: { input: unknown };
+  [ClientMessage.UpdateProfile]: { name?: string; avatar?: Avatar };
+  [ClientMessage.Ping]: { sentAt: number };
+}
+
+/* ------------------------------------------------------------------ */
+/* Messages: server -> client                                          */
+/* ------------------------------------------------------------------ */
+
+export const ServerMessage = {
+  /** Full state snapshot (HostSnapshot for the host, PlayerSnapshot for players). */
+  State: "state",
+  /** A request was rejected. */
+  Error: "error",
+  /** One-off game event useful for sounds/animations (not state). */
+  GameEvent: "game_event",
+  /** Player was removed by the host. Client should leave and go home. */
+  Kicked: "kicked",
+  /** Room is closing (host timed out). */
+  RoomClosing: "room_closing",
+  Pong: "pong",
+} as const;
+export type ServerMessageType = (typeof ServerMessage)[keyof typeof ServerMessage];
+
+export const ErrorCode = {
+  InvalidMessage: "invalid_message",
+  NotAllowed: "not_allowed",
+  WrongPhase: "wrong_phase",
+  UnknownGame: "unknown_game",
+  NotEnoughPlayers: "not_enough_players",
+  TooManyPlayers: "too_many_players",
+  RoomFull: "room_full",
+  InvalidName: "invalid_name",
+  NameTaken: "name_taken",
+  RoomNotFound: "room_not_found",
+  InvalidInput: "invalid_input",
+  GameError: "game_error",
+} as const;
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/** Default pt-BR messages for each error code (UI may override). */
+export const errorMessages: Record<ErrorCode, string> = {
+  invalid_message: "Mensagem inválida.",
+  not_allowed: "Você não tem permissão para isso.",
+  wrong_phase: "Isso não pode ser feito agora.",
+  unknown_game: "Jogo não encontrado.",
+  not_enough_players: "Jogadores insuficientes para este jogo.",
+  too_many_players: "Jogadores demais para este jogo.",
+  room_full: "A sala está cheia.",
+  invalid_name: "Nome inválido. Use de 1 a 16 caracteres.",
+  name_taken: "Já existe alguém com esse nome na sala.",
+  room_not_found: "Sala não encontrada. Confira o código.",
+  invalid_input: "Jogada inválida.",
+  game_error: "O jogo encontrou um erro e foi encerrado.",
+};
+
+export interface ServerMessagePayloads {
+  [ServerMessage.State]: HostSnapshot | PlayerSnapshot;
+  [ServerMessage.Error]: { code: ErrorCode; message: string };
+  [ServerMessage.GameEvent]: { gameId: string; event: unknown };
+  [ServerMessage.Kicked]: Record<string, never>;
+  [ServerMessage.RoomClosing]: { reason: "host_timeout" | "empty" };
+  [ServerMessage.Pong]: { sentAt: number; serverTime: number };
+}
+
+/**
+ * Error codes used to reject a join (thrown in onAuth / onJoin).
+ * Colyseus surfaces them as the error message on the client.
+ */
+export const JoinErrorCode = {
+  RoomFull: ErrorCode.RoomFull,
+  InvalidName: ErrorCode.InvalidName,
+  NameTaken: ErrorCode.NameTaken,
+  NotAllowed: ErrorCode.NotAllowed,
+} as const;

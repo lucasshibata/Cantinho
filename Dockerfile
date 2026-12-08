@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1
+# Multi-stage build for the party-games monorepo.
+# Targets: `realtime` (Colyseus server, port 2567) and `web` (Next.js, port 3000).
+
+FROM node:24-slim AS base
+ENV PNPM_HOME=/pnpm \
+    PATH=/pnpm:$PATH \
+    NEXT_TELEMETRY_DISABLED=1 \
+    TURBO_TELEMETRY_DISABLED=1
+RUN npm install -g pnpm@12.26.0
+WORKDIR /app
+
+# ---------- Dependencies (cached while manifests don't change) ----------
+FROM base AS deps
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/web/package.json apps/web/
+COPY apps/realtime/package.json apps/realtime/
+COPY packages/protocol/package.json packages/protocol/
+COPY packages/game-sdk/package.json packages/game-sdk/
+COPY packages/ui/package.json packages/ui/
+COPY games/buzzer/package.json games/buzzer/
+COPY games/most-likely/package.json games/most-likely/
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm config set store-dir /pnpm/store && pnpm install --frozen-lockfile
+
+# ---------- Build ----------
+FROM deps AS build
+COPY . .
+# Public env vars are inlined in the browser bundle at build time.
+# Leave them empty for LAN play: the browser derives ws://<host>:2567 from the page URL.
+ARG NEXT_PUBLIC_REALTIME_URL=""
+ARG NEXT_PUBLIC_PUBLIC_URL=""
+ENV NEXT_PUBLIC_REALTIME_URL=$NEXT_PUBLIC_REALTIME_URL \
+    NEXT_PUBLIC_PUBLIC_URL=$NEXT_PUBLIC_PUBLIC_URL
+RUN pnpm turbo run build --filter=web --filter=realtime
+
+# ---------- Realtime server ----------
+FROM build AS realtime
+ENV NODE_ENV=production PORT=2567
+EXPOSE 2567
+WORKDIR /app/apps/realtime
+CMD ["node", "dist/index.js"]
+
+# ---------- Web app ----------
+FROM build AS web
+ENV NODE_ENV=production PORT=3000
+EXPOSE 3000
+WORKDIR /app/apps/web
+CMD ["pnpm", "exec", "next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
