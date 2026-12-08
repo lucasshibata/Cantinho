@@ -111,7 +111,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   id: "most-likely",
   name: "Quem é mais provável…",
   description: "Vote em quem combina mais com cada situação e pontue ao votar com a maioria.",
-  minPlayers: 3,
+  minPlayers: 2,
   maxPlayers: 12,
 
   createState(_players, random) {

@@ -13,8 +13,9 @@
   },
   "dependencies": {
     "@colyseus/sdk": "^0.18.10",
-    "@party-games/game-buzzer": "workspace:*",
+    "@party-games/game-elemental-cards": "workspace:*",
     "@party-games/game-most-likely": "workspace:*",
+    "@party-games/game-symbol-match": "workspace:*",
     "@party-games/game-sdk": "workspace:*",
     "@party-games/protocol": "workspace:*",
     "@party-games/ui": "workspace:*",

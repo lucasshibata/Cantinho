@@ -26,7 +26,7 @@ function useTvScale(): void {
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.style.fontSize;
-    root.style.fontSize = "clamp(12px, min(1.05vw, 1.9vh), 44px)";
+    root.style.fontSize = "clamp(12px, min(1.05vw, 1.65vh), 44px)";
     return () => {
       root.style.fontSize = previous;
     };
@@ -104,7 +104,7 @@ export function HostRoom({ code }: { code: string }) {
   }
 
   return (
-    <main className="safe-area flex min-h-dvh flex-col gap-[1.5rem] p-[2rem]">
+    <main className="flex flex-1 flex-col gap-[1.5rem] p-[2rem]">
       <header className="flex items-center justify-between">
         <p className="title-pop text-[2.25rem] text-pop-yellow">{strings.app.name}</p>
         <HostToolbar />

@@ -7,8 +7,9 @@ const nextConfig: NextConfig = {
     "@party-games/protocol",
     "@party-games/game-sdk",
     "@party-games/ui",
-    "@party-games/game-buzzer",
+    "@party-games/game-elemental-cards",
     "@party-games/game-most-likely",
+    "@party-games/game-symbol-match",
   ],
   // Dev server is opened from phones on the LAN.
   allowedDevOrigins: ["*.local", "192.168.*.*", "10.*.*.*", "172.16.*.*"],

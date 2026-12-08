@@ -69,7 +69,7 @@ export default function MostLikelyController({
 
   if (!view.isParticipant) {
     return (
-      <div className="flex h-full w-full flex-col p-5">
+      <div className="flex min-h-0 w-full flex-1 flex-col">
         <Message emoji="👀" title="Você está assistindo">
           Você entra no próximo jogo.
         </Message>
@@ -86,7 +86,7 @@ export default function MostLikelyController({
     };
     return (
       <div
-        className="flex h-full w-full flex-col gap-4 p-4"
+        className="flex min-h-0 w-full flex-1 flex-col gap-4"
         style={{ touchAction: "manipulation" }}
       >
         <div className="text-center text-sm font-bold text-white/60">
@@ -152,7 +152,7 @@ export default function MostLikelyController({
       title = "Você votou diferente da maioria";
     }
     return (
-      <div className="flex h-full w-full flex-col gap-4 p-5">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
         <Message emoji={emoji} title={title}>
           {view.nobodyVoted ? "Ninguém pontuou." : `Mais provável: ${winners}`}
         </Message>
@@ -178,7 +178,7 @@ export default function MostLikelyController({
   }
 
   return (
-    <div className="flex h-full w-full flex-col p-5">
+    <div className="flex min-h-0 w-full flex-1 flex-col">
       <Message
         emoji={view.rank === 1 ? "🏆" : "🎊"}
         title={view.rank ? `Você ficou em ${view.rank}º lugar` : "Fim de jogo"}

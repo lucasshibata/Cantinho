@@ -39,9 +39,9 @@ export function ControllerLobby({ snapshot, me, send }: ControllerLobbyProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col items-center gap-3 rounded-3xl bg-white/10 p-6 text-center">
+      <section className="flex flex-col items-center gap-3 rounded-3xl bg-white/10 p-4 text-center">
         <h1 className="title-pop text-3xl">{strings.controller.inRoom}</h1>
-        <PlayerAvatar player={me} size="lg" />
+        <PlayerAvatar player={me} size="md" />
         <p className="text-2xl font-black">{me.name}</p>
         <p className="text-white/70">{strings.controller.lookAtTv}</p>
       </section>

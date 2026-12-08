@@ -25,14 +25,14 @@ export function HostLobby({ snapshot, send }: HostLobbyProps) {
 
   return (
     <div className="grid flex-1 grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-[2rem]">
-      <section className="flex flex-col items-center gap-[1.5rem] rounded-[2rem] bg-ink-2/80 p-[2rem] ring-4 ring-pop-pink">
+      <section className="flex flex-col items-center gap-[1rem] rounded-[2rem] bg-ink-2/80 p-[1.5rem] ring-4 ring-pop-pink">
         <p className="text-[1.25rem] font-bold uppercase tracking-widest text-white/70">
           {strings.host.roomCode}
         </p>
         <RoomCodeBadge code={snapshot.code} size="xl" />
         {joinUrl && (
-          <div className="rounded-[1.5rem] bg-white p-[1rem]">
-            <QRCodeSVG value={joinUrl} size={256} level="M" className="h-[16rem] w-[16rem]" />
+          <div className="rounded-[1.25rem] bg-white p-[0.75rem]">
+            <QRCodeSVG value={joinUrl} size={256} level="M" className="h-[13rem] w-[13rem]" />
           </div>
         )}
         <div className="text-center">

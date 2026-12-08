@@ -224,7 +224,7 @@ function Final({
 
 export default function MostLikelyHost({ view, players }: HostViewProps<HostView>) {
   return (
-    <div className="flex h-full w-full flex-col gap-6 p-10">
+    <div className="flex w-full flex-1 flex-col gap-6">
       {view.phase === "voting" && <Voting view={view} players={players} />}
       {view.phase === "reveal" && <Reveal key={view.round} view={view} players={players} />}
       {view.phase === "final" && <Final view={view} players={players} />}

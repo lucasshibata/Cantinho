@@ -40,15 +40,16 @@ Pare o `pnpm dev` antes, pois as portas são as mesmas. Abra a TV por `http://<I
 
 ## Estrutura
 
-| Pasta               | O que é                                                             |
-| ------------------- | ------------------------------------------------------------------- |
-| `apps/web`          | Next.js: landing, `/host/[sala]` (TV) e `/j/[codigo]` (celular)     |
-| `apps/realtime`     | Servidor Colyseus: salas, lobby, reconexão e execução dos jogos     |
-| `packages/protocol` | Tipos e constantes de todas as mensagens entre cliente e servidor   |
-| `packages/game-sdk` | Contrato `Game` que todo jogo implementa, mais utilitários de teste |
-| `packages/ui`       | Componentes visuais compartilhados                                  |
-| `games/buzzer`      | Quem aperta primeiro                                                |
-| `games/most-likely` | Quem é mais provável…                                               |
+| Pasta                   | O que é                                                             |
+| ----------------------- | ------------------------------------------------------------------- |
+| `apps/web`              | Next.js: landing, `/host/[sala]` (TV) e `/j/[codigo]` (celular)     |
+| `apps/realtime`         | Servidor Colyseus: salas, lobby, reconexão e execução dos jogos     |
+| `packages/protocol`     | Tipos e constantes de todas as mensagens entre cliente e servidor   |
+| `packages/game-sdk`     | Contrato `Game` que todo jogo implementa, mais utilitários de teste |
+| `packages/ui`           | Componentes visuais compartilhados                                  |
+| `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
+| `games/most-likely`     | Quem é mais provável…                                               |
+| `games/symbol-match`    | Acha o Igual (estilo Dobble, 2 a 8 jogadores)                       |
 
 ## Comandos
 

@@ -25,6 +25,11 @@
   }
   body {
     min-height: 100dvh;
+    /* Safe areas live on the body once, so page paddings (p-*, px-*) are never overridden. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+    display: flex;
+    flex-direction: column;
     font-family: var(--font-display);
     background:
       radial-gradient(60rem 40rem at 10% -10%, rgb(255 46 147 / 0.28), transparent 60%),

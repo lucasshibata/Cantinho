@@ -10,7 +10,7 @@ export interface MessageScreenProps {
 /** Centered terminal-style screen (closed room, kicked, invalid code...). */
 export function MessageScreen({ emoji, title, body, children }: MessageScreenProps) {
   return (
-    <main className="safe-area flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center">
+    <main className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
       <div className="text-7xl" aria-hidden="true">
         {emoji}
       </div>

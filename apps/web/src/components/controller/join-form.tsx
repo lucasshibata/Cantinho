@@ -70,7 +70,7 @@ export function JoinForm({
   };
 
   return (
-    <main className="safe-area mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8">
+    <main className="mx-auto flex flex-1 w-full max-w-md flex-col gap-6 px-5 py-8">
       <header className="flex flex-col items-center gap-3 text-center">
         <h1 className="title-pop text-3xl">{strings.controller.joinTitle}</h1>
         <RoomCodeBadge code={code} />
@@ -90,9 +90,12 @@ export function JoinForm({
             {error}
           </p>
         )}
-        <BigButton type="submit" disabled={busy}>
-          {busy ? strings.controller.joining : strings.controller.join}
-        </BigButton>
+        {/* Stays reachable while the avatar grid scrolls on small phones. */}
+        <div className="sticky bottom-0 -mx-5 bg-gradient-to-t from-ink via-ink/90 to-transparent px-5 pb-3 pt-4">
+          <BigButton type="submit" disabled={busy}>
+            {busy ? strings.controller.joining : strings.controller.join}
+          </BigButton>
+        </div>
       </form>
     </main>
   );

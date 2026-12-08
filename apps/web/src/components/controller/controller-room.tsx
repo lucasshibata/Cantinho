@@ -1,7 +1,7 @@
 "use client";
 
 import { ClientMessage, isValidRoomCode, type PlayerSnapshot } from "@party-games/protocol";
-import { BigButton, Toast } from "@party-games/ui";
+import { BigButton, Toast, cn } from "@party-games/ui";
 import Link from "next/link";
 import { useCallback } from "react";
 import { ConnectionOverlay } from "@/components/shared/connection-overlay";
@@ -98,7 +98,14 @@ export function ControllerRoom({ code }: { code: string }) {
   if (!snapshot || !me) return <LoadingScreen label={strings.connection.connecting} />;
 
   return (
-    <main className="safe-area mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-6">
+    <main
+      className={cn(
+        "mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6",
+        // In-game the controller is one fixed screen: no page scroll while playing.
+        snapshot.phase === "playing" &&
+          "h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-none gap-3 overflow-hidden py-3",
+      )}
+    >
       {snapshot.phase === "lobby" && <ControllerLobby snapshot={snapshot} me={me} send={send} />}
       {snapshot.phase === "playing" && (
         <PlayingView snapshot={snapshot} me={me} send={send} lastEvent={lastEvent} />
@@ -125,7 +132,7 @@ function PlayingView({ snapshot, me, send, lastEvent }: PlayingViewProps) {
     return <p className="text-center text-lg font-bold">{strings.controller.waitingGame}</p>;
   const { Controller } = getGameComponents(snapshot.game.id);
   return (
-    <div className="controls flex flex-1 flex-col">
+    <div className="controls flex min-h-0 flex-1 flex-col">
       {!snapshot.isParticipant && (
         <p className="mb-2 rounded-xl bg-white/10 px-3 py-2 text-center text-sm font-bold">
           {strings.controller.spectator}

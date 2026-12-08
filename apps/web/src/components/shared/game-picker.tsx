@@ -40,7 +40,7 @@ export function GamePicker({
                 onClick={() => onSelect(game.id)}
                 aria-pressed={isSelected}
                 className={cn(
-                  "touch-manipulation h-full w-full select-none rounded-3xl p-4 text-left transition-all",
+                  "touch-manipulation flex h-full w-full select-none flex-col items-start justify-start rounded-3xl p-4 text-left transition-all",
                   "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
                   isSelected
                     ? "scale-[1.02] bg-pop-violet ring-4 ring-pop-yellow"
@@ -66,22 +66,31 @@ export function GamePicker({
           );
         })}
       </ul>
-      <BigButton
-        onClick={onStart}
-        disabled={reason !== null}
-        aria-describedby="start-reason"
-        className={tv ? "text-3xl" : ""}
+      {/* On phones the start button stays visible while the game list scrolls. */}
+      <div
+        className={cn(
+          "flex flex-col gap-2",
+          !tv &&
+            "sticky bottom-0 -mx-5 bg-gradient-to-t from-ink via-ink/90 to-transparent px-5 pb-3 pt-4",
+        )}
       >
-        {strings.host.start}
-      </BigButton>
-      {reason && (
-        <p
-          id="start-reason"
-          className={cn("text-center font-bold text-pop-yellow", tv ? "text-xl" : "text-base")}
+        <BigButton
+          onClick={onStart}
+          disabled={reason !== null}
+          aria-describedby="start-reason"
+          className={tv ? "text-3xl" : ""}
         >
-          {reason}
-        </p>
-      )}
+          {strings.host.start}
+        </BigButton>
+        {reason && (
+          <p
+            id="start-reason"
+            className={cn("text-center font-bold text-pop-yellow", tv ? "text-xl" : "text-base")}
+          >
+            {reason}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

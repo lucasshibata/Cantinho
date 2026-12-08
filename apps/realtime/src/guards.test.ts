@@ -19,9 +19,9 @@ describe("payload guards", () => {
   });
 
   it("validates field types", () => {
-    expect(parseSelectGame({ gameId: "buzzer" })).toEqual({
+    expect(parseSelectGame({ gameId: "elemental-cards" })).toEqual({
       ok: true,
-      value: { gameId: "buzzer" },
+      value: { gameId: "elemental-cards" },
     });
     expect(parseSelectGame({ gameId: 1 }).ok).toBe(false);
     expect(parseKickPlayer({ playerId: {} }).ok).toBe(false);

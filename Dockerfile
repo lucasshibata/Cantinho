@@ -18,8 +18,9 @@ COPY apps/realtime/package.json apps/realtime/
 COPY packages/protocol/package.json packages/protocol/
 COPY packages/game-sdk/package.json packages/game-sdk/
 COPY packages/ui/package.json packages/ui/
-COPY games/buzzer/package.json games/buzzer/
+COPY games/elemental-cards/package.json games/elemental-cards/
 COPY games/most-likely/package.json games/most-likely/
+COPY games/symbol-match/package.json games/symbol-match/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm config set store-dir /pnpm/store && pnpm install --frozen-lockfile
 
