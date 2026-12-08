@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { startBlockReason } from "./lobby";
 
-const game = { id: "g", name: "G", description: "", minPlayers: 3, maxPlayers: 6 };
+const game = {
+  id: "g",
+  name: "G",
+  description: "",
+  minPlayers: 3,
+  maxPlayers: 6,
+  category: "classic" as const,
+};
 
 describe("startBlockReason", () => {
   it("requires a selected game", () => {

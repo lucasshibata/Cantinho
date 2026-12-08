@@ -18,6 +18,8 @@ COPY apps/realtime/package.json apps/realtime/
 COPY packages/protocol/package.json packages/protocol/
 COPY packages/game-sdk/package.json packages/game-sdk/
 COPY packages/ui/package.json packages/ui/
+COPY packages/characters/package.json packages/characters/
+COPY games/balloon-pump/package.json games/balloon-pump/
 COPY games/elemental-cards/package.json games/elemental-cards/
 COPY games/most-likely/package.json games/most-likely/
 COPY games/symbol-match/package.json games/symbol-match/

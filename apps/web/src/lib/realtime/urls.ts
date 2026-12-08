@@ -1,4 +1,4 @@
-import { DEFAULT_REALTIME_PORT } from "@party-games/protocol";
+import { DEFAULT_REALTIME_PORT, DEFAULT_WEB_PORT } from "@party-games/protocol";
 
 export interface LocationLike {
   protocol: string;
@@ -16,12 +16,18 @@ function clean(value: string | undefined): string | undefined {
 /**
  * WebSocket URL of the realtime server: explicit env value first, otherwise
  * `ws(s)://<page hostname>:2567` so phones on the LAN reach the dev PC.
+ * An env value starting with `/` is a path on the page's own origin (reverse proxy,
+ * e.g. `pnpm dev:https`), which keeps a single origin and certificate.
  */
 export function resolveRealtimeUrl(envUrl: string | undefined, location?: LocationLike): string {
-  const fromEnv = clean(envUrl);
-  if (fromEnv) return fromEnv.replace(/\/+$/, "");
+  const fromEnv = clean(envUrl)?.replace(/\/+$/, "");
+  const scheme = location?.protocol === "https:" ? "wss" : "ws";
+  if (fromEnv?.startsWith("/")) {
+    const host = location ? new URL(location.origin).host : `localhost:${DEFAULT_WEB_PORT}`;
+    return `${scheme}://${host}${fromEnv}`;
+  }
+  if (fromEnv) return fromEnv;
   if (!location) return `ws://localhost:${DEFAULT_REALTIME_PORT}`;
-  const scheme = location.protocol === "https:" ? "wss" : "ws";
   return `${scheme}://${location.hostname}:${DEFAULT_REALTIME_PORT}`;
 }
 

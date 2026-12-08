@@ -30,6 +30,7 @@ party-games/
 ├── packages/
 │   ├── protocol/         # Tipos e constantes das mensagens (compartilhado)
 │   ├── game-sdk/         # Interface que todo jogo implementa
+│   ├── characters/       # Bonecos 3D (three.js) usados como avatares
 │   └── ui/               # Componentes visuais comuns
 ├── games/
 │   └── <nome-do-jogo>/
@@ -85,6 +86,8 @@ interface Game {
 }
 ```
 
+Jogos que usam os sensores do celular declaram `category: "motion"` e aparecem na seção "Jogos de movimento" do lobby; o padrão é `"classic"`.
+
 Cada jogo tem três partes: `server.ts` (regras), `host.tsx` (visão da TV) e `controller.tsx` (visão do celular). Jogos de turno, como quiz, votação e desenho, toleram 100 a 200 ms e funcionam por eventos. Jogos de ação usam `tick` no servidor (20 a 60 por segundo) e inputs enxutos.
 
 ## Convenções de código
@@ -113,6 +116,7 @@ pnpm install          # instalar dependências
 pnpm dev              # sobe web + realtime em paralelo (turbo)
 pnpm --filter web dev
 pnpm --filter realtime dev
+pnpm dev:https        # dev atrás de HTTPS (:3443), necessário para sensores do celular
 pnpm build
 pnpm lint
 pnpm test

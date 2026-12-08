@@ -1,4 +1,4 @@
-import type { PublicPlayer } from "@party-games/protocol";
+import type { GameCategory, PublicPlayer } from "@party-games/protocol";
 
 /**
  * Player as seen by a game. Same shape as the public player in the protocol,
@@ -64,6 +64,8 @@ export interface Game<S, I, HV, PV> {
   description: string;
   minPlayers: number;
   maxPlayers: number;
+  /** Lobby section. Defaults to "classic"; use "motion" when the phone's sensors are the controls. */
+  category?: GameCategory;
 
   /** Builds the initial state for a match with these players. Must be pure. */
   createState(players: readonly GamePlayer[], random: () => number): S;

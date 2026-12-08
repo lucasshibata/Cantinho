@@ -9,7 +9,8 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["NEXT_PUBLIC_REALTIME_URL", "NEXT_PUBLIC_PUBLIC_URL"]
     },
     "lint": {},
     "typecheck": {},

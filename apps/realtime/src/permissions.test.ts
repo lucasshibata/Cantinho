@@ -12,7 +12,14 @@ import {
 const host = { role: "host", isVip: false } as const;
 const vip = { role: "player", isVip: true } as const;
 const guest = { role: "player", isVip: false } as const;
-const game = { id: "g", name: "G", description: "", minPlayers: 2, maxPlayers: 4 };
+const game = {
+  id: "g",
+  name: "G",
+  description: "",
+  minPlayers: 2,
+  maxPlayers: 4,
+  category: "classic" as const,
+};
 
 describe("permissions", () => {
   it("select game: host/VIP in lobby only", () => {

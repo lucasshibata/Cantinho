@@ -1,0 +1,33 @@
+{
+  "name": "@party-games/game-balloon-pump",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./server.ts",
+    "./host": "./host.tsx",
+    "./controller": "./controller.tsx"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@party-games/characters": "workspace:*",
+    "@party-games/game-sdk": "workspace:*",
+    "@party-games/protocol": "workspace:*",
+    "@party-games/ui": "workspace:*",
+    "three": "^0.187.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/three": "^0.187.0",
+    "react": "^19.3.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

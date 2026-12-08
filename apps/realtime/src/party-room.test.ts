@@ -53,7 +53,14 @@ describe("room creation and joining", () => {
       selectedGameId: null,
     });
     expect(host.state.availableGames).toEqual([
-      { id: "fake", name: "Jogo falso", description: "Para testes", minPlayers: 2, maxPlayers: 4 },
+      {
+        id: "fake",
+        name: "Jogo falso",
+        description: "Para testes",
+        minPlayers: 2,
+        maxPlayers: 4,
+        category: "classic",
+      },
     ]);
   });
 

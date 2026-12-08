@@ -123,9 +123,7 @@ export default function MostLikelyController({
                 )}
                 style={{ backgroundColor: player.color, touchAction: "manipulation" }}
               >
-                <span className="text-4xl" aria-hidden="true">
-                  {player.avatar}
-                </span>
+                <PlayerAvatar player={player} size="md" />
                 <span className="max-w-full truncate text-lg font-extrabold text-white drop-shadow">
                   {player.name}
                 </span>

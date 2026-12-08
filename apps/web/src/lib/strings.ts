@@ -31,6 +31,10 @@ export const strings = {
     kick: "Remover",
     vip: "VIP",
     pickGame: "Escolha o jogo",
+    gameCategories: {
+      classic: { title: "Clássicos", hint: "Toque na tela do celular" },
+      motion: { title: "Jogos de movimento 📱", hint: "Mexa o celular para jogar" },
+    },
     start: "Começar!",
     playersRange: (min: number, max: number) =>
       min === max ? `${min} jogadores` : `${min} a ${max} jogadores`,

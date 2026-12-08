@@ -1,6 +1,6 @@
 "use client";
 
-import type { GameInfo } from "@party-games/protocol";
+import { GAME_CATEGORIES, type GameInfo } from "@party-games/protocol";
 import { BigButton, cn } from "@party-games/ui";
 import { startBlockReason } from "@/lib/lobby";
 import { strings } from "@/lib/strings";
@@ -15,7 +15,47 @@ export interface GamePickerProps {
   tv?: boolean;
 }
 
-/** Game cards + start button. Used by the host and by the VIP's phone. */
+function GameCard({
+  game,
+  selected,
+  tv,
+  onSelect,
+}: {
+  game: GameInfo;
+  selected: boolean;
+  tv: boolean;
+  onSelect(gameId: string): void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(game.id)}
+      aria-pressed={selected}
+      className={cn(
+        "touch-manipulation flex h-full w-full select-none flex-col items-start justify-start rounded-3xl p-4 text-left transition-all",
+        "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
+        selected
+          ? "scale-[1.02] bg-pop-violet ring-4 ring-pop-yellow"
+          : "bg-white/10 ring-2 ring-white/10 hover:bg-white/15",
+      )}
+    >
+      <span className={cn("block font-black", tv ? "text-3xl" : "text-xl")}>{game.name}</span>
+      <span className={cn("mt-1 block text-white/80", tv ? "text-xl" : "text-base")}>
+        {game.description}
+      </span>
+      <span
+        className={cn(
+          "mt-2 inline-block rounded-full bg-black/30 px-3 py-1 font-bold text-pop-cyan",
+          tv ? "text-lg" : "text-sm",
+        )}
+      >
+        {strings.host.playersRange(game.minPlayers, game.maxPlayers)}
+      </span>
+    </button>
+  );
+}
+
+/** Game cards (grouped by category) + start button. Used by the host and by the VIP's phone. */
 export function GamePicker({
   games,
   selectedGameId,
@@ -30,42 +70,34 @@ export function GamePicker({
   return (
     <section aria-label={strings.host.pickGame} className="flex flex-col gap-4">
       <h2 className={cn("font-black", tv ? "text-3xl" : "text-2xl")}>{strings.host.pickGame}</h2>
-      <ul className={cn("grid gap-3", tv ? "grid-cols-2" : "grid-cols-1")}>
-        {games.map((game) => {
-          const isSelected = game.id === selectedGameId;
-          return (
-            <li key={game.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(game.id)}
-                aria-pressed={isSelected}
-                className={cn(
-                  "touch-manipulation flex h-full w-full select-none flex-col items-start justify-start rounded-3xl p-4 text-left transition-all",
-                  "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
-                  isSelected
-                    ? "scale-[1.02] bg-pop-violet ring-4 ring-pop-yellow"
-                    : "bg-white/10 ring-2 ring-white/10 hover:bg-white/15",
-                )}
-              >
-                <span className={cn("block font-black", tv ? "text-3xl" : "text-xl")}>
-                  {game.name}
-                </span>
-                <span className={cn("mt-1 block text-white/80", tv ? "text-xl" : "text-base")}>
-                  {game.description}
-                </span>
-                <span
-                  className={cn(
-                    "mt-2 inline-block rounded-full bg-black/30 px-3 py-1 font-bold text-pop-cyan",
-                    tv ? "text-lg" : "text-sm",
-                  )}
-                >
-                  {strings.host.playersRange(game.minPlayers, game.maxPlayers)}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {GAME_CATEGORIES.map((category) => {
+        // A server older than the web app may omit the category: treat it as classic.
+        const inCategory = games.filter((game) => (game.category ?? "classic") === category);
+        if (inCategory.length === 0) return null;
+        const labels = strings.host.gameCategories[category];
+        return (
+          <div key={category} className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h3 className={cn("font-black text-pop-cyan", tv ? "text-2xl" : "text-lg")}>
+                {labels.title}
+              </h3>
+              <span className={cn("text-white/60", tv ? "text-lg" : "text-sm")}>{labels.hint}</span>
+            </div>
+            <ul className={cn("grid gap-3", tv ? "grid-cols-2" : "grid-cols-1")}>
+              {inCategory.map((game) => (
+                <li key={game.id}>
+                  <GameCard
+                    game={game}
+                    selected={game.id === selectedGameId}
+                    tv={tv}
+                    onSelect={onSelect}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
       {/* On phones the start button stays visible while the game list scrolls. */}
       <div
         className={cn(

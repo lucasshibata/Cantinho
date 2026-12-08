@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { cn } from "@party-games/ui";
+import type { PublicPlayer } from "@party-games/protocol";
+import { InlineAvatar, cn } from "@party-games/ui";
 import { CardView } from "./card-view";
 import { useCountdown } from "./use-countdown";
 import { isGameEvent } from "./types";
@@ -12,6 +13,10 @@ function vibrate(pattern: number | number[]): void {
   if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
     navigator.vibrate(pattern);
   }
+}
+
+function LeaderAvatar({ player }: { player: PublicPlayer | undefined }) {
+  return player ? <InlineAvatar player={player} /> : null;
 }
 
 export default function SymbolMatchController({
@@ -40,24 +45,28 @@ export default function SymbolMatchController({
   const leader = [...view.opponents].sort((a, b) => a.cardsLeft - b.cardsLeft)[0];
   const winner = view.winnerId ? byId.get(view.winnerId) : undefined;
 
-  let banner = "Ache o desenho igual!";
+  let banner: ReactNode = "Ache o desenho igual!";
   if (view.status === "spectator") banner = "Assistindo à partida";
   else if (view.status === "ready") {
     banner = `Prepare-se… ${readyLeft !== null ? Math.ceil(readyLeft / 1000) : ""}`;
   } else if (view.status === "won") banner = "🏆 Você esvaziou a pilha!";
   else if (view.status === "lost")
-    banner = `${winner?.avatar ?? ""} ${winner?.name ?? "Alguém"} venceu`;
+    banner = (
+      <>
+        {winner && <InlineAvatar player={winner} />} {winner?.name ?? "Alguém"} venceu
+      </>
+    );
   else if (locked) banner = "Errou! Espere um instante…";
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
       <div className="flex items-center justify-between gap-3 text-sm font-bold">
-        <span style={{ color: me.color }} className="truncate">
-          {me.avatar} {view.cardsLeft} {view.cardsLeft === 1 ? "carta" : "cartas"}
+        <span style={{ color: me.color }} className="flex items-center gap-1.5 truncate">
+          <InlineAvatar player={me} /> {view.cardsLeft} {view.cardsLeft === 1 ? "carta" : "cartas"}
         </span>
         {leader && (
-          <span className="truncate text-white/60">
-            {byId.get(leader.playerId)?.avatar} {leader.cardsLeft}
+          <span className="flex items-center gap-1.5 truncate text-white/60">
+            <LeaderAvatar player={byId.get(leader.playerId)} /> {leader.cardsLeft}
           </span>
         )}
       </div>

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "dev:https": "node scripts/dev-https.mjs",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
@@ -21,6 +22,7 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
+    "selfsigned": "^5.5.0",
     "turbo": "^2.11.14",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",

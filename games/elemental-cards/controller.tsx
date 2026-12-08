@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { cn } from "@party-games/ui";
+import { InlineAvatar, cn } from "@party-games/ui";
 import { CardView, ELEMENT_LOOK } from "./card-view";
 import { useCountdown } from "./use-countdown";
 import type { Input, Outcome, PlayerView } from "./types";
@@ -126,11 +126,11 @@ export default function ElementalCardsController({
         <Progress view={view} />
       </div>
       <div className="flex items-center justify-between text-base font-black">
-        <span style={{ color: me.color }}>
-          {me.avatar} {view.wins}
+        <span className="flex items-center gap-1.5" style={{ color: me.color }}>
+          <InlineAvatar player={me} /> {view.wins}
         </span>
-        <span className="text-white/60">
-          {view.opponentWins} {opponent?.avatar}
+        <span className="flex items-center gap-1.5 text-white/60">
+          {view.opponentWins} {opponent && <InlineAvatar player={opponent} />}
         </span>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center">

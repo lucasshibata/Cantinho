@@ -1,7 +1,7 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { PlayerAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, PlayerAvatar, cn } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
 import { CardView, ELEMENT_LOOK } from "./card-view";
 import { useCountdown } from "./use-countdown";
@@ -96,7 +96,7 @@ function Reveal({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer
                 )}
               />
               <div className="text-2xl font-black text-white">
-                {player?.avatar} {player?.name}
+                {player && <InlineAvatar player={player} />} {player?.name}
               </div>
               {play.auto && (
                 <div className="text-sm font-bold text-white/50">(carta sorteada: sem tempo)</div>
@@ -129,7 +129,13 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
               className="rounded-2xl bg-white/10 px-5 py-3 text-center text-xl font-bold text-white"
             >
               <div className="text-sm text-white/60">Rodada {r.round}</div>
-              {w ? `${w.avatar} ${w.name}` : "Empate"}
+              {w ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <InlineAvatar player={w} /> {w.name}
+                </span>
+              ) : (
+                "Empate"
+              )}
             </li>
           );
         })}

@@ -40,6 +40,14 @@ export interface PublicPlayer {
   isVip: boolean;
 }
 
+/**
+ * Lobby section a game belongs to: `classic` games only use taps on the phone,
+ * `motion` games read the phone's motion sensors (accelerometer/gyroscope).
+ */
+export type GameCategory = "classic" | "motion";
+
+export const GAME_CATEGORIES: readonly GameCategory[] = ["classic", "motion"];
+
 export interface GameInfo {
   id: string;
   name: string;
@@ -47,6 +55,7 @@ export interface GameInfo {
   description: string;
   minPlayers: number;
   maxPlayers: number;
+  category: GameCategory;
 }
 
 export interface ScoreEntry {

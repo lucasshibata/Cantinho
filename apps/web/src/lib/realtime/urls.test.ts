@@ -25,6 +25,15 @@ describe("resolveRealtimeUrl", () => {
   it("uses wss on https pages", () => {
     expect(resolveRealtimeUrl(undefined, https)).toBe("wss://party.example.com:2567");
   });
+  it("treats a path as the page's own origin (reverse proxy)", () => {
+    const proxied = {
+      protocol: "https:",
+      hostname: "192.168.0.10",
+      origin: "https://192.168.0.10:3443",
+    };
+    expect(resolveRealtimeUrl("/realtime/", proxied)).toBe("wss://192.168.0.10:3443/realtime");
+    expect(resolveRealtimeUrl("/realtime", http)).toBe("ws://192.168.0.10:3000/realtime");
+  });
   it("falls back to localhost without a location", () => {
     expect(resolveRealtimeUrl(undefined)).toBe("ws://localhost:2567");
   });

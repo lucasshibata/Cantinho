@@ -1,7 +1,7 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { PlayerAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, PlayerAvatar, cn } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
 import { SYMBOLS } from "./deck";
 import { CardView } from "./card-view";
@@ -71,7 +71,8 @@ export default function SymbolMatchHost({ view, players }: HostViewProps<HostVie
         {view.phase === "playing" &&
           (matcher && matchSymbol ? (
             <span key={view.lastMatch?.seq} className="animate-pop-in inline-block">
-              {matcher.avatar} {matcher.name} achou {matchSymbol.emoji} {matchSymbol.name}!
+              <InlineAvatar player={matcher} /> {matcher.name} achou {matchSymbol.emoji}{" "}
+              {matchSymbol.name}!
             </span>
           ) : (
             "Ache o desenho igual na carta do meio!"

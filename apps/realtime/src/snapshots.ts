@@ -26,6 +26,7 @@ export function toGameInfo(game: AnyGame): GameInfo {
     description: game.description,
     minPlayers: game.minPlayers,
     maxPlayers: game.maxPlayers,
+    category: game.category ?? "classic",
   };
 }
 
