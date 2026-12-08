@@ -36,7 +36,7 @@ export interface RoundResult {
 
 /**
  * Scores one round. `votes` maps voter id -> target id. Votes from or to someone who is not
- * in `participantIds`, and self votes, are ignored.
+ * in `participantIds` are ignored. Self votes are allowed.
  */
 export function scoreRound(
   votes: Readonly<Record<string, string>>,
@@ -46,7 +46,7 @@ export function scoreRound(
   const tally = new Map<string, number>(participantIds.map((id) => [id, 0]));
   const accepted: [string, string][] = [];
   for (const [voter, target] of Object.entries(votes)) {
-    if (!valid.has(voter) || !valid.has(target) || voter === target) continue;
+    if (!valid.has(voter) || !valid.has(target)) continue;
     accepted.push([voter, target]);
     tally.set(target, (tally.get(target) ?? 0) + 1);
   }

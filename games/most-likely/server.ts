@@ -179,7 +179,6 @@ export default defineGame<State, Input, HostView, PlayerView>({
     const s = room.state;
     if (s.ended || s.phase !== "voting") return;
     if (!isParticipant(room, player.id)) return;
-    if (input.targetId === player.id) return;
     if (!isParticipant(room, input.targetId)) return;
     if (player.id in s.votes) return; // first vote is final
     s.votes[player.id] = input.targetId;
@@ -264,7 +263,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
       isParticipant: participant,
       ...round,
       ...timing,
-      options: participant ? ids(room).filter((id) => id !== player.id) : [],
+      options: participant ? ids(room) : [],
       myVote,
     };
   },

@@ -108,6 +108,21 @@ describe("game", () => {
     expect(room.state.piles["b"]).toHaveLength(PILE_SIZE);
   });
 
+  it("never deals the same card to two hands or to the center", () => {
+    for (const count of [2, 3, 8]) {
+      const room = createTestRoom(
+        game,
+        Array.from({ length: count }, (_, i) => makePlayer(`p${i}`)),
+        { seed: count },
+      );
+      const cards = [room.state.center, ...Object.values(room.state.piles).flat()];
+      expect(new Set(cards).size).toBe(cards.length);
+      for (const pile of Object.values(room.state.piles)) {
+        expect(pile).toHaveLength(room.state.pileSize);
+      }
+    }
+  });
+
   it("a right pick moves the card to the center", () => {
     const room = setup();
     const mine = room.state.piles["a"]?.[0];

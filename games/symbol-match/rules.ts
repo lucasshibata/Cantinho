@@ -47,18 +47,22 @@ export function createInitialState(players: readonly GamePlayer[], random: () =>
   const piles: Record<string, number[]> = {};
   const lockedUntil: Record<string, number> = {};
   const played: Record<string, number> = {};
-  for (const p of players) {
-    // Each player has an independent shuffled pile, so every pile is distinct inside itself.
-    piles[p.id] = shuffle(allIds, random).slice(0, PILE_SIZE);
+  // One shuffled deck is dealt: the center and every pile get different cards,
+  // so no card exists in two hands. Pile size shrinks when there are many players.
+  const deck = shuffle(allIds, random);
+  const center = deck.shift() as number;
+  const pileSize = Math.max(1, Math.min(PILE_SIZE, Math.floor(deck.length / players.length)));
+  players.forEach((p, index) => {
+    piles[p.id] = deck.slice(index * pileSize, (index + 1) * pileSize);
     lockedUntil[p.id] = 0;
     played[p.id] = 0;
-  }
+  });
   return {
     phase: "ready",
     playerIds: players.map((p) => p.id),
     piles,
-    pileSize: PILE_SIZE,
-    center: Math.floor(random() * CARD_COUNT),
+    pileSize,
+    center,
     seq: 0,
     lockedUntil,
     played,

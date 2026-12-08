@@ -75,14 +75,18 @@ describe("prompts", () => {
 });
 
 describe("voting validation", () => {
-  it("ignores self votes, unknown targets and second votes", () => {
+  it("ignores unknown targets and second votes", () => {
     const { room } = setup();
-    vote(room, "a", "a");
     vote(room, "a", "zzz");
     expect(room.state.votes).toEqual({});
     vote(room, "a", "b");
     vote(room, "a", "c");
     expect(room.state.votes).toEqual({ a: "b" });
+  });
+  it("allows voting for yourself", () => {
+    const { room } = setup();
+    vote(room, "a", "a");
+    expect(room.state.votes).toEqual({ a: "a" });
   });
   it("ignores votes from spectators", () => {
     const { room } = setup();
@@ -227,7 +231,7 @@ describe("secrecy", () => {
     expect(a.myVote).toBe("c");
     expect(b.myVote).toBe("d");
     expect(c.myVote).toBeNull();
-    expect(a.options).toEqual(["b", "c", "d"]);
+    expect(a.options).toEqual(["a", "b", "c", "d"]);
   });
   it("views are JSON and carry durations, not timestamps", () => {
     const { room } = setup();
