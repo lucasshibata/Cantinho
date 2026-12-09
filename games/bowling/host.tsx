@@ -3,17 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
-import { InlineAvatar, PlayerAvatar, cn } from "@party-games/ui";
+import { Icon, InlineAvatar, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
 import type { BowlingScene } from "./bowling-scene";
 import { PIN_POSITIONS } from "./rules";
 import { useCountdown } from "./use-countdown";
 import type { HostPlayerInfo, HostView, ResultKind } from "./types";
+import { isGameEvent } from "./types";
 
 const RESULT_BANNER: Record<ResultKind, string> = {
-  strike: "STRIKE! 🎳",
-  spare: "SPARE! 👏",
-  gutter: "Canaleta… 😬",
-  miss: "Nenhum pino 😅",
+  strike: "STRIKE!",
+  spare: "SPARE!",
+  gutter: "Canaleta…",
+  miss: "Nenhum pino",
   pins: "",
 };
 
@@ -139,7 +140,15 @@ function Scorecard({
   );
 }
 
-export default function BowlingHost({ view, players }: HostViewProps<HostView>) {
+export default function BowlingHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+  useEventSound(lastEvent, (event) => {
+    if (!isGameEvent(event)) return null;
+    if (event.type === "roll") return "roll";
+    if (event.type === "game_over") return "win";
+    if (event.kind === "strike") return "strike";
+    if (event.kind === "gutter" || event.kind === "miss") return "lose";
+    return "pins";
+  });
   const byId = new Map(players.map((p) => [p.id, p]));
   const turnPlayer = view.turnPlayerId ? byId.get(view.turnPlayerId) : undefined;
   const { canvasRef, failed } = useBowlingScene(view, turnPlayer?.color ?? "#8b5cf6");
@@ -179,14 +188,14 @@ export default function BowlingHost({ view, players }: HostViewProps<HostView>) 
                   seconds <= 8 ? "text-rose-300" : "text-white/60",
                 )}
               >
-                ⏱ {seconds}s
+                <Icon name="timer" /> {seconds}s
               </span>
             )}
           </>
         )}
         {view.phase === "final" && (
           <span className="animate-pop-in inline-flex items-center gap-[0.75rem] text-[2.75rem] font-black text-pop-yellow">
-            🏆
+            <Icon name="trophy" />
             {winners.map((w) => (
               <InlineAvatar key={w.id} player={w} />
             ))}
@@ -203,7 +212,7 @@ export default function BowlingHost({ view, players }: HostViewProps<HostView>) 
         )}
         {view.phase === "aiming" && turnPlayer && (
           <p className="absolute inset-x-0 bottom-[1rem] text-center text-[1.6rem] font-black text-white [text-shadow:0_0.15rem_0_rgba(0,0,0,0.5)]">
-            📱 {turnPlayer.name}: arraste para mirar, segure o botão, balance e solte!
+            <Icon name="phone" /> {turnPlayer.name}: arraste para mirar, segure o botão, balance e solte!
           </p>
         )}
         {bigResult && (

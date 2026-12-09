@@ -2,9 +2,10 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
-import { PlayerAvatar, cn } from "@party-games/ui";
+import { Icon, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
 import { useCountdown } from "./use-countdown";
 import type { HostSide, HostView, Side } from "./types";
+import { isGameEvent } from "./types";
 
 /** Table x (0..1) to a horizontal percentage inside the stage (leaves room for the rackets). */
 const toLeft = (x: number): number => 7 + x * 86;
@@ -38,7 +39,7 @@ function ScoreCard({
           {player?.name ?? "…"}
         </span>
         <span className="h-[1.5rem] text-[1.1rem] font-bold text-pop-yellow">
-          {serving ? "🏓 saque" : ""}
+          {serving ? "saque" : ""}
         </span>
       </div>
       <span
@@ -80,7 +81,7 @@ function Racket({
           filter: `drop-shadow(0 0 0.6rem ${color})`,
         }}
       >
-        🏓
+        <Icon name="paddle" />
       </div>
     </div>
   );
@@ -101,11 +102,18 @@ function Banner({
   if (view.phase === "ready") return <>Prepare-se… {seconds}</>;
   if (view.phase === "serving") return <>{nameOf(view.serverSide)} vai sacar</>;
   if (view.phase === "point") return <>Ponto de {nameOf(view.lastPointBy)}!</>;
-  if (view.phase === "final") return <>🏆 {nameOf(view.winnerSide)} venceu!</>;
+  if (view.phase === "final") return <><Icon name="trophy" /> {nameOf(view.winnerSide)} venceu!</>;
   return view.hits > 2 ? <>Troca de {view.hits} bolas</> : null;
 }
 
-export default function TableTennisHost({ view, players }: HostViewProps<HostView>) {
+export default function TableTennisHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+  useEventSound(lastEvent, (event) => {
+    if (!isGameEvent(event)) return null;
+    if (event.type === "hit") return "hit";
+    if (event.type === "serve") return "serve";
+    if (event.type === "point") return "point";
+    return "win";
+  });
   const left = useCountdown(view.remainingMs, view.phase);
   const byId = new Map(players.map((p) => [p.id, p]));
   const [a, b] = view.sides;

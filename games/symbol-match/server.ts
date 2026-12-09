@@ -70,7 +70,7 @@ function playerStatus(room: Room<State>, playerId: string): PlayerStatus {
 
 export default defineGame<State, Input, HostView, PlayerView>({
   id: "symbol-match",
-  name: "Acha o Igual",
+  name: "Par Perfeito",
   description:
     "Cada um tem uma pilha de cartas. Ache o desenho igual entre a sua carta e a do meio e jogue por cima. Quem esvaziar a pilha primeiro vence!",
   minPlayers: 2,

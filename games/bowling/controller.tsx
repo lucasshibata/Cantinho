@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { BigButton, InlineAvatar, cn } from "@party-games/ui";
+import { BigButton, Icon, InlineAvatar, cn } from "@party-games/ui";
 import { AIM_LIMIT } from "./rules";
 import { useCountdown } from "./use-countdown";
 import { useMotionThrow, type MotionThrow } from "./use-motion-throw";
@@ -23,9 +23,9 @@ const AIM_SEND_MS = 100;
 const METER_PERIOD_MS = 1_400;
 
 const RESULT_TEXT: Record<ResultKind, string> = {
-  strike: "STRIKE! 🎳",
-  spare: "Spare! 👏",
-  gutter: "Canaleta 😬",
+  strike: "STRIKE!",
+  spare: "Spare!",
+  gutter: "Canaleta",
   miss: "Não pegou nenhum",
   pins: "",
 };
@@ -205,7 +205,7 @@ export default function BowlingController({
   if (view.status === "spectator") {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-        <div className="text-7xl">🎳</div>
+        <div className="text-7xl"><Icon name="bowling" /></div>
         <p className="text-2xl font-black">Assistindo à partida</p>
         <p className="text-white/70">Você entra na próxima rodada.</p>
       </div>
@@ -222,10 +222,10 @@ export default function BowlingController({
     banner =
       view.status === "won"
         ? view.playerCount > 1
-          ? "🏆 Você venceu!"
-          : `🎉 ${view.total} pontos!`
+          ? "Você venceu!"
+          : `${view.total} pontos!`
         : `${view.rank}º lugar`;
-  } else if (view.isMyTurn) banner = holding ? "Balance e solte!" : "Sua vez! 🎳";
+  } else if (view.isMyTurn) banner = holding ? "Balance e solte!" : "Sua vez!";
   else if (view.phase === "rolling") banner = "Lá vai a bola…";
   else if (turnPlayer) banner = `Vez de ${turnPlayer.name}`;
   else banner = "Aguarde…";
@@ -280,7 +280,7 @@ export default function BowlingController({
 
           {motion.status === "needs-permission" && (
             <BigButton variant="secondary" onClick={() => void motion.requestPermission()}>
-              Ativar o movimento 📱
+              <Icon name="phone" /> Ativar o movimento
             </BigButton>
           )}
           {!sensing && motion.status !== "needs-permission" && motion.status !== "checking" && (
@@ -320,7 +320,7 @@ export default function BowlingController({
               holding && "translate-y-1.5 bg-pop-lime text-black",
             )}
           >
-            {holding ? "Solte para jogar! 🎳" : "Segure, balance e solte"}
+            {holding ? "Solte para jogar!" : "Segure, balance e solte"}
           </BigButton>
         </div>
       )}

@@ -100,6 +100,15 @@ describe("room creation and joining", () => {
     expect(asPlayer).toBe(ErrorCode.NotAllowed);
   });
 
+  it("answers /rooms/:code with whether the room exists", async () => {
+    const host = await h.host();
+    const base = h.url.replace("ws", "http");
+    const real = await (await fetch(`${base}/rooms/${host.room.roomId}`)).json();
+    expect(real).toEqual({ exists: true });
+    const fake = await (await fetch(`${base}/rooms/ZZZZ`)).json();
+    expect(fake).toEqual({ exists: false });
+  });
+
   it("answers /health", async () => {
     const response = await fetch(`${h.url.replace("ws", "http")}/health`);
     expect(await response.json()).toEqual({ ok: true });

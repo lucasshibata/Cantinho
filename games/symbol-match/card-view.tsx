@@ -51,8 +51,6 @@ export interface CardViewProps {
   /** Makes each symbol a button (own card on the phone). */
   onPick?: (symbol: number) => void;
   disabled?: boolean;
-  /** Symbol to highlight (the one just matched). */
-  highlight?: number | null;
   className?: string;
   style?: CSSProperties;
   label: string;
@@ -66,7 +64,6 @@ export function CardView({
   card,
   onPick,
   disabled,
-  highlight,
   className,
   style,
   label,
@@ -119,10 +116,7 @@ export function CardView({
               key={slot.symbol}
               role="img"
               aria-label={info.name}
-              className={cn(
-                common,
-                highlight === slot.symbol && "bg-pop-yellow/70 ring-[0.8cqw] ring-pop-pink",
-              )}
+              className={common}
               style={box}
             >
               {content}

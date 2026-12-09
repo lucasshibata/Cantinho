@@ -1,11 +1,12 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { InlineAvatar, PlayerAvatar, cn } from "@party-games/ui";
+import { Icon, InlineAvatar, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
 import { CardView, ELEMENT_LOOK } from "./card-view";
 import { useCountdown } from "./use-countdown";
 import type { HostPlayerInfo, HostView, Reason } from "./types";
+import { isGameEvent } from "./types";
 
 const REASON_TEXT: Record<Reason, (winnerElement: string, loserElement: string) => string> = {
   element: (w, l) => `${w} vence ${l}!`,
@@ -51,7 +52,7 @@ function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlay
                 className={cn(info.hasChosen && "[&>div]:bg-emerald-600 [&>div]:text-white")}
               />
               <div className="text-2xl font-black text-white">
-                {info.hasChosen ? "✅ Pronto!" : "Escolhendo…"}
+                {info.hasChosen ? <><Icon name="checkCircle" /> Pronto!</> : "Escolhendo…"}
               </div>
               <div className="text-lg font-bold text-white/60">
                 {player?.name} · {info.cardsLeft} cartas na mão
@@ -62,7 +63,7 @@ function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlay
       </div>
       {left !== null && (
         <div className="text-3xl font-black tabular-nums text-white/70">
-          ⏱ {Math.ceil(left / 1000)}s
+          <Icon name="timer" /> {Math.ceil(left / 1000)}s
         </div>
       )}
     </>
@@ -118,7 +119,7 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
   return (
     <>
       <div className="text-6xl font-black text-amber-300">
-        {winner ? `🏆 ${winner.name} venceu o duelo!` : "🤝 Empate!"}
+        {winner ? <><Icon name="trophy" /> {winner.name} venceu o duelo!</> : <><Icon name="handshake" /> Empate!</>}
       </div>
       <ul className="flex flex-wrap justify-center gap-4">
         {view.history.map((r) => {
@@ -144,7 +145,13 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
   );
 }
 
-export default function ElementalCardsHost({ view, players }: HostViewProps<HostView>) {
+export default function ElementalCardsHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+  useEventSound(lastEvent, (event) => {
+    if (!isGameEvent(event)) return null;
+    if (event.type === "card_played") return "card";
+    if (event.type === "reveal") return event.winnerId === null ? "tap" : "match";
+    return "win";
+  });
   const byId = new Map(players.map((p) => [p.id, p]));
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-[1.75rem]">

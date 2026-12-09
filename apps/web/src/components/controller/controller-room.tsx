@@ -1,9 +1,10 @@
 "use client";
 
 import { ClientMessage, isValidRoomCode, type PlayerSnapshot } from "@party-games/protocol";
-import { BigButton, Toast, cn } from "@party-games/ui";
+import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import Link from "next/link";
 import { useCallback } from "react";
+import { unlockAudio, useMuted } from "@/lib/sound";
 import { ConnectionOverlay } from "@/components/shared/connection-overlay";
 import { LoadingScreen } from "@/components/shared/loading-screen";
 import { MessageScreen } from "@/components/shared/message-screen";
@@ -14,6 +15,7 @@ import { strings } from "@/lib/strings";
 import { ControllerLobby } from "./controller-lobby";
 import { ControllerScoreboard } from "./controller-scoreboard";
 import { JoinForm } from "./join-form";
+import { LeaveButton } from "./leave-button";
 
 function BackHome({ label }: { label: string }) {
   return (
@@ -31,10 +33,11 @@ export function ControllerRoom({ code }: { code: string }) {
 
   useWakeLock(inRoom);
   const dismissError = useCallback(() => session?.clearError(), [session]);
+  const onLeave = useCallback(() => void session?.leave(), [session]);
 
   if (!validCode) {
     return (
-      <MessageScreen emoji="🤔" title={strings.controller.invalidCode}>
+      <MessageScreen icon={<Icon name="question" />} title={strings.controller.invalidCode}>
         <BackHome label={strings.controller.back} />
       </MessageScreen>
     );
@@ -48,7 +51,7 @@ export function ControllerRoom({ code }: { code: string }) {
     if (closedReason === "kicked") {
       return (
         <MessageScreen
-          emoji="👋"
+          icon={<Icon name="hand" />}
           title={strings.controller.kickedTitle}
           body={strings.controller.kickedBody}
         >
@@ -59,7 +62,7 @@ export function ControllerRoom({ code }: { code: string }) {
     if (closedReason === "room_closing") {
       return (
         <MessageScreen
-          emoji="🛑"
+          icon={<Icon name="cross" />}
           title={strings.controller.closingTitle}
           body={strings.controller.closingBody}
         >
@@ -70,12 +73,12 @@ export function ControllerRoom({ code }: { code: string }) {
     if (closedReason === "lost") {
       return (
         <MessageScreen
-          emoji="📡"
+          icon={<Icon name="signal" />}
           title={strings.controller.lostTitle}
           body={strings.controller.lostBody}
         >
           {session && (
-            <BigButton onClick={() => void session.restore()}>
+            <BigButton onClick={() => session.retry()}>
               {strings.controller.retryJoin}
             </BigButton>
           )}
@@ -85,7 +88,7 @@ export function ControllerRoom({ code }: { code: string }) {
     }
     if (closedReason === "left") {
       return (
-        <MessageScreen emoji="👋" title={strings.controller.leave}>
+        <MessageScreen icon={<Icon name="hand" />} title={strings.controller.leave}>
           <BackHome label={strings.closed.home} />
         </MessageScreen>
       );
@@ -106,12 +109,18 @@ export function ControllerRoom({ code }: { code: string }) {
           "h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-none gap-3 overflow-hidden py-3",
       )}
     >
-      {snapshot.phase === "lobby" && <ControllerLobby snapshot={snapshot} me={me} send={send} />}
+      {snapshot.phase === "lobby" && <ControllerLobby snapshot={snapshot} me={me} send={send} onLeave={onLeave} />}
       {snapshot.phase === "playing" && (
-        <PlayingView snapshot={snapshot} me={me} send={send} lastEvent={lastEvent} />
+        <PlayingView
+          snapshot={snapshot}
+          me={me}
+          send={send}
+          lastEvent={lastEvent}
+          onLeave={onLeave}
+        />
       )}
       {snapshot.phase === "scoreboard" && (
-        <ControllerScoreboard snapshot={snapshot} me={me} send={send} />
+        <ControllerScoreboard snapshot={snapshot} me={me} send={send} onLeave={onLeave} />
       )}
 
       <Toast toastKey={error?.key ?? 0} message={error?.message ?? null} onDismiss={dismissError} />
@@ -125,14 +134,31 @@ interface PlayingViewProps {
   me: PlayerSnapshot["players"][number];
   send: ReturnType<typeof usePlayerRoom>["send"];
   lastEvent: ReturnType<typeof usePlayerRoom>["lastEvent"];
+  onLeave(): void;
 }
 
-function PlayingView({ snapshot, me, send, lastEvent }: PlayingViewProps) {
+function PlayingView({ snapshot, me, send, lastEvent, onLeave }: PlayingViewProps) {
+  const { muted, toggle } = useMuted();
   if (!snapshot.game)
     return <p className="text-center text-lg font-bold">{strings.controller.waitingGame}</p>;
-  const { Controller } = getGameComponents(snapshot.game.id);
+  const { Controller, lockTouch } = getGameComponents(snapshot.game.id);
   return (
-    <div className="controls flex min-h-0 flex-1 flex-col">
+    // Motion games lock touch gestures; the others must stay scrollable.
+    <div className={cn("flex min-h-0 flex-1 flex-col", lockTouch && "controls")}>
+      <div className="mb-1 flex items-center justify-between">
+        <LeaveButton onLeave={onLeave} compact />
+        <button
+          type="button"
+          aria-label={muted ? strings.host.unmute : strings.host.mute}
+          onClick={() => {
+            unlockAudio();
+            toggle();
+          }}
+          className="touch-manipulation rounded-xl px-2 py-1 text-lg"
+        >
+          <Icon name={muted ? "mute" : "sound"} />
+        </button>
+      </div>
       {!snapshot.isParticipant && (
         <p className="mb-2 rounded-xl bg-white/10 px-3 py-2 text-center text-sm font-bold">
           {strings.controller.spectator}

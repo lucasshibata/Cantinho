@@ -11,6 +11,8 @@ export type ControllerComponent = ComponentType<ControllerViewProps<unknown, unk
 export interface GameComponents {
   Host: HostComponent;
   Controller: ControllerComponent;
+  /** Motion games own all touch gestures (no scroll/zoom); the rest keep native scrolling. */
+  lockTouch?: boolean;
 }
 
 /*
@@ -28,13 +30,21 @@ function widenController<PV, I>(
 }
 
 const gameRegistry: Record<string, GameComponents> = {
+  "dungeon-brawl": {
+    Host: widenHost(dynamic(() => import("@party-games/game-dungeon-brawl/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-dungeon-brawl/controller"), { ssr: false }),
+    ),
+  },
   bowling: {
+    lockTouch: true,
     Host: widenHost(dynamic(() => import("@party-games/game-bowling/host"), { ssr: false })),
     Controller: widenController(
       dynamic(() => import("@party-games/game-bowling/controller"), { ssr: false }),
     ),
   },
   "table-tennis": {
+    lockTouch: true,
     Host: widenHost(dynamic(() => import("@party-games/game-table-tennis/host"), { ssr: false })),
     Controller: widenController(
       dynamic(() => import("@party-games/game-table-tennis/controller"), { ssr: false }),

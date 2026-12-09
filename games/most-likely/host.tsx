@@ -2,7 +2,7 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
-import { PlayerAvatar, cn } from "@party-games/ui";
+import { Icon, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
 import type { HostView, RevealEntry } from "./types";
 import { useCountdown, useGrown } from "./use-countdown";
 
@@ -89,7 +89,7 @@ function Voting({
               <PlayerAvatar player={player} size="lg" showName />
               {v.voted && (
                 <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-2xl font-black text-white">
-                  ✓
+                  <Icon name="check" />
                 </span>
               )}
             </div>
@@ -163,7 +163,7 @@ function Reveal({
       <div className="text-center text-6xl font-black text-amber-300">
         {view.nobodyVoted
           ? "Ninguém votou! Ninguém pontua."
-          : `🏆 ${winnerNames.join(" e ")}${winnerNames.length > 1 ? " empataram!" : "!"}`}
+          : <><Icon name="trophy" /> {winnerNames.join(" e ")}{winnerNames.length > 1 ? " empataram!" : "!"}</>}
       </div>
       <div className="flex flex-1 flex-col justify-center gap-2 overflow-hidden">
         {view.results.map((entry) => {
@@ -222,7 +222,20 @@ function Final({
   );
 }
 
-export default function MostLikelyHost({ view, players }: HostViewProps<HostView>) {
+function eventType(event: unknown): string | null {
+  if (typeof event !== "object" || event === null) return null;
+  const type = (event as { type?: unknown }).type;
+  return typeof type === "string" ? type : null;
+}
+
+export default function MostLikelyHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+  useEventSound(lastEvent, (event) => {
+    const type = eventType(event);
+    if (type === "round_start") return "turn";
+    if (type === "vote_cast") return "tap";
+    if (type === "reveal") return "match";
+    return null;
+  });
   return (
     <div className="flex w-full flex-1 flex-col gap-6">
       {view.phase === "voting" && <Voting view={view} players={players} />}

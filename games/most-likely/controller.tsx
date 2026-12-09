@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { PlayerAvatar, cn } from "@party-games/ui";
+import { Icon, PlayerAvatar, cn, type IconName } from "@party-games/ui";
 import type { Input, PlayerView } from "./types";
 import { useCountdown } from "./use-countdown";
 
@@ -31,17 +31,17 @@ function TimeBar({
 }
 
 function Message({
-  emoji,
+  icon,
   title,
   children,
 }: {
-  emoji: string;
+  icon: IconName;
   title: string;
   children?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-      <div className="text-7xl">{emoji}</div>
+      <div className="text-7xl"><Icon name={icon} /></div>
       <div className="text-balance text-3xl font-black text-white">{title}</div>
       {children && <div className="text-xl text-white/70">{children}</div>}
     </div>
@@ -70,7 +70,7 @@ export default function MostLikelyController({
   if (!view.isParticipant) {
     return (
       <div className="flex min-h-0 w-full flex-1 flex-col">
-        <Message emoji="👀" title="Você está assistindo">
+        <Message icon="eye" title="Você está assistindo">
           Você entra no próximo jogo.
         </Message>
       </div>
@@ -100,7 +100,7 @@ export default function MostLikelyController({
         />
         {chosenId && (
           <div className="rounded-2xl bg-emerald-500/20 p-3 text-center text-2xl font-black text-emerald-300">
-            Voto enviado! ✓
+            Voto enviado! <Icon name="check" />
           </div>
         )}
         <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto">
@@ -137,26 +137,26 @@ export default function MostLikelyController({
 
   if (view.phase === "reveal") {
     const winners = view.winnerIds.map(nameOf).join(" e ");
-    let emoji = "🤷";
+    let icon: IconName = "question";
     let title = "Você não votou dessa vez";
     if (view.nobodyVoted) {
-      emoji = "😴";
+      icon = "meh";
       title = "Ninguém votou";
     } else if (view.votedWithMajority) {
-      emoji = "🎉";
+      icon = "party";
       title = "Você votou com a maioria!";
     } else if (view.myVote) {
-      emoji = "🙈";
+      icon = "eyeOff";
       title = "Você votou diferente da maioria";
     }
     return (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
-        <Message emoji={emoji} title={title}>
+        <Message icon={icon} title={title}>
           {view.nobodyVoted ? "Ninguém pontuou." : `Mais provável: ${winners}`}
         </Message>
         <div className="flex flex-col items-center gap-2 pb-4">
           {view.iWasElected && (
-            <div className="text-2xl font-bold text-amber-300">Você foi eleito(a)! 🏆</div>
+            <div className="text-2xl font-bold text-amber-300">Você foi eleito(a)! <Icon name="trophy" /></div>
           )}
           <div className="text-5xl font-black text-emerald-300">
             {view.gained > 0 ? `+${view.gained}` : "+0"}
@@ -178,7 +178,7 @@ export default function MostLikelyController({
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
       <Message
-        emoji={view.rank === 1 ? "🏆" : "🎊"}
+        icon={view.rank === 1 ? "trophy" : "party"}
         title={view.rank ? `Você ficou em ${view.rank}º lugar` : "Fim de jogo"}
       >
         {view.points} pontos neste jogo

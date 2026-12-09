@@ -1,0 +1,172 @@
+"use client";
+
+import { createContext, useContext } from "react";
+import { Icon, cn } from "@party-games/ui";
+import { KIND_ICON, KIND_LABEL, KIND_STYLE, SLOT_ICON, SLOT_LABEL, describeEffects, requirementName, signed } from "./labels";
+import type { Card, Requirement } from "./types";
+
+/** Class/race id -> card name, provided by host and controller from the view. */
+export const RequirementNamesContext = createContext<Record<string, string>>({});
+
+const sizes = {
+  xs: "w-[4.5rem]",
+  sm: "w-24",
+  md: "w-36",
+  lg: "w-56",
+  xl: "w-[17rem]",
+  fill: "w-full",
+} as const;
+
+export interface CardViewProps {
+  card: Card | null;
+  size?: keyof typeof sizes;
+  /** Extra line under the name (e.g. applied modifiers). */
+  className?: string;
+  selected?: boolean;
+  /** Hide the flavor text (compact cards). */
+  compact?: boolean;
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="rounded-[3cqw] bg-black/30 px-[3cqw] py-[1cqw] text-[8cqw] font-black leading-tight">
+      {children}
+    </span>
+  );
+}
+
+function CardStats({ card }: { card: Card }) {
+  switch (card.kind) {
+    case "monster":
+      return (
+        <div className="flex flex-wrap items-center justify-center gap-[2cqw]">
+          <Chip>Nív. {card.level}</Chip>
+          <Chip><Icon name="chest" /> {card.treasures}</Chip>
+          <Chip><Icon name="star" /> {card.levels}</Chip>
+        </div>
+      );
+    case "item":
+      return (
+        <div className="flex flex-wrap items-center justify-center gap-[2cqw]">
+          <Chip>
+            <Icon name={SLOT_ICON[card.slot]} /> {SLOT_LABEL[card.slot]}
+            {card.slot === "hands" && card.hands ? ` ×${card.hands}` : ""}
+          </Chip>
+          <Chip>{signed(card.bonus)}</Chip>
+          <Chip><Icon name="coins" /> {card.gold}</Chip>
+          {card.big && <Chip><Icon name="heavy" /> Grande</Chip>}
+        </div>
+      );
+    case "potion":
+      return (
+        <div className="flex flex-wrap items-center justify-center gap-[2cqw]">
+          <Chip><Icon name="coins" /> {card.gold}</Chip>
+        </div>
+      );
+    case "modifier":
+      return (
+        <div className="flex flex-wrap items-center justify-center gap-[2cqw]">
+          <Chip>{signed(card.value)} poder</Chip>
+          {card.treasureDelta !== 0 && <Chip><Icon name="chest" /> {signed(card.treasureDelta)}</Chip>}
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+
+function CardDetails({ card }: { card: Card }) {
+  const names = useContext(RequirementNamesContext);
+  const requirementText = (req: Requirement): string => requirementName(req, names);
+  const lines: string[] = [];
+  if (card.kind === "monster") {
+    if (card.badStuff.length > 0) lines.push(`Se fugir falhar: ${describeEffects(card.badStuff)}`);
+    if (card.trait?.bonusAgainst)
+      lines.push(`${signed(card.trait.bonusAgainst.value)} contra ${requirementText(card.trait.bonusAgainst.against)}`);
+    if (card.trait?.fleeModifier) lines.push(`Fuga ${signed(card.trait.fleeModifier)}`);
+    if (card.trait?.ignoresUpToLevel) lines.push(`Ignora quem é nível ${card.trait.ignoresUpToLevel} ou menos`);
+  } else if (card.kind === "curse") {
+    lines.push(describeEffects(card.effects));
+  } else if (card.kind === "potion") {
+    lines.push(describeEffects(card.effects));
+  } else if (card.kind === "item") {
+    if (card.restriction) lines.push(`Só para ${requirementText(card.restriction)}`);
+    if (card.bonusFor) lines.push(`${signed(card.bonusFor.value)} para ${requirementText(card.bonusFor.for)}`);
+  }
+  return (
+    <>
+      {lines.map((line) => (
+        <p key={line} className="text-[7.5cqw] font-bold leading-tight">
+          {line}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** Text alternative of a card for screen readers. */
+export function cardLabel(card: Card): string {
+  return `${KIND_LABEL[card.kind]}: ${card.name}`;
+}
+
+/**
+ * A card face; `null` renders the back. The outer box is the size container, so inner
+ * units (cqw) scale with the card.
+ */
+export function CardView({ card, size = "md", className, selected = false, compact = false }: CardViewProps) {
+  const style = card ? KIND_STYLE[card.kind] : null;
+  return (
+    <div
+      role="img"
+      aria-label={card ? cardLabel(card) : "Carta virada"}
+      className={cn("aspect-[5/7] shrink-0 [container-type:inline-size]", sizes[size], className)}
+    >
+      <div
+        className={cn(
+          "flex h-full w-full flex-col items-center gap-[2cqw] overflow-hidden rounded-[8cqw] p-[5cqw] text-center shadow-xl ring-[1.5cqw]",
+          card && style ? cn(style.bg, style.text, selected ? "ring-white" : style.ring) : "justify-center bg-slate-700 text-white/40 ring-white/20",
+          selected && "scale-[0.97] ring-[3cqw] ring-white",
+        )}
+      >
+        {card && style ? (
+          <>
+            <span className="text-[8cqw] font-black uppercase tracking-wide opacity-90">
+              <Icon name={KIND_ICON[card.kind]} /> {KIND_LABEL[card.kind]}
+            </span>
+            <span className="text-[11cqw] font-black leading-tight">{card.name}</span>
+            <CardStats card={card} />
+            <CardDetails card={card} />
+            {!compact && (
+              <p className="mt-auto text-[7cqw] font-semibold italic leading-tight opacity-90">{card.text}</p>
+            )}
+          </>
+        ) : (
+          <span aria-hidden className="text-[40cqw]">
+            <Icon name="doorGate" />
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One-line chip for a card (used for class, race and equipped items). */
+export function CardChip({ card, className }: { card: Card; className?: string }) {
+  const style = KIND_STYLE[card.kind];
+  const extra = card.kind === "item" ? ` ${signed(card.bonus)}` : "";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-[0.6em] py-[0.15em] text-[1em] font-extrabold",
+        style.bg,
+        style.text,
+        className,
+      )}
+      title={card.text}
+    >
+      <Icon name={card.kind === "item" ? SLOT_ICON[card.slot] : KIND_ICON[card.kind]} />
+      {card.name}
+      {extra}
+    </span>
+  );
+}

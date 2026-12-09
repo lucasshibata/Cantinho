@@ -11,15 +11,17 @@ import { useState } from "react";
 import { GamePicker } from "@/components/shared/game-picker";
 import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
+import { LeaveButton } from "./leave-button";
 import { ProfileFields } from "./profile-fields";
 
 interface ControllerLobbyProps {
   snapshot: PlayerSnapshot;
   me: PublicPlayer;
   send: RoomConnection<PlayerSnapshot>["send"];
+  onLeave(): void;
 }
 
-export function ControllerLobby({ snapshot, me, send }: ControllerLobbyProps) {
+export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobbyProps) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(me.name);
   const [avatar, setAvatar] = useState(me.avatar);
@@ -86,6 +88,10 @@ export function ControllerLobby({ snapshot, me, send }: ControllerLobbyProps) {
           {strings.controller.waitingHost}
         </p>
       )}
+
+      <div className="flex justify-center">
+        <LeaveButton onLeave={onLeave} />
+      </div>
     </div>
   );
 }

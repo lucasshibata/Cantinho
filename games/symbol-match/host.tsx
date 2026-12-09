@@ -1,48 +1,45 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { InlineAvatar, PlayerAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
-import { SYMBOLS } from "./deck";
 import { CardView } from "./card-view";
+import { PileStack } from "./pile-view";
 import { useCountdown } from "./use-countdown";
+import { isGameEvent } from "./types";
 import type { HostView } from "./types";
 
-function PileBar({ left, total }: { left: number; total: number }) {
-  return (
-    <div className="h-[0.75rem] w-full overflow-hidden rounded-full bg-white/15">
-      <div
-        className="h-full rounded-full bg-pop-lime transition-[width] duration-300"
-        style={{ width: `${total > 0 ? (left / total) * 100 : 0}%` }}
-      />
-    </div>
-  );
-}
-
 function Standings({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
-  const sorted = [...view.players].sort((a, b) => a.cardsLeft - b.cardsLeft);
+  const matcherId = view.lastMatch?.playerId;
   return (
-    <ul className="grid w-full max-w-[70rem] grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-[1rem]">
-      {sorted.map((info) => {
+    <ul className="flex w-full max-w-[80rem] flex-wrap items-end justify-center gap-[1.25rem]">
+      {view.players.map((info) => {
         const player = byId.get(info.playerId);
         if (!player) return null;
+        const justPlayed = view.phase === "playing" && matcherId === info.playerId;
         return (
           <li
-            key={info.playerId}
+            key={justPlayed ? `${info.playerId}:${view.lastMatch?.seq}` : info.playerId}
             className={cn(
-              "flex flex-col gap-[0.5rem] rounded-2xl bg-white/10 p-[1rem]",
+              "flex w-[11rem] flex-col items-center gap-[0.5rem] rounded-2xl bg-white/10 px-[1rem] pb-[0.75rem] pt-[1rem]",
+              justPlayed && "animate-pop-in bg-white/20 ring-4",
               info.lockedOut && "bg-rose-600/40",
               view.winnerId === info.playerId && "bg-pop-yellow/30 ring-4 ring-pop-yellow",
             )}
+            style={justPlayed ? { boxShadow: `0 0 0 4px ${player.color}` } : undefined}
           >
-            <div className="flex items-center gap-[0.75rem]">
+            <PileStack count={info.cardsLeft} color={player.color} size="md" />
+            <div className="mt-[0.25rem] flex w-full items-center gap-[0.5rem]">
               <PlayerAvatar player={player} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-[1.25rem] font-bold">
+              <span className="min-w-0 flex-1 truncate text-[1.1rem] font-bold">
                 {player.name}
               </span>
-              <span className="text-[1.5rem] font-black tabular-nums">{info.cardsLeft}</span>
             </div>
-            <PileBar left={info.cardsLeft} total={view.pileSize} />
+            <span className="text-[0.95rem] font-bold text-white/70">
+              {info.cardsLeft === 0
+                ? "Pilha vazia!"
+                : `Faltam ${info.cardsLeft} ${info.cardsLeft === 1 ? "carta" : "cartas"}`}
+            </span>
             {info.lockedOut && (
               <span className="text-[0.9rem] font-bold text-rose-200">Errou! Esperando…</span>
             )}
@@ -53,12 +50,18 @@ function Standings({ view, byId }: { view: HostView; byId: Map<string, PublicPla
   );
 }
 
-export default function SymbolMatchHost({ view, players }: HostViewProps<HostView>) {
+export default function SymbolMatchHost({ view, players, lastEvent }: HostViewProps<HostView>) {
   const byId = new Map(players.map((p) => [p.id, p]));
   const left = useCountdown(view.remainingMs, view.phase);
   const winner = view.winnerId ? byId.get(view.winnerId) : undefined;
   const matcher = view.lastMatch ? byId.get(view.lastMatch.playerId) : undefined;
-  const matchSymbol = view.lastMatch ? SYMBOLS[view.lastMatch.symbol] : undefined;
+
+  useEventSound(lastEvent, (event) => {
+    if (!isGameEvent(event)) return null;
+    if (event.type === "match") return "card";
+    if (event.type === "wrong") return "wrong";
+    return "win";
+  });
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-[1.5rem]">
@@ -69,10 +72,9 @@ export default function SymbolMatchHost({ view, players }: HostViewProps<HostVie
           </span>
         )}
         {view.phase === "playing" &&
-          (matcher && matchSymbol ? (
+          (matcher ? (
             <span key={view.lastMatch?.seq} className="animate-pop-in inline-block">
-              <InlineAvatar player={matcher} /> {matcher.name} achou {matchSymbol.emoji}{" "}
-              {matchSymbol.name}!
+              <InlineAvatar player={matcher} /> {matcher.name} achou! A carta dele desceu.
             </span>
           ) : (
             "Ache o desenho igual na carta do meio!"
@@ -84,12 +86,20 @@ export default function SymbolMatchHost({ view, players }: HostViewProps<HostVie
         )}
       </div>
 
-      <CardView
-        card={view.center}
-        label="Carta do meio"
-        highlight={view.lastMatch?.symbol ?? null}
-        className="w-[min(42vh,90vw)]"
-      />
+      <div className="relative flex flex-col items-center gap-[0.5rem] rounded-[3rem] border-[0.6rem] border-amber-800 bg-emerald-800 px-[3rem] pb-[2rem] pt-[1rem] shadow-[inset_0_0_3rem_rgb(0_0_0/0.45),0_0.75rem_0_0_rgb(0_0_0/0.35)]">
+        <span className="text-[1.25rem] font-black uppercase tracking-[0.4em] text-emerald-200">Mesa</span>
+        <CardView
+          key={view.lastMatch?.seq ?? 0}
+          card={view.center}
+          label="Carta da mesa"
+          className="animate-card-drop w-[min(38vh,80vw)]"
+          style={
+            matcher && view.phase === "playing"
+              ? { boxShadow: `0 8px 0 0 rgb(0 0 0 / 0.35), 0 0 0 1.4cqw ${matcher.color}` }
+              : undefined
+          }
+        />
+      </div>
 
       <Standings view={view} byId={byId} />
     </div>

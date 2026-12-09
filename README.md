@@ -61,10 +61,11 @@ Pare o `pnpm dev` antes, pois as portas são as mesmas. Abra a TV por `http://<I
 | `packages/ui`           | Componentes visuais compartilhados                                  |
 | `packages/characters`   | Bonecos 3D (three.js) que representam os avatares em todo o app     |
 | `games/bowling`         | Boliche 3D (movimento: balançar o celular, 1 a 6 jogadores)         |
+| `games/dungeon-brawl`   | Masmorra do Rolê (cartas de masmorra com humor, 1 a 6 jogadores + bots) |
 | `games/table-tennis`    | Ping Pong (movimento: o celular é a raquete, 2 jogadores)           |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
 | `games/most-likely`     | Quem é mais provável…                                               |
-| `games/symbol-match`    | Acha o Igual (estilo Dobble, 2 a 8 jogadores)                       |
+| `games/symbol-match`    | Par Perfeito (estilo Dobble, 2 a 8 jogadores)                       |
 
 ## Comandos
 

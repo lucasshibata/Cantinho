@@ -34,9 +34,10 @@ party-games/
 │   └── ui/               # Componentes visuais comuns
 ├── games/
 │   ├── bowling/          # Boliche 3D (movimento)
+│   ├── dungeon-brawl/    # Masmorra do Rolê (cartas, 3 a 6 lugares com bots)
 │   ├── elemental-cards/  # Duelo Elemental
 │   ├── most-likely/      # Quem é mais provável…
-│   ├── symbol-match/     # Acha o Igual
+│   ├── symbol-match/     # Par Perfeito
 │   ├── table-tennis/     # Ping Pong (movimento)
 │   └── <nome-do-jogo>/
 │       ├── server.ts     # Regras e estado (roda no Colyseus)
@@ -110,7 +111,9 @@ Cada jogo tem três partes: `server.ts` (regras), `host.tsx` (visão da TV) e `c
 ## Cuidados com mobile (controller)
 
 - Mobile-first: botões grandes, pensando em quem joga olhando para a TV.
-- Use `touch-action: none` nas áreas de controle e bloqueie zoom e scroll acidentais.
+- `touch-action: none` (classe `controls`) só nos jogos de movimento (`lockTouch: true` em `apps/web/src/games/registry.tsx`: boliche e ping pong) e nos botões de toque rápido. **Nunca** ponha `controls` em listas, painéis ou ancestrais de área com `overflow-y-auto`: o dedo que começa ali não rola (foi o bug do Masmorra). Nesses use `touch-manipulation`.
+- Ícones de interface: `Icon` de `@party-games/ui` (react-icons), nunca emoji (exceto símbolos do Par Perfeito e avatares).
+- Toda tela do celular tem "Sair" (lobby, placar e uma barra fina durante o jogo, `leave-button.tsx`) e o host tem 🚪 na barra de ferramentas. Sons: `playCue`/`useEventSound` de `@party-games/ui` (`packages/ui/src/sound.ts`, sintetizados com Web Audio, sem arquivos); cada `host.tsx` mapeia seus eventos para efeitos e o botão 🔊 silencia.
 - Use a Wake Lock API para a tela não apagar durante a partida.
 - Sensores de movimento no iOS exigem permissão explícita (`DeviceMotionEvent.requestPermission()`).
 - `navigator.vibrate` funciona no Android, mas não no iOS Safari. Trate como melhoria opcional.
@@ -157,9 +160,10 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | --- | --- | --- | --- |
 | `elemental-cards` | Duelo Elemental | 2 | Cartas de fogo, água e gelo, por turnos. |
 | `most-likely` | Quem é mais provável… | vários | Votação em frases (`prompts.ts`). |
-| `symbol-match` | Acha o Igual | 2 a 8 | Estilo Dobble; baralho em `deck.ts`. |
+| `symbol-match` | Par Perfeito | 2 a 8 | Estilo Dobble; baralho em `deck.ts`. Cada um tem uma pilha; a carta do centro é a mesma na TV e nos celulares; quem acha o símbolo em comum joga a própria carta no centro (ela "desce" com animação e o aviso de quem achou, sem circular o símbolo). `pile-view.tsx` desenha a pilha de cartas (quantas faltam) de cada jogador. |
 | `table-tennis` | Ping Pong | 2 | Movimento. Veja abaixo. |
 | `bowling` | Boliche | 1 a 6 | Movimento, 3D. Veja abaixo. |
+| `dungeon-brawl` | Masmorra do Rolê | 1 a 6 (+ bots) | Cartas de masmorra estilo Munchkin, humor brasileiro. Veja abaixo. |
 
 ### Ping Pong (`games/table-tennis`)
 
@@ -178,6 +182,19 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 - Celular: arraste para mirar, segure o botão, balance como uma bola de boliche e solte (como no Wii). `throw-detector.ts` (puro, com teste) mede a força pelo pico de aceleração e o efeito pela rotação do pulso (`rotationRate.gamma`); `spinSign` inverte o lado se necessário. Sem sensor (PC, HTTPS ausente, permissão negada) aparecem um medidor de força que oscila e botões de efeito.
 - Host: cena three.js em `bowling-scene.ts` (carregada com `import()` dinâmico; se o WebGL falhar, mostra `FlatLane`) e as cartelas de pontuação em HTML.
 - Os números de equilíbrio (taxa de strike, alcance dos pinos, `HOOK`) estão no topo de `rules.ts` e **ainda precisam de ajuste jogando em celular real**.
+
+### Masmorra do Rolê (`games/dungeon-brawl`)
+
+- Jogo de cartas por turnos, sátira de masmorra (mecânica estilo Munchkin, conteúdo todo original, 66 cartas de masmorra e 46 de tesouro em `cards.ts`). 3 a 6 lugares: os humanos (1 a 6) são completados por bots até 3. Vence quem chega ao nível 10 matando um monstro; se o baralho da masmorra secar de vez, vence o maior nível.
+- Módulos: `types.ts` (contrato: estado, inputs, views, eventos), `constants.ts` (**todos os números ajustáveis**, incluindo tempos), `cards.ts` (dados, `getCard`), `rules.ts` (motor puro: `createInitialState`, `applyInput`, `handleTimeout`, `waitingOn`, `parseInput`; **o bloco de premissas no topo é a fonte das regras decididas**), `effects.ts` (efeitos, morte, descarte), `equipment.ts` (slots, itens grandes, classe/raça), `views.ts` (`buildHostView`/`buildPlayerView`; mão só na view do dono), `bot.ts`, `server.ts` (wrapper Colyseus), UI em `host*.tsx`/`controller*.tsx`/`card-view.tsx`.
+- Fases (`state.phase`): `setup` (todos equipam, jogam classe/raça e dão "Pronto") -> `door` (ativo chuta a porta) -> `combat` (janela sem tempo: qualquer um joga modificador, monstro andarilho, poção ou maldição; passam todos -> resolve) -> `flee` (perdeu: cada combatente rola o dado) ou vitória -> `trouble` (sem combate: lutar com monstro da mão ou saquear; pulada após combate) -> `charity` (mão acima de 5, ou 6 com `hand_limit_6`) -> próximo turno. `final` encerra.
+- Inputs (`Input`): `ready`, `kick_door`, `look_for_trouble`, `loot`, `equip`, `unequip`, `sell`, `play_card` (alvo: jogador ou monstro), `pass`, `ask_help`, `answer_help`, `roll_flee`, `charity`, `end_turn`. Tudo validado em `applyInput` (fase, quem pode, alvo). As views trazem os flags de UI (`canReady`, `canSell`, `canKickDoor`, `curseTargets`, `readyIds`, `requirementNames`...); a UI nunca decide regra.
+- Premissas principais (detalhes em `rules.ts`): ouro só de itens e poções, 1000 de ouro = 1 nível (máx. nível 9; o 10 só na briga); fuga com d6 + bônus >= 5; quem morre perde mão e itens (herdados pelos outros) e volta no próximo turno com mão nova; a vez passa a cada turno completo; ajuda: o lutador oferece uma parte do tesouro (`share`) e o ajudante aceita ou recusa.
+- Bots e piloto automático: `bot.ts` é puro, `decideBotInput(state, botId, random)`. Cada candidato é testado com `applyInput` numa cópia, então o input devolvido sempre é aceito; sempre devolve algo quando o lugar está em `waitingOn`. Heurísticas: no próprio turno equipa melhorias, joga classe/raça/subir nível, amaldiçoa o líder isolado, vende itens que não usa quando soma 1000 ou mais (nível < 9); lutador só gasta poção/nível/enfraquecedor se isso vira a luta, senão pede ajuda ao mais forte (metade do tesouro) e usa poção de fuga; quem não luta só atrapalha um líder (nível >= 8, vitória iminente ou único mais alto) que está ganhando e só se der para virar; aceita ajuda se a dupla vence e (parte >= 1 ou o lutador não ganha o jogo); caridade entrega as cartas de menor valor.
+- **Sem temporizador de jogada:** humano conectado tem todo o tempo do mundo (não existe `deadline` nem contagem na tela); a janela de combate só fecha quando todos passam. `handleTimeout` ficou só como ação padrão do motor (trava anti-loop). `server.ts`: um timer de bot (ritmo em `constants.ts`: `BOT_DELAY_MS` 3 s, `BOT_PASS_MS` 1,8 s, `BOT_QUICK_MS` 1,5 s e `BOT_RESULT_MS` 6 s depois de terminar um combate). Só humano desconectado joga em piloto automático (`autopilot` nas views; volta ao reconectar). Há trava `MAX_AUTOMATED_ACTIONS` contra loop de bot. Em `final` espera `FINAL_MS` (30 s) e chama `room.endGame` com o nível de cada humano; sem humanos na sala, encerra.
+- Tabuleiro e resultado: `level-board.tsx` desenha o caminho de 10 casas (serpentina, 🚪 no 1, 🏆 no 10, 👑 no líder) com um peão por jogador; fica na TV acima das cadeiras e na aba "Mesa" do celular. `state.lastCombat` (`CombatSummary`) guarda como o último combate terminou (venceu, escapou, fugiu, pego) e a TV mostra o `ResultPanel` com as cartas até a próxima carta virada.
+- Testes: `rules/effects/views/cards/bot/server.test.ts` e `simulate.test.ts` (200 partidas só de bots com invariantes: nível 1..10 e cada carta em um só lugar; imprime um resumo de balanceamento).
+- Balanceamento: tudo em `constants.ts`, `cards.ts` e no topo de `bot.ts` (margens do bot). Última simulação: partida média de ~22 (3 lugares), ~30 (4) e ~40 (6) turnos no total, ou seja ~7 turnos por jogador; 100% terminam no nível 10; taxa de vitória em combate por poder do monstro: <=5 99%, 6-9 90%, 10-14 70%, 15+ 45%; mortes ~0,1 por jogador. **Ainda falta testar com humanos.**
 
 ## Como adicionar ou remover um jogo
 
@@ -206,6 +223,13 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
 
+- **2026-12-08, Ícones de interface e novo nome.** Os emojis da interface foram trocados por ícones do `react-icons`: `packages/ui/src/icon.tsx` exporta `<Icon name="..." />` (nomes em `IconName`, mapeados para Lucide, Game Icons, FontAwesome e Material); use sempre `Icon` em botões, avisos e rótulos novos, nunca emoji. Mantidos de propósito: os símbolos das cartas do Par Perfeito (`deck.ts`) e os avatares de bichinhos dos jogadores (`protocol`/`characters`). `MessageScreen` agora recebe `icon` (ReactNode) em vez de `emoji`; nos jogos, rótulos/banners só de texto perderam o emoji. "Acha o Igual" passou a se chamar **Par Perfeito** (`name` em `games/symbol-match/server.ts`, README e este arquivo; o id `symbol-match` não mudou). Pedido do usuário.
+
+- **2026-12-08, Entrada na sala e mesa do Acha o Igual.** (1) "Entrar de novo" (conexão perdida) não fazia nada porque chamava `restore()`, que é idempotente; agora `RoomSession.retry()` apaga o assento morto e mostra o formulário de entrada. (2) Novo endpoint `GET /rooms/:code` no realtime (`{ exists }`; `server.ts`); `JoinByCodeForm` confere o código com `checkRoom` (`lib/realtime/room-check.ts`) antes de abrir `/j/<codigo>` e mostra "Não achamos essa sala" se não existir (se o servidor estiver inacessível, segue e a tela de entrada mostra o erro). (3) Acha o Igual: a carta do centro fica numa mesa de feltro verde com a etiqueta "Mesa" (TV e celular) e a do jogador é rotulada "Sua carta". Pedido do usuário.
+
+- **2026-12-08, Ajustes de jogabilidade e sons.** (1) Masmorra: removidos todos os temporizadores (nada de `deadline`/`remainingMs`/contagem; o jogo espera os humanos), ritmo dos bots mais lento (`BOT_*_MS`), `lastCombat` + `ResultPanel` para o resultado ficar na TV e novo tabuleiro de níveis (`level-board.tsx`). (2) Scroll do celular: o contêiner de jogo não trava mais o toque (`lockTouch` só em boliche e ping pong) e o Masmorra não usa `controls` em listas/painéis rolantes. (3) Botão "Sair" no lobby, placar e durante o jogo (celular) e 🚪 no host. (4) Sons: motor de áudio movido para `packages/ui/src/sound.ts` (reexportado em `apps/web/src/lib/sound.ts`) com ~25 efeitos e `useEventSound`; todos os jogos tocam sons no host, e Acha o Igual e Masmorra também no celular. (5) Acha o Igual: sem círculo no símbolo achado; a carta do jogador "desce" no centro com animação e aviso de quem achou; pilha visual (`pile-view.tsx`) com as cartas que faltam de cada um. Pedido do usuário.
+
+- **2026-12-08, Masmorra do Rolê.** Novo jogo `games/dungeon-brawl` (1 a 6 jogadores + bots até 3 lugares, categoria `classic`): jogo de cartas de masmorra por turnos com combate em janelas, ajuda negociada, fuga, caridade, bots e piloto automático (`bot.ts`, `server.ts`). Views com `readyIds`, `canReady`, `curseTargets`, `requirementNames` e `canSell`, usadas pela UI. Correção no motor: na fase `charity` o excesso nunca fica negativo (equipar/vender durante a caridade travava o turno). Teste de `cards.test.ts` ajustado (limite de cartas de masmorra 55 a 70; o baralho tem 66). Registrado em realtime, web, `next.config.ts`, `Dockerfile` e `README.md`. Pedido do usuário.
 - **2026-12-08, Boliche.** Novo jogo `games/bowling` (1 a 6 jogadores, categoria `motion`): boliche 3D por turnos, com a vez passando a cada jogada, controle por gesto (segurar, balançar e soltar) e fallback sem sensor. Física dos pinos e pontuação de 10 frames no servidor. Registrado em realtime, web, `next.config.ts`, `Dockerfile` e `README.md`. Pedido do usuário.
 - **2026-12-08, Ping Pong no lugar do Enche Balão.** Removido `games/balloon-pump` (o movimento de chacoalhar contínuo podia danificar os celulares) e criado `games/table-tennis`: duelo de ping pong para 2, onde uma raquetada curta (ou o botão) devolve a bola. Removidas as referências ao balão no registro do servidor e do front, `next.config.ts`, `package.json`, `Dockerfile` e `README.md`; `pnpm-lock.yaml` atualizado. `three` continua em `packages/characters` (avatares) e passou a ser dependência também de `games/bowling`.
 - **Antes:** monorepo com Duelo Elemental, Acha o Igual, Quem é mais provável, Enche Balão (removido), bonecos 3D (`packages/characters`) e modo `pnpm dev:https` para os sensores do celular.

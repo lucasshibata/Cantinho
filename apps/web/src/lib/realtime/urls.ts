@@ -53,3 +53,8 @@ export function buildJoinUrl(publicUrl: string, code: string): string {
 export function displayUrl(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }
+
+/** HTTP base URL of the realtime server (same host as the WebSocket URL). */
+export function resolveRealtimeHttpUrl(wsUrl: string): string {
+  return wsUrl.replace(/^ws(s?):/, "http$1:");
+}

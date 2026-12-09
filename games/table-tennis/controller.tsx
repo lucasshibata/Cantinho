@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { BigButton, InlineAvatar, cn } from "@party-games/ui";
+import { BigButton, Icon, InlineAvatar, cn } from "@party-games/ui";
 import { useCountdown } from "./use-countdown";
 import { useMotionSwing } from "./use-motion-swing";
 import { isGameEvent } from "./types";
@@ -67,7 +67,7 @@ export default function TableTennisController({
   if (view.status === "spectator") {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-        <div className="text-7xl">🏓</div>
+        <div className="text-7xl"><Icon name="paddle" /></div>
         <p className="text-2xl font-black">Assistindo à partida</p>
         <p className="text-white/70">Você entra na próxima rodada.</p>
       </div>
@@ -78,7 +78,7 @@ export default function TableTennisController({
   let tone = "text-white/80";
   if (view.phase === "ready") banner = `Prepare-se… ${seconds ?? ""}`;
   else if (view.phase === "serving") {
-    banner = view.canServe ? "Sua vez de sacar! 🏓" : "Adversário vai sacar…";
+    banner = view.canServe ? "Sua vez de sacar!" : "Adversário vai sacar…";
     tone = view.canServe ? "text-pop-yellow" : "text-white/80";
   } else if (view.phase === "rally") {
     if (view.inZone) {
@@ -89,10 +89,10 @@ export default function TableTennisController({
       tone = "text-pop-cyan";
     }
   } else if (view.phase === "point") {
-    banner = view.wonLastPoint ? "Ponto seu! 🎉" : "Ponto do adversário";
+    banner = view.wonLastPoint ? "Ponto seu!" : "Ponto do adversário";
     tone = view.wonLastPoint ? "text-pop-yellow" : "text-rose-300";
   } else if (view.phase === "final") {
-    banner = view.status === "won" ? "🏆 Você venceu!" : "Você perdeu 😅";
+    banner = view.status === "won" ? "Você venceu!" : "Você perdeu";
     tone = view.status === "won" ? "text-pop-yellow" : "text-white/80";
   }
 
@@ -132,7 +132,7 @@ export default function TableTennisController({
           )}
           style={{ transform: view.side === 1 ? "scaleX(-1)" : undefined }}
         >
-          🏓
+          <Icon name="paddle" />
         </span>
         <p aria-live="polite" className={cn("px-2 text-3xl font-black", tone)}>
           {banner}
@@ -150,7 +150,7 @@ export default function TableTennisController({
       {motion.status === "needs-permission" && view.status === "playing" && (
         <div className="flex flex-col gap-2">
           <BigButton onClick={() => void motion.requestPermission()}>
-            Ativar o movimento 📱
+            <Icon name="phone" /> Ativar o movimento
           </BigButton>
           <p className="text-center text-sm text-white/60">
             O iPhone pede permissão para usar o sensor de movimento.
@@ -168,7 +168,7 @@ export default function TableTennisController({
           }}
           className="controls min-h-24 text-3xl"
         >
-          Raquetada! 🏓
+          Raquetada!
         </BigButton>
       )}
       {seconds !== null && view.phase === "serving" && view.canServe && (

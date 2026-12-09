@@ -1,18 +1,18 @@
 import type { ReactNode } from "react";
 
 export interface MessageScreenProps {
-  emoji: string;
+  icon: ReactNode;
   title: string;
   body?: string;
   children?: ReactNode;
 }
 
 /** Centered terminal-style screen (closed room, kicked, invalid code...). */
-export function MessageScreen({ emoji, title, body, children }: MessageScreenProps) {
+export function MessageScreen({ icon, title, body, children }: MessageScreenProps) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
       <div className="text-7xl" aria-hidden="true">
-        {emoji}
+        {icon}
       </div>
       <h1 className="title-pop text-4xl sm:text-5xl">{title}</h1>
       {body && <p className="max-w-md text-lg text-white/70">{body}</p>}

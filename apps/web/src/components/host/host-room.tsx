@@ -6,7 +6,7 @@ import {
   type HostSnapshot,
   type RoomPhase,
 } from "@party-games/protocol";
-import { BigButton, Toast } from "@party-games/ui";
+import { BigButton, Icon, Toast } from "@party-games/ui";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ConnectionOverlay } from "@/components/shared/connection-overlay";
@@ -81,7 +81,7 @@ export function HostRoom({ code }: { code: string }) {
 
   if (!validCode || status === "closed") {
     return (
-      <MessageScreen emoji="🛑" title={strings.closed.title} body={strings.closed.body}>
+      <MessageScreen icon={<Icon name="cross" />} title={strings.closed.title} body={strings.closed.body}>
         <Link
           href="/host/nova"
           className="block min-h-14 rounded-2xl bg-pop-pink px-6 py-4 text-center text-xl font-extrabold text-white shadow-[0_6px_0_0_#9d0d56]"

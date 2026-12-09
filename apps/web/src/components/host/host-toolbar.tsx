@@ -1,6 +1,8 @@
 "use client";
 
-import { cn } from "@party-games/ui";
+import { Icon, cn } from "@party-games/ui";
+import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useFullscreen } from "@/lib/device/fullscreen";
 import { unlockAudio, useMuted } from "@/lib/sound";
 import { strings } from "@/lib/strings";
@@ -12,7 +14,7 @@ function ToolButton({
 }: {
   label: string;
   onClick(): void;
-  children: string;
+  children: ReactNode;
 }) {
   return (
     <button
@@ -33,6 +35,7 @@ function ToolButton({
 export function HostToolbar() {
   const { isFullscreen, supported, toggle } = useFullscreen();
   const { muted, toggle: toggleMute } = useMuted();
+  const router = useRouter();
 
   return (
     <div className="flex items-center gap-2">
@@ -43,14 +46,22 @@ export function HostToolbar() {
           toggleMute();
         }}
       >
-        {muted ? "🔇" : "🔊"}
+        <Icon name={muted ? "mute" : "sound"} />
+      </ToolButton>
+      <ToolButton
+        label={strings.host.leave}
+        onClick={() => {
+          if (window.confirm(strings.host.leaveConfirm)) router.push("/");
+        }}
+      >
+        <Icon name="exit" />
       </ToolButton>
       {supported && (
         <ToolButton
           label={isFullscreen ? strings.host.exitFullscreen : strings.host.fullscreen}
           onClick={toggle}
         >
-          {isFullscreen ? "🗗" : "⛶"}
+          <Icon name={isFullscreen ? "windowed" : "fullscreen"} />
         </ToolButton>
       )}
     </div>

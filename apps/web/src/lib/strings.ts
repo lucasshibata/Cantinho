@@ -14,8 +14,11 @@ export const strings = {
     codePlaceholder: "ABCD",
     join: "Entrar",
     invalidCode: "O código tem 4 letras (sem I, O ou L).",
+    roomNotFound: "Não achamos essa sala. Confira o código na TV.",
   },
   host: {
+    leave: "Sair e fechar a sala",
+    leaveConfirm: "Fechar a sala e sair? Todos os jogadores serão desconectados.",
     creating: "Criando sala…",
     createFailed: "Não foi possível criar a sala. O servidor está ligado?",
     retry: "Tentar de novo",
@@ -33,7 +36,7 @@ export const strings = {
     pickGame: "Escolha o jogo",
     gameCategories: {
       classic: { title: "Clássicos", hint: "Toque na tela do celular" },
-      motion: { title: "Jogos de movimento 📱", hint: "Mexa o celular para jogar" },
+      motion: { title: "Jogos de movimento", hint: "Mexa o celular para jogar" },
     },
     start: "Começar!",
     playersRange: (min: number, max: number) =>
@@ -95,6 +98,8 @@ export const strings = {
     lostTitle: "Conexão perdida",
     lostBody: "Não conseguimos voltar para a sala a tempo.",
     leave: "Sair da sala",
+    leaveButton: "Sair da sala",
+    leaveConfirm: "Sair da sala? Você perde seu lugar na partida.",
     retryJoin: "Entrar de novo",
     backToLobbyVip: "Voltar ao lobby",
     playAgainVip: "Jogar de novo",

@@ -1,6 +1,6 @@
 "use client";
 
-import { BigButton } from "@party-games/ui";
+import { BigButton, Icon } from "@party-games/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadingScreen } from "@/components/shared/loading-screen";
@@ -31,7 +31,7 @@ export function NewRoom() {
 
   if (failed) {
     return (
-      <MessageScreen emoji="🔌" title={strings.host.createFailed}>
+      <MessageScreen icon={<Icon name="plug" />} title={strings.host.createFailed}>
         <BigButton
           onClick={() => {
             started.current = true;

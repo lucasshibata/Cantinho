@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { InlineAvatar, cn } from "@party-games/ui";
+import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import { CardView, ELEMENT_LOOK } from "./card-view";
 import { useCountdown } from "./use-countdown";
 import type { Input, Outcome, PlayerView } from "./types";
@@ -14,15 +14,15 @@ function vibrate(pattern: number | number[]): void {
 }
 
 const OUTCOME_LOOK: Record<Outcome, { text: string; className: string }> = {
-  win: { text: "Você venceu a rodada! 🎉", className: "text-emerald-300" },
+  win: { text: "Você venceu a rodada!", className: "text-emerald-300" },
   lose: { text: "Você perdeu a rodada", className: "text-rose-300" },
   draw: { text: "Empate!", className: "text-amber-300" },
 };
 
 const FINAL_TEXT: Record<Outcome, string> = {
-  win: "🏆 Você venceu o duelo!",
+  win: "Você venceu o duelo!",
   lose: "Você perdeu o duelo",
-  draw: "🤝 Duelo empatado",
+  draw: "Duelo empatado",
 };
 
 const DOT: Record<Outcome, string> = {
@@ -84,7 +84,7 @@ function Middle({ view }: { view: PlayerView }) {
     <p className="text-center text-2xl font-black text-white">
       Escolha uma carta
       {left !== null && (
-        <span className="ml-2 text-lg tabular-nums text-white/60">⏱ {Math.ceil(left / 1000)}s</span>
+        <span className="ml-2 text-lg tabular-nums text-white/60"><Icon name="timer" /> {Math.ceil(left / 1000)}s</span>
       )}
       {view.opponentHasChosen && (
         <span className="block text-base font-bold text-amber-300">O adversário já escolheu!</span>

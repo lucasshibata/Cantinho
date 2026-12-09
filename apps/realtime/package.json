@@ -16,6 +16,7 @@
     "@colyseus/tools": "^0.18.0",
     "@colyseus/ws-transport": "^0.18.5",
     "@party-games/game-bowling": "workspace:*",
+    "@party-games/game-dungeon-brawl": "workspace:*",
     "@party-games/game-table-tennis": "workspace:*",
     "@party-games/game-elemental-cards": "workspace:*",
     "@party-games/game-most-likely": "workspace:*",

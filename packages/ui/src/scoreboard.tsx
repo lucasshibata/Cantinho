@@ -3,6 +3,7 @@
 import type { PublicPlayer, ScoreEntry } from "@party-games/protocol";
 import { useEffect, useState } from "react";
 import { cn } from "./cn";
+import { Icon } from "./icon";
 import { PlayerAvatar } from "./player-avatar";
 
 export interface ScoreboardLabels {
@@ -62,7 +63,9 @@ function ScoreRow({ player, entry, position, revealed, size, labels, highlighted
   const before = entry.total - entry.gained;
   const total = useCountUp(before, entry.total, revealed);
   const tv = size === "tv";
-  const medal = revealed ? ["🥇", "🥈", "🥉"][position] : undefined;
+  const medalColors = ["text-yellow-300", "text-slate-200", "text-amber-600"];
+  const medalColor = revealed ? medalColors[position] : undefined;
+  const medal = medalColor ? <Icon name="medal" className={medalColor} /> : undefined;
 
   return (
     <li

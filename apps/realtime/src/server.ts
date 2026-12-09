@@ -3,11 +3,12 @@ import {
   createRouter,
   defineRoom,
   defineServer,
+  matchMaker,
   type Server,
 } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import type { AnyGame } from "@party-games/game-sdk";
-import { ROOM_NAME } from "@party-games/protocol";
+import { ROOM_NAME, isValidRoomCode } from "@party-games/protocol";
 import { createPartyRoom } from "./party-room";
 import type { Timers } from "./timers";
 
@@ -19,6 +20,15 @@ export interface RealtimeServerOptions {
 
 const health = createEndpoint("/health", { method: "GET" }, async () => ({ ok: true }));
 
+/** GET /rooms/:code -> { exists }: lets the join form check a code before opening the join screen. */
+const roomExists = createEndpoint("/rooms/:code", { method: "GET" }, async (ctx) => {
+  const code = String((ctx.params as Record<string, string> | undefined)?.code ?? "").toUpperCase();
+  if (!isValidRoomCode(code)) return { exists: false };
+  const found = await matchMaker.findRoomsByIds([code]);
+  const room = found.get(code);
+  return { exists: Boolean(room) && !room?.locked };
+});
+
 /**
  * Builds (without listening) the Colyseus server that serves party rooms.
  * CORS: Colyseus answers matchmaking and router requests with permissive headers by default.
@@ -29,6 +39,6 @@ export function createRealtimeServer({ games, timers }: RealtimeServerOptions): 
     greet: false,
     gracefullyShutdown: false,
     rooms: { [ROOM_NAME]: defineRoom(createPartyRoom(games, timers)) },
-    routes: createRouter({ health }),
+    routes: createRouter({ health, roomExists }),
   });
 }

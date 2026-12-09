@@ -4,14 +4,16 @@ import { ClientMessage, type PlayerSnapshot, type PublicPlayer } from "@party-ga
 import { BigButton, Scoreboard } from "@party-games/ui";
 import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
+import { LeaveButton } from "./leave-button";
 
 interface ControllerScoreboardProps {
   snapshot: PlayerSnapshot;
   me: PublicPlayer;
   send: RoomConnection<PlayerSnapshot>["send"];
+  onLeave(): void;
 }
 
-export function ControllerScoreboard({ snapshot, me, send }: ControllerScoreboardProps) {
+export function ControllerScoreboard({ snapshot, me, send, onLeave }: ControllerScoreboardProps) {
   const results = snapshot.lastResults ?? [];
   const mine = results.find((entry) => entry.playerId === me.id);
 
@@ -53,6 +55,10 @@ export function ControllerScoreboard({ snapshot, me, send }: ControllerScoreboar
           </BigButton>
         </div>
       )}
+
+      <div className="flex justify-center">
+        <LeaveButton onLeave={onLeave} />
+      </div>
     </div>
   );
 }

@@ -1,10 +1,10 @@
-import { cn } from "@party-games/ui";
+import { Icon, cn, type IconName } from "@party-games/ui";
 import type { Card, Element } from "./types";
 
-export const ELEMENT_LOOK: Record<Element, { emoji: string; label: string; bg: string }> = {
-  fire: { emoji: "🔥", label: "Fogo", bg: "bg-gradient-to-b from-orange-400 to-red-600" },
-  water: { emoji: "💧", label: "Água", bg: "bg-gradient-to-b from-sky-400 to-blue-700" },
-  ice: { emoji: "❄️", label: "Gelo", bg: "bg-gradient-to-b from-cyan-200 to-sky-400" },
+export const ELEMENT_LOOK: Record<Element, { icon: IconName; label: string; bg: string }> = {
+  fire: { icon: "fire", label: "Fogo", bg: "bg-gradient-to-b from-orange-400 to-red-600" },
+  water: { icon: "water", label: "Água", bg: "bg-gradient-to-b from-sky-400 to-blue-700" },
+  ice: { icon: "ice", label: "Gelo", bg: "bg-gradient-to-b from-cyan-200 to-sky-400" },
 };
 
 /** Card width presets. Everything inside scales with the width (container query units). */
@@ -46,7 +46,7 @@ export function CardView({ card, size = "md", className }: CardViewProps) {
         {look && card ? (
           <>
             <span aria-hidden className="text-[32cqw] leading-none">
-              {look.emoji}
+              <Icon name={look.icon} />
             </span>
             <span className="text-[44cqw] leading-none">{card.value}</span>
             <span className="text-[11cqw] font-bold uppercase tracking-widest opacity-80">

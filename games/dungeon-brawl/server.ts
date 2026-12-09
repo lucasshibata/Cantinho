@@ -1,0 +1,197 @@
+import { defineGame } from "@party-games/game-sdk";
+import type { Cancel, GamePlayer, Room } from "@party-games/game-sdk";
+import { decideBotInput } from "./bot";
+import { getCard } from "./cards";
+import {
+  BOT_DELAY_MS,
+  BOT_PASS_MS,
+  BOT_QUICK_MS,
+  BOT_RESULT_MS,
+  FINAL_MS,
+  MAX_AUTOMATED_ACTIONS,
+} from "./constants";
+import { type Ctx, applyInput, createInitialState, handleTimeout, parseInput, waitingOn } from "./rules";
+import type { GameEvent, HostView, Input, PlayerView, State } from "./types";
+import { buildHostView, buildPlayerView } from "./views";
+
+export type { GameEvent, HostView, Input, PlayerView, State } from "./types";
+
+/** Timers and bookkeeping per game state (kept out of the JSON-friendly state). */
+interface Runtime {
+  botTimer: Cancel | null;
+  finalTimer: Cancel | null;
+  streakKey: string;
+  streak: number;
+  /** Pause before the next automated move (depends on what was just played). */
+  delay: number;
+  finished: boolean;
+}
+
+const runtimes = new WeakMap<State, Runtime>();
+
+function runtimeOf(room: Room<State>): Runtime {
+  let rt = runtimes.get(room.state);
+  if (!rt) {
+    rt = { botTimer: null, finalTimer: null, streakKey: "", streak: 0, delay: BOT_DELAY_MS, finished: false };
+    runtimes.set(room.state, rt);
+  }
+  return rt;
+}
+
+function ctxOf(room: Room<State>): Ctx {
+  return { now: room.now(), random: () => room.random() };
+}
+
+function emitAll(room: Room<State>, events: GameEvent[]): void {
+  for (const event of events) room.emit(event);
+}
+
+/** Bots and humans who dropped or left play automatically; connected humans always get all the time they want. */
+function isAutomated(room: Room<State>, id: string): boolean {
+  const seat = room.state.players[id];
+  if (!seat) return false;
+  if (seat.isBot) return true;
+  return !room.getPlayer(id)?.connected;
+}
+
+function autopilotIds(room: Room<State>): Set<string> {
+  const ids = new Set<string>();
+  for (const id of room.state.order) {
+    if (!room.state.players[id]?.isBot && isAutomated(room, id)) ids.add(id);
+  }
+  return ids;
+}
+
+function finalScores(room: Room<State>): Record<string, number> {
+  const scores: Record<string, number> = {};
+  for (const p of room.players) scores[p.id] = room.state.players[p.id]?.level ?? 0;
+  return scores;
+}
+
+function cancelTimers(rt: Runtime): void {
+  rt.botTimer?.();
+  rt.finalTimer?.();
+  rt.botTimer = rt.finalTimer = null;
+}
+
+function endRoom(room: Room<State>): void {
+  const rt = runtimeOf(room);
+  if (rt.finished) return;
+  rt.finished = true;
+  cancelTimers(rt);
+  room.endGame(finalScores(room));
+}
+
+/** How long the table should look at the result of a move before the next automated one. */
+function pauseAfter(before: State["phase"], state: State, input: Input): number {
+  const combatEnded = (before === "combat" || before === "flee") && state.combat === null && state.lastCombat !== null;
+  if (combatEnded) return BOT_RESULT_MS;
+  if (input.type === "pass") return BOT_PASS_MS;
+  if (input.type === "equip" || input.type === "unequip" || input.type === "sell") return BOT_QUICK_MS;
+  if (input.type === "play_card") {
+    const kind = getCard(input.cardId).kind;
+    if (kind === "class" || kind === "race" || kind === "level_up") return BOT_QUICK_MS;
+  }
+  return BOT_DELAY_MS;
+}
+
+/** Applies one input (human or automated) and sets the pace for what comes next. */
+function play(room: Room<State>, actorId: string, input: Input): boolean {
+  const state = room.state;
+  const before = state.phase;
+  const result = applyInput(state, actorId, input, ctxOf(room));
+  if (!result.ok) return false;
+  runtimeOf(room).delay = pauseAfter(before, state, input);
+  emitAll(room, result.events);
+  return true;
+}
+
+/** Re-arms the bot timer and the final-screen timer after any state change. */
+function reschedule(room: Room<State>): void {
+  const rt = runtimeOf(room);
+  if (rt.finished) return;
+  const state = room.state;
+  if (state.phase === "final") {
+    rt.botTimer?.();
+    rt.botTimer = null;
+    rt.finalTimer ??= room.schedule(FINAL_MS, () => endRoom(room));
+    return;
+  }
+  if (!rt.botTimer && waitingOn(state).some((id) => isAutomated(room, id))) {
+    rt.botTimer = room.schedule(rt.delay, () => {
+      rt.botTimer = null;
+      botStep(room);
+    });
+  }
+}
+
+/** One action for the first automated seat that is awaited. */
+function botStep(room: Room<State>): void {
+  const rt = runtimeOf(room);
+  const state = room.state;
+  if (rt.finished || state.phase === "final") return;
+  const key = `${state.turn}:${state.phase}`;
+  rt.streak = key === rt.streakKey ? rt.streak + 1 : 1;
+  rt.streakKey = key;
+  if (rt.streak > MAX_AUTOMATED_ACTIONS) {
+    // Safety net against a bot loop: let the engine's default action move the game on.
+    emitAll(room, handleTimeout(state, ctxOf(room)));
+    rt.streak = 0;
+    reschedule(room);
+    return;
+  }
+  for (const id of waitingOn(state)) {
+    if (!isAutomated(room, id)) continue;
+    const input = decideBotInput(state, id, () => room.random());
+    if (!input) continue;
+    if (!play(room, id, input)) continue;
+    reschedule(room);
+    return;
+  }
+}
+
+export default defineGame<State, Input, HostView, PlayerView>({
+  id: "dungeon-brawl",
+  name: "Masmorra do Rolê",
+  description:
+    "Jogo de cartas de masmorra com humor brasileiro: chute a porta, enfrente monstros, peça ajuda, passe a perna nos amigos e chegue primeiro ao nível 10. Bots completam a mesa.",
+  minPlayers: 1,
+  maxPlayers: 6,
+  category: "classic",
+
+  createState: (players: readonly GamePlayer[], random: () => number) =>
+    createInitialState(
+      players.map((p) => ({ id: p.id, name: p.name })),
+      { now: 0, random },
+    ),
+  parseInput,
+
+  onStart(room) {
+    reschedule(room);
+  },
+
+  onPlayerJoin(room) {
+    reschedule(room);
+  },
+
+  onPlayerLeave(room, _player, reason) {
+    if (reason === "left" && room.players.length === 0) {
+      endRoom(room);
+      return;
+    }
+    reschedule(room);
+  },
+
+  onInput(room, player, input) {
+    if (!play(room, player.id, input)) return;
+    reschedule(room);
+  },
+
+  getHostView(room): HostView {
+    return buildHostView(room.state, room.now(), autopilotIds(room));
+  },
+
+  getPlayerView(room, player): PlayerView {
+    return buildPlayerView(room.state, player.id, room.now(), autopilotIds(room));
+  },
+});

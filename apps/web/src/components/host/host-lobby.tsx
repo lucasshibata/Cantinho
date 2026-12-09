@@ -1,7 +1,7 @@
 "use client";
 
 import { ClientMessage, type HostSnapshot } from "@party-games/protocol";
-import { PlayerAvatar, RoomCodeBadge } from "@party-games/ui";
+import { Icon, PlayerAvatar, RoomCodeBadge } from "@party-games/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { GamePicker } from "@/components/shared/game-picker";
 import { useIsClient } from "@/lib/device/use-is-client";
@@ -86,7 +86,7 @@ export function HostLobby({ snapshot, send }: HostLobbyProps) {
                     title={strings.host.kick}
                     className="rounded-lg px-[0.6rem] py-[0.3rem] text-[1.1rem] text-white/50 hover:bg-rose-500 hover:text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300"
                   >
-                    ✕
+                    <Icon name="close" />
                   </button>
                 </li>
               ))}

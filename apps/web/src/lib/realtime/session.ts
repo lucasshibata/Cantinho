@@ -99,6 +99,16 @@ export class RoomSession<S extends Snapshot> {
     await this.reconnectLoop("restore");
   }
 
+  /** After a lost connection: forget the dead seat and show the join form again. */
+  retry(): void {
+    this.terminal = false;
+    this.started = false;
+    this.room = null;
+    this.run++;
+    this.clearToken();
+    this.dispatch({ type: "closed", reason: "no_session" });
+  }
+
   /** Adopts a room obtained by create/join. */
   adopt(room: Room): void {
     this.started = true;

@@ -4,6 +4,7 @@ import { ROOM_CODE_LENGTH } from "@party-games/protocol";
 import { BigButton } from "@party-games/ui";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { checkRoom } from "@/lib/realtime/room-check";
 import { parseRoomCodeInput } from "@/lib/realtime/room-code-input";
 import { strings } from "@/lib/strings";
 
@@ -11,14 +12,27 @@ export function JoinByCodeForm() {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
+  const [message, setMessage] = useState<string>(strings.landing.invalidCode);
+  const [busy, setBusy] = useState(false);
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     const parsed = parseRoomCodeInput(value);
     if (!parsed.ok) {
+      setMessage(strings.landing.invalidCode);
       setInvalid(true);
       return;
     }
+    setBusy(true);
+    const result = await checkRoom(parsed.code);
+    setBusy(false);
+    if (result === "missing") {
+      setMessage(strings.landing.roomNotFound);
+      setInvalid(true);
+      return;
+    }
+    // "unreachable": let the join screen show the connection problem itself.
     router.push(`/j/${parsed.code}`);
   };
 
@@ -50,10 +64,12 @@ export function JoinByCodeForm() {
       />
       {invalid && (
         <p id="room-code-error" role="alert" className="text-center font-bold text-rose-300">
-          {strings.landing.invalidCode}
+          {message}
         </p>
       )}
-      <BigButton type="submit">{strings.landing.join}</BigButton>
+      <BigButton type="submit" disabled={busy}>
+        {busy ? strings.controller.joining : strings.landing.join}
+      </BigButton>
     </form>
   );
 }
