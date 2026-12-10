@@ -32,6 +32,14 @@ export const strings = {
     waitingPlayers: "Esperando a galera entrar…",
     disconnected: "desconectado",
     kick: "Remover",
+    addBot: "Adicionar bot",
+    removeBot: "Remover bot",
+    botTag: "BOT",
+    withBots: "Aceita bots",
+    soloWithBots: "Dá para jogar sozinho: os bots completam a mesa.",
+    needHuman: "Entre pelo menos uma pessoa para começar.",
+    noBotsInGame: (game: string) =>
+      `${game} tem os próprios bots: os da sala ficam de fora.`,
     vip: "VIP",
     pickGame: "Escolha o jogo",
     gameCategories: {

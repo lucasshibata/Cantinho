@@ -3,6 +3,7 @@
 import { ClientMessage, type HostSnapshot } from "@party-games/protocol";
 import { Icon, PlayerAvatar, RoomCodeBadge } from "@party-games/ui";
 import { QRCodeSVG } from "qrcode.react";
+import { BotControls } from "@/components/shared/bot-controls";
 import { GamePicker } from "@/components/shared/game-picker";
 import { useIsClient } from "@/lib/device/use-is-client";
 import type { RoomConnection } from "@/lib/realtime/hooks";
@@ -69,6 +70,11 @@ export function HostLobby({ snapshot, send }: HostLobbyProps) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[1.4rem] font-extrabold">
                       {player.name}
+                      {player.isBot && (
+                        <span className="ml-2 rounded-full bg-pop-cyan px-2 py-0.5 align-middle text-[0.8rem] font-black text-ink">
+                          {strings.host.botTag}
+                        </span>
+                      )}
                       {player.isVip && (
                         <span className="ml-2 rounded-full bg-pop-yellow px-2 py-0.5 align-middle text-[0.8rem] font-black text-ink">
                           {strings.host.vip}
@@ -94,11 +100,20 @@ export function HostLobby({ snapshot, send }: HostLobbyProps) {
           )}
         </section>
 
+        <BotControls
+          tv
+          players={snapshot.players}
+          game={snapshot.availableGames.find((g) => g.id === snapshot.selectedGameId)}
+          onAdd={() => send(ClientMessage.AddBot, {})}
+          onRemove={(playerId) => send(ClientMessage.RemoveBot, { playerId })}
+        />
+
         <GamePicker
           tv
           games={snapshot.availableGames}
           selectedGameId={snapshot.selectedGameId}
           playerCount={snapshot.players.length}
+          humanCount={snapshot.players.filter((p) => !p.isBot).length}
           onSelect={(gameId) => send(ClientMessage.SelectGame, { gameId })}
           onStart={() => send(ClientMessage.StartGame, {})}
         />

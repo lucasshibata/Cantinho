@@ -1,5 +1,6 @@
 import { defineGame } from "@party-games/game-sdk";
 import type { Cancel, Room } from "@party-games/game-sdk";
+import { decideBot } from "./bot";
 import {
   FINAL_MS,
   HIT_ZONE,
@@ -99,9 +100,13 @@ export default defineGame<State, Input, HostView, PlayerView>({
   maxPlayers: 2,
   category: "motion",
   tickRate: 30,
+  // Bots look at the ball every tick so they can time their swing.
+  botTickMs: 33,
 
   createState: (players) => createInitialState(players),
   parseInput,
+
+  decideBot: (room, bot) => decideBot(room.state, bot.id, () => room.random()),
 
   onStart(room) {
     beginReady(room.state, room.now());

@@ -27,6 +27,7 @@ export function toGameInfo(game: AnyGame): GameInfo {
     minPlayers: game.minPlayers,
     maxPlayers: game.maxPlayers,
     category: game.category ?? "classic",
+    supportsBots: typeof game.decideBot === "function",
   };
 }
 

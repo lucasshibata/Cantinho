@@ -8,7 +8,10 @@ const game = {
   minPlayers: 3,
   maxPlayers: 6,
   category: "classic" as const,
+  supportsBots: false,
 };
+
+const botGame = { ...game, supportsBots: true };
 
 describe("startBlockReason", () => {
   it("requires a selected game", () => {
@@ -20,6 +23,15 @@ describe("startBlockReason", () => {
   });
   it("explains too many players", () => {
     expect(startBlockReason(game, 7)).toMatch(/máximo é 6/);
+  });
+  it("ignores bots for games without bot support", () => {
+    expect(startBlockReason(game, 4, 2)).toBe("Falta 1 jogador (mínimo 3).");
+  });
+  it("lets one person play alone when the game supports bots", () => {
+    expect(startBlockReason(botGame, 1)).toBeNull();
+    expect(startBlockReason(botGame, 3, 1)).toBeNull();
+    expect(startBlockReason(botGame, 0)).toMatch(/pelo menos uma pessoa/);
+    expect(startBlockReason(botGame, 7, 7)).toMatch(/máximo é 6/);
   });
   it("allows a valid count", () => {
     expect(startBlockReason(game, 3)).toBeNull();

@@ -74,6 +74,15 @@ Regras de ouro:
 - Reconexão: cada jogador recebe um token guardado no `localStorage`. Use o `allowReconnection` do Colyseus para que um celular com tela bloqueada ou rede instável volte ao mesmo lugar.
 - Se o host cair, a sala aguarda a reconexão dele por um tempo limite e depois é encerrada.
 
+## Bots (jogar sozinho)
+
+Bots são **jogadores da sala** (`PublicPlayer.isBot`), sem celular. O host ou o VIP adiciona/remove no lobby (`ClientMessage.AddBot` / `RemoveBot`, só no lobby, máx. `MAX_BOTS_PER_ROOM` = 6); nomes em `BOT_NAMES`; nunca são VIP. Cada jogo ensina os bots a jogar implementando `decideBot` (e opcionalmente `botTickMs` e `soloPlayers`); o jogo passa a aparecer com `supportsBots: true` em `GameInfo` e o lobby mostra "Aceita bots".
+
+- **Quem joga** (`PartyRoom.pickParticipants`): humanos conectados + bots da sala até `maxPlayers`; faltando para `minPlayers`, o servidor **cria bots sozinho** ao iniciar. Com **uma** pessoa só, a mesa vai até `soloPlayers` (Par Perfeito 3, Quem é mais provável 4). Jogos sem `decideBot` nunca veem os bots da sala (o Masmorra tem os próprios lugares de bot, em `bot.ts`, e não usa isto). Precisa de pelo menos 1 humano conectado; o placar só lista bots que jogaram.
+- **Como o bot age** (`game-sdk/src/bots.ts`, `GameSession.startBots`): a cada `botTickMs` (padrão 250 ms) o runtime chama `decideBot(room, bot)`, que devolve `{ input, delayMs, key }` ou `null`. O input só é enviado depois de `delayMs` (tempo de reação humano), passa por `parseInput` e `onInput` como o de um celular (as regras ficam num só lugar) e **não pode espiar segredos** (só a própria mão e o que está na mesa). Enquanto a `key` (a "situação": rodada, carta do centro...) não muda, o plano original e o horário dele são mantidos, mesmo com `decideBot` chamado várias vezes; `rollOnce(room.state, chave, room.random)` sorteia uma vez por situação (decisão e tempo não "piscam"). Os bots só jogam enquanto há um humano conectado.
+- **Cérebros** (funções puras em `games/<id>/bot.ts`, constantes de ajuste no topo): Duelo Elemental (carta por rodada, tende aos números altos), Par Perfeito (acha o símbolo em comum em 3 a 8 s, erra 8%), Quem é mais provável (vota na "favorita da rodada" 60% das vezes, senão aleatório), Ping Pong (`botTickMs` 33; saca e devolve cronometrando a raquetada na zona de acerto, erra 18% das bolas), Boliche (move a bola, depois joga mirando o bolsão com efeito e erro; 7% de jogada ruim). Testes `bot.test.ts` ao lado; `simulateWithBots` (`@party-games/game-sdk/testing`) joga uma partida inteira só com bots num `createTestRoom`.
+- **Para dar bots a um jogo novo:** crie `bot.ts` com uma função pura, ligue `decideBot` no `defineGame` e escreva um teste com `simulateWithBots`. Nada mais muda (nem protocolo, nem front).
+
 ## Contrato de um jogo (`game-sdk`)
 
 Todo jogo implementa a mesma interface, para que adicionar um jogo novo não toque no resto do sistema:
@@ -92,7 +101,7 @@ interface Game {
 }
 ```
 
-Jogos que usam os sensores do celular declaram `category: "motion"` e aparecem na seção "Jogos de movimento" do lobby; o padrão é `"classic"`.
+`decideBot`, `botTickMs` e `soloPlayers` (opcionais) habilitam bots; veja a seção "Bots". Jogos que usam os sensores do celular declaram `category: "motion"` e aparecem na seção "Jogos de movimento" do lobby; o padrão é `"classic"`.
 
 A interface acima é um resumo. A definição real está em `packages/game-sdk/src/game.ts` e também exige `description`, `createState`, `parseInput` (valida o input não confiável; devolve `null` para rejeitar), `getHostView`, `getPlayerView` e, nos jogos com `tick`, `tickRate`. O estado vive em `room.state`; use `room.now()`, `room.random()` e `room.schedule()` (nunca `Date.now`, `Math.random` ou `setTimeout`) para os testes serem determinísticos. Testes usam `createTestRoom` e `makePlayer` de `@party-games/game-sdk/testing`.
 
@@ -161,11 +170,11 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 
 | Pasta | Jogo | Jogadores | Como funciona |
 | --- | --- | --- | --- |
-| `elemental-cards` | Duelo Elemental | 2 | Cartas de fogo, água e gelo, por turnos. |
-| `most-likely` | Quem é mais provável… | vários | Votação em frases (`prompts.ts`). |
+| `elemental-cards` | Duelo Elemental | 2 | Cartas de fogo, água e gelo, por turnos. Aceita bots. |
+| `most-likely` | Quem é mais provável… | vários | Votação em frases (`prompts.ts`). Aceita bots (sozinho: mesa de 4). |
 | `symbol-match` | Par Perfeito | 2 a 8 | Estilo Dobble; baralho em `deck.ts`. Cada um tem uma pilha; a carta do centro é a mesma na TV e nos celulares; quem acha o símbolo em comum joga a própria carta no centro (ela "desce" com animação e o aviso de quem achou, sem circular o símbolo). `pile-view.tsx` desenha a pilha de cartas (quantas faltam) de cada jogador. |
-| `table-tennis` | Ping Pong | 2 | Movimento. Veja abaixo. |
-| `bowling` | Boliche | 1 a 6 | Movimento, 3D. Veja abaixo. |
+| `table-tennis` | Ping Pong | 2 | Movimento. Veja abaixo. Aceita bots. |
+| `bowling` | Boliche | 1 a 6 | Movimento, 3D. Veja abaixo. Aceita bots. |
 | `dungeon-brawl` | Masmorra do Rolê | 1 a 6 (+ bots) | Cartas de masmorra estilo Munchkin, humor brasileiro. Veja abaixo. |
 
 ### Ping Pong (`games/table-tennis`)
@@ -225,6 +234,8 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-10, Bots para jogar sozinho.** Sistema de bots em todos os jogos que ainda não tinham (Duelo Elemental, Par Perfeito, Quem é mais provável, Ping Pong e Boliche; o Masmorra mantém os seus). Protocolo: `PublicPlayer.isBot`, `GameInfo.supportsBots`, mensagens `AddBot`/`RemoveBot`, `BOT_NAMES` e `MAX_BOTS_PER_ROOM`. `game-sdk`: `Game.decideBot`/`botTickMs`/`soloPlayers`, `createBotRunner`, `rollOnce`, `between`, e `makeBot`/`simulateWithBots` em `testing`. Servidor: `GameSession` roda os bots num timer próprio (só com humano conectado); `PartyRoom` adiciona/remove bots, escolhe os participantes e **completa a mesa com bots ao iniciar** (uma pessoa já consegue jogar), VIP nunca é bot, placar ignora bots que não jogaram. Web: botões "Adicionar/Remover bot" no lobby da TV e no celular do VIP, selo BOT, etiqueta "Aceita bots", e o botão Começar libera com 1 pessoa nos jogos com bots (`startBlockReason`). Novo `apps/realtime/src/party-room-bots.test.ts` e `bot.test.ts` em cada jogo. Pedido do usuário. **Ainda falta testar a dificuldade dos bots jogando de verdade** (constantes no topo de cada `bot.ts`).
 
 - **2026-12-10, Preparação para deploy (Vercel + Render).** `Dockerfile`: novo estágio `build-realtime` (compila só o realtime) e o estágio `realtime` passou a ser o último (target padrão, sem precisar de `dockerTarget`); `web` e o `docker-compose.yml` não mudaram. Novo `render.yaml` (Blueprint do servidor realtime: Docker, plano free, região `virginia`, health check `/health`, `PORT` 10000). Seção "Deploy" e README atualizados com os passos da Vercel e as limitações do plano free. Pedido do usuário.
 

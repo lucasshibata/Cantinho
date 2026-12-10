@@ -36,8 +36,10 @@ export interface PublicPlayer {
   connected: boolean;
   /** Accumulated score across games in this room. */
   score: number;
-  /** First player to join; may be given extra powers (e.g. start game from phone). */
+  /** First human to join; may be given extra powers (e.g. start game from phone). Never a bot. */
   isVip: boolean;
+  /** Computer-controlled player added by the host/VIP (or auto-filled at start). No phone behind it. */
+  isBot: boolean;
 }
 
 /**
@@ -56,6 +58,8 @@ export interface GameInfo {
   minPlayers: number;
   maxPlayers: number;
   category: GameCategory;
+  /** The game can fill seats with bots (a human can play alone). */
+  supportsBots: boolean;
 }
 
 export interface ScoreEntry {
@@ -105,6 +109,10 @@ export const ClientMessage = {
   ReturnToLobby: "return_to_lobby",
   /** Host removes a player. */
   KickPlayer: "kick_player",
+  /** Host (or VIP player) adds a bot to the lobby. */
+  AddBot: "add_bot",
+  /** Host (or VIP player) removes a bot from the lobby. */
+  RemoveBot: "remove_bot",
   /** Player sends an input to the running game. Payload validated by the game. */
   GameInput: "game_input",
   /** Player changes name/avatar while in the lobby. */
@@ -119,6 +127,8 @@ export interface ClientMessagePayloads {
   [ClientMessage.StartGame]: Record<string, never>;
   [ClientMessage.ReturnToLobby]: Record<string, never>;
   [ClientMessage.KickPlayer]: { playerId: string };
+  [ClientMessage.AddBot]: Record<string, never>;
+  [ClientMessage.RemoveBot]: { playerId: string };
   [ClientMessage.GameInput]: { input: unknown };
   [ClientMessage.UpdateProfile]: { name?: string; avatar?: Avatar };
   [ClientMessage.Ping]: { sentAt: number };

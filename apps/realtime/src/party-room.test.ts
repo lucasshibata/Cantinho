@@ -60,6 +60,7 @@ describe("room creation and joining", () => {
         minPlayers: 2,
         maxPlayers: 4,
         category: "classic",
+        supportsBots: false,
       },
     ]);
   });

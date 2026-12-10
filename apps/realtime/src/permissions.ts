@@ -33,6 +33,11 @@ export function checkStartGame(
   return null;
 }
 
+/** Adding or removing bots: same rights as picking the game, lobby only. */
+export function checkManageBots(sender: Sender, phase: RoomPhase): Check {
+  return checkSelectGame(sender, phase);
+}
+
 export function checkReturnToLobby(sender: Sender, phase: RoomPhase): Check {
   if (!canControlRoom(sender)) return ErrorCode.NotAllowed;
   if (phase === "lobby") return ErrorCode.WrongPhase;

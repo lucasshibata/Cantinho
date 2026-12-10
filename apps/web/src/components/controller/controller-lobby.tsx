@@ -8,6 +8,7 @@ import {
 } from "@party-games/protocol";
 import { BigButton, PlayerAvatar } from "@party-games/ui";
 import { useState } from "react";
+import { BotControls } from "@/components/shared/bot-controls";
 import { GamePicker } from "@/components/shared/game-picker";
 import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
@@ -75,10 +76,17 @@ export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobby
       {me.isVip ? (
         <div className="flex flex-col gap-3">
           <p className="text-center font-bold text-pop-yellow">{strings.controller.vipHint}</p>
+          <BotControls
+            players={snapshot.players}
+            game={snapshot.availableGames.find((g) => g.id === snapshot.selectedGameId)}
+            onAdd={() => send(ClientMessage.AddBot, {})}
+            onRemove={(playerId) => send(ClientMessage.RemoveBot, { playerId })}
+          />
           <GamePicker
             games={snapshot.availableGames}
             selectedGameId={snapshot.selectedGameId}
             playerCount={snapshot.players.length}
+            humanCount={snapshot.players.filter((p) => !p.isBot).length}
             onSelect={(gameId) => send(ClientMessage.SelectGame, { gameId })}
             onStart={() => send(ClientMessage.StartGame, {})}
           />

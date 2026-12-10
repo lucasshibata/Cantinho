@@ -1,5 +1,6 @@
 import { defineGame } from "@party-games/game-sdk";
 import type { Cancel, GamePlayer, Room } from "@party-games/game-sdk";
+import { decideBot } from "./bot";
 import {
   CHOOSE_MS,
   FINAL_MS,
@@ -152,6 +153,8 @@ export default defineGame<State, Input, HostView, PlayerView>({
 
   createState: (players, random) => createInitialState(players, random),
   parseInput,
+
+  decideBot: (room, bot) => decideBot(room.state, bot.id, () => room.random()),
 
   onStart(room) {
     if (reconcile(room)) return;

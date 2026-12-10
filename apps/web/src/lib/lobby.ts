@@ -8,8 +8,18 @@ import { strings } from "./strings";
 export function startBlockReason(
   selectedGame: GameInfo | undefined,
   playerCount: number,
+  /** Players that are not bots. Defaults to `playerCount` (no bots in the room). */
+  humanCount: number = playerCount,
 ): string | null {
   if (!selectedGame) return strings.host.noGameSelected;
+  if (selectedGame.supportsBots) {
+    // Bots fill the missing seats (and extra bots from the lobby sit out), so only people count.
+    if (humanCount < 1) return strings.host.needHuman;
+    if (humanCount > selectedGame.maxPlayers)
+      return strings.host.tooManyPlayers(selectedGame.maxPlayers);
+    return null;
+  }
+  playerCount = humanCount;
   if (playerCount < selectedGame.minPlayers) {
     return strings.host.needMorePlayers(
       selectedGame.minPlayers - playerCount,

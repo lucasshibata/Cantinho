@@ -19,6 +19,7 @@ const game = {
   minPlayers: 2,
   maxPlayers: 4,
   category: "classic" as const,
+  supportsBots: false,
 };
 
 describe("permissions", () => {

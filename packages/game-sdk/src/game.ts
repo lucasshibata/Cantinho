@@ -1,4 +1,5 @@
 import type { GameCategory, PublicPlayer } from "@party-games/protocol";
+import type { BotPlan } from "./bots";
 
 /**
  * Player as seen by a game. Same shape as the public player in the protocol,
@@ -87,6 +88,22 @@ export interface Game<S, I, HV, PV> {
   onPlayerLeave(room: Room<S>, player: GamePlayer, reason: LeaveReason): void;
   /** A validated input from a participant. Check the phase of the game before acting. */
   onInput(room: Room<S>, player: GamePlayer, input: I): void;
+
+  /**
+   * Bots: what a computer player (`player.isBot`) wants to do right now, or null to wait.
+   * Implementing it makes the game accept bots (a human can play alone). The runtime calls it
+   * every `botTickMs`; reaction time comes from `BotPlan.delayMs`. Read only what a human
+   * would see (own hand, public board): no peeking at secrets. The input still goes through
+   * `parseInput` and `onInput`, so the rules stay in one place.
+   */
+  decideBot?(room: Room<S>, bot: GamePlayer): BotPlan<I> | null;
+  /**
+   * Table size when ONE human plays alone with bots (at least `minPlayers`). Lets a social game
+   * feel alive without forcing bots on groups. Defaults to `minPlayers`.
+   */
+  soloPlayers?: number;
+  /** How often bots look at the game, in ms. Default 250; real-time games use a smaller value. */
+  botTickMs?: number;
 
   /** Real-time games only: called `tickRate` times per second. `dt` is in milliseconds. */
   tick?(room: Room<S>, dt: number): void;

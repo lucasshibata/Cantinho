@@ -1,3 +1,4 @@
+import { createBotRunner } from "./bots";
 import type { Cancel, Game, GamePlayer, GameScores, Room } from "./game";
 
 /** Builds a fake player for tests. */
@@ -10,8 +11,14 @@ export function makePlayer(id: string, overrides: Partial<GamePlayer> = {}): Gam
     connected: true,
     score: 0,
     isVip: false,
+    isBot: false,
     ...overrides,
   };
+}
+
+/** Builds a fake bot player for tests. */
+export function makeBot(id: string, overrides: Partial<GamePlayer> = {}): GamePlayer {
+  return makePlayer(id, { isBot: true, ...overrides });
 }
 
 /** Deterministic PRNG (mulberry32) so tests are reproducible. */
@@ -119,4 +126,57 @@ export function createTestRoom<S, I, HV, PV>(
     },
   };
   return room;
+}
+
+export interface SimulationOptions {
+  /** Game time to simulate before giving up, in ms. Default 10 minutes. */
+  maxMs?: number;
+  /** Called after every step (to also play as a human in tests). */
+  onStep?: () => void;
+}
+
+/**
+ * Plays a game with its bots on a test room: starts it, then advances the fake clock in
+ * `botTickMs` steps (calling `tick` for real-time games and letting every bot act).
+ * Stops when the game ended or `maxMs` of game time passed. Returns the elapsed game time.
+ */
+export function simulateWithBots<S, I, HV, PV>(
+  game: Game<S, I, HV, PV>,
+  room: TestRoom<S>,
+  options: SimulationOptions = {},
+): number {
+  const decide = game.decideBot;
+  if (!decide) throw new Error(`${game.id} has no decideBot`);
+  const runner = createBotRunner<I>({
+    botIds: () => room.players.filter((p) => p.isBot).map((p) => p.id),
+    decide: (id) => {
+      const bot = room.getPlayer(id);
+      return bot ? decide.call(game, room, bot) : null;
+    },
+    submit(id, raw) {
+      const bot = room.getPlayer(id);
+      const parsed = game.parseInput(raw);
+      if (bot && parsed !== null) game.onInput(room, bot, parsed);
+    },
+    now: () => room.now(),
+  });
+  const stepMs = game.botTickMs ?? 250;
+  const maxMs = options.maxMs ?? 600_000;
+  const start = room.now();
+  game.onStart(room);
+  while (room.endedWith === null && room.now() - start < maxMs) {
+    runner.step();
+    options.onStep?.();
+    // Real-time games tick at their own rate inside each bot step.
+    if (game.tick && game.tickRate) {
+      const tickMs = 1000 / game.tickRate;
+      for (let t = 0; t + 1e-6 < stepMs && room.endedWith === null; t += tickMs) {
+        room.advance(tickMs);
+        game.tick(room, tickMs);
+      }
+    } else {
+      room.advance(stepMs);
+    }
+  }
+  return room.now() - start;
 }

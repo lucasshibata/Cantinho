@@ -4,6 +4,7 @@ import {
   ClientMessage,
   ErrorCode,
   HOST_RECONNECT_TIMEOUT_S,
+  MAX_BOTS_PER_ROOM,
   MAX_CLIENT_MESSAGES_PER_SECOND,
   MAX_PLAYERS_PER_ROOM,
   PLAYER_RECONNECT_TIMEOUT_S,
@@ -21,6 +22,7 @@ import {
   parseJoinOptions,
   parseKickPlayer,
   parsePing,
+  parseRemoveBot,
   parseSelectGame,
   parseUpdateProfile,
   type ParseResult,
@@ -28,6 +30,8 @@ import {
 import {
   checkGameInput,
   checkKick,
+  canControlRoom,
+  checkManageBots,
   checkReturnToLobby,
   checkSelectGame,
   checkStartGame,
@@ -35,7 +39,7 @@ import {
   type Check,
   type Sender,
 } from "./permissions";
-import { isNameTaken, pickAvatar, pickColor, pickVipId } from "./player-slots";
+import { isNameTaken, pickAvatar, pickBotName, pickColor, pickVipId } from "./player-slots";
 import { releaseRoomCode, reserveRoomCode } from "./room-codes";
 import { buildScoreEntries } from "./scoring";
 import { buildHostSnapshot, buildPlayerSnapshot, toGameInfo } from "./snapshots";
@@ -73,6 +77,7 @@ export class PartyRoom extends Room {
   private session: GameSession | null = null;
   private flushHandle: NodeJS.Immediate | null = null;
   private disposed = false;
+  private botSeq = 0;
 
   /* ------------------------------- Lifecycle ------------------------------- */
 
@@ -184,8 +189,56 @@ export class PartyRoom extends Room {
       color,
       connected: true,
       score: 0,
-      isVip: this.players.length === 0,
+      isVip: !this.players.some((p) => !p.isBot),
+      isBot: false,
     });
+  }
+
+  /** Adds a computer player to the roster. Null when the room (or its bot quota) is full. */
+  private addBot(): PublicPlayer | null {
+    if (this.players.length >= MAX_PLAYERS_PER_ROOM) return null;
+    if (this.players.filter((p) => p.isBot).length >= MAX_BOTS_PER_ROOM) return null;
+    const avatar = pickAvatar(
+      undefined,
+      this.players.map((p) => p.avatar),
+    );
+    const color = pickColor(this.players.map((p) => p.color));
+    if (!avatar || !color) return null;
+    const bot: PublicPlayer = {
+      id: `bot-${++this.botSeq}`,
+      name: pickBotName(this.players),
+      avatar,
+      color,
+      connected: true,
+      score: 0,
+      isVip: false,
+      isBot: true,
+    };
+    this.players.push(bot);
+    return bot;
+  }
+
+  /**
+   * Who plays the game: connected humans plus, when the game supports bots, the roster's
+   * bots up to the game's maximum, topped up with new bots until the minimum is met
+   * (this is what lets one person play alone). Games without bots never see them.
+   */
+  private pickParticipants(game: AnyGame): PublicPlayer[] {
+    const humans = this.players.filter((p) => !p.isBot && p.connected);
+    if (humans.length === 0 || typeof game.decideBot !== "function") return humans;
+    const bots = this.players.filter((p) => p.isBot);
+    const room = Math.max(0, game.maxPlayers - humans.length);
+    const chosen = bots.slice(0, room);
+    const wanted =
+      humans.length === 1
+        ? Math.min(game.maxPlayers, Math.max(game.minPlayers, game.soloPlayers ?? 0))
+        : game.minPlayers;
+    while (humans.length + chosen.length < wanted) {
+      const extra = this.addBot();
+      if (!extra) break;
+      chosen.push(extra);
+    }
+    return this.players.filter((p) => humans.includes(p) || chosen.includes(p));
   }
 
   /* ----------------------------- Reconnection ----------------------------- */
@@ -224,6 +277,8 @@ export class PartyRoom extends Room {
     this.onMessage(ClientMessage.StartGame, (c) => this.onStartGame(c));
     this.onMessage(ClientMessage.ReturnToLobby, (c) => this.onReturnToLobby(c));
     this.onMessage(ClientMessage.KickPlayer, (c, p) => this.onKickPlayer(c, p));
+    this.onMessage(ClientMessage.AddBot, (c) => this.onAddBot(c));
+    this.onMessage(ClientMessage.RemoveBot, (c, p) => this.onRemoveBot(c, p));
     this.onMessage(ClientMessage.GameInput, (c, p) => this.onGameInput(c, p));
     this.onMessage(ClientMessage.UpdateProfile, (c, p) => this.onUpdateProfile(c, p));
     this.onMessage(ClientMessage.Ping, (c, p) => this.onPing(c, p));
@@ -245,7 +300,13 @@ export class PartyRoom extends Room {
     const sender = this.senderOf(client);
     if (!sender) return;
     const game = this.selectedGameId ? this.findGame(this.selectedGameId) : undefined;
-    const participants = this.players.filter((p) => p.connected);
+    // Bots are only topped up for someone who may actually start the game.
+    const mayStart = canControlRoom(sender) && this.phase === "lobby";
+    const participants = !game
+      ? []
+      : mayStart
+        ? this.pickParticipants(game)
+        : this.players.filter((p) => p.connected && !p.isBot);
     const check = checkStartGame(
       sender,
       this.phase,
@@ -271,6 +332,23 @@ export class PartyRoom extends Room {
     if (!sender) return;
     if (this.reportCheck(client, checkReturnToLobby(sender, this.phase))) return;
     this.backToLobby();
+  }
+
+  private onAddBot(client: PartyClient): void {
+    const sender = this.senderOf(client);
+    if (!sender) return;
+    if (this.reportCheck(client, checkManageBots(sender, this.phase))) return;
+    if (!this.addBot()) return this.sendError(client, ErrorCode.RoomFull);
+    this.scheduleFlush();
+  }
+
+  private onRemoveBot(client: PartyClient, payload: unknown): void {
+    const sender = this.senderOf(client);
+    const parsed = this.parseOrReport(client, parseRemoveBot(payload));
+    if (!sender || !parsed) return;
+    if (this.reportCheck(client, checkManageBots(sender, this.phase))) return;
+    if (!this.findPlayer(parsed.playerId)?.isBot) return this.sendError(client, ErrorCode.InvalidInput);
+    this.removePlayer(parsed.playerId);
   }
 
   private onKickPlayer(client: PartyClient, payload: unknown): void {
@@ -343,7 +421,9 @@ export class PartyRoom extends Room {
 
   private finishGame(scores: GameScores): void {
     if (this.phase !== "playing") return;
-    const entries = buildScoreEntries(this.players, scores);
+    // Bots that sat this game out (not in `scores`) stay off the scoreboard.
+    const ranked = this.players.filter((p) => !p.isBot || Object.hasOwn(scores, p.id));
+    const entries = buildScoreEntries(ranked, scores);
     for (const entry of entries) {
       const player = this.findPlayer(entry.playerId);
       if (player) player.score = entry.total;

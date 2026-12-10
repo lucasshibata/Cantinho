@@ -18,6 +18,21 @@ export const MAX_PLAYER_NAME_LENGTH = 16;
 /** Hard limit of players in one room (individual games may have lower limits). */
 export const MAX_PLAYERS_PER_ROOM = 12;
 
+/** Most bots one room can hold (they count towards MAX_PLAYERS_PER_ROOM). */
+export const MAX_BOTS_PER_ROOM = 6;
+
+/** Names given to bots (pt-BR, at most MAX_PLAYER_NAME_LENGTH characters, unique). */
+export const BOT_NAMES = [
+  "Robô Zeca",
+  "Robô Bia",
+  "Robô Tião",
+  "Robô Nina",
+  "Robô Beto",
+  "Robô Lu",
+  "Robô Dani",
+  "Robô Chico",
+] as const;
+
 /** Messages per second above which a client is disconnected (flood protection). */
 export const MAX_CLIENT_MESSAGES_PER_SECOND = 120;
 

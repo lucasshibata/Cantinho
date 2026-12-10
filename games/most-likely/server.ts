@@ -1,5 +1,6 @@
 import { defineGame } from "@party-games/game-sdk";
 import type { Cancel, GamePlayer, Room } from "@party-games/game-sdk";
+import { decideBot } from "./bot";
 import { CONFIG } from "./config";
 import { PROMPTS } from "./prompts";
 import { buildRanking, buildTitles, pickPrompts, scoreRound } from "./rules";
@@ -113,6 +114,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   description: "Vote em quem combina mais com cada situação e pontue ao votar com a maioria.",
   minPlayers: 2,
   maxPlayers: 12,
+  soloPlayers: 4,
 
   createState(_players, random) {
     return {
@@ -145,6 +147,9 @@ export default defineGame<State, Input, HostView, PlayerView>({
     }
     return { type: "vote", targetId };
   },
+
+  decideBot: (room, bot) =>
+    decideBot(room.state, bot.id, ids(room), () => room.random()),
 
   onStart(room) {
     startRound(room);

@@ -1,4 +1,4 @@
-import { AVATARS, PLAYER_COLORS, type Avatar, type PublicPlayer } from "@party-games/protocol";
+import { AVATARS, BOT_NAMES, PLAYER_COLORS, type Avatar, type PublicPlayer } from "@party-games/protocol";
 
 export function isAvatar(value: unknown): value is Avatar {
   return typeof value === "string" && (AVATARS as readonly string[]).includes(value);
@@ -20,10 +20,21 @@ export function pickAvatar(requested: unknown, used: Iterable<Avatar>): Avatar |
   return AVATARS.find((avatar) => !taken.has(avatar)) ?? null;
 }
 
-/** Id of the player who should be VIP: the earliest-joined one, preferring connected players. */
+/** Id of the player who should be VIP: the earliest-joined human, preferring connected ones. Never a bot. */
 export function pickVipId(players: readonly PublicPlayer[]): string | null {
-  const candidate = players.find((p) => p.connected) ?? players[0];
+  const humans = players.filter((p) => !p.isBot);
+  const candidate = humans.find((p) => p.connected) ?? humans[0];
   return candidate?.id ?? null;
+}
+
+/** First bot name not used by anyone (case-insensitive); "Robô N" when the list runs out. */
+export function pickBotName(players: readonly PublicPlayer[]): string {
+  const free = BOT_NAMES.find((name) => !isNameTaken(players, name));
+  if (free) return free;
+  for (let n = players.length + 1; ; n++) {
+    const name = `Robô ${n}`;
+    if (!isNameTaken(players, name)) return name;
+  }
 }
 
 /** Case-insensitive name collision check. `exceptId` skips the player being renamed. */

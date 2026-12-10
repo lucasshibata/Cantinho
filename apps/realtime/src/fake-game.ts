@@ -74,3 +74,37 @@ export const tickGame = defineGame<{ ticks: number }, null, unknown, unknown>({
   getHostView: (room) => ({ ticks: room.state.ticks }),
   getPlayerView: () => ({}),
 });
+
+interface BotState {
+  presses: Record<string, number>;
+}
+
+/** A game that accepts bots: each bot presses three times (100 ms apart) and then ends the match. */
+export const botGame = defineGame<BotState, { type: "press" } | { type: "finish" }, unknown, unknown>({
+  id: "botty",
+  name: "Jogo com bots",
+  description: "Para testes de bots",
+  minPlayers: 2,
+  maxPlayers: 3,
+  soloPlayers: 3,
+  botTickMs: 20,
+  createState: (players) => ({ presses: Object.fromEntries(players.map((p) => [p.id, 0])) }),
+  parseInput(input) {
+    const type = (input as { type?: unknown } | null)?.type;
+    return type === "press" || type === "finish" ? { type } : null;
+  },
+  decideBot(room, bot) {
+    const presses = room.state.presses[bot.id] ?? 0;
+    if (presses < 3) return { key: `press:${presses}`, delayMs: 100, input: { type: "press" } };
+    return { key: "finish", delayMs: 100, input: { type: "finish" } };
+  },
+  onStart: () => undefined,
+  onPlayerJoin: () => undefined,
+  onPlayerLeave: () => undefined,
+  onInput(room, player, input) {
+    if (input.type === "press") room.state.presses[player.id] = (room.state.presses[player.id] ?? 0) + 1;
+    else room.endGame(room.state.presses);
+  },
+  getHostView: (room) => ({ presses: room.state.presses }),
+  getPlayerView: () => ({}),
+});

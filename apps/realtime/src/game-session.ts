@@ -1,3 +1,4 @@
+import { createBotRunner, type BotRunner } from "@party-games/game-sdk";
 import type {
   AnyGame,
   Cancel,
@@ -30,6 +31,8 @@ export class GameSession implements Room<unknown> {
   private readonly participantIds: string[];
   private readonly cancels = new Set<Cancel>();
   private stopTick: Cancel | null = null;
+  private stopBots: Cancel | null = null;
+  private botRunner: BotRunner | null = null;
   private stopped = false;
   private ended = false;
 
@@ -103,6 +106,7 @@ export class GameSession implements Room<unknown> {
   start(): void {
     this.run("onStart", () => this.game.onStart(this));
     this.startTick();
+    this.startBots();
     this.afterCallback();
   }
 
@@ -150,6 +154,9 @@ export class GameSession implements Room<unknown> {
     this.stopped = true;
     this.stopTick?.();
     this.stopTick = null;
+    this.stopBots?.();
+    this.stopBots = null;
+    this.botRunner?.reset();
     for (const cancel of this.cancels) cancel();
     this.cancels.clear();
   }
@@ -168,6 +175,44 @@ export class GameSession implements Room<unknown> {
       this.run("tick", () => tick.call(this.game, this, dt));
       this.afterCallback();
     }, intervalMs);
+  }
+
+  /**
+   * Bots think on their own timer. They only play while a human is connected: a match
+   * between bots nobody watches (everyone dropped) just waits.
+   */
+  private startBots(): void {
+    const { decideBot, botTickMs } = this.game;
+    if (this.stopped || !decideBot) return;
+    if (!this.players.some((p) => p.isBot)) return;
+    const runner = createBotRunner<unknown>({
+      botIds: () => {
+        const players = this.players;
+        if (!players.some((p) => !p.isBot && p.connected)) return [];
+        return players.filter((p) => p.isBot).map((p) => p.id);
+      },
+      decide: (botId) => {
+        const bot = this.getPlayer(botId);
+        if (!bot) return null;
+        let plan: ReturnType<typeof decideBot> = null;
+        this.run("decideBot", () => {
+          plan = decideBot.call(this.game, this, bot);
+        });
+        return plan;
+      },
+      submit: (botId, input) => {
+        this.handleInput(botId, input);
+      },
+      now: () => this.timers.now(),
+    });
+    this.botRunner = runner;
+    this.stopBots = this.timers.setInterval(
+      () => {
+        runner.step();
+        this.afterCallback();
+      },
+      Math.max(16, botTickMs ?? 250),
+    );
   }
 
   private view(where: string, build: () => unknown): unknown {

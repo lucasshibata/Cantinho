@@ -26,6 +26,9 @@ export function parseKickPlayer(payload: unknown): ParseResult<{ playerId: strin
   return { ok: true, value: { playerId: payload.playerId } };
 }
 
+/** Same payload as kicking: the id of the player (here, a bot) to remove. */
+export const parseRemoveBot = parseKickPlayer;
+
 export function parseGameInput(payload: unknown): ParseResult<{ input: unknown }> {
   if (!isRecord(payload) || !("input" in payload)) return invalid();
   return { ok: true, value: { input: payload.input } };

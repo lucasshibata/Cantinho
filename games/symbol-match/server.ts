@@ -1,5 +1,6 @@
 import { defineGame } from "@party-games/game-sdk";
 import type { Cancel, Room } from "@party-games/game-sdk";
+import { decideBot } from "./bot";
 import {
   FINAL_MS,
   PENALTY_MS,
@@ -75,9 +76,12 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Cada um tem uma pilha de cartas. Ache o desenho igual entre a sua carta e a do meio e jogue por cima. Quem esvaziar a pilha primeiro vence!",
   minPlayers: 2,
   maxPlayers: 8,
+  soloPlayers: 3,
 
   createState: (players, random) => createInitialState(players, random),
   parseInput,
+
+  decideBot: (room, bot) => decideBot(room.state, bot.id, room.now(), () => room.random()),
 
   onStart(room) {
     beginReady(room.state, room.now());

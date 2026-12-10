@@ -75,6 +75,8 @@ O front e o servidor realtime são hospedados separadamente.
 | `games/most-likely`     | Quem é mais provável…                                               |
 | `games/symbol-match`    | Par Perfeito (estilo Dobble, 2 a 8 jogadores)                       |
 
+**Jogar sozinho:** todos os jogos aceitam bots. No lobby, o host (ou o VIP) usa "Adicionar bot"; se faltar gente para o jogo escolhido, os bots completam a mesa sozinhos ao começar.
+
 ## Comandos
 
 ```bash

@@ -9,6 +9,8 @@ export interface GamePickerProps {
   games: readonly GameInfo[];
   selectedGameId: string | null;
   playerCount: number;
+  /** Players that are not bots (defaults to `playerCount`). */
+  humanCount?: number;
   onSelect(gameId: string): void;
   onStart(): void;
   /** Large type for the TV. */
@@ -51,6 +53,16 @@ function GameCard({
       >
         {strings.host.playersRange(game.minPlayers, game.maxPlayers)}
       </span>
+      {game.supportsBots && (
+        <span
+          className={cn(
+            "ml-2 mt-2 inline-block rounded-full bg-pop-yellow/90 px-3 py-1 font-bold text-ink",
+            tv ? "text-lg" : "text-sm",
+          )}
+        >
+          {strings.host.withBots}
+        </span>
+      )}
     </button>
   );
 }
@@ -60,12 +72,13 @@ export function GamePicker({
   games,
   selectedGameId,
   playerCount,
+  humanCount,
   onSelect,
   onStart,
   tv = false,
 }: GamePickerProps) {
   const selected = games.find((game) => game.id === selectedGameId);
-  const reason = startBlockReason(selected, playerCount);
+  const reason = startBlockReason(selected, playerCount, humanCount);
 
   return (
     <section aria-label={strings.host.pickGame} className="flex flex-col gap-4">
