@@ -55,22 +55,22 @@ describe("applyEffects", () => {
     patchCard("capacete-de-panela", { restriction: { classId: "classe-brigao" } });
     const state = makeState();
     player(state, "a").classId = "classe-brigao";
-    player(state, "a").raceId = "raca-perneta";
+    player(state, "a").raceId = "raca-elfo";
     player(state, "a").equipped = ["capacete-de-panela", "colete-de-isopor"];
     applyEffects(state, "a", [{ type: "lose_class" }, { type: "lose_race" }], ctxWith());
     expect(player(state, "a").classId).toBeNull();
     expect(player(state, "a").raceId).toBeNull();
     expect(player(state, "a").equipped).toEqual(["colete-de-isopor"]);
     expect(player(state, "a").hand).toEqual(["capacete-de-panela"]);
-    expect(state.dungeonDiscard).toEqual(expect.arrayContaining(["classe-brigao", "raca-perneta"]));
+    expect(state.dungeonDiscard).toEqual(expect.arrayContaining(["classe-brigao", "raca-elfo"]));
     expect(applyEffects(state, "a", [{ type: "lose_class" }], ctxWith())).toEqual([]);
   });
 
   it("losing extra_big_item sends the extra big item back", () => {
-    patchCard("raca-perneta", { abilities: ["extra_big_item"] });
+    patchCard("raca-elfo", { abilities: ["extra_big_item"] });
     patchCard("chinelo-de-dedo", { big: true });
     const state = makeState();
-    player(state, "a").raceId = "raca-perneta";
+    player(state, "a").raceId = "raca-elfo";
     player(state, "a").equipped = ["chinelo-de-dedo", "geladeira-nas-costas"];
     applyEffects(state, "a", [{ type: "lose_race" }], ctxWith());
     expect(player(state, "a").equipped).toEqual(["chinelo-de-dedo"]);
@@ -134,7 +134,7 @@ describe("killPlayer", () => {
 
   it("heirs: by level desc, ties by seat order; dead players inherit nothing", () => {
     const state = makeState(["a", "b", "c", "d"]);
-    player(state, "a").hand = ["mod-bombado", "classe-brigao", "raca-perneta", "capacete-de-panela"];
+    player(state, "a").hand = ["mod-bombado", "classe-brigao", "raca-elfo", "capacete-de-panela"];
     player(state, "b").level = 3;
     player(state, "c").level = 3;
     player(state, "d").level = 3;
@@ -143,7 +143,7 @@ describe("killPlayer", () => {
     expect(player(state, "b").hand).toEqual(["mod-bombado"]);
     expect(player(state, "c").hand).toEqual(["classe-brigao"]);
     expect(player(state, "d").hand).toEqual([]);
-    expect(state.dungeonDiscard).toContain("raca-perneta");
+    expect(state.dungeonDiscard).toContain("raca-elfo");
     expect(state.treasureDiscard).toContain("capacete-de-panela");
   });
 

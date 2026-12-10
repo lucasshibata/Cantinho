@@ -103,7 +103,7 @@ export function GamePicker({
         className={cn(
           "flex flex-col gap-2",
           !tv &&
-            "sticky bottom-0 -mx-5 bg-gradient-to-t from-ink via-ink/90 to-transparent px-5 pb-3 pt-4",
+            "sticky bottom-0 -mx-5 bg-ink px-5 pb-3 pt-4",
         )}
       >
         <BigButton

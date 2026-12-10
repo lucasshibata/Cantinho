@@ -7,7 +7,7 @@ import { buildHostView, buildPlayerView, buildRanking, handActions } from "./vie
 import type { CardAction, Input, PlayerView, State } from "./types";
 
 const ALL_CARDS = [
-  "pombo-de-praca", "boleto-vencido", "maldicao-wifi-caiu", "mod-bombado", "classe-brigao", "raca-perneta",
+  "pombo-de-praca", "boleto-vencido", "maldicao-wifi-caiu", "mod-bombado", "classe-brigao", "raca-elfo",
   "monstro-penetra", "capacete-de-panela", "colete-de-isopor", "chinelo-de-dedo", "geladeira-nas-costas",
   "vassoura-de-duas-maos", "pocao-energetico", "pocao-sebo-nas-canelas", "nivel-pix-errado",
 ];

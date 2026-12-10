@@ -47,10 +47,10 @@ function Charity({ view, send }: { view: PlayerView; send(input: Input): void })
   const toggle = (id: string) =>
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < need ? [...cur, id] : cur));
   return (
-    <div className="touch-manipulation flex min-h-0 w-full flex-1 flex-col gap-3">
+    <div className="touch-manipulation flex w-full flex-col gap-3">
       <h2 className="text-2xl font-black">Caridade: dê {need} {need === 1 ? "carta" : "cartas"}</h2>
       <p className="text-base text-white/80">Você tem cartas demais. Escolha exatamente {need} para entregar.</p>
-      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+      <ul className="flex flex-col gap-2">
         {view.hand.map(({ card }) => (
           <li key={card.id}>
             <CardRow card={card} selectable selected={selected.includes(card.id)} onClick={() => toggle(card.id)} />
@@ -131,7 +131,7 @@ function FinalScreen({ view }: { view: PlayerView }) {
   const mine = view.ranking.find((r) => r.playerId === view.meId);
   const won = view.winnerId === view.meId;
   return (
-    <div className="flex flex-1 flex-col items-center gap-3 overflow-y-auto text-center">
+    <div className="flex flex-col items-center gap-3 text-center">
       <div className="db-pop text-7xl"><Icon name={won ? "trophy" : "flag"} /></div>
       <p className="text-3xl font-black text-pop-yellow">{won ? "Você venceu!" : mine ? `${mine.rank}º lugar` : "Fim de jogo"}</p>
       <ol className="flex w-full flex-col gap-2 text-left">
@@ -206,7 +206,7 @@ function ControllerScreen({
   }
   if (view.phase === "final") {
     return (
-      <div className="touch-manipulation flex min-h-0 w-full flex-1 flex-col gap-3">
+      <div className="touch-manipulation min-h-0 w-full flex-1 overflow-y-auto" style={{ touchAction: "pan-y" }}>
         <DungeonStyles />
         <FinalScreen view={view} />
       </div>
@@ -214,7 +214,7 @@ function ControllerScreen({
   }
   if (view.charityCount > 0) {
     return (
-      <div className="touch-manipulation flex min-h-0 w-full flex-1 flex-col gap-3">
+      <div className="touch-manipulation min-h-0 w-full flex-1 overflow-y-auto pb-4" style={{ touchAction: "pan-y" }}>
         <Charity view={view} send={sendInput} />
       </div>
     );
@@ -226,7 +226,8 @@ function ControllerScreen({
   };
 
   return (
-    <div className="touch-manipulation flex min-h-0 w-full flex-1 flex-col gap-3">
+    <div className="touch-manipulation min-h-0 w-full flex-1 overflow-y-auto pb-4" style={{ touchAction: "pan-y" }}>
+      <div className="flex flex-col gap-3">
       <DungeonStyles />
       <Header view={view} me={me} />
       {myRoll && (
@@ -254,7 +255,7 @@ function ControllerScreen({
           </button>
         ))}
       </nav>
-      <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto pb-4" style={{ touchAction: "pan-y" }}>
+      <div role="tabpanel">
         {tab === "hand" && <HandTab view={view} send={sendInput} onSell={sellFromHand} />}
         {tab === "equip" && <EquipTab view={view} send={sendInput} />}
         {tab === "sell" && (
@@ -265,6 +266,7 @@ function ControllerScreen({
       </div>
       {helpOpen && view.canAskHelp && <HelpSheet view={view} send={sendInput} onClose={() => setHelpOpen(false)} />}
       <HelpRequestModal view={view} send={sendInput} />
+      </div>
     </div>
   );
 }

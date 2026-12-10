@@ -39,7 +39,7 @@ export function PileStack({ count, color = "#ffffff", size = "md", className }: 
               key={i}
               className={cn(
                 "absolute inset-0 flex items-center justify-center rounded-lg border-2 font-black text-white",
-                "bg-gradient-to-br from-indigo-500 to-fuchsia-600",
+                "bg-indigo-600",
                 top ? "shadow-lg" : "opacity-95",
                 look.text,
               )}

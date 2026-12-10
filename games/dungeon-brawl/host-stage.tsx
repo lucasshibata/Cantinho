@@ -14,13 +14,13 @@ function PowerSide({ label, power, winning, tone }: { label: string; power: numb
   return (
     <div
       className={cn(
-        "flex flex-1 flex-col items-center rounded-[1.25rem] border-4 px-[1rem] py-[0.5rem]",
+        "flex min-w-0 flex-1 flex-col items-center rounded-[1.25rem] border-4 px-[0.5rem] py-[0.4rem] text-center",
         tone,
         winning ? "scale-105 bg-white/10" : "opacity-80",
       )}
     >
-      <span className="text-[1.25rem] font-bold">{label}</span>
-      <span className="text-[4rem] font-black leading-none tabular-nums">{power}</span>
+      <span className="text-[1.05rem] font-bold leading-tight">{label}</span>
+      <span className="text-[3.25rem] font-black leading-none tabular-nums">{power}</span>
     </div>
   );
 }
@@ -68,20 +68,20 @@ export function CombatPanel({ view, combat, event }: { view: HostView; combat: C
   const waiting = players.filter((p) => !p.dead && p.id !== combat.fighterId && !combat.passed.includes(p.id) && !p.isBot);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-[0.75rem]">
-      <div className="flex items-center gap-[1rem]">
+      <div className="text-center text-[1.75rem] font-black" aria-live="polite">
+        {combat.winning ? (
+          <span className="text-emerald-300"><Icon name="winning" /> Ganhando</span>
+        ) : (
+          <span className="text-red-300"><Icon name="losing" /> Perdendo</span>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-[0.5rem]">
         <PowerSide
           label={`Heróis: ${nameOf(players, combat.fighterId)}${combat.helperId ? ` + ${nameOf(players, combat.helperId)}` : ""}`}
           power={combat.playerPower}
           winning={combat.winning}
           tone="border-emerald-400 text-emerald-100"
         />
-        <div className="text-center text-[2rem] font-black" aria-live="polite">
-          {combat.winning ? (
-            <span className="text-emerald-300"><Icon name="winning" /> Ganhando</span>
-          ) : (
-            <span className="text-red-300"><Icon name="losing" /> Perdendo</span>
-          )}
-        </div>
         <PowerSide
           label="Monstros"
           power={combat.monsterPower}
@@ -89,11 +89,11 @@ export function CombatPanel({ view, combat, event }: { view: HostView; combat: C
           tone="border-red-400 text-red-100"
         />
       </div>
-      <div className="flex min-h-0 flex-1 flex-wrap items-start justify-center gap-[1rem] overflow-hidden">
+      <div className="flex flex-wrap items-start justify-center gap-[0.75rem]">
         {combat.monsters.map(({ card, modifiers, power }) => (
           <div key={card.id} className="db-flip flex flex-col items-center gap-[0.3rem]">
-            <CardView card={card} size="lg" compact />
-            <span className="rounded-full bg-red-200 px-[0.8rem] text-[1.5rem] font-black text-red-950">
+            <CardView card={card} size={combat.monsters.length > 1 ? "md" : "xl"} compact />
+            <span className="rounded-full bg-red-200 px-[0.8rem] text-[1.25rem] font-black text-red-950">
               Poder {power}
               {card.kind === "monster" && (
                 <>
@@ -112,7 +112,7 @@ export function CombatPanel({ view, combat, event }: { view: HostView; combat: C
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-[0.75rem] text-[1.3rem] font-bold">
+      <div className="flex flex-col items-center justify-center gap-[0.4rem] text-center text-[1.1rem] font-bold">
         {combat.help && (
           <span className="rounded-full bg-sky-300 px-[0.9rem] py-[0.2rem] text-sky-950">
             <Icon name="handshake" /> {nameOf(players, combat.help.helperId)} {combat.help.status === "pending" ? "foi convidado" : "ajuda"}
@@ -142,14 +142,14 @@ export function DoorPanel({ view }: { view: HostView }) {
           <Icon name="doorGate" />
         </span>
       )}
-      <p className="text-[2.25rem] font-black text-pop-yellow">
+      <p className="text-[1.75rem] font-black leading-tight text-pop-yellow">
         {view.phase === "door" && `${active?.name ?? "?"}, chute a porta!`}
         {view.phase === "trouble" && `${active?.name ?? "?"} procura encrenca ou saqueia a sala`}
         {view.phase === "charity" && `${active?.name ?? "?"} está com cartas demais: caridade!`}
         {view.phase === "setup" && "Todo mundo se equipando… (toque em Pronto no celular)"}
       </p>
       {view.phase === "setup" && (
-        <ul aria-label="Quem está pronto" className="flex flex-wrap justify-center gap-[0.6rem] text-[1.5rem] font-black">
+        <ul aria-label="Quem está pronto" className="flex flex-wrap justify-center gap-[0.5rem] text-[1.1rem] font-black">
           {view.players.map((p) => {
             const ready = view.readyIds.includes(p.id);
             return (
@@ -204,20 +204,20 @@ export function ResultPanel({ view, summary }: { view: HostView; summary: Combat
         : "";
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[1rem] text-center">
-      <p className={cn("db-pop text-[2.5rem] font-black", look.tone)} aria-live="polite">
+      <p className={cn("db-pop text-[1.75rem] font-black leading-tight", look.tone)} aria-live="polite">
         <Icon name={look.icon} /> {outcomeText(summary, view.players)}
       </p>
       <div className="flex flex-wrap items-start justify-center gap-[1rem]">
         {summary.monsters.map((card) => (
           <div key={card.id} className={cn("flex flex-col items-center gap-[0.3rem]", summary.outcome === "won" && "opacity-70")}>
-            <CardView card={card} size="lg" compact />
+            <CardView card={card} size={summary.monsters.length > 1 ? "md" : "xl"} compact />
           </div>
         ))}
       </div>
-      <p className="text-[1.5rem] font-bold text-white/80">
+      <p className="text-[1.25rem] font-bold text-white/80">
         Heróis {summary.playerPower} × {summary.monsterPower} Monstros
       </p>
-      {next && <p className="text-[1.75rem] font-black text-pop-yellow">{next}</p>}
+      {next && <p className="text-[1.4rem] font-black leading-tight text-pop-yellow">{next}</p>}
     </div>
   );
 }

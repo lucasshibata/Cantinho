@@ -22,7 +22,7 @@ export interface PlayerAvatarProps {
 /** Background of the avatar disc: a light tint, so the outfit (player color) stands out. */
 export function avatarDiscStyle(color: string): CSSProperties {
   return {
-    background: `radial-gradient(circle at 50% 30%, #ffffff 0%, color-mix(in srgb, ${color} 40%, #ffffff) 70%)`,
+    background: `color-mix(in srgb, ${color} 30%, #ffffff)`,
     ["--tw-ring-color" as string]: color,
   };
 }

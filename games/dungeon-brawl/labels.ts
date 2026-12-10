@@ -49,17 +49,17 @@ export const KIND_ICON: Record<CardKind, IconName> = {
   level_up: "star",
 };
 
-/** Tailwind classes (background gradient + text color) per card kind; all pass AA contrast. */
+/** Tailwind classes (flat background + text color) per card kind; all pass AA contrast. */
 export const KIND_STYLE: Record<CardKind, { bg: string; text: string; ring: string }> = {
-  monster: { bg: "bg-gradient-to-b from-red-800 to-red-950", text: "text-white", ring: "ring-red-300" },
-  curse: { bg: "bg-gradient-to-b from-purple-800 to-fuchsia-950", text: "text-white", ring: "ring-fuchsia-300" },
-  modifier: { bg: "bg-gradient-to-b from-orange-300 to-amber-500", text: "text-amber-950", ring: "ring-amber-100" },
-  class: { bg: "bg-gradient-to-b from-sky-700 to-blue-950", text: "text-white", ring: "ring-sky-300" },
-  race: { bg: "bg-gradient-to-b from-emerald-700 to-green-950", text: "text-white", ring: "ring-emerald-300" },
-  wandering: { bg: "bg-gradient-to-b from-rose-700 to-pink-950", text: "text-white", ring: "ring-rose-300" },
-  item: { bg: "bg-gradient-to-b from-amber-200 to-yellow-400", text: "text-yellow-950", ring: "ring-yellow-50" },
-  potion: { bg: "bg-gradient-to-b from-teal-300 to-cyan-500", text: "text-cyan-950", ring: "ring-cyan-50" },
-  level_up: { bg: "bg-gradient-to-b from-yellow-300 to-lime-400", text: "text-lime-950", ring: "ring-lime-50" },
+  monster: { bg: "bg-red-800", text: "text-white", ring: "ring-red-300" },
+  curse: { bg: "bg-purple-800", text: "text-white", ring: "ring-fuchsia-300" },
+  modifier: { bg: "bg-orange-300", text: "text-amber-950", ring: "ring-amber-100" },
+  class: { bg: "bg-sky-700", text: "text-white", ring: "ring-sky-300" },
+  race: { bg: "bg-emerald-700", text: "text-white", ring: "ring-emerald-300" },
+  wandering: { bg: "bg-rose-700", text: "text-white", ring: "ring-rose-300" },
+  item: { bg: "bg-amber-200", text: "text-yellow-950", ring: "ring-yellow-50" },
+  potion: { bg: "bg-teal-300", text: "text-cyan-950", ring: "ring-cyan-50" },
+  level_up: { bg: "bg-yellow-300", text: "text-lime-950", ring: "ring-lime-50" },
 };
 
 export const PHASE_LABEL: Record<Phase, string> = {

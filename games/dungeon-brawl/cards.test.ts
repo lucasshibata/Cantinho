@@ -84,7 +84,7 @@ describe("card data", () => {
     expect(CURSES.length).toBe(10);
     expect(MODIFIERS.length).toBe(10);
     expect(CLASSES.length).toBe(4);
-    expect(RACES.length).toBe(3);
+    expect(RACES.length).toBe(4);
     expect(WANDERING.length).toBe(3);
     expect(DUNGEON_CARDS.length).toBeGreaterThanOrEqual(55);
     expect(DUNGEON_CARDS.length).toBeLessThanOrEqual(70);
@@ -159,6 +159,7 @@ describe("card data", () => {
         "extra_treasure_solo",
         "flee_bonus",
         "hand_limit_6",
+        "power_bonus",
         "sell_bonus",
         "wins_ties",
       ].sort(),
@@ -178,7 +179,7 @@ describe("card data", () => {
     expect(getCard("mod-bombado")).toMatchObject({ value: 5, treasureDelta: 1 });
     expect(getCard("mod-de-ressaca")).toMatchObject({ value: -5, treasureDelta: -1 });
     expect(getCard("classe-brigao")).toMatchObject({ abilities: ["wins_ties"] });
-    expect(getCard("raca-perneta")).toMatchObject({ abilities: ["flee_bonus"] });
+    expect(getCard("raca-elfo")).toMatchObject({ abilities: ["flee_bonus"] });
     expect(getCard("geladeira-nas-costas")).toMatchObject({ bonus: 4, gold: 800, big: true });
     expect(getCard("vassoura-de-duas-maos")).toMatchObject({
       hands: 2,

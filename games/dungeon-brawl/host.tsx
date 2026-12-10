@@ -1,7 +1,7 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { Icon, cn, useEventSound } from "@party-games/ui";
+import { Icon, useEventSound } from "@party-games/ui";
 import { useEffect, useRef } from "react";
 import { DungeonStyles, toKeyedEvent } from "./anim";
 import { RequirementNamesContext } from "./card-view";
@@ -9,7 +9,7 @@ import { FinalPanel } from "./host-final";
 import { Seat } from "./host-seat";
 import { LevelBoard } from "./level-board";
 import { CombatPanel, DoorPanel, ResultPanel } from "./host-stage";
-import { LOG_ICON, PHASE_LABEL } from "./labels";
+import { PHASE_LABEL } from "./labels";
 import { isGameEvent } from "./types";
 import type { GameEvent, HostView } from "./types";
 
@@ -22,7 +22,14 @@ function TopBar({ view }: { view: HostView }) {
         {view.phase !== "final" && active ? `Vez de ${active.name} · ` : ""}
         {PHASE_LABEL[view.phase]}
       </span>
-      <span aria-hidden className="w-[6rem]" />
+      <span className="flex gap-[0.6rem] text-[1.2rem]">
+        <span className="rounded-[0.75rem] bg-red-900 px-[0.8rem] py-[0.3rem] text-white">
+          <Icon name="doorGate" /> Masmorra {view.dungeonDeckCount}
+        </span>
+        <span className="rounded-[0.75rem] bg-yellow-300 px-[0.8rem] py-[0.3rem] text-yellow-950">
+          <Icon name="chest" /> Tesouro {view.treasureDeckCount}
+        </span>
+      </span>
     </header>
   );
 }
@@ -50,35 +57,6 @@ function soundFor(event: GameEvent, levels: Map<string, number>): "door" | "card
   }
 }
 
-function SidePanel({ view }: { view: HostView }) {
-  return (
-    <aside className="flex min-h-0 w-[22rem] shrink-0 flex-col gap-[0.6rem]">
-      <div className="flex gap-[0.6rem] text-[1.2rem] font-black">
-        <span className="flex-1 rounded-[0.75rem] bg-red-900 px-[0.6rem] py-[0.3rem] text-center text-white">
-          <Icon name="doorGate" /> Masmorra {view.dungeonDeckCount}
-        </span>
-        <span className="flex-1 rounded-[0.75rem] bg-yellow-300 px-[0.6rem] py-[0.3rem] text-center text-yellow-950">
-          <Icon name="chest" /> Tesouro {view.treasureDeckCount}
-        </span>
-      </div>
-      <ol
-        aria-label="Registro do jogo"
-        className="flex min-h-0 flex-1 flex-col gap-[0.35rem] overflow-hidden rounded-[1rem] bg-black/30 p-[0.6rem]"
-      >
-        {[...view.log].reverse().slice(0, 14).map((entry, i) => (
-          <li
-            key={entry.id}
-            className={cn("flex gap-[0.4rem] text-[1.1rem] leading-snug", i === 0 ? "font-black text-white" : "font-semibold text-white/75")}
-          >
-            <Icon name={LOG_ICON[entry.kind]} className="mt-[0.2em]" />
-            <span>{entry.text}</span>
-          </li>
-        ))}
-      </ol>
-    </aside>
-  );
-}
-
 export default function DungeonBrawlHost({ view, players, lastEvent }: HostViewProps<HostView>) {
   const byId = new Map(players.map((p) => [p.id, p]));
   const event = toKeyedEvent(lastEvent);
@@ -94,29 +72,15 @@ export default function DungeonBrawlHost({ view, players, lastEvent }: HostViewP
     <div className="flex min-h-0 flex-1 flex-col gap-[0.75rem]">
       <DungeonStyles />
       <TopBar view={view} />
-      <div className="flex min-h-0 flex-1 gap-[1rem]">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-[0.75rem]">
-          {!final && <LevelBoard players={view.players} byId={byId} activeId={view.activeId} />}
-          {!final && (
-            <div className="grid grid-cols-3 gap-[0.6rem]">
-              {view.players.map((info) => (
-                <Seat
-                  key={info.id}
-                  info={info}
-                  human={byId.get(info.id)}
-                  active={info.id === view.activeId}
-                  fighting={combat?.fighterId === info.id}
-                  helping={combat?.helperId === info.id}
-                  passed={combat?.passed.includes(info.id) ?? false}
-                  event={event}
-                />
-              ))}
-            </div>
-          )}
-          <main className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] bg-black/25 p-[1rem]">
-            {final ? (
-              <FinalPanel view={view} byId={byId} />
-            ) : combat ? (
+      {final ? (
+        <main className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] bg-black/25 p-[1rem]">
+          <FinalPanel view={view} byId={byId} />
+        </main>
+      ) : (
+        <div className="flex min-h-0 flex-1 gap-[1rem]">
+          {/* Left: the card(s) of the round. */}
+          <main className="flex min-h-0 w-[25rem] shrink-0 flex-col overflow-y-auto rounded-[1.5rem] bg-black/25 p-[1rem]">
+            {combat ? (
               <CombatPanel view={view} combat={combat} event={event} />
             ) : view.lastCombat ? (
               <ResultPanel view={view} summary={view.lastCombat} />
@@ -124,9 +88,27 @@ export default function DungeonBrawlHost({ view, players, lastEvent }: HostViewP
               <DoorPanel view={view} />
             )}
           </main>
+          {/* Center: the map. */}
+          <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center">
+            <LevelBoard players={view.players} byId={byId} activeId={view.activeId} className="h-full" />
+          </div>
+          {/* Right: the players. */}
+          <aside aria-label="Jogadores" className="flex min-h-0 w-[25rem] shrink-0 flex-col gap-[0.5rem] overflow-y-auto">
+            {view.players.map((info) => (
+              <Seat
+                key={info.id}
+                info={info}
+                human={byId.get(info.id)}
+                active={info.id === view.activeId}
+                fighting={combat?.fighterId === info.id}
+                helping={combat?.helperId === info.id}
+                passed={combat?.passed.includes(info.id) ?? false}
+                event={event}
+              />
+            ))}
+          </aside>
         </div>
-        <SidePanel view={view} />
-      </div>
+      )}
     </div>
     </RequirementNamesContext.Provider>
   );

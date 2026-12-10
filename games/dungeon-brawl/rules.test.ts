@@ -548,10 +548,10 @@ describe("fleeing", () => {
     const a = lostFight("boleto-vencido", (s) => (player(s, "a").level = 4));
     mustOk(act(a, "a", { type: "roll_flee" }, ctxWith(random)));
     expect(player(a, "a").level).toBe(2);
-    patchCard("raca-perneta", { abilities: ["flee_bonus"] });
+    patchCard("raca-elfo", { abilities: ["flee_bonus"] });
     const b = lostFight("boleto-vencido", (s) => {
       player(s, "a").level = 4;
-      player(s, "a").raceId = "raca-perneta";
+      player(s, "a").raceId = "raca-elfo";
     });
     mustOk(act(b, "a", { type: "roll_flee" }, ctxWith(random)));
     expect(player(b, "a").level).toBe(4);
@@ -691,7 +691,7 @@ describe("charity", () => {
     const state = makeState();
     levels.forEach((level, i) => (player(state, ["a", "b", "c"][i] as string).level = level));
     state.phase = "trouble";
-    give(state, "a", ["mod-bombado", "mod-de-ressaca", "classe-brigao", "raca-perneta", "pombo-de-praca", "boleto-vencido", "chinelo-de-dedo"]);
+    give(state, "a", ["mod-bombado", "mod-de-ressaca", "classe-brigao", "raca-elfo", "pombo-de-praca", "boleto-vencido", "chinelo-de-dedo"]);
     mustOk(act(state, "a", { type: "end_turn" }));
     return state;
   }
@@ -718,7 +718,7 @@ describe("charity", () => {
     const state = makeState();
     state.phase = "trouble";
     player(state, "a").level = 3;
-    give(state, "a", ["mod-bombado", "mod-de-ressaca", "classe-brigao", "raca-perneta", "pombo-de-praca", "boleto-vencido", "chinelo-de-dedo", "capacete-de-panela"]);
+    give(state, "a", ["mod-bombado", "mod-de-ressaca", "classe-brigao", "raca-elfo", "pombo-de-praca", "boleto-vencido", "chinelo-de-dedo", "capacete-de-panela"]);
     mustOk(act(state, "a", { type: "end_turn" }));
     mustOk(act(state, "a", { type: "charity", cardIds: ["mod-bombado", "mod-de-ressaca", "classe-brigao"] }));
     expect(player(state, "b").hand).toEqual(["mod-bombado", "classe-brigao"]);
@@ -739,9 +739,9 @@ describe("charity", () => {
   });
 
   it("hand_limit_6 raises the limit", () => {
-    patchCard("raca-perneta", { abilities: ["hand_limit_6"] });
+    patchCard("raca-elfo", { abilities: ["hand_limit_6"] });
     const state = makeState();
-    player(state, "a").raceId = "raca-perneta";
+    player(state, "a").raceId = "raca-elfo";
     state.phase = "trouble";
     give(state, "a", ["mod-bombado", "mod-de-ressaca", "classe-brigao", "pombo-de-praca", "boleto-vencido", "chinelo-de-dedo"]);
     mustOk(act(state, "a", { type: "end_turn" }));
@@ -759,7 +759,7 @@ describe("charity", () => {
   it("combat skips the trouble phase and goes to charity when over the limit", () => {
     const state = makeState();
     player(state, "a").level = 5;
-    give(state, "a", ["mod-bombado", "mod-de-ressaca", "classe-brigao", "raca-perneta", "boleto-vencido"]);
+    give(state, "a", ["mod-bombado", "mod-de-ressaca", "classe-brigao", "raca-elfo", "boleto-vencido"]);
     stack(state, "treasure", ["capacete-de-panela"]);
     kick(state, "pombo-de-praca");
     passAll(state);
@@ -877,9 +877,9 @@ describe("equipment", () => {
     expect(player(first, "a").equipped).toEqual(["geladeira-nas-costas"]);
     expect(player(first, "a").hand).toEqual(["chinelo-de-dedo"]);
 
-    patchCard("raca-perneta", { abilities: ["extra_big_item"] });
+    patchCard("raca-elfo", { abilities: ["extra_big_item"] });
     const second = makeState();
-    player(second, "a").raceId = "raca-perneta";
+    player(second, "a").raceId = "raca-elfo";
     give(second, "a", ["chinelo-de-dedo", "geladeira-nas-costas"]);
     mustOk(act(second, "a", { type: "equip", cardId: "chinelo-de-dedo" }));
     mustOk(act(second, "a", { type: "equip", cardId: "geladeira-nas-costas" }));
@@ -902,11 +902,11 @@ describe("equipment", () => {
     player(state, "a").classId = "classe-brigao";
     player(state, "a").equipped = ["capacete-de-panela"];
     // only one race seed exists: replace it with itself to check discard-and-replace
-    player(state, "a").raceId = "raca-perneta";
-    give(state, "a", ["raca-perneta"]);
-    mustOk(act(state, "a", { type: "play_card", cardId: "raca-perneta" }));
-    expect(state.dungeonDiscard).toContain("raca-perneta");
-    expect(player(state, "a").raceId).toBe("raca-perneta");
+    player(state, "a").raceId = "raca-elfo";
+    give(state, "a", ["raca-elfo"]);
+    mustOk(act(state, "a", { type: "play_card", cardId: "raca-elfo" }));
+    expect(state.dungeonDiscard).toContain("raca-elfo");
+    expect(player(state, "a").raceId).toBe("raca-elfo");
     expect(player(state, "a").equipped).toEqual(["capacete-de-panela"]);
   });
 
@@ -972,7 +972,7 @@ describe("decks", () => {
   it("reshuffles the discard when the dungeon deck is empty", () => {
     const state = makeState();
     state.dungeonDeck = [];
-    state.dungeonDiscard = ["classe-brigao", "raca-perneta"];
+    state.dungeonDiscard = ["classe-brigao", "raca-elfo"];
     mustOk(act(state, "a", { type: "kick_door" }));
     expect(state.dungeonDiscard).toEqual([]);
     expect(state.dungeonDeck).toHaveLength(1);

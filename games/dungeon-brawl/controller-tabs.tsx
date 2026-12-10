@@ -5,6 +5,7 @@ import type { PublicPlayer } from "@party-games/protocol";
 import { CardChip } from "./card-view";
 import { CardRow } from "./card-row";
 import { CombatSummary } from "./controller-combat";
+import { EquipmentDoll } from "./equipment-doll";
 import { LevelBoard } from "./level-board";
 import { LOG_ICON } from "./labels";
 import type { Input, PlayerView } from "./types";
@@ -18,7 +19,8 @@ export function EquipTab({ view, send }: { view: PlayerView; send(input: Input):
         {me.classCard ? <CardChip card={me.classCard} /> : <span className="text-white/70">Sem classe</span>}
         {me.raceCard ? <CardChip card={me.raceCard} /> : <span className="text-white/70">Sem raça</span>}
       </div>
-      {me.equipped.length === 0 && <p className="p-4 text-center text-lg font-bold text-white/70">Nenhum item equipado.</p>}
+      <EquipmentDoll equipped={me.equipped} />
+      {me.equipped.length === 0 && <p className="p-2 text-center text-lg font-bold text-white/70">Nenhum item equipado.</p>}
       <ul className="flex flex-col gap-2">
         {me.equipped.map((card) => (
           <li key={card.id} className="flex items-center gap-2">
@@ -46,7 +48,7 @@ export function EquipTab({ view, send }: { view: PlayerView; send(input: Input):
 export function TableTab({ view, byId }: { view: PlayerView; byId: Map<string, PublicPlayer> }) {
   return (
     <div className="flex flex-col gap-3">
-      <LevelBoard players={view.players} byId={byId} activeId={view.activeId} compact />
+      <LevelBoard players={view.players} byId={byId} activeId={view.activeId} className="mx-auto w-full" />
       {view.combat && <CombatSummary view={view} combat={view.combat} />}
       <ul className="flex flex-col gap-2">
         {view.players.map((p) => {

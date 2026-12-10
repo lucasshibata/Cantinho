@@ -91,7 +91,7 @@ export function JoinForm({
           </p>
         )}
         {/* Stays reachable while the avatar grid scrolls on small phones. */}
-        <div className="sticky bottom-0 -mx-5 bg-gradient-to-t from-ink via-ink/90 to-transparent px-5 pb-3 pt-4">
+        <div className="sticky bottom-0 -mx-5 bg-ink px-5 pb-3 pt-4">
           <BigButton type="submit" disabled={busy}>
             {busy ? strings.controller.joining : strings.controller.join}
           </BigButton>

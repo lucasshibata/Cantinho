@@ -160,7 +160,7 @@ function removeFromHand(player: PlayerState, cardId: string): void {
 export function playerPower(state: State, playerId: string): number {
   const player = state.players[playerId];
   if (!player) return 0;
-  let total = player.level;
+  let total = player.level + (hasAbility(player, "power_bonus") ? 1 : 0);
   for (const id of player.equipped) {
     const item = itemOf(id);
     if (!item) continue;

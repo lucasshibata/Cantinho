@@ -8,6 +8,9 @@ import type { Card, Requirement } from "./types";
 /** Class/race id -> card name, provided by host and controller from the view. */
 export const RequirementNamesContext = createContext<Record<string, string>>({});
 
+/** Card face art (apps/web/public). The PNG has a grey margin that CardView crops out. */
+const CARD_BACKGROUND = "/fundo_cartas.png";
+
 const sizes = {
   xs: "w-[4.5rem]",
   sm: "w-24",
@@ -29,7 +32,7 @@ export interface CardViewProps {
 
 function Chip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-[3cqw] bg-black/30 px-[3cqw] py-[1cqw] text-[8cqw] font-black leading-tight">
+    <span className="rounded-[3cqw] bg-[#4a2f1a] px-[3cqw] py-[1cqw] text-[7cqw] font-black leading-tight text-amber-50">
       {children}
     </span>
   );
@@ -96,7 +99,7 @@ function CardDetails({ card }: { card: Card }) {
   return (
     <>
       {lines.map((line) => (
-        <p key={line} className="text-[7.5cqw] font-bold leading-tight">
+        <p key={line} className="text-[6.5cqw] font-bold leading-tight">
           {line}
         </p>
       ))}
@@ -123,22 +126,43 @@ export function CardView({ card, size = "md", className, selected = false, compa
     >
       <div
         className={cn(
-          "flex h-full w-full flex-col items-center gap-[2cqw] overflow-hidden rounded-[8cqw] p-[5cqw] text-center shadow-xl ring-[1.5cqw]",
-          card && style ? cn(style.bg, style.text, selected ? "ring-white" : style.ring) : "justify-center bg-slate-700 text-white/40 ring-white/20",
+          "relative h-full w-full overflow-hidden rounded-[6cqw] text-center shadow-xl ring-[1.5cqw]",
+          card && style ? cn("text-[#3b2410]", selected ? "ring-white" : style.ring) : "flex flex-col items-center justify-center gap-[2cqw] bg-slate-700 p-[5cqw] text-white/40 ring-white/20",
           selected && "scale-[0.97] ring-[3cqw] ring-white",
         )}
       >
         {card && style ? (
           <>
-            <span className="text-[8cqw] font-black uppercase tracking-wide opacity-90">
-              <Icon name={KIND_ICON[card.kind]} /> {KIND_LABEL[card.kind]}
-            </span>
-            <span className="text-[11cqw] font-black leading-tight">{card.name}</span>
-            <CardStats card={card} />
-            <CardDetails card={card} />
-            {!compact && (
-              <p className="mt-auto text-[7cqw] font-semibold italic leading-tight opacity-90">{card.text}</p>
-            )}
+            {/* Background art, cropped to hide the grey margin around the card in the PNG. */}
+            <div
+              aria-hidden
+              className="absolute bg-[length:100%_100%] bg-no-repeat"
+              style={{
+                backgroundImage: `url(${CARD_BACKGROUND})`,
+                left: "-8.38%",
+                top: "-6.03%",
+                width: "116.76%",
+                height: "112.06%",
+              }}
+            />
+            {/* Name: inside the top banner. */}
+            <div className="absolute left-[21%] right-[21%] top-[10%] flex h-[8.5%] items-center justify-center">
+              <span className="line-clamp-2 text-[6.5cqw] font-black leading-[1.05]">{card.name}</span>
+            </div>
+            {/* Body: stats, details and flavor text on the parchment. */}
+            <div className="absolute inset-x-[12%] bottom-[9%] top-[20%] flex flex-col items-center gap-[2cqw] overflow-hidden">
+              <CardStats card={card} />
+              <CardDetails card={card} />
+              {!compact && (
+                <p className="mt-auto text-[6.5cqw] font-semibold italic leading-tight opacity-80">{card.text}</p>
+              )}
+            </div>
+            {/* Kind: on the bottom plaque. */}
+            <div className="absolute inset-x-[30%] bottom-[2.6%] flex h-[5%] items-center justify-center">
+              <span className="whitespace-nowrap text-[5cqw] font-black uppercase tracking-wide">
+                <Icon name={KIND_ICON[card.kind]} /> {KIND_LABEL[card.kind]}
+              </span>
+            </div>
           </>
         ) : (
           <span aria-hidden className="text-[40cqw]">

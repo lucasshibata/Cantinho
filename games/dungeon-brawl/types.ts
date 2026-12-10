@@ -37,7 +37,8 @@ export type AbilityId =
   // races
   | "flee_bonus" // +1 on flee rolls
   | "extra_big_item" // may carry 2 big items
-  | "hand_limit_6"; // charity limit is 6 cards instead of 5
+  | "hand_limit_6" // charity limit is 6 cards instead of 5
+  | "power_bonus"; // +1 power in every combat
 
 /** Who an effect, bonus or restriction refers to. */
 export type Requirement = { classId: string } | { raceId: string };

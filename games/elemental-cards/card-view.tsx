@@ -2,9 +2,9 @@ import { Icon, cn, type IconName } from "@party-games/ui";
 import type { Card, Element } from "./types";
 
 export const ELEMENT_LOOK: Record<Element, { icon: IconName; label: string; bg: string }> = {
-  fire: { icon: "fire", label: "Fogo", bg: "bg-gradient-to-b from-orange-400 to-red-600" },
-  water: { icon: "water", label: "Água", bg: "bg-gradient-to-b from-sky-400 to-blue-700" },
-  ice: { icon: "ice", label: "Gelo", bg: "bg-gradient-to-b from-cyan-200 to-sky-400" },
+  fire: { icon: "fire", label: "Fogo", bg: "bg-orange-500" },
+  water: { icon: "water", label: "Água", bg: "bg-sky-600" },
+  ice: { icon: "ice", label: "Gelo", bg: "bg-cyan-300" },
 };
 
 /** Card width presets. Everything inside scales with the width (container query units). */
