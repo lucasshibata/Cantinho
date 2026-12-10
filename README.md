@@ -50,6 +50,14 @@ docker compose down
 
 Pare o `pnpm dev` antes, pois as portas são as mesmas. Abra a TV por `http://<IP do PC>:3000`. Para produção, defina `NEXT_PUBLIC_REALTIME_URL` (ex.: `wss://...`) antes do build, pois ela é embutida no bundle do navegador.
 
+## Deploy gratuito (Vercel + Render)
+
+O front e o servidor realtime são hospedados separadamente.
+
+1. **Render (primeiro, para obter a URL):** *New > Blueprint*, aponte para este repositório. O `render.yaml` cria o serviço `party-games-realtime` (Docker, plano free, health check `/health`). Anote a URL, por exemplo `https://party-games-realtime.onrender.com`.
+2. **Vercel:** importe o repositório com *Root Directory* `apps/web` e defina `NEXT_PUBLIC_REALTIME_URL=wss://party-games-realtime.onrender.com` (e, opcionalmente, `NEXT_PUBLIC_PUBLIC_URL` com o endereço do site, usado no QR code). Faça um novo deploy se mudar essas variáveis.
+3. **Plano free do Render:** a instância dorme após ~15 min sem uso e as salas (em memória) se perdem. Abra o site alguns minutos antes de jogar ou faça um ping em `/health` (UptimeRobot).
+
 ## Estrutura
 
 | Pasta                   | O que é                                                             |

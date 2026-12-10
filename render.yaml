@@ -1,0 +1,15 @@
+# Render Blueprint: só o servidor realtime (Colyseus). O front (apps/web) vai na Vercel.
+# Sem `dockerTarget`: o último estágio do Dockerfile é o `realtime`.
+services:
+  - type: web
+    name: party-games-realtime
+    runtime: docker
+    plan: free
+    region: virginia # a mais próxima do Brasil entre as regiões do plano free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "10000" # padrão do Render; o servidor lê process.env.PORT

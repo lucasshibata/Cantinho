@@ -135,11 +135,14 @@ pnpm typecheck
 
 Portas padrão em desenvolvimento: web em `3000`, realtime (Colyseus) em `2567`. Variáveis de ambiente em `.env.local` de cada app, com um `.env.example` versionado.
 
-## Deploy (planejado)
+## Deploy
 
-- `apps/web`: Vercel ou similar.
-- `apps/realtime`: Fly.io, Railway ou Render, de preferência em região próxima do Brasil (São Paulo). A Vercel não serve para o Colyseus, porque as funções serverless não mantêm WebSocket.
-- O front acessa o servidor por `NEXT_PUBLIC_REALTIME_URL` (`wss://...`).
+Front e servidor realtime são separados (duas imagens no `Dockerfile`; o `docker-compose.yml` sobe as duas).
+
+- `apps/web`: **Vercel** (plano Hobby). Importar o repositório com *Root Directory* `apps/web` (sem Docker). Variáveis: `NEXT_PUBLIC_REALTIME_URL=wss://<servico>.onrender.com` e, opcional, `NEXT_PUBLIC_PUBLIC_URL=https://<app>.vercel.app` (QR code). Elas entram no bundle **no build**: mudou, refaça o deploy.
+- `apps/realtime`: **Render** (Web Service Docker, plano free) via `render.yaml` (Blueprint). Sem `dockerTarget`: o último estágio do `Dockerfile` é `realtime`, e ele tem um estágio de build próprio (`build-realtime`, só `--filter=realtime`, mais leve para os 512 MB do free). Health check em `GET /health`; a porta vem de `PORT` (o Render usa 10000). A Vercel não serve para o Colyseus (funções serverless não mantêm WebSocket).
+- Limitações do plano free do Render: a instância dorme após ~15 min sem tráfego (acordar leva 30 a 60 s e **as salas em memória se perdem**). Abra o site antes de jogar ou use um ping periódico (UptimeRobot) em `/health`. Alternativas sem sono: VM Oracle Always Free ou o PC com Cloudflare Tunnel.
+- Se mudar a ordem dos estágios do `Dockerfile`, mantenha `realtime` por último (o Render depende disso).
 
 ## Roadmap (ordem de trabalho)
 
@@ -222,6 +225,8 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-10, Preparação para deploy (Vercel + Render).** `Dockerfile`: novo estágio `build-realtime` (compila só o realtime) e o estágio `realtime` passou a ser o último (target padrão, sem precisar de `dockerTarget`); `web` e o `docker-compose.yml` não mudaram. Novo `render.yaml` (Blueprint do servidor realtime: Docker, plano free, região `virginia`, health check `/health`, `PORT` 10000). Seção "Deploy" e README atualizados com os passos da Vercel e as limitações do plano free. Pedido do usuário.
 
 - **2026-12-09, Mapa, boneco, sem degradê, raças medievais.** (1) Masmorra, TV: layout em três colunas (carta da rodada à esquerda, mapa no centro, jogadores à direita); o log saiu da TV (continua na aba "Log" do celular) e os contadores de baralho foram para a barra do topo. `level-board.tsx` agora desenha `apps/web/public/dungeon-map.webp` com um peão por jogador (posições em `TILE_SPOT`, em pixels da imagem de 707x1079); o mesmo mapa aparece na aba "Mesa" do celular. (2) Celular: aba "Equip." mostra o boneco (`equipment-doll.tsx`, arte `dungeon-hero.webp`): o boneco fica apagado e cada parte (cabeça, armadura, mãos, botas) ganha cor quando o slot tem item, com etiquetas por slot. (3) Celular: tudo rola junto (cabeçalho, ações, abas e conteúdo), não só a lista. (4) Degradês removidos do sistema todo (fundo da página, ícone, avatar, cartas do Masmorra e do Duelo Elemental, pilha do Par Perfeito, rodapés fixos); use cores chapadas. (5) Host: o botão "Voltar ao lobby" foi para o cabeçalho, à esquerda do título "Cantinho" (vale para todos os jogos, `host-room.tsx`); novo ícone `back`. (6) Raças do Masmorra trocadas por Elfo (fuga +1), Draconato (2 itens grandes), Goblin (mão de 6) e Humano (nova habilidade `power_bonus`, +1 de poder em `playerPower`); ids `raca-elfo`, `raca-draconato`, `raca-goblin`, `raca-humano` e itens/monstro que citavam as raças antigas ajustados. As imagens originais (`mapa_jogo.png`, `personagem_equipamentos.png`, `fundo_cartas.png`) continuam em `public/`; `dungeon-map.webp` e `dungeon-hero.webp` são cópias com fundo transparente. Pedido do usuário.
 

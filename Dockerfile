@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Multi-stage build for the party-games monorepo.
-# Targets: `realtime` (Colyseus server, port 2567) and `web` (Next.js, port 3000).
+# Targets: `realtime` (Colyseus server, port 2567; the default/last stage) and `web` (Next.js, port 3000).
 
 FROM node:24-slim AS base
 ENV PNPM_HOME=/pnpm \
@@ -39,12 +39,10 @@ ENV NEXT_PUBLIC_REALTIME_URL=$NEXT_PUBLIC_REALTIME_URL \
     NEXT_PUBLIC_PUBLIC_URL=$NEXT_PUBLIC_PUBLIC_URL
 RUN pnpm turbo run build --filter=web --filter=realtime
 
-# ---------- Realtime server ----------
-FROM build AS realtime
-ENV NODE_ENV=production PORT=2567
-EXPOSE 2567
-WORKDIR /app/apps/realtime
-CMD ["node", "dist/index.js"]
+# ---------- Build (realtime only: lighter, used by Render's free plan) ----------
+FROM deps AS build-realtime
+COPY . .
+RUN pnpm turbo run build --filter=realtime
 
 # ---------- Web app ----------
 FROM build AS web
@@ -52,3 +50,10 @@ ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
 WORKDIR /app/apps/web
 CMD ["pnpm", "exec", "next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
+
+# ---------- Realtime server (LAST stage = default target, e.g. on Render) ----------
+FROM build-realtime AS realtime
+ENV NODE_ENV=production PORT=2567
+EXPOSE 2567
+WORKDIR /app/apps/realtime
+CMD ["node", "dist/index.js"]
