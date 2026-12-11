@@ -14,7 +14,7 @@ export default function LandingPage() {
         <section className="flex flex-col justify-between gap-4 rounded-3xl bg-pop-pink/20 p-6 ring-4 ring-pop-pink">
           <div>
             <h2 className="text-3xl font-black">{strings.landing.createRoom}</h2>
-            <p className="mt-2 text-lg text-white/70">{strings.landing.createRoomHint}</p>
+            <p className="mt-2 text-lg text-white/85">{strings.landing.createRoomHint}</p>
           </div>
           <Link
             href="/host/nova"

@@ -1,11 +1,57 @@
-import { Icon, cn, type IconName } from "@party-games/ui";
+import { cn, type IconName } from "@party-games/ui";
 import type { Card, Element } from "./types";
 
-export const ELEMENT_LOOK: Record<Element, { icon: IconName; label: string; bg: string }> = {
-  fire: { icon: "fire", label: "Fogo", bg: "bg-orange-500" },
-  water: { icon: "water", label: "Água", bg: "bg-sky-600" },
-  ice: { icon: "ice", label: "Gelo", bg: "bg-cyan-300" },
+/** Frame art (apps/web/public, 600x800 webp). */
+interface ElementLook {
+  icon: IconName;
+  label: string;
+  image: string;
+  /** Where the number goes: the art window of the frame, in % of the card (top, bottom, left, right). */
+  window: { top: number; bottom: number; left: number; right: number };
+  /** Parchment strip under the window, same units. */
+  strip: { top: number; bottom: number; left: number; right: number };
+  /** Number colors: fill and outline. */
+  fill: string;
+  outline: string;
+  /** Strip label color. */
+  stripText: string;
+}
+
+export const ELEMENT_LOOK: Record<Element, ElementLook> = {
+  fire: {
+    icon: "fire",
+    label: "Fogo",
+    image: "/carta_fogo.webp",
+    window: { top: 16, bottom: 38, left: 21, right: 21 },
+    strip: { top: 67, bottom: 17, left: 20, right: 20 },
+    fill: "#fff7e0",
+    outline: "#7a2a08",
+    stripText: "#7a2a08",
+  },
+  water: {
+    icon: "water",
+    label: "Água",
+    image: "/carta_agua.webp",
+    window: { top: 14, bottom: 33, left: 19, right: 19 },
+    strip: { top: 71, bottom: 14, left: 17, right: 17 },
+    fill: "#ffffff",
+    outline: "#0b3a63",
+    stripText: "#0b3a63",
+  },
+  ice: {
+    icon: "ice",
+    label: "Gelo",
+    image: "/carta_gelo.webp",
+    window: { top: 15, bottom: 35, left: 19, right: 19 },
+    strip: { top: 69, bottom: 15, left: 18, right: 18 },
+    fill: "#ffffff",
+    outline: "#1d4f7c",
+    stripText: "#1d4f7c",
+  },
 };
+
+/** Card back, cropped and aligned to the same frame box as the faces. */
+const BACK_IMAGE = "/carta_verso.webp";
 
 /** Card width presets. Everything inside scales with the width (container query units). */
 const sizes = {
@@ -29,34 +75,58 @@ export interface CardViewProps {
  */
 export function CardView({ card, size = "md", className }: CardViewProps) {
   const look = card ? ELEMENT_LOOK[card.element] : null;
+  const box = (r: { top: number; bottom: number; left: number; right: number }) => ({
+    top: `${r.top}%`,
+    bottom: `${r.bottom}%`,
+    left: `${r.left}%`,
+    right: `${r.right}%`,
+  });
   return (
     <div
       role="img"
       aria-label={look && card ? `${look.label} ${card.value}` : "Carta virada"}
-      className={cn("aspect-[5/7] [container-type:inline-size]", sizes[size], className)}
+      className={cn("relative aspect-[3/4] [container-type:inline-size]", sizes[size], className)}
     >
-      <div
-        className={cn(
-          "flex h-full w-full flex-col items-center justify-center gap-[2cqw] rounded-[12cqw] font-black shadow-xl ring-[2cqw]",
-          look && card
-            ? cn(look.bg, "ring-white/70", card.element === "ice" ? "text-sky-950" : "text-white")
-            : "bg-slate-700 text-white/30 ring-white/20",
-        )}
-      >
-        {look && card ? (
-          <>
-            <span aria-hidden className="text-[32cqw] leading-none">
-              <Icon name={look.icon} />
+      {look && card ? (
+        <>
+          <img
+            src={look.image}
+            alt=""
+            draggable={false}
+            className="absolute inset-0 h-full w-full select-none drop-shadow-[0_0.6cqw_1cqw_rgba(0,0,0,0.5)]"
+          />
+          <div className="absolute flex items-center justify-center" style={box(look.window)}>
+            <span
+              aria-hidden
+              className="font-black leading-none tabular-nums"
+              style={{
+                fontSize: "48cqw",
+                color: look.fill,
+                WebkitTextStroke: `2.2cqw ${look.outline}`,
+                paintOrder: "stroke fill",
+                textShadow: `0 2cqw 0 ${look.outline}`,
+              }}
+            >
+              {card.value}
             </span>
-            <span className="text-[44cqw] leading-none">{card.value}</span>
-            <span className="text-[11cqw] font-bold uppercase tracking-widest opacity-80">
+          </div>
+          <div className="absolute flex items-center justify-center" style={box(look.strip)}>
+            <span
+              className="text-[9cqw] font-black uppercase tracking-widest"
+              style={{ color: look.stripText }}
+            >
               {look.label}
             </span>
-          </>
-        ) : (
-          <span className="text-[45cqw] leading-none">?</span>
-        )}
-      </div>
+          </div>
+        </>
+      ) : (
+        <img
+          src={BACK_IMAGE}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 h-full w-full select-none drop-shadow-[0_0.6cqw_1cqw_rgba(0,0,0,0.5)]"
+        />
+      )}
     </div>
   );
 }

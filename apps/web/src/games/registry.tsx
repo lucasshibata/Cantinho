@@ -74,9 +74,9 @@ const gameRegistry: Record<string, GameComponents> = {
 
 function UnknownGameView({ view }: { view: unknown }) {
   return (
-    <div className="mx-auto max-w-3xl rounded-3xl bg-white/10 p-6">
+    <div className="mx-auto max-w-3xl rounded-3xl bg-ink-2/85 p-6">
       <h2 className="text-2xl font-black">{strings.unknownGame.title}</h2>
-      <p className="mt-2 text-white/70">{strings.unknownGame.note}</p>
+      <p className="mt-2 text-white/85">{strings.unknownGame.note}</p>
       <pre className="mt-4 max-h-[50vh] overflow-auto rounded-xl bg-black/40 p-4 text-sm">
         {JSON.stringify(view, null, 2)}
       </pre>

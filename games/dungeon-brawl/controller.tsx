@@ -96,7 +96,7 @@ function Header({ view, me }: { view: PlayerView; me: ControllerViewProps<Player
   const active = view.players.find((p) => p.id === view.activeId);
   const myTurn = view.activeId === view.meId;
   return (
-    <header className="flex flex-col gap-2 rounded-2xl bg-white/10 p-3">
+    <header className="flex flex-col gap-2 rounded-2xl bg-ink-2/85 p-3">
       <div className="flex items-center gap-3">
         <InlineAvatar player={me} className="text-3xl" />
         <span className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ function FinalScreen({ view }: { view: PlayerView }) {
       <p className="text-3xl font-black text-pop-yellow">{won ? "Você venceu!" : mine ? `${mine.rank}º lugar` : "Fim de jogo"}</p>
       <ol className="flex w-full flex-col gap-2 text-left">
         {view.ranking.map((r) => (
-          <li key={r.playerId} className={cn("flex items-center gap-2 rounded-xl p-3 text-lg font-black", r.playerId === view.meId ? "bg-pop-yellow text-slate-950" : "bg-white/10")}>
+          <li key={r.playerId} className={cn("flex items-center gap-2 rounded-xl p-3 text-lg font-black", r.playerId === view.meId ? "bg-pop-yellow text-slate-950" : "bg-ink-2/85")}>
             <span>{r.rank}º</span>
             <span className="min-w-0 flex-1 truncate">{r.name}</span>
             <span>Nível {r.level}</span>
@@ -247,7 +247,7 @@ function ControllerScreen({
             onClick={() => setTab(t.id)}
             className={cn(
               "flex min-h-14 flex-col items-center justify-center rounded-xl text-base font-black focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
-              tab === t.id ? "bg-violet-500 text-white" : "bg-white/10 text-white/85",
+              tab === t.id ? "bg-violet-500 text-white" : "bg-ink-2/85 text-white/85",
             )}
           >
             <Icon name={t.icon} />

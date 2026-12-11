@@ -10,7 +10,7 @@ export const DEFAULT_WEB_PORT = 3000;
  * 23 letters -> 23^4 = 279,841 possible codes.
  */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ";
-export const ROOM_CODE_LENGTH = 4;
+export const ROOM_CODE_LENGTH = 6;
 
 export const MIN_PLAYER_NAME_LENGTH = 1;
 export const MAX_PLAYER_NAME_LENGTH = 16;

@@ -11,8 +11,8 @@ describe("room codes", () => {
   it("retries on collision", () => {
     const values = [0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5];
     let i = 0;
-    const code = generateUniqueRoomCode(new Set(["AAAA"]), () => values[i++] ?? 0.9);
-    expect(code).not.toBe("AAAA");
+    const code = generateUniqueRoomCode(new Set(["AAAAAA"]), () => values[i++] ?? 0.9);
+    expect(code).not.toBe("AAAAAA");
     expect(isValidRoomCode(code)).toBe(true);
   });
 

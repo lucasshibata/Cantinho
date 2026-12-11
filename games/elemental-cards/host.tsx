@@ -54,7 +54,7 @@ function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlay
               <div className="text-2xl font-black text-white">
                 {info.hasChosen ? <><Icon name="checkCircle" /> Pronto!</> : "Escolhendo…"}
               </div>
-              <div className="text-lg font-bold text-white/60">
+              <div className="text-lg font-bold text-white/80">
                 {player?.name} · {info.cardsLeft} cartas na mão
               </div>
             </div>
@@ -62,7 +62,7 @@ function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlay
         })}
       </div>
       {left !== null && (
-        <div className="text-3xl font-black tabular-nums text-white/70">
+        <div className="text-3xl font-black tabular-nums text-white/85">
           <Icon name="timer" /> {Math.ceil(left / 1000)}s
         </div>
       )}
@@ -100,7 +100,7 @@ function Reveal({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer
                 {player && <InlineAvatar player={player} />} {player?.name}
               </div>
               {play.auto && (
-                <div className="text-sm font-bold text-white/50">(carta sorteada: sem tempo)</div>
+                <div className="text-sm font-bold text-white/80">(carta sorteada: sem tempo)</div>
               )}
             </div>
           );
@@ -109,7 +109,7 @@ function Reveal({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer
       <div className="text-5xl font-black text-amber-300">
         {winner ? `${winner.name} venceu a rodada!` : "Empate!"}
       </div>
-      <div className="text-2xl font-bold text-white/70">{text}</div>
+      <div className="text-2xl font-bold text-white/85">{text}</div>
     </>
   );
 }
@@ -127,9 +127,9 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
           return (
             <li
               key={r.round}
-              className="rounded-2xl bg-white/10 px-5 py-3 text-center text-xl font-bold text-white"
+              className="rounded-2xl bg-ink-2/85 px-5 py-3 text-center text-xl font-bold text-white"
             >
-              <div className="text-sm text-white/60">Rodada {r.round}</div>
+              <div className="text-sm text-white/80">Rodada {r.round}</div>
               {w ? (
                 <span className="inline-flex items-center gap-1.5">
                   <InlineAvatar player={w} /> {w.name}
@@ -156,7 +156,7 @@ export default function ElementalCardsHost({ view, players, lastEvent }: HostVie
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-[1.75rem]">
       {view.phase !== "final" && (
-        <div className="text-2xl font-black uppercase tracking-widest text-white/70">
+        <div className="text-2xl font-black uppercase tracking-widest text-white/85">
           Rodada {view.round} de {view.totalRounds}
         </div>
       )}

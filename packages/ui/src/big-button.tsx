@@ -7,9 +7,9 @@ type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const variants: Record<Variant, string> = {
   primary: "bg-violet-500 text-white shadow-[0_6px_0_0_#5b21b6] active:shadow-none",
-  secondary: "bg-white/10 text-white shadow-[0_6px_0_0_rgba(0,0,0,0.35)] active:shadow-none",
+  secondary: "bg-ink-2/85 text-white ring-2 ring-white/30 backdrop-blur-sm shadow-[0_6px_0_0_rgba(0,0,0,0.35)] active:shadow-none",
   danger: "bg-rose-500 text-white shadow-[0_6px_0_0_#9f1239] active:shadow-none",
-  ghost: "bg-transparent text-white/80 underline-offset-4 hover:underline",
+  ghost: "bg-ink/60 text-white ring-1 ring-white/25 backdrop-blur-sm hover:bg-ink/80",
 };
 
 export interface BigButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

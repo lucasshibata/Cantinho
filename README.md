@@ -1,6 +1,6 @@
 # party-games
 
-Jogos de festa para jogar com amigos, no estilo Jackbox: a TV (ou o PC) mostra o jogo e cada pessoa usa o próprio celular como controle, entrando pelo navegador com um código de 4 letras ou QR code.
+Jogos de festa para jogar com amigos, no estilo Jackbox: a TV (ou o PC) mostra o jogo e cada pessoa usa o próprio celular como controle, entrando pelo navegador com um código de 6 letras ou QR code.
 
 Guia de arquitetura e convenções: [CLAUDE.md](CLAUDE.md).
 

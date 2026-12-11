@@ -15,7 +15,7 @@ export function MessageScreen({ icon, title, body, children }: MessageScreenProp
         {icon}
       </div>
       <h1 className="title-pop text-4xl sm:text-5xl">{title}</h1>
-      {body && <p className="max-w-md text-lg text-white/70">{body}</p>}
+      {body && <p className="max-w-md text-lg text-white/85">{body}</p>}
       <div className="mt-2 flex w-full max-w-xs flex-col gap-3">{children}</div>
     </main>
   );

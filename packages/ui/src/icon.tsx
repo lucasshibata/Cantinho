@@ -73,6 +73,7 @@ import {
   LuUsers,
   LuVolume2,
   LuVolumeX,
+  LuQrCode,
   LuX,
   LuZap,
   LuCircleHelp,
@@ -90,6 +91,7 @@ import { cn } from "./cn";
 const ICONS = {
   // interface
   close: LuX,
+  qr: LuQrCode,
   check: LuCheck,
   checkCircle: LuCircleCheck,
   cross: LuBan,

@@ -290,7 +290,7 @@ export function getPlayerSession(code: string): RoomSession<PlayerSnapshot> {
   return session;
 }
 
-/** Creates a room as host and registers its session. Returns the 4-letter code. */
+/** Creates a room as host and registers its session. Returns the 6-letter code. */
 export async function createHostRoom(): Promise<string> {
   const options: HostCreateOptions = { role: "host" };
   const room = await getClient().create(ROOM_NAME, options);

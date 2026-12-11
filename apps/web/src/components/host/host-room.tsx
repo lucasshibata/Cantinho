@@ -18,6 +18,7 @@ import { useHostRoom } from "@/lib/realtime/hooks";
 import { playCue, unlockAudio } from "@/lib/sound";
 import { strings } from "@/lib/strings";
 import { HostLobby } from "./host-lobby";
+import { RoomCodeHeader } from "./room-code-header";
 import { HostScoreboard } from "./host-scoreboard";
 import { HostToolbar } from "./host-toolbar";
 
@@ -88,7 +89,7 @@ export function HostRoom({ code }: { code: string }) {
         >
           {strings.closed.createNew}
         </Link>
-        <Link href="/" className="text-center font-bold text-white/70 underline">
+        <Link href="/" className="text-center font-bold text-white/85 underline">
           {strings.closed.home}
         </Link>
       </MessageScreen>
@@ -105,21 +106,24 @@ export function HostRoom({ code }: { code: string }) {
 
   return (
     <main className="flex flex-1 flex-col gap-[1.5rem] p-[2rem]">
-      <header className="flex items-center justify-between">
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-[1rem]">
         <div className="flex items-center gap-[1rem]">
           {snapshot.phase === "playing" && (
             <BigButton
               variant="ghost"
               block={false}
               onClick={() => send(ClientMessage.ReturnToLobby, {})}
-              className="min-h-0 bg-white/10 px-[1rem] py-[0.5rem] text-[1.1rem] hover:bg-white/20"
+              className="min-h-0 px-[1rem] py-[0.5rem] text-[1.1rem] hover:bg-ink-3"
             >
               <Icon name="back" /> {strings.host.backToLobby}
             </BigButton>
           )}
           <p className="title-pop text-[2.25rem] text-pop-yellow">{strings.app.name}</p>
         </div>
-        <HostToolbar />
+        <RoomCodeHeader code={snapshot.code} />
+        <div className="flex justify-end">
+          <HostToolbar />
+        </div>
       </header>
 
       {snapshot.phase === "lobby" && <HostLobby snapshot={snapshot} send={send} />}

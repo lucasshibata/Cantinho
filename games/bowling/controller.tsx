@@ -70,7 +70,7 @@ function AimPad({ aim, onAim, color }: { aim: number; onAim(x: number): void; co
         className="absolute top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-white/70 shadow-lg"
         style={{ left: `${50 + (aim / AIM_LIMIT) * 43.5}%`, backgroundColor: color }}
       />
-      <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs font-bold text-white/60">
+      <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs font-bold text-white/80">
         arraste para mirar
       </p>
     </div>
@@ -110,7 +110,7 @@ function PowerMeter({
     return () => cancelAnimationFrame(frame);
   }, [holding, sensing, motion.levelRef, powerRef]);
   return (
-    <div className="h-4 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+    <div className="h-4 w-full overflow-hidden rounded-full bg-ink-2/85" aria-hidden="true">
       <div ref={bar} className="h-full rounded-full" />
     </div>
   );
@@ -207,7 +207,7 @@ export default function BowlingController({
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
         <div className="text-7xl"><Icon name="bowling" /></div>
         <p className="text-2xl font-black">Assistindo à partida</p>
-        <p className="text-white/70">Você entra na próxima rodada.</p>
+        <p className="text-white/85">Você entra na próxima rodada.</p>
       </div>
     );
   }
@@ -236,13 +236,13 @@ export default function BowlingController({
         <span className="flex items-center gap-2" style={{ color: me.color }}>
           <InlineAvatar player={me} /> {view.total} pts
         </span>
-        <span className="text-sm font-bold text-white/60">
+        <span className="text-sm font-bold text-white/80">
           Frame {view.frame}/10 · bola {view.ball}
         </span>
-        {view.playerCount > 1 && <span className="text-white/70">{view.rank}º</span>}
+        {view.playerCount > 1 && <span className="text-white/85">{view.rank}º</span>}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-white/5 px-3 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-ink-2/75 px-3 text-center">
         {!view.isMyTurn && turnPlayer && view.phase !== "final" && (
           <InlineAvatar player={turnPlayer} className="scale-150" />
         )}
@@ -262,12 +262,12 @@ export default function BowlingController({
           </p>
         )}
         {view.phase === "final" && winners.length > 0 && view.playerCount > 1 && (
-          <p className="text-lg font-bold text-white/70">
+          <p className="text-lg font-bold text-white/85">
             {winners.map((w) => w.name).join(" e ")} {winners.length === 1 ? "venceu" : "empataram"}
           </p>
         )}
         {view.isMyTurn && (
-          <p className="text-sm font-bold text-white/60">
+          <p className="text-sm font-bold text-white/80">
             {view.standingCount} {view.standingCount === 1 ? "pino em pé" : "pinos em pé"}
             {seconds !== null && seconds <= 10 ? ` · ${seconds}s` : ""}
           </p>
@@ -285,7 +285,7 @@ export default function BowlingController({
           )}
           {!sensing && motion.status !== "needs-permission" && motion.status !== "checking" && (
             <div className="flex flex-col gap-2">
-              <p className="text-center text-sm text-white/60">
+              <p className="text-center text-sm text-white/80">
                 {motion.status === "insecure"
                   ? "O sensor de movimento só funciona em HTTPS. Use o medidor de força."
                   : "Sem sensor de movimento. Solte quando o medidor estiver alto!"}
@@ -298,7 +298,7 @@ export default function BowlingController({
                     onClick={() => setFallbackSpin(spin.value)}
                     className={cn(
                       "min-h-12 rounded-xl text-sm font-extrabold",
-                      fallbackSpin === spin.value ? "bg-violet-500" : "bg-white/10",
+                      fallbackSpin === spin.value ? "bg-violet-500" : "bg-ink-2/85",
                     )}
                   >
                     {spin.label}

@@ -71,7 +71,7 @@ function ScoreRow({ player, entry, position, revealed, size, labels, highlighted
     <li
       className={cn(
         "absolute inset-x-0 flex items-center gap-4 rounded-3xl px-4 transition-transform duration-1000 ease-[cubic-bezier(0.3,1.2,0.4,1)]",
-        highlighted ? "bg-pop-pink/40 ring-4 ring-pop-yellow" : "bg-white/10",
+        highlighted ? "bg-pop-pink/40 ring-4 ring-pop-yellow" : "bg-ink-2/85",
         position === 0 && revealed && !highlighted && "bg-pop-yellow/25",
       )}
       style={{
@@ -102,7 +102,7 @@ function ScoreRow({ player, entry, position, revealed, size, labels, highlighted
         )}
       >
         {total}
-        <span className={cn("ml-1 font-bold text-white/60", tv ? "text-xl" : "text-sm")}>
+        <span className={cn("ml-1 font-bold text-white/80", tv ? "text-xl" : "text-sm")}>
           {labels.points}
         </span>
       </span>

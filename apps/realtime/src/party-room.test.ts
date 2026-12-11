@@ -41,7 +41,7 @@ async function startedMatch() {
 }
 
 describe("room creation and joining", () => {
-  it("creates a room with a 4-letter code and sends the host snapshot", async () => {
+  it("creates a room with a 6-letter code and sends the host snapshot", async () => {
     const host = await h.host();
     expect(isValidRoomCode(host.room.roomId)).toBe(true);
     await host.untilState(() => true);

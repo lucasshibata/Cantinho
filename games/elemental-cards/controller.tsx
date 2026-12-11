@@ -66,7 +66,7 @@ function Middle({ view }: { view: PlayerView }) {
       <div className="flex flex-col items-center gap-4">
         <div className="flex items-center gap-4">
           <CardView card={view.reveal.myCard} size="md" />
-          <span className="text-2xl font-black text-white/50">×</span>
+          <span className="text-2xl font-black text-white/80">×</span>
           <CardView card={view.reveal.opponentCard} size="md" />
         </div>
         <p className={cn("text-center text-2xl font-black", look.className)}>{look.text}</p>
@@ -84,7 +84,7 @@ function Middle({ view }: { view: PlayerView }) {
     <p className="text-center text-2xl font-black text-white">
       Escolha uma carta
       {left !== null && (
-        <span className="ml-2 text-lg tabular-nums text-white/60"><Icon name="timer" /> {Math.ceil(left / 1000)}s</span>
+        <span className="ml-2 text-lg tabular-nums text-white/80"><Icon name="timer" /> {Math.ceil(left / 1000)}s</span>
       )}
       {view.opponentHasChosen && (
         <span className="block text-base font-bold text-amber-300">O adversário já escolheu!</span>
@@ -119,7 +119,7 @@ export default function ElementalCardsController({
       className="flex min-h-0 w-full flex-1 select-none flex-col gap-3"
       style={{ touchAction: "none" }}
     >
-      <div className="flex items-center justify-between text-sm font-bold text-white/70">
+      <div className="flex items-center justify-between text-sm font-bold text-white/85">
         <span>
           {view.round > 0 ? `Rodada ${view.round} de ${view.totalRounds}` : "Prepare-se…"}
         </span>
@@ -129,7 +129,7 @@ export default function ElementalCardsController({
         <span className="flex items-center gap-1.5" style={{ color: me.color }}>
           <InlineAvatar player={me} /> {view.wins}
         </span>
-        <span className="flex items-center gap-1.5 text-white/60">
+        <span className="flex items-center gap-1.5 text-white/80">
           {view.opponentWins} {opponent && <InlineAvatar player={opponent} />}
         </span>
       </div>

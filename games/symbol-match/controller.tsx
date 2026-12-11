@@ -27,7 +27,7 @@ function Piles({
 }) {
   return (
     <div className="flex items-end justify-between gap-3">
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-2 pl-1 pt-2">
         <PileStack count={view.cardsLeft} color={me.color} size="sm" />
         <span className="pb-0.5 text-sm font-black leading-tight" style={{ color: me.color }}>
           {view.cardsLeft === 0
@@ -35,13 +35,13 @@ function Piles({
             : `Faltam ${view.cardsLeft} ${view.cardsLeft === 1 ? "carta" : "cartas"}`}
         </span>
       </div>
-      <ul className="flex min-w-0 items-end gap-2 overflow-x-auto pb-0.5">
+      <ul className="flex min-w-0 items-end gap-3 overflow-x-auto px-1.5 pb-1 pt-2">
         {view.opponents.map((opponent) => {
           const player = byId.get(opponent.playerId);
           return (
             <li
               key={opponent.playerId}
-              className="flex shrink-0 flex-col items-center gap-0.5 text-xs font-bold text-white/70"
+              className="flex shrink-0 flex-col items-center gap-0.5 text-xs font-bold text-white/85"
             >
               <PileStack count={opponent.cardsLeft} color={player?.color} size="sm" />
               {player && <InlineAvatar player={player} />}
@@ -141,7 +141,7 @@ export default function SymbolMatchController({
         </div>
       </div>
 
-      <p className="text-center text-[0.7rem] font-black uppercase tracking-[0.35em] text-white/60">Sua carta</p>
+      <p className="text-center text-[0.7rem] font-black uppercase tracking-[0.35em] text-white/80">Sua carta</p>
       <div className="flex min-h-0 flex-[3] items-center justify-center [container-type:size]">
         <CardView
           card={view.myCard}

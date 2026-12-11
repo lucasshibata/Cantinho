@@ -51,7 +51,7 @@ describe("public url helpers", () => {
     expect(isLocalOrigin("not a url")).toBe(false);
   });
   it("builds join urls", () => {
-    expect(buildJoinUrl("http://a.b", "KXQF")).toBe("http://a.b/j/KXQF");
+    expect(buildJoinUrl("http://a.b", "KXQFMA")).toBe("http://a.b/j/KXQFMA");
     expect(displayUrl("https://a.b/")).toBe("a.b/");
   });
 });

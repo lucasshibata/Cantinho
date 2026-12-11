@@ -167,7 +167,7 @@ function Half({
           <span className="text-[3.5rem] font-black leading-none" style={{ color: player?.color }}>
             {me.score}
           </span>
-          <span className="text-[1.5rem] font-black text-white/50">x</span>
+          <span className="text-[1.5rem] font-black text-white/80">x</span>
           <span
             className="text-[2.5rem] font-black leading-none opacity-80"
             style={{ color: opponent?.color }}
@@ -175,7 +175,7 @@ function Half({
             {opp.score}
           </span>
         </div>
-        <div className="flex flex-col items-end text-[0.95rem] font-bold text-white/60">
+        <div className="flex flex-col items-end text-[0.95rem] font-bold text-white/80">
           <span>até {view.pointsToWin}</span>
         </div>
       </div>

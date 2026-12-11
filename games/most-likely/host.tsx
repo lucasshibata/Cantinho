@@ -14,9 +14,9 @@ function nameOf(players: Players, id: string): string {
 
 function Header({ round, total }: { round: number; total: number }) {
   return (
-    <div className="flex items-center justify-between text-3xl font-bold text-white/70">
+    <div className="flex items-center justify-between text-3xl font-bold text-white/85">
       <span>Quem é mais provável…</span>
-      <span className="rounded-full bg-white/10 px-6 py-2">
+      <span className="rounded-full bg-ink-2/85 px-6 py-2">
         Rodada {round} de {total}
       </span>
     </div>
@@ -44,7 +44,7 @@ function TimeBar({
   const pct = durationMs > 0 ? Math.min(100, (left / durationMs) * 100) : 0;
   return (
     <div className="flex items-center gap-6">
-      <div className="h-6 flex-1 overflow-hidden rounded-full bg-white/10">
+      <div className="h-6 flex-1 overflow-hidden rounded-full bg-ink-2/85">
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-100 ease-linear",
@@ -96,7 +96,7 @@ function Voting({
           );
         })}
       </div>
-      <p className="text-center text-2xl font-bold text-white/70">
+      <p className="text-center text-2xl font-bold text-white/85">
         {done} de {view.voters.length} já votaram
       </p>
       <TimeBar remainingMs={view.remainingMs} durationMs={view.durationMs} resetKey={view.round} />
@@ -125,7 +125,7 @@ function ResultRow({
     >
       <PlayerAvatar player={player} size="md" />
       <span className="w-48 truncate text-2xl font-bold text-white">{player.name}</span>
-      <div className="h-12 flex-1 overflow-hidden rounded-full bg-white/10">
+      <div className="h-12 flex-1 overflow-hidden rounded-full bg-ink-2/85">
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-1000 ease-out",
@@ -194,7 +194,7 @@ function Final({
             <div className="text-4xl font-black text-white">
               {t.playerIds.map((id) => nameOf(players, id)).join(" e ")}
             </div>
-            <div className="text-xl text-white/60">{t.count}x</div>
+            <div className="text-xl text-white/80">{t.count}x</div>
           </div>
         ))}
       </div>
@@ -205,12 +205,12 @@ function Final({
           return (
             <div
               key={entry.playerId}
-              className="flex items-center gap-5 rounded-2xl bg-white/10 px-5 py-2"
+              className="flex items-center gap-5 rounded-2xl bg-ink-2/85 px-5 py-2"
             >
-              <span className="w-12 text-4xl font-black text-white/70">{entry.rank}º</span>
+              <span className="w-12 text-4xl font-black text-white/85">{entry.rank}º</span>
               <PlayerAvatar player={player} size="md" />
               <span className="flex-1 truncate text-3xl font-bold text-white">{player.name}</span>
-              <span className="text-xl text-white/60">eleito(a) {entry.timesElected}x</span>
+              <span className="text-xl text-white/80">eleito(a) {entry.timesElected}x</span>
               <span className="w-32 text-right text-4xl font-black tabular-nums text-emerald-300">
                 {entry.points}
               </span>

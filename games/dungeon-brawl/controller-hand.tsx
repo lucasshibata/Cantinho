@@ -136,7 +136,7 @@ export function HandTab({ view, send, onSell }: { view: PlayerView; send(input: 
   const [openId, setOpenId] = useState<string | null>(null);
   const open = view.hand.find((h) => h.card.id === openId) ?? null;
   if (view.hand.length === 0) {
-    return <p className="p-6 text-center text-lg font-bold text-white/70">Sua mão está vazia.</p>;
+    return <p className="p-6 text-center text-lg font-bold text-white/85">Sua mão está vazia.</p>;
   }
   return (
     <>

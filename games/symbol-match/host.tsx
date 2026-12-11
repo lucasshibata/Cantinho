@@ -21,7 +21,7 @@ function Standings({ view, byId }: { view: HostView; byId: Map<string, PublicPla
           <li
             key={justPlayed ? `${info.playerId}:${view.lastMatch?.seq}` : info.playerId}
             className={cn(
-              "flex w-[11rem] flex-col items-center gap-[0.5rem] rounded-2xl bg-white/10 px-[1rem] pb-[0.75rem] pt-[1rem]",
+              "flex w-[11rem] flex-col items-center gap-[0.5rem] rounded-2xl bg-ink-2/85 px-[1rem] pb-[0.75rem] pt-[1rem]",
               justPlayed && "animate-pop-in bg-white/20 ring-4",
               info.lockedOut && "bg-rose-600/40",
               view.winnerId === info.playerId && "bg-pop-yellow/30 ring-4 ring-pop-yellow",
@@ -35,7 +35,7 @@ function Standings({ view, byId }: { view: HostView; byId: Map<string, PublicPla
                 {player.name}
               </span>
             </div>
-            <span className="text-[0.95rem] font-bold text-white/70">
+            <span className="text-[0.95rem] font-bold text-white/85">
               {info.cardsLeft === 0
                 ? "Pilha vazia!"
                 : `Faltam ${info.cardsLeft} ${info.cardsLeft === 1 ? "carta" : "cartas"}`}

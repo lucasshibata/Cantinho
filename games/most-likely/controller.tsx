@@ -18,7 +18,7 @@ function TimeBar({
   const left = useCountdown(remainingMs, resetKey);
   const pct = durationMs > 0 ? Math.min(100, (left / durationMs) * 100) : 0;
   return (
-    <div className="h-3 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+    <div className="h-3 w-full overflow-hidden rounded-full bg-ink-2/85" aria-hidden="true">
       <div
         className={cn(
           "h-full rounded-full transition-[width] duration-100 ease-linear",
@@ -43,15 +43,15 @@ function Message({
     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
       <div className="text-7xl"><Icon name={icon} /></div>
       <div className="text-balance text-3xl font-black text-white">{title}</div>
-      {children && <div className="text-xl text-white/70">{children}</div>}
+      {children && <div className="text-xl text-white/85">{children}</div>}
     </div>
   );
 }
 
 function PromptCard({ prompt }: { prompt: string }) {
   return (
-    <div className="rounded-2xl bg-white/10 p-4 text-center">
-      <div className="text-sm font-bold uppercase tracking-wide text-white/60">
+    <div className="rounded-2xl bg-ink-2/85 p-4 text-center">
+      <div className="text-sm font-bold uppercase tracking-wide text-white/80">
         Quem é mais provável…
       </div>
       <div className="text-balance text-2xl font-black leading-snug text-white">…de {prompt}?</div>
@@ -89,7 +89,7 @@ export default function MostLikelyController({
         className="flex min-h-0 w-full flex-1 flex-col gap-4"
         style={{ touchAction: "manipulation" }}
       >
-        <div className="text-center text-sm font-bold text-white/60">
+        <div className="text-center text-sm font-bold text-white/80">
           Rodada {view.round} de {view.totalRounds}
         </div>
         <PromptCard prompt={view.prompt} />
@@ -162,7 +162,7 @@ export default function MostLikelyController({
             {view.gained > 0 ? `+${view.gained}` : "+0"}
           </div>
           {view.myVote && !view.nobodyVoted && (
-            <div className="flex items-center gap-2 text-white/70">
+            <div className="flex items-center gap-2 text-white/85">
               Seu voto:
               {(() => {
                 const p = players.find((x) => x.id === view.myVote);

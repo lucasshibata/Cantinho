@@ -42,15 +42,18 @@ export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobby
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col items-center gap-3 rounded-3xl bg-white/10 p-4 text-center">
+      <div className="flex justify-start">
+        <LeaveButton onLeave={onLeave} />
+      </div>
+      <section className="flex flex-col items-center gap-3 rounded-3xl bg-ink-2/85 p-4 text-center">
         <h1 className="title-pop text-3xl">{strings.controller.inRoom}</h1>
         <PlayerAvatar player={me} size="lg" />
         <p className="text-2xl font-black">{me.name}</p>
-        <p className="text-white/70">{strings.controller.lookAtTv}</p>
+        <p className="text-white/85">{strings.controller.lookAtTv}</p>
       </section>
 
       {editing ? (
-        <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-5">
+        <section className="flex flex-col gap-4 rounded-3xl bg-ink-2/75 p-5">
           <ProfileFields
             name={name}
             avatar={avatar}
@@ -92,14 +95,10 @@ export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobby
           />
         </div>
       ) : (
-        <p className="text-center text-lg font-bold text-white/70">
+        <p className="text-center text-lg font-bold text-white/85">
           {strings.controller.waitingHost}
         </p>
       )}
-
-      <div className="flex justify-center">
-        <LeaveButton onLeave={onLeave} />
-      </div>
     </div>
   );
 }

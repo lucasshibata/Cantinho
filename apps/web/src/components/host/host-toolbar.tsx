@@ -23,8 +23,8 @@ function ToolButton({
       aria-label={label}
       title={label}
       className={cn(
-        "flex h-[2.75rem] w-[2.75rem] items-center justify-center rounded-xl bg-white/10 text-[1.5rem]",
-        "hover:bg-white/20 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
+        "flex h-[2.75rem] w-[2.75rem] items-center justify-center rounded-xl bg-ink-2/85 text-[1.5rem] text-white ring-2 ring-white/30 backdrop-blur-sm",
+        "hover:bg-ink-3 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
       )}
     >
       {children}

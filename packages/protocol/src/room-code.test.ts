@@ -9,22 +9,22 @@ describe("room codes", () => {
     }
   });
 
-  it("generates valid 4-letter codes", () => {
+  it("generates valid 6-letter codes", () => {
     for (let i = 0; i < 500; i++) {
       expect(isValidRoomCode(generateRoomCode())).toBe(true);
     }
   });
 
   it("uses the edges of the alphabet", () => {
-    expect(generateRoomCode(() => 0)).toBe("AAAA");
-    expect(generateRoomCode(() => 0.9999)).toBe("ZZZZ");
+    expect(generateRoomCode(() => 0)).toBe("AAAAAA");
+    expect(generateRoomCode(() => 0.9999)).toBe("ZZZZZZ");
   });
 
   it("validates and normalizes", () => {
-    expect(isValidRoomCode("KXQF")).toBe(true);
+    expect(isValidRoomCode("KXQFMA")).toBe(true);
     expect(isValidRoomCode("KXQ")).toBe(false);
-    expect(isValidRoomCode("KXQI")).toBe(false);
-    expect(isValidRoomCode("kxqf")).toBe(false);
-    expect(normalizeRoomCode(" kx qf ")).toBe("KXQF");
+    expect(isValidRoomCode("KXQFMI")).toBe(false);
+    expect(isValidRoomCode("kxqfma")).toBe(false);
+    expect(normalizeRoomCode(" kx qf ma ")).toBe("KXQFMA");
   });
 });

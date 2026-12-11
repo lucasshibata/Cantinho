@@ -20,8 +20,8 @@ export function BotControls({ players, game, onAdd, onRemove, tv = false }: BotC
   const lastBot = bots[bots.length - 1];
   const canAdd = bots.length < MAX_BOTS_PER_ROOM;
   const button = cn(
-    "touch-manipulation inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 font-bold ring-2 ring-white/20",
-    "hover:bg-white/20 disabled:opacity-40 disabled:hover:bg-white/10",
+    "touch-manipulation inline-flex items-center gap-2 rounded-full bg-ink-2/85 px-4 py-2 font-bold ring-2 ring-white/20",
+    "hover:bg-white/20 disabled:opacity-40 disabled:hover:bg-ink-2/85",
     "focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
     tv ? "text-xl" : "text-base",
   );
@@ -40,7 +40,7 @@ export function BotControls({ players, game, onAdd, onRemove, tv = false }: BotC
         )}
       </div>
       {game && !game.supportsBots && bots.length > 0 && (
-        <p className={cn("text-white/60", tv ? "text-lg" : "text-sm")}>
+        <p className={cn("text-white/80", tv ? "text-lg" : "text-sm")}>
           {strings.host.noBotsInGame(game.name)}
         </p>
       )}

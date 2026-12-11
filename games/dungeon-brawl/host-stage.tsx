@@ -16,7 +16,7 @@ function PowerSide({ label, power, winning, tone }: { label: string; power: numb
       className={cn(
         "flex min-w-0 flex-1 flex-col items-center rounded-[1.25rem] border-4 px-[0.5rem] py-[0.4rem] text-center",
         tone,
-        winning ? "scale-105 bg-white/10" : "opacity-80",
+        winning ? "scale-105 bg-ink-2/85" : "opacity-80",
       )}
     >
       <span className="text-[1.05rem] font-bold leading-tight">{label}</span>
@@ -47,7 +47,7 @@ function FleeStrip({ combat, players, event }: { combat: CombatView; players: Pu
         </div>
       ))}
       {next && (
-        <div className="flex items-center gap-[0.5rem] rounded-[1rem] bg-white/10 px-[0.8rem] py-[0.3rem] text-[1.3rem] font-black">
+        <div className="flex items-center gap-[0.5rem] rounded-[1rem] bg-ink-2/85 px-[0.8rem] py-[0.3rem] text-[1.3rem] font-black">
           <span
             key={event?.key ?? "d"}
             aria-hidden
@@ -155,7 +155,7 @@ export function DoorPanel({ view }: { view: HostView }) {
             return (
               <li
                 key={p.id}
-                className={ready ? "rounded-full bg-emerald-300 px-[0.9rem] py-[0.2rem] text-emerald-950" : "rounded-full bg-white/15 px-[0.9rem] py-[0.2rem] text-white/80"}
+                className={ready ? "rounded-full bg-emerald-300 px-[0.9rem] py-[0.2rem] text-emerald-950" : "rounded-full bg-ink-3/90 px-[0.9rem] py-[0.2rem] text-white/80"}
               >
                 <Icon name={ready ? "checkCircle" : "hourglass"} /> {p.name}
               </li>

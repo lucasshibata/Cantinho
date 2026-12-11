@@ -9,7 +9,7 @@ import type { Card, Requirement } from "./types";
 export const RequirementNamesContext = createContext<Record<string, string>>({});
 
 /** Card face art (apps/web/public). The PNG has a grey margin that CardView crops out. */
-const CARD_BACKGROUND = "/fundo_cartas.png";
+const CARD_BACKGROUND = "/fundo_cartas.webp";
 
 const sizes = {
   xs: "w-[4.5rem]",

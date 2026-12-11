@@ -29,10 +29,10 @@ export function SellTab({
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   if (!view.canSell) {
-    return <p className="p-6 text-center text-lg font-bold text-white/70">Só dá para vender na sua vez, fora de combate e abaixo do nível 9.</p>;
+    return <p className="p-6 text-center text-lg font-bold text-white/85">Só dá para vender na sua vez, fora de combate e abaixo do nível 9.</p>;
   }
   if (candidates.length === 0) {
-    return <p className="p-6 text-center text-lg font-bold text-white/70">Você não tem itens ou poções para vender.</p>;
+    return <p className="p-6 text-center text-lg font-bold text-white/85">Você não tem itens ou poções para vender.</p>;
   }
   return (
     <div className="flex flex-col gap-3">

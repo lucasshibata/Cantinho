@@ -44,7 +44,7 @@ export function Sheet({ title, onClose, children, alert = false, className }: Sh
               type="button"
               onClick={onClose}
               aria-label="Fechar"
-              className="min-h-12 min-w-12 rounded-full bg-white/10 text-2xl font-black focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300"
+              className="min-h-12 min-w-12 rounded-full bg-ink-2/85 text-2xl font-black focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300"
             >
               <Icon name="close" />
             </button>

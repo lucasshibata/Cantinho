@@ -38,7 +38,7 @@ function GameCard({
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
         selected
           ? "scale-[1.02] bg-pop-violet ring-4 ring-pop-yellow"
-          : "bg-white/10 ring-2 ring-white/10 hover:bg-white/15",
+          : "bg-ink-2/85 ring-2 ring-white/10 hover:bg-ink-3/90",
       )}
     >
       <span className={cn("block font-black", tv ? "text-3xl" : "text-xl")}>{game.name}</span>
@@ -94,7 +94,7 @@ export function GamePicker({
               <h3 className={cn("font-black text-pop-cyan", tv ? "text-2xl" : "text-lg")}>
                 {labels.title}
               </h3>
-              <span className={cn("text-white/60", tv ? "text-lg" : "text-sm")}>{labels.hint}</span>
+              <span className={cn("text-white/80", tv ? "text-lg" : "text-sm")}>{labels.hint}</span>
             </div>
             <ul className={cn("grid gap-3", tv ? "grid-cols-2" : "grid-cols-1")}>
               {inCategory.map((game) => (
@@ -116,7 +116,7 @@ export function GamePicker({
         className={cn(
           "flex flex-col gap-2",
           !tv &&
-            "sticky bottom-0 -mx-5 bg-ink px-5 pb-3 pt-4",
+            "sticky bottom-0 -mx-5 px-5 pb-3 pt-4",
         )}
       >
         <BigButton

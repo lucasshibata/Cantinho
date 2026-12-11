@@ -40,7 +40,7 @@ export function NewRoom() {
         >
           {strings.host.retry}
         </BigButton>
-        <Link href="/" className="text-center font-bold text-white/70 underline">
+        <Link href="/" className="text-center font-bold text-white/85 underline">
           {strings.closed.home}
         </Link>
       </MessageScreen>

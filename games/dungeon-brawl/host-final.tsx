@@ -30,7 +30,7 @@ export function FinalPanel({ view, byId }: { view: HostView; byId: Map<string, P
           {view.ranking.map((r) => {
             const human = byId.get(r.playerId);
             return (
-              <tr key={r.playerId} className={r.rank === 1 ? "bg-pop-yellow/30 font-black" : "bg-white/10 font-bold"}>
+              <tr key={r.playerId} className={r.rank === 1 ? "bg-pop-yellow/30 font-black" : "bg-ink-2/85 font-bold"}>
                 <td className="rounded-l-[0.75rem] px-[0.75rem] text-[1.8rem]">{r.rank}º</td>
                 <td>
                   <span className="inline-flex items-center gap-[0.5rem]">

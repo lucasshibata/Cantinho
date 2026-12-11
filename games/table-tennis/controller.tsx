@@ -51,7 +51,7 @@ function TiltIndicator({ tilt, color }: { tilt: Tilt; color: string }) {
   const y = -clamp(Math.max(0, tilt.forward) / INDICATOR_FORWARD_DEG) * 42;
   const lean = Math.max(-60, Math.min(60, tilt.lateral));
   return (
-    <div className="relative h-32 w-32 rounded-full bg-white/10" aria-hidden>
+    <div className="relative h-32 w-32 rounded-full bg-ink-2/85" aria-hidden>
       <div className="absolute left-1/2 top-1/2 h-px w-full -translate-x-1/2 bg-white/20" />
       <div className="absolute left-1/2 top-1/2 h-full w-px -translate-y-1/2 bg-white/20" />
       <div
@@ -103,7 +103,7 @@ export default function TableTennisController({
           <Icon name="paddle" />
         </div>
         <p className="text-2xl font-black">Assistindo à partida</p>
-        <p className="text-white/70">Você entra na próxima rodada.</p>
+        <p className="text-white/85">Você entra na próxima rodada.</p>
       </div>
     );
   }
@@ -147,18 +147,18 @@ export default function TableTennisController({
         <span className="flex items-center gap-2" style={{ color: me.color }}>
           <InlineAvatar player={me} /> {view.myScore}
         </span>
-        <span className="flex flex-col items-center text-sm font-bold text-white/60">
+        <span className="flex flex-col items-center text-sm font-bold text-white/80">
           <span>{view.side === null ? "" : `Jogador ${view.side + 1}`}</span>
           <span>até {view.pointsToWin}</span>
         </span>
-        <span className="flex items-center gap-2 text-white/70">
+        <span className="flex items-center gap-2 text-white/85">
           {view.oppScore} {opponent && <InlineAvatar player={opponent} />}
         </span>
       </div>
 
       <div
         className={cn(
-          "controls flex min-h-0 flex-1 select-none flex-col items-center justify-center gap-4 rounded-3xl bg-white/5 px-2 text-center",
+          "controls flex min-h-0 flex-1 select-none flex-col items-center justify-center gap-4 rounded-3xl bg-ink-2/75 px-2 text-center",
           view.canServe && "bg-pop-yellow/20",
         )}
         onPointerDown={(event) => {
@@ -182,19 +182,19 @@ export default function TableTennisController({
         <p aria-live="polite" className={cn("text-3xl font-black", tone)}>
           {text}
         </p>
-        {reason && <p className="text-lg font-bold text-white/70">{reason}</p>}
+        {reason && <p className="text-lg font-bold text-white/85">{reason}</p>}
         {view.phase === "rally" && view.hits > 3 && (
-          <p className="text-sm font-bold text-white/50">Troca de {view.hits} bolas</p>
+          <p className="text-sm font-bold text-white/80">Troca de {view.hits} bolas</p>
         )}
         {!started && (
-          <p className="px-4 text-base font-bold text-white/70">
+          <p className="px-4 text-base font-bold text-white/85">
             Segure o celular em pé na frente do corpo, tela virada para você (esse é o centro da
             mesa), e toque em Começar. Incline a ponta de cima para os lados para mover a raquete e
             leve a ponta para a frente para bater.
           </p>
         )}
         {status === "pad" && orientation.padReason && (
-          <p className="px-4 text-sm text-white/60">{PAD_REASON_TEXT[orientation.padReason]}</p>
+          <p className="px-4 text-sm text-white/80">{PAD_REASON_TEXT[orientation.padReason]}</p>
         )}
       </div>
 

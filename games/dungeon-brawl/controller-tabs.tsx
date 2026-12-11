@@ -16,11 +16,11 @@ export function EquipTab({ view, send }: { view: PlayerView; send(input: Input):
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2 text-base">
-        {me.classCard ? <CardChip card={me.classCard} /> : <span className="text-white/70">Sem classe</span>}
-        {me.raceCard ? <CardChip card={me.raceCard} /> : <span className="text-white/70">Sem raça</span>}
+        {me.classCard ? <CardChip card={me.classCard} /> : <span className="text-white/85">Sem classe</span>}
+        {me.raceCard ? <CardChip card={me.raceCard} /> : <span className="text-white/85">Sem raça</span>}
       </div>
       <EquipmentDoll equipped={me.equipped} />
-      {me.equipped.length === 0 && <p className="p-2 text-center text-lg font-bold text-white/70">Nenhum item equipado.</p>}
+      {me.equipped.length === 0 && <p className="p-2 text-center text-lg font-bold text-white/85">Nenhum item equipado.</p>}
       <ul className="flex flex-col gap-2">
         {me.equipped.map((card) => (
           <li key={card.id} className="flex items-center gap-2">
@@ -57,7 +57,7 @@ export function TableTab({ view, byId }: { view: PlayerView; byId: Map<string, P
             <li
               key={p.id}
               className={cn(
-                "flex flex-col gap-1 rounded-2xl bg-white/10 p-3",
+                "flex flex-col gap-1 rounded-2xl bg-ink-2/85 p-3",
                 p.id === view.activeId && "ring-4 ring-pop-yellow",
               )}
             >
@@ -95,7 +95,7 @@ export function LogTab({ view }: { view: PlayerView }) {
   return (
     <ol aria-label="Registro do jogo" className="flex flex-col gap-2">
       {[...view.log].reverse().map((entry) => (
-        <li key={entry.id} className="flex gap-2 rounded-xl bg-white/10 p-2 text-base font-semibold">
+        <li key={entry.id} className="flex gap-2 rounded-xl bg-ink-2/85 p-2 text-base font-semibold">
           <Icon name={LOG_ICON[entry.kind]} className="mt-[0.2em]" />
           <span>{entry.text}</span>
         </li>

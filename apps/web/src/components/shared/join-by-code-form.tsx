@@ -40,7 +40,7 @@ export function JoinByCodeForm() {
     <form onSubmit={onSubmit} className="flex w-full flex-col gap-3" noValidate>
       <label
         htmlFor="room-code"
-        className="text-sm font-bold uppercase tracking-widest text-white/70"
+        className="text-sm font-bold uppercase tracking-widest text-white/85"
       >
         {strings.landing.codeLabel}
       </label>
@@ -60,7 +60,7 @@ export function JoinByCodeForm() {
         placeholder={strings.landing.codePlaceholder}
         aria-invalid={invalid}
         aria-describedby={invalid ? "room-code-error" : undefined}
-        className="w-full rounded-2xl border-4 border-white/20 bg-ink-2 px-4 py-4 text-center text-4xl font-black uppercase tracking-[0.4em] text-pop-yellow placeholder:text-white/20 focus:border-pop-cyan focus:outline-none"
+        className="w-full rounded-2xl border-4 border-white/20 bg-ink-2 px-4 py-4 text-center text-4xl font-black uppercase tracking-[0.25em] text-pop-yellow placeholder:text-white/20 focus:border-pop-cyan focus:outline-none"
       />
       {invalid && (
         <p id="room-code-error" role="alert" className="text-center font-bold text-rose-300">

@@ -30,7 +30,7 @@ export function ProfileFields({
       <div className="flex flex-col gap-2">
         <label
           htmlFor="player-name"
-          className="text-sm font-bold uppercase tracking-widest text-white/70"
+          className="text-sm font-bold uppercase tracking-widest text-white/85"
         >
           {strings.controller.nameLabel}
         </label>
@@ -46,7 +46,7 @@ export function ProfileFields({
         />
       </div>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-bold uppercase tracking-widest text-white/70">
+        <legend className="mb-2 text-sm font-bold uppercase tracking-widest text-white/85">
           {strings.controller.avatarLabel}
         </legend>
         <div className="controls grid grid-cols-4 gap-3">
@@ -62,7 +62,7 @@ export function ProfileFields({
                 "focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
                 option === avatar
                   ? "scale-105 bg-pop-violet ring-4 ring-pop-yellow"
-                  : "bg-white/10 active:scale-95",
+                  : "bg-ink-2/85 active:scale-95",
               )}
             >
               <CharacterPortrait

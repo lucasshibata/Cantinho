@@ -19,7 +19,7 @@ import { LeaveButton } from "./leave-button";
 
 function BackHome({ label }: { label: string }) {
   return (
-    <Link href="/" className="text-center text-lg font-bold text-white/70 underline">
+    <Link href="/" className="text-center text-lg font-bold text-white/85 underline">
       {label}
     </Link>
   );
@@ -160,7 +160,7 @@ function PlayingView({ snapshot, me, send, lastEvent, onLeave }: PlayingViewProp
         </button>
       </div>
       {!snapshot.isParticipant && (
-        <p className="mb-2 rounded-xl bg-white/10 px-3 py-2 text-center text-sm font-bold">
+        <p className="mb-2 rounded-xl bg-ink-2/85 px-3 py-2 text-center text-sm font-bold">
           {strings.controller.spectator}
         </p>
       )}

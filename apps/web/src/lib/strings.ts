@@ -11,9 +11,9 @@ export const strings = {
     createRoomHint: "Use esta tela na TV ou no PC",
     joinTitle: "Entrar numa sala",
     codeLabel: "Código da sala",
-    codePlaceholder: "ABCD",
+    codePlaceholder: "ABCDEF",
     join: "Entrar",
-    invalidCode: "O código tem 4 letras (sem I, O ou L).",
+    invalidCode: "O código tem 6 letras (sem I, O ou L).",
     roomNotFound: "Não achamos essa sala. Confira o código na TV.",
   },
   host: {
@@ -26,6 +26,9 @@ export const strings = {
     roomCode: "Código da sala",
     joinAt: "Entre pelo celular em",
     orScan: "ou aponte a câmera para o QR code",
+    showQr: "Mostrar QR code",
+    qrTitle: "Entre na sala",
+    closeDialog: "Fechar",
     localhostHint:
       "Você abriu o host como localhost. Para os celulares entrarem, abra esta página pelo IP do PC na rede (ex.: http://192.168.0.10:3000) ou defina NEXT_PUBLIC_PUBLIC_URL.",
     players: "Jogadores",

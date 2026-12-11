@@ -19,7 +19,7 @@ export function HelpSheet({ view, send, onClose }: { view: PlayerView; send(inpu
   const helpers = view.players.filter((p) => p.id !== view.meId && !p.dead);
   return (
     <Sheet title="Pedir ajuda" onClose={onClose}>
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/10 p-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-ink-2/85 p-3">
         <span className="text-lg font-bold">Tesouros para o ajudante</span>
         <span className="flex items-center gap-2">
           <button
@@ -88,7 +88,7 @@ export function HelpRequestModal({ view, send }: { view: PlayerView; send(input:
 /** Compact summary of the ongoing combat (phone). */
 export function CombatSummary({ view, combat }: { view: PlayerView; combat: CombatView }) {
   return (
-    <section aria-label="Combate" className="flex flex-col gap-2 rounded-2xl bg-white/10 p-3">
+    <section aria-label="Combate" className="flex flex-col gap-2 rounded-2xl bg-ink-2/85 p-3">
       <div className="flex items-center justify-between text-lg font-black">
         <span>
           Heróis <Icon name="swords" /> {combat.playerPower}

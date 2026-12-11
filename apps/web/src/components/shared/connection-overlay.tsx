@@ -9,7 +9,7 @@ export function ConnectionOverlay() {
     >
       <div className="h-14 w-14 animate-spin rounded-full border-8 border-white/20 border-t-pop-yellow" />
       <p className="title-pop text-4xl">{strings.connection.reconnecting}</p>
-      <p className="max-w-sm px-6 text-lg text-white/70">{strings.connection.reconnectingHint}</p>
+      <p className="max-w-sm px-6 text-lg text-white/85">{strings.connection.reconnectingHint}</p>
     </div>
   );
 }

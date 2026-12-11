@@ -113,7 +113,7 @@ function Scorecard({
           <div
             key={frame}
             className={cn(
-              "flex flex-col rounded-md bg-white/10 text-center",
+              "flex flex-col rounded-md bg-ink-2/85 text-center",
               frame === 9 ? "w-[4.8rem]" : "w-[3.6rem]",
             )}
           >
@@ -178,14 +178,14 @@ export default function BowlingHost({ view, players, lastEvent }: HostViewProps<
             <span className="text-[2rem] font-black" style={{ color: turnPlayer.color }}>
               {turnPlayer.name}
             </span>
-            <span className="text-[1.5rem] font-bold text-white/70">
+            <span className="text-[1.5rem] font-bold text-white/85">
               Frame {view.frame} · bola {view.ball}
             </span>
             {view.phase === "aiming" && seconds !== null && (
               <span
                 className={cn(
                   "text-[1.5rem] font-bold tabular-nums",
-                  seconds <= 8 ? "text-rose-300" : "text-white/60",
+                  seconds <= 8 ? "text-rose-300" : "text-white/80",
                 )}
               >
                 <Icon name="timer" /> {seconds}s
