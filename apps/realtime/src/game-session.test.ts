@@ -73,6 +73,16 @@ describe("GameSession", () => {
     expect(session.handleInput("ghost", { type: "press" })).toBe(false);
   });
 
+  it("does not sync after quiet inputs", () => {
+    const { session, calls } = setup();
+    session.start();
+    const before = calls.syncs;
+    expect(session.handleInput("a", { type: "quiet" })).toBe(true);
+    expect(calls.syncs).toBe(before);
+    session.handleInput("a", { type: "press" });
+    expect(calls.syncs).toBeGreaterThan(before);
+  });
+
   it("runs scheduled callbacks, emits events and syncs afterwards", () => {
     const { session, clock, calls } = setup();
     session.start();

@@ -32,7 +32,10 @@ describe("permissions", () => {
 
   it("start game: checks role, phase, selection and player count", () => {
     expect(checkStartGame(guest, "lobby", game, 3)).toBe(ErrorCode.NotAllowed);
-    expect(checkStartGame(host, "scoreboard", game, 3)).toBe(ErrorCode.WrongPhase);
+    expect(checkStartGame(host, "playing", game, 3)).toBe(ErrorCode.WrongPhase);
+    // "Jogar de novo" starts straight from the scoreboard.
+    expect(checkStartGame(host, "scoreboard", game, 3)).toBeNull();
+    expect(checkStartGame(guest, "scoreboard", game, 3)).toBe(ErrorCode.NotAllowed);
     expect(checkStartGame(host, "lobby", null, 3)).toBe(ErrorCode.UnknownGame);
     expect(checkStartGame(host, "lobby", game, 1)).toBe(ErrorCode.NotEnoughPlayers);
     expect(checkStartGame(host, "lobby", game, 5)).toBe(ErrorCode.TooManyPlayers);

@@ -210,6 +210,27 @@ describe("game cycle", () => {
     expect(host.state.lastResults?.map((r) => r.rank)).toEqual([1, 1]);
   });
 
+  it("plays again straight from the scoreboard, keeping the accumulated scores", async () => {
+    const { host, ana, bia } = await startedMatch();
+    ana.input({ type: "press" });
+    ana.input({ type: "finish" });
+    await host.untilState((s) => s.phase === "scoreboard");
+    expect(host.state.players.map((p) => p.score)).toEqual([1, 0]);
+
+    // "Jogar de novo" on the TV.
+    host.send(ClientMessage.StartGame, {});
+    await host.untilState((s) => s.phase === "playing" && s.game?.id === "fake");
+    expect(host.state.lastResults).toBeNull();
+    bia.input({ type: "press" });
+    bia.input({ type: "finish" });
+    await host.untilState((s) => s.phase === "scoreboard");
+    expect(host.state.players.map((p) => p.score)).toEqual([1, 1]);
+
+    // "Jogar de novo" on the VIP's phone works too.
+    ana.send(ClientMessage.StartGame, {});
+    await host.untilState((s) => s.phase === "playing");
+  });
+
   it("validates game inputs and phase", async () => {
     const host = await h.host();
     const ana = await h.player("Ana");

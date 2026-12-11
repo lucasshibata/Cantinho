@@ -39,7 +39,8 @@ export interface Room<S> {
   /**
    * Pushes the current views to host and controllers.
    * The runtime already syncs after every input, join/leave and scheduled callback,
-   * so games only need this inside `tick` (or when mutating state elsewhere).
+   * so games only need this inside `tick` (the runtime never syncs after a tick by itself:
+   * real-time games choose their own cadence) or when mutating state elsewhere.
    */
   sync(): void;
   /** Sends a one-off event (sound/animation cue) to the host and all controllers. */
@@ -88,6 +89,12 @@ export interface Game<S, I, HV, PV> {
   onPlayerLeave(room: Room<S>, player: GamePlayer, reason: LeaveReason): void;
   /** A validated input from a participant. Check the phase of the game before acting. */
   onInput(room: Room<S>, player: GamePlayer, input: I): void;
+  /**
+   * High-frequency inputs (e.g. phone orientation at 60 Hz) can be declared "quiet": after
+   * them the runtime does NOT push views to the clients. The game must sync by itself
+   * (usually in `tick`, with `room.sync()` at a lower rate).
+   */
+  isQuietInput?(input: I): boolean;
 
   /**
    * Bots: what a computer player (`player.isBot`) wants to do right now, or null to wait.

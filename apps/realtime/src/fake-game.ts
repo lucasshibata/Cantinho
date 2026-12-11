@@ -5,7 +5,8 @@ interface FakeState {
   log: string[];
 }
 
-type FakeInput = { type: "press" } | { type: "finish" } | { type: "boom" } | { type: "later" };
+type FakeInput =
+  { type: "press" } | { type: "finish" } | { type: "boom" } | { type: "later" } | { type: "quiet" };
 
 /** Minimal game for tests. `finish` ends the match with presses as points. */
 export const fakeGame = defineGame<FakeState, FakeInput, unknown, unknown>({
@@ -21,10 +22,15 @@ export const fakeGame = defineGame<FakeState, FakeInput, unknown, unknown>({
   parseInput(input) {
     if (typeof input !== "object" || input === null) return null;
     const type = (input as { type?: unknown }).type;
-    return type === "press" || type === "finish" || type === "boom" || type === "later"
+    return type === "press" ||
+      type === "finish" ||
+      type === "boom" ||
+      type === "later" ||
+      type === "quiet"
       ? ({ type } as FakeInput)
       : null;
   },
+  isQuietInput: (input) => input.type === "quiet",
   onStart(room) {
     room.state.log.push("start");
   },
@@ -80,7 +86,12 @@ interface BotState {
 }
 
 /** A game that accepts bots: each bot presses three times (100 ms apart) and then ends the match. */
-export const botGame = defineGame<BotState, { type: "press" } | { type: "finish" }, unknown, unknown>({
+export const botGame = defineGame<
+  BotState,
+  { type: "press" } | { type: "finish" },
+  unknown,
+  unknown
+>({
   id: "botty",
   name: "Jogo com bots",
   description: "Para testes de bots",
@@ -102,7 +113,8 @@ export const botGame = defineGame<BotState, { type: "press" } | { type: "finish"
   onPlayerJoin: () => undefined,
   onPlayerLeave: () => undefined,
   onInput(room, player, input) {
-    if (input.type === "press") room.state.presses[player.id] = (room.state.presses[player.id] ?? 0) + 1;
+    if (input.type === "press")
+      room.state.presses[player.id] = (room.state.presses[player.id] ?? 0) + 1;
     else room.endGame(room.state.presses);
   },
   getHostView: (room) => ({ presses: room.state.presses }),

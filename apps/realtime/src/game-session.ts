@@ -123,7 +123,11 @@ export class GameSession implements Room<unknown> {
     }
     if (parsed === null) return false;
     this.run("onInput", () => this.game.onInput(this, player, parsed));
-    this.afterCallback();
+    let quiet = false;
+    this.run("isQuietInput", () => {
+      quiet = this.game.isQuietInput?.(parsed) === true;
+    });
+    if (!quiet) this.afterCallback();
     return true;
   }
 
@@ -172,8 +176,8 @@ export class GameSession implements Room<unknown> {
       const now = this.timers.now();
       const dt = now - last;
       last = now;
+      // No automatic sync: real-time games call `room.sync()` at their own cadence.
       this.run("tick", () => tick.call(this.game, this, dt));
-      this.afterCallback();
     }, intervalMs);
   }
 
@@ -208,8 +212,8 @@ export class GameSession implements Room<unknown> {
     this.botRunner = runner;
     this.stopBots = this.timers.setInterval(
       () => {
+        // Bot inputs sync through `handleInput` (unless quiet), like a phone's.
         runner.step();
-        this.afterCallback();
       },
       Math.max(16, botTickMs ?? 250),
     );

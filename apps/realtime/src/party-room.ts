@@ -34,6 +34,7 @@ import {
   checkManageBots,
   checkReturnToLobby,
   checkSelectGame,
+  canStartFrom,
   checkStartGame,
   checkUpdateProfile,
   type Check,
@@ -301,7 +302,7 @@ export class PartyRoom extends Room {
     if (!sender) return;
     const game = this.selectedGameId ? this.findGame(this.selectedGameId) : undefined;
     // Bots are only topped up for someone who may actually start the game.
-    const mayStart = canControlRoom(sender) && this.phase === "lobby";
+    const mayStart = canControlRoom(sender) && canStartFrom(this.phase);
     const participants = !game
       ? []
       : mayStart
@@ -347,7 +348,8 @@ export class PartyRoom extends Room {
     const parsed = this.parseOrReport(client, parseRemoveBot(payload));
     if (!sender || !parsed) return;
     if (this.reportCheck(client, checkManageBots(sender, this.phase))) return;
-    if (!this.findPlayer(parsed.playerId)?.isBot) return this.sendError(client, ErrorCode.InvalidInput);
+    if (!this.findPlayer(parsed.playerId)?.isBot)
+      return this.sendError(client, ErrorCode.InvalidInput);
     this.removePlayer(parsed.playerId);
   }
 

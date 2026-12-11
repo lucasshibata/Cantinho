@@ -16,13 +16,15 @@
   "dependencies": {
     "@party-games/game-sdk": "workspace:*",
     "@party-games/protocol": "workspace:*",
-    "@party-games/ui": "workspace:*"
+    "@party-games/ui": "workspace:*",
+    "three": "^0.187.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
+    "@types/three": "^0.187.0",
     "react": "^19.3.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

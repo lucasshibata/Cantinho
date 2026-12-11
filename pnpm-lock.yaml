@@ -492,10 +492,16 @@ importers:
       '@party-games/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
     devDependencies:
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
       react:
         specifier: ^19.3.1
         version: 19.3.1

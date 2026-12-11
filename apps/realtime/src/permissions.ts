@@ -19,6 +19,11 @@ export function checkSelectGame(sender: Sender, phase: RoomPhase): Check {
   return null;
 }
 
+/** Phases where a game may be started: the lobby and the scoreboard ("Jogar de novo"). */
+export function canStartFrom(phase: RoomPhase): boolean {
+  return phase === "lobby" || phase === "scoreboard";
+}
+
 export function checkStartGame(
   sender: Sender,
   phase: RoomPhase,
@@ -26,7 +31,8 @@ export function checkStartGame(
   connectedPlayers: number,
 ): Check {
   if (!canControlRoom(sender)) return ErrorCode.NotAllowed;
-  if (phase !== "lobby") return ErrorCode.WrongPhase;
+  // From the lobby, or straight from the scoreboard ("Jogar de novo"), never mid-game.
+  if (!canStartFrom(phase)) return ErrorCode.WrongPhase;
   if (!selected) return ErrorCode.UnknownGame;
   if (connectedPlayers < selected.minPlayers) return ErrorCode.NotEnoughPlayers;
   if (connectedPlayers > selected.maxPlayers) return ErrorCode.TooManyPlayers;

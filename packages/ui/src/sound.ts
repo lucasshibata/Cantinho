@@ -28,6 +28,7 @@ export type SoundCue =
   | "hit"
   | "point"
   | "serve"
+  | "bounce"
   | "roll"
   | "pins"
   | "strike";
@@ -115,6 +116,7 @@ export const cues: Record<SoundCue, readonly Note[]> = {
     { freq: 520, start: 0, duration: 0.07, type: "triangle", slideTo: 380, volume: 0.22 },
   ],
   point: rise([523, 784], 0.12, "square", 0.3),
+  bounce: [{ freq: 900, start: 0, duration: 0.04, type: "sine", slideTo: 600, volume: 0.14 }],
   serve: [{ freq: 440, start: 0, duration: 0.1, type: "triangle", slideTo: 660 }],
   roll: [{ freq: 160, start: 0, duration: 0.9, noise: true, volume: 0.12 }],
   pins: [

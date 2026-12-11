@@ -1,236 +1,224 @@
-import { describe, expect, it } from "vitest";
-import { createTestRoom, makePlayer } from "@party-games/game-sdk/testing";
+import { createTestRoom, makeBot, makePlayer } from "@party-games/game-sdk/testing";
 import type { TestRoom } from "@party-games/game-sdk/testing";
+import { describe, expect, it } from "vitest";
+import { FINAL_MS, POINT_SCORE, READY_MS, RESUME_MS, SERVE_TIMEOUT_MS, WIN_BONUS } from "./rules";
+import { SYNC_EVERY_TICKS, TICK_RATE } from "./config";
+import { quatFromAxisAngle } from "./math";
 import game from "./server";
-import {
-  BASE_SPEED,
-  FINAL_MS,
-  HIT_ZONE,
-  MISS_MARGIN,
-  POINTS_TO_WIN,
-  POINT_PAUSE_MS,
-  POINT_SCORE,
-  READY_MS,
-  SERVE_TIMEOUT_MS,
-  SWING_COOLDOWN_MS,
-  WIN_BONUS,
-  parseInput,
-  serverFor,
-} from "./rules";
-import type { GameEvent, State } from "./types";
+import type { GameEvent, Input, State } from "./types";
 
-const TICK_MS = 1000 / 30;
+const TICK_MS = 1000 / TICK_RATE;
 
-function setup(): TestRoom<State> {
-  const room = createTestRoom(game, [makePlayer("a"), makePlayer("b")]);
+function setup(players = [makePlayer("a"), makePlayer("b")]): TestRoom<State> {
+  const room = createTestRoom(game, players);
   game.onStart(room);
   return room;
 }
 
-/** Past the countdown: the ball waits for side 0 ("a") to serve. */
+function send(room: TestRoom<State>, id: string, input: Input): void {
+  const player = room.getPlayer(id);
+  if (!player) throw new Error(`no player ${id}`);
+  game.onInput(room, player, input);
+}
+
+/** Runs `ms` of game time in server ticks. */
+function play(room: TestRoom<State>, ms: number): void {
+  for (let t = 0; t < ms; t += TICK_MS) {
+    room.advance(TICK_MS);
+    game.tick?.(room, TICK_MS);
+  }
+}
+
+const events = (room: TestRoom<State>): GameEvent[] => room.events as GameEvent[];
+const types = (room: TestRoom<State>): string[] => events(room).map((e) => e.type);
+
 function serving(): TestRoom<State> {
   const room = setup();
   room.advance(READY_MS);
   return room;
 }
 
-function who(room: TestRoom<State>, id: string) {
-  const player = room.getPlayer(id);
-  if (!player) throw new Error(`no player ${id}`);
-  return player;
-}
-
-function swing(room: TestRoom<State>, id: string, power = 0.6): void {
-  const player = room.getPlayer(id);
-  if (!player) throw new Error(`no player ${id}`);
-  game.onInput(room, player, { type: "swing", power });
-}
-
-/** Runs ticks until `done` is true (or fails after `maxMs`). */
-function tickUntil(room: TestRoom<State>, done: () => boolean, maxMs = 20_000): void {
-  for (let t = 0; t < maxMs && !done(); t += TICK_MS) {
-    game.tick?.(room, TICK_MS);
-    room.advance(TICK_MS);
-  }
-  expect(done()).toBe(true);
-}
-
-/** Serves and lets the ball fly until it is inside the receiver's hit zone. */
-function serveAndWaitInZone(room: TestRoom<State>, server = "a"): void {
-  swing(room, server);
-  tickUntil(room, () => game.getPlayerView(room, who(room, server === "a" ? "b" : "a")).inZone);
-}
-
-describe("parseInput", () => {
-  it("accepts swings and clamps power to 0..1", () => {
-    expect(parseInput({ type: "swing", power: 0.5 })).toEqual({ type: "swing", power: 0.5 });
-    expect(parseInput({ type: "swing", power: 7 })).toEqual({ type: "swing", power: 1 });
-    expect(parseInput({ type: "swing", power: -3 })).toEqual({ type: "swing", power: 0 });
-    expect(parseInput({ type: "swing" })).toEqual({ type: "swing", power: 0.6 });
+describe("table-tennis server", () => {
+  it("declares a 2 player motion game with quiet pose inputs", () => {
+    expect(game.id).toBe("table-tennis");
+    expect(game.minPlayers).toBe(2);
+    expect(game.maxPlayers).toBe(2);
+    expect(game.category).toBe("motion");
+    expect(game.tickRate).toBe(TICK_RATE);
+    expect(game.isQuietInput?.({ type: "pose", q: [0, 0, 0, 1], a: null, t: 1 })).toBe(true);
+    expect(game.isQuietInput?.({ type: "recalibrate" })).toBe(true);
+    expect(game.isQuietInput?.({ type: "serve" })).toBe(false);
   });
 
-  it("rejects everything else", () => {
-    expect(parseInput({ type: "swing", power: "high" })).toBeNull();
-    expect(parseInput({ type: "swing", power: NaN })).toBeNull();
-    expect(parseInput({ type: "pump" })).toBeNull();
-    expect(parseInput("swing")).toBeNull();
-    expect(parseInput(null)).toBeNull();
-  });
-});
-
-describe("serverFor", () => {
-  it("changes server every two points", () => {
-    expect([serverFor([0, 0]), serverFor([1, 0]), serverFor([1, 1]), serverFor([2, 1])]).toEqual([
-      0, 0, 1, 1,
-    ]);
-    expect(serverFor([2, 2])).toBe(0);
-  });
-});
-
-describe("match flow", () => {
-  it("counts down, then waits for the server to serve", () => {
+  it("starts in ready and moves to serving by itself", () => {
     const room = setup();
     expect(room.state.phase).toBe("ready");
+    expect(game.getHostView(room).remainingMs).toBe(READY_MS);
     room.advance(READY_MS);
     expect(room.state.phase).toBe("serving");
-    expect(game.getPlayerView(room, who(room, "a")).canServe).toBe(true);
-    expect(game.getPlayerView(room, who(room, "b")).canServe).toBe(false);
+    const view = game.getPlayerView(room, makePlayer("a"));
+    expect(view.canServe).toBe(true);
+    expect(game.getPlayerView(room, makePlayer("b")).canServe).toBe(false);
+    expect(game.getHostView(room).ball).toBeNull();
   });
 
-  it("ignores swings before the serve phase and from the receiver", () => {
-    const room = setup();
-    swing(room, "a");
-    expect(room.state.phase).toBe("ready");
-    room.advance(READY_MS);
-    swing(room, "b");
-    expect(room.state.phase).toBe("serving");
-  });
-
-  it("launches the ball on the serve swing", () => {
+  it("only the server's tap tosses the ball (and only once)", () => {
     const room = serving();
-    swing(room, "a");
-    expect(room.state.phase).toBe("rally");
-    expect(room.state.ball.dir).toBe(1);
-    expect(room.state.ball.speed).toBe(BASE_SPEED);
-    expect(room.events).toContainEqual({ type: "serve", side: 0 });
+    send(room, "b", { type: "serve" });
+    expect(room.state.phase).toBe("serving");
+    send(room, "a", { type: "serve" });
+    expect(room.state.phase).toBe("toss");
+    expect(events(room)).toContainEqual({ type: "toss", side: 0 });
+    expect(game.getHostView(room).ball).not.toBeNull();
+    const count = types(room).filter((t) => t === "toss").length;
+    send(room, "a", { type: "serve" });
+    expect(types(room).filter((t) => t === "toss").length).toBe(count);
   });
 
-  it("serves automatically when the server takes too long", () => {
+  it("tosses automatically when the server never taps", () => {
     const room = serving();
     room.advance(SERVE_TIMEOUT_MS);
-    expect(room.state.phase).toBe("rally");
+    expect(room.state.phase).toBe("toss");
   });
 
-  it("lets a receiver in the hit zone return the ball", () => {
+  it("an untouched toss is a point for the receiver, then the next serve comes", () => {
     const room = serving();
-    serveAndWaitInZone(room);
-    expect(game.getPlayerView(room, who(room, "b")).incoming).toBe(true);
-    swing(room, "b");
-    expect(room.state.ball.dir).toBe(-1);
-    expect(room.state.hits).toBe(1);
-    expect(room.events.some((e) => (e as GameEvent).type === "hit")).toBe(true);
-  });
-
-  it("speeds the ball up along the rally", () => {
-    const room = serving();
-    serveAndWaitInZone(room);
-    swing(room, "b");
-    const first = room.state.ball.speed;
-    tickUntil(room, () => game.getPlayerView(room, who(room, "a")).inZone);
-    swing(room, "a");
-    expect(room.state.ball.speed).toBeGreaterThan(first);
-  });
-
-  it("gives the point to the server when the receiver never swings", () => {
-    const room = serving();
-    swing(room, "a");
-    tickUntil(room, () => room.state.phase === "point");
-    expect(room.state.scores).toEqual([1, 0]);
-    expect(room.state.lastPointBy).toBe(0);
-    expect(room.state.ball.x).toBeGreaterThanOrEqual(1 + MISS_MARGIN);
-    expect(room.events).toContainEqual({ type: "point", side: 0 });
-  });
-
-  it("serves again after the pause between points", () => {
-    const room = serving();
-    swing(room, "a");
-    tickUntil(room, () => room.state.phase === "point");
-    room.advance(POINT_PAUSE_MS);
+    send(room, "a", { type: "serve" });
+    play(room, 3000);
+    expect(room.state.scores).toEqual([0, 1]);
+    expect(room.state.lastPointReason).toBe("toss_missed");
+    expect(events(room)).toContainEqual({ type: "point", side: 1, reason: "toss_missed" });
+    room.advance(5000);
     expect(room.state.phase).toBe("serving");
-    expect(room.state.ball.dir).toBe(1);
+    expect(room.state.serverSide).toBe(0);
   });
 
-  it("wastes a swing made too early and applies a cooldown", () => {
+  it("pose inputs store the target, drop stale packets and never sync by themselves", () => {
     const room = serving();
-    swing(room, "a");
-    expect(room.state.ball.x).toBeLessThan(1 - HIT_ZONE);
-    swing(room, "b"); // too early: whiff
-    expect(room.state.ball.dir).toBe(1);
-    room.advance(50);
-    tickUntil(room, () => game.getPlayerView(room, who(room, "b")).inZone);
-    // Still inside the cooldown of the whiff: the swing is ignored.
-    room.state.lastSwingAt[1] = room.now();
-    swing(room, "b");
-    expect(room.state.ball.dir).toBe(1);
-    room.advance(SWING_COOLDOWN_MS);
-    swing(room, "b");
-    expect(room.state.ball.dir).toBe(-1);
+    const before = room.syncCount;
+    const q = quatFromAxisAngle([0, 1, 0], -0.3);
+    send(room, "a", { type: "pose", q, a: [0, 0, -10], t: 100 });
+    send(room, "a", { type: "pose", q: [0, 0, 0, 1], a: null, t: 90 });
+    expect(room.syncCount).toBe(before);
+    expect(room.state.paddles[0].targetQuat).toEqual(q);
+    expect(room.state.paddles[0].lastInputT).toBe(100);
+    // A reloaded phone restarts its clock: a much older timestamp is accepted.
+    send(room, "a", { type: "pose", q: [0, 0, 0, 1], a: null, t: 5 });
+    // (100 - 5 < gap) is still stale; a gap above 5 s is a clock reset.
+    expect(room.state.paddles[0].lastInputT).toBe(100);
+    send(room, "a", { type: "pose", q: [0, 0, 0, 1], a: null, t: 200 });
+    expect(room.state.paddles[0].lastInputT).toBe(200);
+    send(room, "a", { type: "pose", q: [0, 0, 0, 1], a: null, t: 1 });
+    expect(room.state.paddles[0].lastInputT).toBe(200);
+    room.state.paddles[0].lastInputT = 600_000;
+    send(room, "a", { type: "pose", q: [0, 0, 0, 1], a: null, t: 10 });
+    expect(room.state.paddles[0].lastInputT).toBe(10);
   });
 
-  it("does not let the player who just hit swing again at their own ball", () => {
+  it("the paddle follows the phone and the host sees it", () => {
     const room = serving();
-    serveAndWaitInZone(room);
-    swing(room, "b");
-    room.advance(SWING_COOLDOWN_MS);
-    swing(room, "b");
-    expect(room.state.hits).toBe(1);
+    send(room, "a", { type: "pose", q: quatFromAxisAngle([0, 0, 1], -0.4), a: null, t: 1 });
+    play(room, 200);
+    const view = game.getHostView(room);
+    expect(view.sides[0].paddle.pos[2]).toBeGreaterThan(0.3);
+    expect(view.simTime).toBeGreaterThan(0);
   });
 
-  it("ends the match at the target score and hands out points", () => {
+  it("recalibrate puts the paddle back to neutral", () => {
     const room = serving();
-    room.state.scores = [POINTS_TO_WIN - 1, 2];
-    swing(room, "a");
-    tickUntil(room, () => room.state.phase === "final");
-    expect(room.state.winnerSide).toBe(0);
-    expect(room.events).toContainEqual({ type: "game_over", winnerSide: 0 });
-    room.advance(FINAL_MS);
-    expect(room.endedWith).toEqual({
-      a: POINTS_TO_WIN * POINT_SCORE + WIN_BONUS,
-      b: 2 * POINT_SCORE,
-    });
+    send(room, "a", { type: "pose", q: quatFromAxisAngle([0, 0, 1], -0.4), a: null, t: 1 });
+    play(room, 200);
+    send(room, "a", { type: "recalibrate" });
+    expect(room.state.paddles[0].pose.pos[2]).toBe(0);
+    expect(room.state.paddles[0].lastInputT).toBeNull();
   });
 
-  it("gives the walkover to the opponent when a player leaves for good", () => {
+  it("syncs only every few ticks (and on phase changes)", () => {
     const room = serving();
-    const leaving = who(room, "a");
-    room.setPlayers([who(room, "b")]);
-    game.onPlayerLeave(room, leaving, "left");
+    const before = room.syncCount;
+    play(room, TICK_MS * SYNC_EVERY_TICKS * 10);
+    const syncs = room.syncCount - before;
+    expect(syncs).toBeGreaterThanOrEqual(9);
+    expect(syncs).toBeLessThanOrEqual(11);
+  });
+
+  it("pauses when a human disconnects and resumes with a countdown", () => {
+    const room = serving();
+    send(room, "a", { type: "serve" });
+    play(room, 100);
+    const ball = [...room.state.ball.pos];
+    room.setPlayers([makePlayer("a", { connected: false }), makePlayer("b")]);
+    game.onPlayerLeave(room, makePlayer("a", { connected: false }), "disconnected");
+    expect(room.state.phase).toBe("paused");
+    expect(events(room)).toContainEqual({ type: "paused" });
+    expect(game.getPlayerView(room, makePlayer("b")).paused).toBe(true);
+    expect(game.getHostView(room).sides[0].away).toBe(true);
+    // Frozen: no time passes and the ball does not move.
+    play(room, 5000);
+    expect(room.state.ball.pos).toEqual(ball);
+    expect(room.state.phase).toBe("paused");
+
+    room.setPlayers([makePlayer("a"), makePlayer("b")]);
+    game.onPlayerJoin(room, makePlayer("a"));
+    expect(room.state.phase).toBe("paused");
+    expect(game.getHostView(room).remainingMs).toBeCloseTo(RESUME_MS, 3);
+    room.advance(RESUME_MS);
+    expect(room.state.phase).toBe("toss");
+    expect(events(room)).toContainEqual({ type: "resumed" });
+  });
+
+  it("does not resume while the other human is still away", () => {
+    const room = serving();
+    room.setPlayers([makePlayer("a", { connected: false }), makePlayer("b", { connected: false })]);
+    game.onPlayerLeave(room, makePlayer("a", { connected: false }), "disconnected");
+    game.onPlayerLeave(room, makePlayer("b", { connected: false }), "disconnected");
+    room.setPlayers([makePlayer("a"), makePlayer("b", { connected: false })]);
+    game.onPlayerJoin(room, makePlayer("a"));
+    expect(game.getHostView(room).remainingMs).toBeNull();
+    room.advance(RESUME_MS * 2);
+    expect(room.state.phase).toBe("paused");
+  });
+
+  it("never pauses for a bot", () => {
+    const room = setup([makePlayer("a"), makeBot("b")]);
+    room.advance(READY_MS);
+    game.onPlayerLeave(room, makeBot("b", { connected: false }), "disconnected");
+    expect(room.state.phase).toBe("serving");
+  });
+
+  it("a player who leaves for good loses by walkover", () => {
+    const room = serving();
+    room.setPlayers([makePlayer("b")]);
+    game.onPlayerLeave(room, makePlayer("a"), "left");
     expect(room.state.phase).toBe("final");
     expect(room.state.winnerSide).toBe(1);
+    expect(room.state.lastPointReason).toBe("walkover");
+    expect(events(room)).toContainEqual({ type: "game_over", winnerSide: 1 });
     room.advance(FINAL_MS);
     expect(room.endedWith).toEqual({ b: WIN_BONUS });
   });
 
-  it("keeps the match when a player only disconnects", () => {
+  it("a finished match goes to the scoreboard after FINAL_MS", () => {
     const room = serving();
-    game.onPlayerLeave(room, who(room, "a"), "disconnected");
-    expect(room.state.phase).toBe("serving");
-  });
-});
-
-describe("views", () => {
-  it("hides nothing secret but marks spectators", () => {
-    const room = serving();
-    const spectator = makePlayer("watcher");
-    expect(game.getPlayerView(room, spectator).status).toBe("spectator");
-    expect(game.getPlayerView(room, who(room, "a")).side).toBe(0);
-    expect(game.getPlayerView(room, who(room, "b")).side).toBe(1);
+    room.state.scores = [0, 10];
+    send(room, "a", { type: "serve" });
+    play(room, 3000);
+    expect(room.state.phase).toBe("final");
+    expect(room.state.winnerSide).toBe(1);
+    expect(events(room)).toContainEqual({ type: "game_over", winnerSide: 1 });
+    expect(room.endedWith).toBeNull();
+    room.advance(FINAL_MS);
+    expect(room.endedWith).toEqual({ a: 0, b: 11 * POINT_SCORE + WIN_BONUS });
   });
 
-  it("raises the ball in mid-flight for the host", () => {
+  it("player views report status and winner", () => {
     const room = serving();
-    swing(room, "a");
-    tickUntil(room, () => room.state.ball.x > 0.45);
-    expect(game.getHostView(room).ball.lift).toBeGreaterThan(0.9);
+    room.state.scores = [0, 10];
+    send(room, "a", { type: "serve" });
+    play(room, 3000);
+    expect(game.getPlayerView(room, makePlayer("a")).status).toBe("lost");
+    expect(game.getPlayerView(room, makePlayer("b")).status).toBe("won");
+    expect(game.getPlayerView(room, makePlayer("b")).winnerId).toBe("b");
+    expect(game.getPlayerView(room, makePlayer("zz")).status).toBe("spectator");
   });
 });

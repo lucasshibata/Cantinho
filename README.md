@@ -31,7 +31,7 @@ Se o celular não abrir a página, confira o navegador: os que passam o tráfego
 
 ### Jogos de movimento (HTTPS local)
 
-Os jogos da seção "Jogos de movimento" (Ping Pong e Boliche) leem o acelerômetro do celular, e os navegadores só liberam os sensores em páginas HTTPS. Para jogar na rede local:
+Os jogos da seção "Jogos de movimento" (Ping Pong e Boliche) leem os sensores de movimento do celular, e os navegadores só liberam os sensores em páginas HTTPS. Para jogar na rede local:
 
 ```bash
 pnpm dev:https
@@ -39,7 +39,7 @@ pnpm dev:https
 
 O script gera um certificado autoassinado para `localhost` e os IPs do PC (pasta `.certs/`, fora do git), sobe o `pnpm dev` e serve tudo por uma origem só: `https://<IP do PC>:3443`. O realtime passa pelo caminho `/realtime` da mesma origem, então basta aceitar o aviso de certificado uma vez em cada aparelho ("Avançado" → "Continuar"), inclusive no iPhone. Libere a porta 3443 no firewall, como as outras.
 
-No iPhone, o jogo pede para tocar em "Ativar o movimento" (permissão do iOS). Sem sensor (PC, permissão negada ou página sem HTTPS), o controle mostra uma alternativa na tela (botão "Raquetada!" no Ping Pong; medidor de força e botões de efeito no Boliche).
+No iPhone, o jogo pede para tocar em "Ativar o movimento" (Boliche) ou "Começar" (Ping Pong), por causa da permissão do iOS. No Ping Pong, calibre com o celular em pé na frente do corpo, tela virada para você (é o centro da mesa); incline a ponta de cima para os lados para mover a raquete e leve-a para a frente para bater. "Recalibrar" define de novo a posição neutra. Sem sensor (PC, permissão negada ou página sem HTTPS), o controle mostra uma alternativa na tela (no Ping Pong, um pad de arrasto: para os lados move a raquete e um arrasto rápido para cima é o golpe; medidor de força e botões de efeito no Boliche).
 
 ## Docker
 
@@ -70,7 +70,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `packages/characters`   | Bonecos 3D (three.js) que representam os avatares em todo o app     |
 | `games/bowling`         | Boliche 3D (movimento: balançar o celular, 1 a 6 jogadores)         |
 | `games/dungeon-brawl`   | Masmorra do Rolê (cartas de masmorra com humor, 1 a 6 jogadores + bots) |
-| `games/table-tennis`    | Ping Pong (movimento: o celular é a raquete, 2 jogadores)           |
+| `games/table-tennis`    | Ping Pong 3D (movimento: o celular é a raquete, 2 jogadores)        |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
 | `games/most-likely`     | Quem é mais provável…                                               |
 | `games/symbol-match`    | Par Perfeito (estilo Dobble, 2 a 8 jogadores)                       |
