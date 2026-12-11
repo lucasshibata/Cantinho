@@ -69,6 +69,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `packages/ui`           | Componentes visuais compartilhados                                  |
 | `packages/characters`   | Bonecos 3D (three.js) que representam os avatares em todo o app     |
 | `games/bowling`         | Boliche 3D (movimento: balançar o celular, 1 a 6 jogadores)         |
+| `games/dobradinha`      | Dobradinha (cartas: jogue igual ou maior, igualou dobra; 2 a 6 jogadores) |
 | `games/dungeon-brawl`   | Masmorra do Rolê (cartas de masmorra com humor, 1 a 6 jogadores + bots) |
 | `games/table-tennis`    | Ping Pong 3D (movimento: o celular é a raquete, 2 jogadores)        |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |

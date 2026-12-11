@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     "@party-games/ui",
     "@party-games/characters",
     "@party-games/game-bowling",
+    "@party-games/game-dobradinha",
     "@party-games/game-dungeon-brawl",
     "@party-games/game-table-tennis",
     "@party-games/game-elemental-cards",

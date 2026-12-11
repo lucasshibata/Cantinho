@@ -34,6 +34,7 @@ party-games/
 │   └── ui/               # Componentes visuais comuns
 ├── games/
 │   ├── bowling/          # Boliche 3D (movimento)
+│   ├── dobradinha/       # Dobradinha (cartas, escalada que dobra)
 │   ├── dungeon-brawl/    # Masmorra do Rolê (cartas, 3 a 6 lugares com bots)
 │   ├── elemental-cards/  # Duelo Elemental
 │   ├── most-likely/      # Quem é mais provável…
@@ -124,6 +125,7 @@ Cada jogo tem três partes: `server.ts` (regras), `host.tsx` (visão da TV) e `c
 - Ícones de interface: `Icon` de `@party-games/ui` (react-icons), nunca emoji (exceto símbolos do Par Perfeito e avatares).
 - Toda tela do celular tem "Sair" (lobby, placar e uma barra fina durante o jogo, `leave-button.tsx`) e o host tem 🚪 na barra de ferramentas. Sons: `playCue`/`useEventSound` de `@party-games/ui` (`packages/ui/src/sound.ts`, sintetizados com Web Audio, sem arquivos); cada `host.tsx` mapeia seus eventos para efeitos e o botão 🔊 silencia.
 - Use a Wake Lock API para a tela não apagar durante a partida.
+- Jogos que ficam melhores com o celular deitado declaram `orientation: "landscape"` em `apps/web/src/games/registry.tsx` (hoje só o Dobradinha). Durante a partida o shell (`controller-room.tsx`) tira o limite `max-w-md` e, com o celular em pé, mostra o `RotatePrompt` ("Gire o celular"). Só o Android consegue girar sozinho (tela cheia + `screen.orientation.lock`, em `lib/device/orientation.ts`); no iOS o jogador gira e o aviso lembra do bloqueio de rotação. Sempre dá para "Continuar em pé", então o jogo precisa de um layout em pé também (variantes `landscape:` do Tailwind).
 - Sensores de movimento no iOS exigem permissão explícita (`DeviceMotionEvent.requestPermission()`).
 - `navigator.vibrate` funciona no Android, mas não no iOS Safari. Trate como melhoria opcional.
 - Teste em celular real e no emulador do navegador.
@@ -175,6 +177,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | `symbol-match` | Par Perfeito | 2 a 8 | Estilo Dobble; baralho em `deck.ts`. Cada um tem uma pilha; a carta do centro é a mesma na TV e nos celulares; quem acha o símbolo em comum joga a própria carta no centro (ela "desce" com animação e o aviso de quem achou, sem circular o símbolo). `pile-view.tsx` desenha a pilha de cartas (quantas faltam) de cada jogador. |
 | `table-tennis` | Ping Pong | 2 | Movimento, 3D. Veja abaixo. Aceita bots. |
 | `bowling` | Boliche | 1 a 6 | Movimento, 3D. Veja abaixo. Aceita bots. |
+| `dobradinha` | Dobradinha | 2 a 6 | Cartas de escalada: jogue igual ou maior, igualou dobra; quem pega a pilha leva cartas que contam contra. Veja abaixo. Aceita bots. |
 | `dungeon-brawl` | Masmorra do Rolê | 1 a 6 (+ bots) | Cartas de masmorra estilo Munchkin, humor brasileiro. Veja abaixo. |
 
 ### Ping Pong (`games/table-tennis`)
@@ -200,6 +203,17 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 - Celular: arraste para mirar, segure o botão, balance como uma bola de boliche e solte (como no Wii). `throw-detector.ts` (puro, com teste) mede a força pelo pico de aceleração e o efeito pela rotação do pulso (`rotationRate.gamma`); `spinSign` inverte o lado se necessário. Sem sensor (PC, HTTPS ausente, permissão negada) aparecem um medidor de força que oscila e botões de efeito.
 - Host: cena three.js em `bowling-scene.ts` (carregada com `import()` dinâmico; se o WebGL falhar, mostra `FlatLane`) e as cartelas de pontuação em HTML.
 - Os números de equilíbrio (taxa de strike, alcance dos pinos, `HOOK`) estão no topo de `rules.ts` e **ainda precisam de ajuste jogando em celular real**.
+
+### Dobradinha (`games/dobradinha`)
+
+- Jogo de cartas de escalada para 2 a 6, nome e arte originais (cartas desenhadas em CSS/SVG em `card-view.tsx`, sem imagens). Baralho de 57 (`deck.ts`): 50 numeradas de 2 a 12, 3 Curingas, 2 Passa a vez, 2 Inverte; com 2 jogadores saem os Inverte e 10 cartas ficam separadas a cada rodada.
+- Módulos: `types.ts` (contrato: estado, inputs, views, eventos), `constants.ts` (**todos os números ajustáveis**, inclusive `SPECIALS_CAN_OPEN` e tempos), `deck.ts`, `plays.ts` (`evaluatePlay`/`validPlays`: carta única, par, Curinga sozinho/com carta/com Curinga, dobro quando igual), `scoring.ts` (pontuação da rodada com empates e -1 do Esquecido, quem começa a próxima, vencedores com desempate), `rules.ts` (motor puro `applyInput`; **o bloco no topo é a fonte das decisões de regra**), `views.ts`, `bot.ts`, `server.ts`. UI em `host.tsx`/`host-seats.tsx`/`host-result.tsx` e `controller.tsx`/`controller-hand.tsx`/`value-picker.tsx`/`rules-sheet.tsx`.
+- Fases: `setup` (o VIP escolhe "Compra automática" e "Partida longa" no celular e toca em Começar; o lobby não tem opções por jogo, por isso ficou dentro do jogo) -> `playing` (passo `act`: jogar ou pegar a pilha; passo `refill`: "Comprar cartas" e "Finalizar turno") -> `round_end` (tabela detalhada, próxima rodada em `ROUND_RESULT_MS` ou no toque) -> `final` (a última rodada vai direto para cá; a tabela dela aparece na tela final) -> placar da sala após `FINAL_MS`.
+- Inputs: `set_options`, `start`, `play` (`cardIds` 1 ou 2 e `wildValue`), `take_pile`, `draw`, `end_turn`, `next_round`, `remove_player`. Jogada recusada vira o evento `rejected` com a mensagem em pt-BR (só o celular de quem mandou mostra). A view do celular traz `playOptions` (todas as jogadas válidas, com os valores possíveis do Curinga) e os flags `canTakePile`/`canDraw`/`canEndTurn`/`endTurnForgets`: a UI não decide regra.
+- Decisões: quem pega a pilha continua na vez e abre a próxima Escalada; Passa a vez/Inverte não abrem, salvo quando a mão só tem essas cartas (valor fica 0); Esquecido só existe com cartas no monte; rodada acaba quando alguém fica de mão vazia com o monte vazio; limite de mão 5 quando a partida começa com 6. Humano que cai na própria vez pausa ("Aguardando"); após `REMOVE_AFTER_MS` qualquer humano conectado pode removê-lo (a mão volta ao monte); quem sai de vez é removido na hora; com menos de 2 lugares a partida acaba.
+- Celular (`controller.tsx`): prefere a horizontal (`orientation: "landscape"` no registro). Deitado: informações à esquerda (rodada, placar, vez) e mão em leque sobreposto mais botões à direita. Em pé: uma coluna que rola por dentro da área do shell.
+- Bots: jogam a jogada mais barata (dobrar custa `BOT_DOUBLE_PENALTY`), guardam especiais e Curingas, pegam a pilha só sem opção, sempre compram. Sozinho: mesa de 4.
+- Testes: `plays/rules/scoring/views/bot/server.test.ts` e `simulate.test.ts` (1.000 partidas aleatórias de 2 a 6 lugares, com esquecimentos, conferindo conservação das cartas, limite da mão e valor que só sobe). **Falta testar com humanos e no celular real.**
 
 ### Masmorra do Rolê (`games/dungeon-brawl`)
 
@@ -240,6 +254,12 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-10, Dobradinha: celular na horizontal.** O controle cortava informação: o shell limita a largura a `max-w-md` e trava a altura durante a partida, e o controle ainda somava `min-h-dvh`/`pt-14`. Agora o registro do web aceita `orientation: "landscape"`; com ele o shell usa a largura toda e mostra `RotatePrompt` (novo, `components/controller/rotate-prompt.tsx`, animação `animate-turn-sideways` em `globals.css`, textos em `strings.ts`) quando o celular está em pé, com "Girar a tela" no Android e "Continuar em pé". O controle do Dobradinha ganhou layout deitado (info à esquerda, mão em leque à direita) e, em pé, rola por dentro em vez de cortar. A tela final da TV passou a mostrar a tabela da última rodada. **Falta conferir no celular real.** Pedido do usuário.
+
+- **2026-12-10, Dobradinha.** Novo jogo `games/dobradinha` (2 a 6, categoria `classic`, aceita bots), a partir de um prompt do usuário adaptado à arquitetura do projeto (Colyseus e sala existentes em vez de Socket.IO/Vite; código de 6 letras; nome e arte originais). Motor puro com testes e simulação de 1.000 partidas, bots, TV com valor em jogo e animação de "Dobrou!", celular com mão rolável, seletor do Curinga e compra manual com a carta "Ops! Esqueci!" (ou compra automática). Registrado em realtime, web, `next.config.ts`, `Dockerfile` e `README.md`. Implementado com dois agentes (servidor e cliente). Pedido do usuário.
+
+- **2026-12-10, Guia de arte das cartas da Masmorra.** Novo `games/dungeon-brawl/art-prompts.md`: 107 cartas divididas em 12 folhas (grades 3x3 e uma 3x4), com prompt base, ordem das células por `id` e descrição de cada ilustração, para gerar as artes internas numa IA de imagens. Plano: o usuário gera as folhas (guardadas fora de `public/`, ex.: `arte-origem/masmorra/`), o Claude corta, converte para `.webp` em `apps/web/public/` e liga por `id` no `card-view.tsx` (cartas sem arte continuam como estão). Só documentação por enquanto; o código ainda não usa as imagens. Pedido do usuário.
 
 - **2026-12-10, PNGs não usados removidos.** Apagados de `apps/web/public`: `carta_fogo|agua|gelo.png`, `fundo_cartas_elementos.png`, `mapa_jogo.png` e `personagem_equipamentos.png` (nada os referenciava; o jogo usa as versões `.webp`). Depois, `fundo_cartas.png` (cartas da Masmorra) também virou `fundo_cartas.webp` (mesma resolução, 1,9 MB -> 120 KB; `card-view.tsx` do `dungeon-brawl` aponta para o novo). Não sobra PNG em `public/`. Pedido do usuário.
 

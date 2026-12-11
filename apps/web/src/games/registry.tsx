@@ -13,6 +13,11 @@ export interface GameComponents {
   Controller: ControllerComponent;
   /** Motion games own all touch gestures (no scroll/zoom); the rest keep native scrolling. */
   lockTouch?: boolean;
+  /**
+   * Phone layout the game is designed for. "landscape": the controller uses the whole screen
+   * width and a phone held upright is asked to turn sideways (`RotatePrompt`). Default: portrait.
+   */
+  orientation?: "landscape";
 }
 
 /*
@@ -60,6 +65,13 @@ const gameRegistry: Record<string, GameComponents> = {
     Host: widenHost(dynamic(() => import("@party-games/game-symbol-match/host"), { ssr: false })),
     Controller: widenController(
       dynamic(() => import("@party-games/game-symbol-match/controller"), { ssr: false }),
+    ),
+  },
+  dobradinha: {
+    orientation: "landscape",
+    Host: widenHost(dynamic(() => import("@party-games/game-dobradinha/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-dobradinha/controller"), { ssr: false }),
     ),
   },
   "elemental-cards": {

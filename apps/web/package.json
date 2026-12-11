@@ -15,6 +15,7 @@
     "@colyseus/sdk": "^0.18.10",
     "@party-games/characters": "workspace:*",
     "@party-games/game-bowling": "workspace:*",
+    "@party-games/game-dobradinha": "workspace:*",
     "@party-games/game-dungeon-brawl": "workspace:*",
     "@party-games/game-table-tennis": "workspace:*",
     "@party-games/game-elemental-cards": "workspace:*",

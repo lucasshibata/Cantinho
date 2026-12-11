@@ -20,6 +20,7 @@ COPY packages/game-sdk/package.json packages/game-sdk/
 COPY packages/ui/package.json packages/ui/
 COPY packages/characters/package.json packages/characters/
 COPY games/bowling/package.json games/bowling/
+COPY games/dobradinha/package.json games/dobradinha/
 COPY games/dungeon-brawl/package.json games/dungeon-brawl/
 COPY games/table-tennis/package.json games/table-tennis/
 COPY games/elemental-cards/package.json games/elemental-cards/

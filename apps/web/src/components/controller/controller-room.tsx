@@ -16,6 +16,7 @@ import { ControllerLobby } from "./controller-lobby";
 import { ControllerScoreboard } from "./controller-scoreboard";
 import { JoinForm } from "./join-form";
 import { LeaveButton } from "./leave-button";
+import { RotatePrompt } from "./rotate-prompt";
 
 function BackHome({ label }: { label: string }) {
   return (
@@ -78,9 +79,7 @@ export function ControllerRoom({ code }: { code: string }) {
           body={strings.controller.lostBody}
         >
           {session && (
-            <BigButton onClick={() => session.retry()}>
-              {strings.controller.retryJoin}
-            </BigButton>
+            <BigButton onClick={() => session.retry()}>{strings.controller.retryJoin}</BigButton>
           )}
           <BackHome label={strings.closed.home} />
         </MessageScreen>
@@ -99,6 +98,10 @@ export function ControllerRoom({ code }: { code: string }) {
 
   const me = snapshot?.players.find((player) => player.id === snapshot.you);
   if (!snapshot || !me) return <LoadingScreen label={strings.connection.connecting} />;
+  const landscapeGame =
+    snapshot.phase === "playing" &&
+    snapshot.game !== null &&
+    getGameComponents(snapshot.game.id).orientation === "landscape";
 
   return (
     <main
@@ -107,9 +110,14 @@ export function ControllerRoom({ code }: { code: string }) {
         // In-game the controller is one fixed screen: no page scroll while playing.
         snapshot.phase === "playing" &&
           "h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-none gap-3 overflow-hidden py-3",
+        // Landscape games use the whole width of a phone turned sideways.
+        landscapeGame &&
+          "max-w-none px-3 py-2 landscape:px-[max(0.75rem,env(safe-area-inset-left))]",
       )}
     >
-      {snapshot.phase === "lobby" && <ControllerLobby snapshot={snapshot} me={me} send={send} onLeave={onLeave} />}
+      {snapshot.phase === "lobby" && (
+        <ControllerLobby snapshot={snapshot} me={me} send={send} onLeave={onLeave} />
+      )}
       {snapshot.phase === "playing" && (
         <PlayingView
           snapshot={snapshot}
@@ -125,6 +133,7 @@ export function ControllerRoom({ code }: { code: string }) {
 
       <Toast toastKey={error?.key ?? 0} message={error?.message ?? null} onDismiss={dismissError} />
       {status === "reconnecting" && <ConnectionOverlay />}
+      {landscapeGame && <RotatePrompt />}
     </main>
   );
 }

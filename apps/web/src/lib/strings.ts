@@ -114,6 +114,11 @@ export const strings = {
     retryJoin: "Entrar de novo",
     backToLobbyVip: "Voltar ao lobby",
     playAgainVip: "Jogar de novo",
+    rotateTitle: "Gire o celular",
+    rotateBody: "Este jogo fica melhor na horizontal: cabem mais cartas na tela.",
+    rotateLock: "Girar a tela",
+    rotateIosHint: "Se a tela não girar, desligue o bloqueio de rotação.",
+    rotateKeepPortrait: "Continuar em pé",
   },
   unknownGame: {
     title: "Jogo ainda sem tela",

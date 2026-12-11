@@ -131,6 +131,22 @@
   animation: attention-ring 2s ease-out infinite;
 }
 
+/* Phone turning sideways, for the "rotate your phone" prompt. */
+@keyframes turn-sideways {
+  0%,
+  20% {
+    transform: rotate(0);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@utility animate-turn-sideways {
+  animation: turn-sideways 1.8s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
