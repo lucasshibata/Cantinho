@@ -74,6 +74,13 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-dobradinha/controller"), { ssr: false }),
     ),
   },
+  calcadao: {
+    orientation: "landscape",
+    Host: widenHost(dynamic(() => import("@party-games/game-calcadao/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-calcadao/controller"), { ssr: false }),
+    ),
+  },
   "elemental-cards": {
     Host: widenHost(
       dynamic(() => import("@party-games/game-elemental-cards/host"), { ssr: false }),

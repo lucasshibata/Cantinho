@@ -34,6 +34,7 @@ party-games/
 │   └── ui/               # Componentes visuais comuns
 ├── games/
 │   ├── bowling/          # Boliche 3D (movimento)
+│   ├── calcadao/         # Calçadão (draft de pedras, mosaico de calçada)
 │   ├── dobradinha/       # Dobradinha (cartas, escalada que dobra)
 │   ├── dungeon-brawl/    # Masmorra do Rolê (cartas, 3 a 6 lugares com bots)
 │   ├── elemental-cards/  # Duelo Elemental
@@ -125,7 +126,7 @@ Cada jogo tem três partes: `server.ts` (regras), `host.tsx` (visão da TV) e `c
 - Ícones de interface: `Icon` de `@party-games/ui` (react-icons), nunca emoji (exceto símbolos do Par Perfeito e avatares).
 - Toda tela do celular tem "Sair" (lobby, placar e uma barra fina durante o jogo, `leave-button.tsx`) e o host tem 🚪 na barra de ferramentas. Sons: `playCue`/`useEventSound` de `@party-games/ui` (`packages/ui/src/sound.ts`, sintetizados com Web Audio, sem arquivos); cada `host.tsx` mapeia seus eventos para efeitos e o botão 🔊 silencia.
 - Use a Wake Lock API para a tela não apagar durante a partida.
-- Jogos que ficam melhores com o celular deitado declaram `orientation: "landscape"` em `apps/web/src/games/registry.tsx` (hoje só o Dobradinha). Durante a partida o shell (`controller-room.tsx`) tira o limite `max-w-md` e, com o celular em pé, mostra o `RotatePrompt` ("Gire o celular"). Só o Android consegue girar sozinho (tela cheia + `screen.orientation.lock`, em `lib/device/orientation.ts`); no iOS o jogador gira e o aviso lembra do bloqueio de rotação. Sempre dá para "Continuar em pé", então o jogo precisa de um layout em pé também (variantes `landscape:` do Tailwind).
+- Jogos que ficam melhores com o celular deitado declaram `orientation: "landscape"` em `apps/web/src/games/registry.tsx` (hoje Dobradinha e Calçadão). Durante a partida o shell (`controller-room.tsx`) tira o limite `max-w-md` e, com o celular em pé, mostra o `RotatePrompt` ("Gire o celular"). Só o Android consegue girar sozinho (tela cheia + `screen.orientation.lock`, em `lib/device/orientation.ts`); no iOS o jogador gira e o aviso lembra do bloqueio de rotação. Sempre dá para "Continuar em pé", então o jogo precisa de um layout em pé também (variantes `landscape:` do Tailwind).
 - Sensores de movimento no iOS exigem permissão explícita (`DeviceMotionEvent.requestPermission()`).
 - `navigator.vibrate` funciona no Android, mas não no iOS Safari. Trate como melhoria opcional.
 - Teste em celular real e no emulador do navegador.
@@ -178,6 +179,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | `table-tennis` | Ping Pong | 2 | Movimento, 3D. Veja abaixo. Aceita bots. |
 | `bowling` | Boliche | 1 a 6 | Movimento, 3D. Veja abaixo. Aceita bots. |
 | `dobradinha` | Dobradinha | 2 a 6 | Cartas de escalada: jogue igual ou maior, igualou dobra; quem pega a pilha leva cartas que contam contra. Veja abaixo. Aceita bots. |
+| `calcadao` | Calçadão | 2 a 6 | Draft de pedras: pegue todas de uma cor de um monte e monte seu mosaico de calçada. Veja abaixo. Aceita bots. |
 | `dungeon-brawl` | Masmorra do Rolê | 1 a 6 (+ bots) | Cartas de masmorra estilo Munchkin, humor brasileiro. Veja abaixo. |
 
 ### Ping Pong (`games/table-tennis`)
@@ -214,6 +216,16 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 - Celular (`controller.tsx`): prefere a horizontal (`orientation: "landscape"` no registro). Deitado: informações à esquerda (rodada, placar, vez) e mão em leque sobreposto mais botões à direita. Em pé: uma coluna que rola por dentro da área do shell.
 - Bots: jogam a jogada mais barata (dobrar custa `BOT_DOUBLE_PENALTY`), guardam especiais e Curingas, pegam a pilha só sem opção, sempre compram. Sozinho: mesa de 4.
 - Testes: `plays/rules/scoring/views/bot/server.test.ts` e `simulate.test.ts` (1.000 partidas aleatórias de 2 a 6 lugares, com esquecimentos, conferindo conservação das cartas, limite da mão e valor que só sobe). **Falta testar com humanos e no celular real.**
+
+### Calçadão (`games/calcadao`)
+
+- Jogo de draft de pedras para 2 a 6 (mecânica de mosaico; nome, tema e arte originais: calceteiros montando pedra portuguesa). Categoria `classic`, aceita bots (sozinho: mesa de 3), celular deitado (`orientation: "landscape"`). **A arte ainda vai entrar:** toda pedra é desenhada só em `stone-view.tsx` (cor chapada + símbolo SVG por cor, para daltônicos); troque ali.
+- Vocabulário: monte (`factories`), meio (`center`) com o marcador de início, fileiras de preparo (fileira r cabe r + 1), calçada 5x5 (`wall`, cor fixa por casa em `wallColor`/`wallCol`, em `types.ts`), entulho (`floor`, 7 espaços com `FLOOR_PENALTIES`). Cores: Basalto, Calcário, Coral, Anil, Ocre.
+- Módulos: `types.ts` (contrato), `constants.ts` (**todos os números**: saco 20 por cor, 24 com 5+ lugares; montes 5/7/9/11/13; bônus 2/7/10; tempos; piloto automático), `bag.ts`, `scoring.ts` (adjacência, entulho, bônus, classificação), `moves.ts` (`targetPreview`/`pickOptions`/`validateMove`), `rules.ts` (motor puro; **bloco de premissas no topo**), `views.ts`, `bot.ts`, `server.ts`. UI: `board-view.tsx`, `piles-view.tsx`, `host*.tsx` (`host-replay.ts` anima o assentamento a partir de `lastTiling`), `controller*.tsx`, `move-summary.ts`, `rules-sheet.tsx`.
+- Fases: `playing` (input `take` com origem, cor e alvo, a jogada inteira de uma vez) -> `tiling` (fileiras cheias vão para a calçada e pontuam, entulho desconta, pausa `tilingMs`) -> próxima rodada ou `final` (quando alguém completa uma linha da calçada, ou `MAX_ROUNDS`; bônus de linha/coluna/cor) -> placar da sala após `FINAL_MS` com a pontuação final.
+- Celular: toca numa pedra (monte + cor), as fileiras acendem conforme `options[].targets[].valid`, toca na fileira (ou no entulho), vê a prévia (pedras fantasmas e "completa (+N) · entulho -N", tudo calculado pelo servidor) e confirma. **Pré-jogada:** fora da vez o mesmo fluxo vira "Planejar" (estado só no celular); quando a vez chega, se ainda for válida, já vem selecionada; se alguém levou as pedras, ou a rodada mudou, ela é descartada com aviso. **Espiada:** na própria vez o celular manda `focus` quando a seleção muda e a TV destaca o monte com o avatar. Tamanho das pedras por `--stone` (deitado: limitado pela altura; em pé: pela largura, coluna rolando por dentro).
+- Queda: humano desconectado na vez é jogado pelo cérebro do bot depois de `AUTOPILOT_AFTER_MS` (`autopilotIds`), até reconectar; humano conectado não tem temporizador. Quem sai de vez fica com o tabuleiro congelado e é pulado; com menos de 2 lugares ativos a partida acaba.
+- Testes: `scoring/moves/rules/views/bot/server.test.ts` e `simulate.test.ts` (300 partidas de bots com 2 a 6 lugares conferindo conservação das pedras, cor única por linha da calçada, pontuação >= 0). Última simulação: ~5 rodadas por partida; pontuação média 55 (2 lugares), 62 (3), 61 (4), 56 (5), 49 (6). **Falta testar com humanos e no celular real** (tamanho das pedras e toque nos alvos).
 
 ### Masmorra do Rolê (`games/dungeon-brawl`)
 
@@ -254,6 +266,8 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-12, Calçadão.** Novo jogo `games/calcadao` (2 a 6, categoria `classic`, aceita bots, celular deitado), inspirado na mecânica de draft de um jogo de tabuleiro de mosaico, com nome, tema e arte originais. Extras pensados para o celular como controle: prévia da jogada calculada pelo servidor, pré-jogada fora da vez e "espiada" na TV. Piloto automático para quem cai na vez. Contrato (`types.ts`/`constants.ts`) e registros feitos pelo coordenador; motor e UI implementados por dois agentes (servidor e cliente) e revisados: corrigido no celular que uma jogada planejada atravessava a troca de rodada (os montes são renumerados) e passava a valer num monte diferente. Tempo limite explícito nas simulações longas. Registrado em realtime, web, `next.config.ts`, `Dockerfile` e `README.md`. A arte das pedras entra depois em `stone-view.tsx`. Pedido do usuário.
 
 - **2026-12-10, Dobradinha: celular na horizontal.** O controle cortava informação: o shell limita a largura a `max-w-md` e trava a altura durante a partida, e o controle ainda somava `min-h-dvh`/`pt-14`. Agora o registro do web aceita `orientation: "landscape"`; com ele o shell usa a largura toda e mostra `RotatePrompt` (novo, `components/controller/rotate-prompt.tsx`, animação `animate-turn-sideways` em `globals.css`, textos em `strings.ts`) quando o celular está em pé, com "Girar a tela" no Android e "Continuar em pé". O controle do Dobradinha ganhou layout deitado (info à esquerda, mão em leque à direita) e, em pé, rola por dentro em vez de cortar. A tela final da TV passou a mostrar a tabela da última rodada. **Falta conferir no celular real.** Pedido do usuário.
 
