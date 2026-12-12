@@ -1,0 +1,187 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- tests index known players */
+import { createTestRoom, makeBot, makePlayer } from "@party-games/game-sdk/testing";
+import { describe, expect, it } from "vitest";
+import {
+  AUTOPILOT_AFTER_MS,
+  AUTOPILOT_STEP_MS,
+  FINAL_MS,
+  YIELD_ABSENT_MS,
+  YIELD_MS,
+} from "./constants";
+import game from "./server";
+import type { GameEvent } from "./types";
+
+function room(n = 3) {
+  const ids = ["a", "b", "c", "d", "e", "f"].slice(0, n);
+  const r = createTestRoom(
+    game,
+    ids.map((id, i) => makePlayer(id, { isVip: i === 0 })),
+    { seed: 9 },
+  );
+  game.onStart(r);
+  return r;
+}
+type R = ReturnType<typeof room>;
+const send = (r: R, id: string, input: unknown) => {
+  const parsed = game.parseInput(input);
+  if (!parsed) throw new Error("bad input");
+  const p = r.getPlayer(id);
+  if (p) game.onInput(r, p, parsed);
+};
+const events = (r: R) => r.events as GameEvent[];
+const setConnected = (r: R, id: string, connected: boolean) => {
+  r.setPlayers(r.players.map((p) => (p.id === id ? { ...p, connected } : p)));
+};
+const drop = (r: R, id: string) => {
+  setConnected(r, id, false);
+  game.onPlayerLeave(r, r.getPlayer(id)!, "disconnected");
+};
+const back = (r: R, id: string) => {
+  setConnected(r, id, true);
+  game.onPlayerJoin(r, r.getPlayer(id)!);
+};
+
+describe("rei-da-praca server", () => {
+  it("is registered as a classic 2-6 player game with bots", () => {
+    expect(game).toMatchObject({
+      id: "rei-da-praca",
+      name: "Rei da Praça",
+      minPlayers: 2,
+      maxPlayers: 6,
+      soloPlayers: 4,
+      category: "classic",
+    });
+    expect(game.decideBot).toBeDefined();
+  });
+
+  it("starts turn 1 on start and rejects out-of-turn inputs with an event", () => {
+    const r = room();
+    expect(r.state.turnNo).toBe(1);
+    expect(events(r).map((e) => e.type)).toEqual(["turn_start"]);
+    send(r, "b", { type: "roll" });
+    expect(events(r).at(-1)).toMatchObject({
+      type: "rejected",
+      playerId: "b",
+      message: "Não é a sua vez",
+    });
+    expect(game.getPlayerView(r, r.getPlayer("a")!).myTurn).toBe(true);
+    expect(game.getHostView(r).deckCount).toBe(r.state.deck.length);
+  });
+
+  it("a connected human has no timer", () => {
+    const r = room();
+    r.advance(10 * 60_000);
+    expect(r.state.turnId).toBe("a");
+    expect(r.state.autopilotIds).toEqual([]);
+  });
+
+  it("a disconnected human on turn is played after the wait, then step by step, until reconnecting", () => {
+    const r = room(3);
+    drop(r, "a");
+    r.advance(AUTOPILOT_AFTER_MS - 1);
+    expect(r.state.rollsUsed).toBe(0);
+    r.advance(1);
+    expect(r.state.autopilotIds).toEqual(["a"]);
+    expect(r.state.rollsUsed).toBe(1);
+    r.advance(AUTOPILOT_STEP_MS);
+    expect(r.state.turnId === "a" ? r.state.rollsUsed >= 1 : true).toBe(true);
+    expect(game.getHostView(r).seats[0]!.autopilot).toBe(true);
+    back(r, "a");
+    expect(r.state.autopilotIds).toEqual([]);
+    expect(game.getHostView(r).seats[0]!.autopilot).toBe(false);
+  });
+
+  it("the autopilot always finishes the turn (the bot stub returns nothing: default actions)", () => {
+    const r = room(3);
+    drop(r, "a");
+    r.advance(AUTOPILOT_AFTER_MS + AUTOPILOT_STEP_MS * 30);
+    expect(r.state.turnId).not.toBe("a");
+    expect(r.state.turnNo).toBeGreaterThan(1);
+  });
+
+  function setupYield(r: R) {
+    r.state.spots.praca = "b";
+    r.state.dice = ["smash", "1", "1", "2", "3", "heart"].map((face) => ({
+      face: face as never,
+      reroll: false,
+    }));
+    r.state.rollsUsed = 1;
+    send(r, "a", { type: "resolve" });
+    expect(r.state.phase).toBe("yield");
+  }
+
+  it("the leave/stay prompt closes at the deadline: who did not answer stays", () => {
+    const r = room(3);
+    setupYield(r);
+    expect(game.getHostView(r).pendingYield!.remainingMs).toBe(YIELD_MS);
+    r.advance(YIELD_MS - 1);
+    expect(r.state.phase).toBe("yield");
+    r.advance(1);
+    expect(r.state.phase).toBe("buying");
+    expect(r.state.spots.praca).toBe("b");
+    expect(events(r).some((e) => e.type === "yield_answered" && e.leave === false)).toBe(true);
+  });
+
+  it("an answer from the asked monster closes the prompt at once and cancels the timers", () => {
+    const r = room(3);
+    setupYield(r);
+    send(r, "b", { type: "yield", leave: true });
+    expect(r.state.phase).toBe("buying");
+    expect(r.state.spots.praca).toBe("a");
+    r.advance(YIELD_MS * 2);
+    expect(r.state.phase).toBe("buying");
+  });
+
+  it("an absent asked human is answered by the bot brain (or stays at the deadline)", () => {
+    const r = room(3);
+    setupYield(r);
+    drop(r, "b");
+    r.advance(YIELD_ABSENT_MS);
+    // a real brain answers now; the stub has no opinion and the prompt waits for the deadline
+    if (r.state.phase === "yield") r.advance(YIELD_MS - YIELD_ABSENT_MS);
+    expect(r.state.phase).toBe("buying");
+    expect(events(r).some((e) => e.type === "yield_answered" && e.playerId === "b")).toBe(true);
+  });
+
+  it("final lasts FINAL_MS, then the room scoreboard has fame plus the winner bonus", () => {
+    const r = room(2);
+    r.state.monsters["a"]!.fame = 19;
+    r.state.dice = ["1", "1", "1", "2", "3", "heart"].map((face) => ({
+      face: face as never,
+      reroll: false,
+    }));
+    r.state.rollsUsed = 1;
+    send(r, "a", { type: "resolve" });
+    expect(r.state.phase).toBe("final");
+    expect(r.endedWith).toBeNull();
+    expect(game.getHostView(r).nextInMs).toBe(FINAL_MS);
+    r.advance(FINAL_MS);
+    expect(r.endedWith).toEqual({ a: 20 + 5, b: 0 });
+  });
+
+  it("a player who leaves for good is removed; the match goes on while a human remains", () => {
+    const r = room(3);
+    const leaver = r.getPlayer("a")!;
+    r.setPlayers(r.players.filter((p) => p.id !== "a"));
+    game.onPlayerLeave(r, leaver, "left");
+    expect(r.state.monsters["a"]!.removed).toBe(true);
+    expect(r.state.turnId).toBe("b");
+    expect(r.endedWith).toBeNull();
+    const b = r.getPlayer("b")!;
+    r.setPlayers(r.players.filter((p) => p.id !== "b"));
+    game.onPlayerLeave(r, b, "left");
+    expect(r.state.phase).toBe("final");
+    r.advance(FINAL_MS);
+    expect(r.endedWith).not.toBeNull();
+  });
+
+  it("when no human is left the game closes at once as abandoned", () => {
+    const r = createTestRoom(game, [makePlayer("a"), makeBot("bot"), makeBot("bot2")], { seed: 2 });
+    game.onStart(r);
+    const leaver = r.getPlayer("a")!;
+    r.setPlayers(r.players.filter((p) => p.id !== "a"));
+    game.onPlayerLeave(r, leaver, "left");
+    expect(r.endedWith).not.toBeNull();
+    expect(r.state.endReason).toBe("abandoned");
+  });
+});

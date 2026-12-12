@@ -81,6 +81,13 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-calcadao/controller"), { ssr: false }),
     ),
   },
+  "rei-da-praca": {
+    orientation: "landscape",
+    Host: widenHost(dynamic(() => import("@party-games/game-rei-da-praca/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-rei-da-praca/controller"), { ssr: false }),
+    ),
+  },
   "elemental-cards": {
     Host: widenHost(
       dynamic(() => import("@party-games/game-elemental-cards/host"), { ssr: false }),

@@ -23,6 +23,7 @@ COPY games/bowling/package.json games/bowling/
 COPY games/calcadao/package.json games/calcadao/
 COPY games/dobradinha/package.json games/dobradinha/
 COPY games/dungeon-brawl/package.json games/dungeon-brawl/
+COPY games/rei-da-praca/package.json games/rei-da-praca/
 COPY games/table-tennis/package.json games/table-tennis/
 COPY games/elemental-cards/package.json games/elemental-cards/
 COPY games/most-likely/package.json games/most-likely/

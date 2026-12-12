@@ -72,6 +72,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `games/calcadao`        | Calçadão (pegue pedras de uma cor e monte seu mosaico de calçada; 2 a 6 jogadores) |
 | `games/dobradinha`      | Dobradinha (cartas: jogue igual ou maior, igualou dobra; 2 a 6 jogadores) |
 | `games/dungeon-brawl`   | Masmorra do Rolê (cartas de masmorra com humor, 1 a 6 jogadores + bots) |
+| `games/rei-da-praca`    | Rei da Praça (dados e briga de monstros pela Praça; 2 a 6 jogadores) |
 | `games/table-tennis`    | Ping Pong 3D (movimento: o celular é a raquete, 2 jogadores)        |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
 | `games/most-likely`     | Quem é mais provável…                                               |
