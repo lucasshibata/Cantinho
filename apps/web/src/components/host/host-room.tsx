@@ -10,6 +10,7 @@ import { BigButton, Icon, Toast } from "@party-games/ui";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ConnectionOverlay } from "@/components/shared/connection-overlay";
+import { HomeLink } from "@/components/shared/home-link";
 import { LoadingScreen } from "@/components/shared/loading-screen";
 import { MessageScreen } from "@/components/shared/message-screen";
 import { useWakeLock } from "@/lib/device/wake-lock";
@@ -89,9 +90,7 @@ export function HostRoom({ code }: { code: string }) {
         >
           {strings.closed.createNew}
         </Link>
-        <Link href="/" className="text-center font-bold text-white/85 underline">
-          {strings.closed.home}
-        </Link>
+        <HomeLink label={strings.closed.home} />
       </MessageScreen>
     );
   }

@@ -140,6 +140,16 @@ export class RoomSession<S extends Snapshot> {
     this.finish("left");
   }
 
+  /** Stops every retry, forgets the stored seat and leaves the room, without touching the UI. */
+  dispose(): void {
+    this.terminal = true;
+    this.run++;
+    this.clearToken();
+    const room = this.room;
+    this.room = null;
+    if (room) room.leave(true).catch(() => undefined);
+  }
+
   private finish(reason: ClosedReason): void {
     this.terminal = true;
     this.run++;
@@ -288,6 +298,12 @@ export function getPlayerSession(code: string): RoomSession<PlayerSnapshot> {
     sessions.set(key, session);
   }
   return session;
+}
+
+/** Drops every session of this tab (used before going back to the landing page). */
+export function forgetAllSessions(): void {
+  sessions.forEach((session) => session.dispose());
+  sessions.clear();
 }
 
 /** Creates a room as host and registers its session. Returns the 6-letter code. */

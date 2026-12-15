@@ -7,7 +7,7 @@ import { LoadingScreen } from "@/components/shared/loading-screen";
 import { MessageScreen } from "@/components/shared/message-screen";
 import { createHostRoom } from "@/lib/realtime/session";
 import { strings } from "@/lib/strings";
-import Link from "next/link";
+import { HomeLink } from "@/components/shared/home-link";
 
 /** Creates a room and replaces the URL with /host/<CODE>; the session object is kept in memory. */
 export function NewRoom() {
@@ -40,9 +40,7 @@ export function NewRoom() {
         >
           {strings.host.retry}
         </BigButton>
-        <Link href="/" className="text-center font-bold text-white/85 underline">
-          {strings.closed.home}
-        </Link>
+        <HomeLink label={strings.closed.home} />
       </MessageScreen>
     );
   }

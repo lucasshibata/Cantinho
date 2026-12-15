@@ -3,7 +3,8 @@
 import type { HostViewProps } from "@party-games/game-sdk";
 import { Icon, InlineAvatar, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
-import { AttackStage } from "./attack-stage";
+import { useEffect } from "react";
+import { AttackStage, preloadAttackArt } from "./attack-stage";
 import { ATTACKS, attackFor } from "./attacks";
 import { CardView, ELEMENT_LOOK } from "./card-view";
 import { useCountdown } from "./use-countdown";
@@ -151,6 +152,7 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
 }
 
 export default function ElementalCardsHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+  useEffect(preloadAttackArt, []);
   useEventSound(lastEvent, (event) => {
     if (!isGameEvent(event)) return null;
     if (event.type === "card_played") return "card";

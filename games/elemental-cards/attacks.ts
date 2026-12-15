@@ -76,11 +76,11 @@ export interface AttackInfo {
 }
 
 export const ATTACKS: Record<AttackKind, AttackInfo> = {
-  "water-fire": { caption: "A água apagou o fogo!", impactCue: "splash" },
+  "water-fire": { caption: "A chuva apagou o fogo!", impactCue: "splash" },
   "fire-ice": { caption: "O fogo derreteu o gelo!", impactCue: "sizzle" },
   "ice-water": { caption: "O gelo congelou a água!", impactCue: "frost" },
-  "fire-fire": { caption: "A chama maior engoliu a menor!", impactCue: "flare" },
-  "water-water": { caption: "A correnteza maior arrastou a menor!", impactCue: "bubbles" },
+  "fire-fire": { caption: "Uma parede de fogo engoliu a chama menor!", impactCue: "flare" },
+  "water-water": { caption: "O redemoinho puxou a carta menor!", impactCue: "bubbles" },
   "ice-ice": { caption: "O gelo mais duro rachou o outro!", impactCue: "crack" },
   "fire-special": {
     title: "Erupção!",

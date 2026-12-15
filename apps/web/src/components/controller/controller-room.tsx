@@ -2,10 +2,10 @@
 
 import { ClientMessage, isValidRoomCode, type PlayerSnapshot } from "@party-games/protocol";
 import { BigButton, Icon, Toast, cn } from "@party-games/ui";
-import Link from "next/link";
 import { useCallback } from "react";
 import { unlockAudio, useMuted } from "@/lib/sound";
 import { ConnectionOverlay } from "@/components/shared/connection-overlay";
+import { HomeLink } from "@/components/shared/home-link";
 import { LoadingScreen } from "@/components/shared/loading-screen";
 import { MessageScreen } from "@/components/shared/message-screen";
 import { getGameComponents } from "@/games/registry";
@@ -19,11 +19,7 @@ import { LeaveButton } from "./leave-button";
 import { RotatePrompt } from "./rotate-prompt";
 
 function BackHome({ label }: { label: string }) {
-  return (
-    <Link href="/" className="text-center text-lg font-bold text-white/85 underline">
-      {label}
-    </Link>
-  );
+  return <HomeLink label={label} className="text-lg" />;
 }
 
 export function ControllerRoom({ code }: { code: string }) {

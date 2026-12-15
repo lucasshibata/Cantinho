@@ -104,14 +104,14 @@ export const ATTACK_CSS = `
 .ec-at-impact { animation-delay: calc(var(--t-impact) + var(--d, 0ms)); }
 .ec-at-effect { animation-delay: calc(var(--t-effect) + var(--d, 0ms)); }
 
-/* ---------- Water beats fire: a wave puts the flame out ---------- */
-@keyframes ec-wave {
-  0% { left: var(--from); opacity: 0; transform: translate(-50%, -50%) scale(.3); }
-  25% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  85% { opacity: 1; }
-  100% { left: var(--to); opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+/* ---------- Water beats fire: a little rain cloud puts the flame out ---------- */
+@keyframes ec-cloud {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  28% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
 }
-.ec-wave { top: var(--cy); animation: ec-wave .9s ease-in both; animation-delay: calc(var(--t-effect) + 100ms); }
 @keyframes ec-douse {
   0% { filter: none; transform: none; }
   20% { transform: translateX(-1.5%); }
@@ -147,14 +147,31 @@ export const ATTACK_CSS = `
 }
 .ec-lose-fire-fire { animation: ec-burnout 1s ease-in var(--t-impact) both; }
 
-/* ---------- Water beats water: the stronger current drags the other down ---------- */
-@keyframes ec-sink {
-  0% { transform: none; opacity: 1; }
-  25% { transform: rotate(calc(-4deg * var(--dir))); }
-  55% { transform: translateY(5%) rotate(calc(8deg * var(--dir))) scale(.95); }
-  100% { transform: translateY(14%) rotate(calc(13deg * var(--dir))) scale(.85); opacity: .45; }
+/* ---------- Water beats water: a whirlpool under the loser sucks it down ---------- */
+/* The whirlpool art is drawn as a circle, squashed to look like it lies on the floor. */
+@keyframes ec-whirl {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2, .1); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1, .5); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1.05, .52); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.7, .35); }
 }
-.ec-lose-water-water { animation: ec-sink 1.5s ease-in-out var(--t-impact) both; }
+@keyframes ec-spin { to { rotate: -360deg; } }
+@keyframes ec-swirl {
+  0% { transform: none; opacity: 1; }
+  30% { transform: translateY(3%) rotate(calc(-40deg * var(--dir))) scale(.92); }
+  100% { transform: translateY(10%) rotate(calc(-320deg * var(--dir))) scale(.5); opacity: .5; }
+}
+.ec-lose-water-water { animation: ec-swirl 1.6s ease-in var(--t-impact) both; }
+
+/* ---------- Fire beats fire: a wall of fire rises under the loser ---------- */
+@keyframes ec-pillar {
+  0% { opacity: 0; transform: translate(-50%, -100%) scaleY(0); }
+  12% { opacity: 1; transform: translate(-50%, -100%) scaleY(1.08); }
+  22% { transform: translate(-50%, -100%) scaleY(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -100%) scaleY(.8); }
+}
+@keyframes ec-flicker-3 { from { background-position: 0% 0; } to { background-position: 150% 0; } }
 
 /* ---------- Ice beats ice: a shard cracks the weaker ice ---------- */
 @keyframes ec-crack {
@@ -255,6 +272,9 @@ export const ATTACK_CSS = `
 }
 .ec-meteor { animation: ec-meteor var(--dur, .5s) ease-in both; animation-delay: calc(var(--t-effect) + var(--d, 0ms)); }
 
+/* Fireball art: steps through the frames of the strip (4 frames: 0% to 133.33%). */
+@keyframes ec-flicker { from { background-position: 0% 0; } to { background-position: 133.333% 0; } }
+
 /* Big explosion ring. */
 @keyframes ec-boom {
   0% { transform: translate(-50%, -50%) scale(.1); opacity: 0; }
@@ -271,6 +291,11 @@ export const ATTACK_CSS = `
   100% { left: calc(var(--to) + 6rem * var(--dir)); opacity: 0; transform: translate(-50%, -55%) scale(1.15); }
 }
 .ec-tsunami { top: var(--cy); animation: ec-tsunami 1.2s cubic-bezier(.5,0,.8,.6) both; animation-delay: calc(var(--t-effect) - 200ms); }
+/* Tsunami poses, cross-faded over the 1.2s of ec-tsunami: rising, cresting, crashing on the loser. */
+@keyframes ec-pose-1 { 0%, 28% { opacity: 1; } 40%, 100% { opacity: 0; } }
+@keyframes ec-pose-2 { 0%, 28% { opacity: 0; } 40%, 62% { opacity: 1; } 74%, 100% { opacity: 0; } }
+@keyframes ec-pose-3 { 0%, 62% { opacity: 0; } 74%, 100% { opacity: 1; } }
+
 /* Blizzard streaks: fast, thin, almost straight. */
 @keyframes ec-streak {
   0% { left: var(--from); opacity: 0; transform: translate(-50%, -50%) scaleX(.3); }
