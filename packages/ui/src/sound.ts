@@ -37,7 +37,11 @@ export type SoundCue =
   | "frost"
   | "flare"
   | "bubbles"
-  | "crack";
+  | "crack"
+  | "charge"
+  | "eruption"
+  | "tsunami"
+  | "blizzard";
 
 interface Note {
   /** Pitch in Hz (for `noise`, the center of the filter). */
@@ -168,6 +172,29 @@ export const cues: Record<SoundCue, readonly Note[]> = {
     { freq: 2600, start: 0, duration: 0.05, noise: true, volume: 0.24 },
     { freq: 1800, start: 0.08, duration: 0.06, noise: true, volume: 0.2 },
     { freq: 320, start: 0, duration: 0.2, type: "triangle", slideTo: 130, volume: 0.14 },
+  ],
+  /** Power building up before a special attack. */
+  charge: [
+    { freq: 140, start: 0, duration: 1.1, type: "sawtooth", slideTo: 620, volume: 0.06 },
+    { freq: 280, start: 0.1, duration: 1, type: "sine", slideTo: 1240, volume: 0.07 },
+    { freq: 900, start: 0.3, duration: 0.8, noise: true, volume: 0.05 },
+  ],
+  eruption: [
+    { freq: 160, start: 0, duration: 0.9, noise: true, volume: 0.3 },
+    { freq: 110, start: 0, duration: 0.7, type: "triangle", slideTo: 38, volume: 0.22 },
+    { freq: 700, start: 0.05, duration: 0.6, noise: true, volume: 0.12 },
+  ],
+  tsunami: [
+    { freq: 300, start: 0, duration: 0.95, noise: true, volume: 0.26 },
+    { freq: 900, start: 0.1, duration: 0.8, noise: true, volume: 0.14 },
+    { freq: 90, start: 0, duration: 0.8, type: "sine", slideTo: 45, volume: 0.18 },
+  ],
+  blizzard: [
+    { freq: 3200, start: 0, duration: 0.9, noise: true, volume: 0.14 },
+    { freq: 2600, start: 0.05, duration: 0.06, noise: true, volume: 0.22 },
+    { freq: 1568, start: 0.15, duration: 0.35, type: "sine", volume: 0.08 },
+    { freq: 2349, start: 0.25, duration: 0.4, type: "sine", volume: 0.07 },
+    { freq: 3136, start: 0.35, duration: 0.5, type: "sine", volume: 0.06 },
   ],
 };
 

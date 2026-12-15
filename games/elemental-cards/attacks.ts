@@ -6,13 +6,16 @@ import type { Element, RoundRecord } from "./types";
  * Attack animations shown on the TV during the reveal. Pure presentation: the server already
  * decided the round; this only picks which animation tells the story.
  *
- * For now only calm attacks exist, used when the winning card is below HIGH_CARD_VALUE.
- * Strong cards (10+) and draws keep the plain reveal until their own attacks are designed.
+ * Calm attacks (one per matchup) play when the winning card is below HIGH_CARD_VALUE.
+ * A winning card of HIGH_CARD_VALUE or more plays the special attack of its element, whatever
+ * it beat. Draws keep the plain reveal.
  */
-export type AttackKind =
+export type CalmAttackKind =
   "water-fire" | "fire-ice" | "ice-water" | "fire-fire" | "water-water" | "ice-ice";
+export type SpecialAttackKind = "fire-special" | "water-special" | "ice-special";
+export type AttackKind = CalmAttackKind | SpecialAttackKind;
 
-export const ATTACK_KINDS: readonly AttackKind[] = [
+export const CALM_ATTACK_KINDS: readonly CalmAttackKind[] = [
   "water-fire",
   "fire-ice",
   "ice-water",
@@ -21,8 +24,27 @@ export const ATTACK_KINDS: readonly AttackKind[] = [
   "ice-ice",
 ];
 
+export const SPECIAL_ATTACK_KINDS: readonly SpecialAttackKind[] = [
+  "fire-special",
+  "water-special",
+  "ice-special",
+];
+
+export const ATTACK_KINDS: readonly AttackKind[] = [...CALM_ATTACK_KINDS, ...SPECIAL_ATTACK_KINDS];
+
+export interface AttackTiming {
+  /** Winner card rises, getting ready (specials: starts charging, the screen darkens). */
+  readyAt: number;
+  /** The effect leaves the winner. */
+  effectAt: number;
+  /** The effect reaches the loser. */
+  impactAt: number;
+  /** Result text and the winner's highlight. */
+  resultAt: number;
+}
+
 /** Timeline of a calm attack, in ms from the start of the reveal (attack-styles.ts follows it). */
-export const ATTACK_TIMING = {
+export const ATTACK_TIMING: AttackTiming = {
   /** Winner card rises, getting ready. */
   readyAt: 600,
   /** The effect leaves the winner. */
@@ -31,9 +53,17 @@ export const ATTACK_TIMING = {
   impactAt: 2_000,
   /** Result text and the winner's highlight. */
   resultAt: 3_200,
-} as const;
+};
 
-/** Result text delay when there is no animation (draws, strong cards). */
+/** Timeline of a special attack: a longer charge and a bigger impact. Must end before REVEAL_MS. */
+export const SPECIAL_TIMING: AttackTiming = {
+  readyAt: 300,
+  effectAt: 1_500,
+  impactAt: 2_400,
+  resultAt: 3_700,
+};
+
+/** Result text delay when there is no animation (draws). */
 export const PLAIN_RESULT_AT = 300;
 
 export interface AttackInfo {
@@ -41,6 +71,8 @@ export interface AttackInfo {
   caption: string;
   /** Sound played at the impact. */
   impactCue: SoundCue;
+  /** Name of the move, shown big while it charges (specials only). */
+  title?: string;
 }
 
 export const ATTACKS: Record<AttackKind, AttackInfo> = {
@@ -50,12 +82,35 @@ export const ATTACKS: Record<AttackKind, AttackInfo> = {
   "fire-fire": { caption: "A chama maior engoliu a menor!", impactCue: "flare" },
   "water-water": { caption: "A correnteza maior arrastou a menor!", impactCue: "bubbles" },
   "ice-ice": { caption: "O gelo mais duro rachou o outro!", impactCue: "crack" },
+  "fire-special": {
+    title: "Erupção!",
+    caption: "Uma chuva de fogo arrasou a outra carta!",
+    impactCue: "eruption",
+  },
+  "water-special": {
+    title: "Tsunami!",
+    caption: "Uma onda gigante varreu a outra carta!",
+    impactCue: "tsunami",
+  },
+  "ice-special": {
+    title: "Nevasca!",
+    caption: "A nevasca prendeu a outra carta num bloco de gelo!",
+    impactCue: "blizzard",
+  },
 };
 
+export function isSpecialAttack(kind: AttackKind): kind is SpecialAttackKind {
+  return (SPECIAL_ATTACK_KINDS as readonly string[]).includes(kind);
+}
+
+export function timingFor(kind: AttackKind): AttackTiming {
+  return isSpecialAttack(kind) ? SPECIAL_TIMING : ATTACK_TIMING;
+}
+
 /** The calm attack for a winner element against a loser element, if there is one. */
-export function attackBetween(winner: Element, loser: Element): AttackKind | null {
+export function attackBetween(winner: Element, loser: Element): CalmAttackKind | null {
   const kind = `${winner}-${loser}`;
-  return (ATTACK_KINDS as readonly string[]).includes(kind) ? (kind as AttackKind) : null;
+  return (CALM_ATTACK_KINDS as readonly string[]).includes(kind) ? (kind as CalmAttackKind) : null;
 }
 
 /** Which animation a finished round gets; null keeps the plain reveal. */
@@ -64,6 +119,6 @@ export function attackFor(record: RoundRecord): AttackKind | null {
   const winner = record.plays.find((p) => p.playerId === record.winnerId);
   const loser = record.plays.find((p) => p.playerId !== record.winnerId);
   if (!winner || !loser) return null;
-  if (winner.card.value >= HIGH_CARD_VALUE) return null;
+  if (winner.card.value >= HIGH_CARD_VALUE) return `${winner.card.element}-special`;
   return attackBetween(winner.card.element, loser.card.element);
 }

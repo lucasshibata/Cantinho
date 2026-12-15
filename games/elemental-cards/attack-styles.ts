@@ -167,8 +167,157 @@ export const ATTACK_CSS = `
 }
 .ec-lose-ice-ice { animation: ec-crack 1.6s ease-out var(--t-impact) both; }
 
+/* =================== Special attacks (winning card 10+) =================== */
+/* The screen darkens while the winner charges, and lights back after the impact. */
+@keyframes ec-dim {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.ec-backdrop {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: rgb(6 3 16 / .62);
+  animation: ec-dim 3.6s ease-in-out both; animation-delay: var(--t-ready);
+}
+.ec-special { isolation: isolate; }
+
+/* Winner: rises higher, trembles with power while it charges, then lights up. */
+@keyframes ec-ready-big { to { transform: translateY(-7%) scale(1.1); } }
+@keyframes ec-tremble {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -.4% .2%; }
+  40% { translate: .4% -.2%; }
+  60% { translate: -.3% -.2%; }
+  80% { translate: .3% .2%; }
+}
+.ec-winner-special {
+  animation:
+    ec-ready-big .7s cubic-bezier(.2,1.3,.4,1) var(--t-ready) both,
+    ec-tremble .12s linear calc(var(--t-ready) + 500ms) 6,
+    ec-champion .6s ease-out var(--t-result) both;
+}
+
+/* The whole row of cards shakes with the impact. */
+@keyframes ec-shake {
+  0%, 100% { transform: none; }
+  12% { transform: translate(-1.4rem, .5rem); }
+  25% { transform: translate(1.2rem, -.6rem); }
+  38% { transform: translate(-1rem, .3rem); }
+  52% { transform: translate(.8rem, .4rem); }
+  68% { transform: translate(-.5rem, -.2rem); }
+  84% { transform: translate(.3rem, 0); }
+}
+.ec-shake { animation: ec-shake .6s linear var(--t-impact) both; }
+
+/* Name of the move, big over the stage while it charges. */
+@keyframes ec-title {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-6deg); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-6deg); }
+  20% { transform: translate(-50%, -50%) scale(1.08) rotate(-6deg); }
+  26% { transform: translate(-50%, -50%) scale(1) rotate(-6deg); }
+  82% { opacity: 1; transform: translate(-50%, -50%) scale(1.05) rotate(-6deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6) rotate(-6deg); }
+}
+.ec-title {
+  left: 50%; top: -3.5rem; white-space: nowrap;
+  font-size: 5.5rem; font-weight: 900; font-style: italic; letter-spacing: .02em; line-height: 1;
+  paint-order: stroke fill; -webkit-text-stroke: .6rem #12081f;
+  text-shadow: 0 .5rem 0 #12081f;
+  animation: ec-title 2.1s ease-out both; animation-delay: var(--t-ready);
+}
+
+/* Charge aura: rays spinning behind the winner. */
+@keyframes ec-rays {
+  0% { opacity: 0; transform: scale(.3) rotate(0); }
+  30% { opacity: .9; }
+  80% { opacity: .9; transform: scale(1.1) rotate(70deg); }
+  100% { opacity: 0; transform: scale(1.4) rotate(90deg); }
+}
+.ec-rays {
+  position: absolute; left: 50%; top: 50%; width: 30rem; height: 30rem;
+  margin: -15rem 0 0 -15rem; pointer-events: none;
+  animation: ec-rays 2.3s ease-out both; animation-delay: var(--t-ready);
+}
+@keyframes ec-charge-glow {
+  0% { opacity: 0; transform: scale(.9); }
+  70% { opacity: 1; transform: scale(1.15); }
+  85% { opacity: 1; transform: scale(1.2); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* Falls from the sky onto the loser (meteors). */
+@keyframes ec-meteor {
+  0% { left: calc(var(--to) + var(--x)); top: -14rem; opacity: 0; transform: translate(-50%, -50%) rotate(var(--r)); }
+  15% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { left: calc(var(--to) + var(--x) * .15); top: calc(var(--cy) + var(--dy, 0rem)); opacity: 0; transform: translate(-50%, -50%) rotate(var(--r)) scale(.7); }
+}
+.ec-meteor { animation: ec-meteor var(--dur, .5s) ease-in both; animation-delay: calc(var(--t-effect) + var(--d, 0ms)); }
+
+/* Big explosion ring. */
+@keyframes ec-boom {
+  0% { transform: translate(-50%, -50%) scale(.1); opacity: 0; }
+  8% { opacity: 1; }
+  60% { opacity: .9; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
+/* Tsunami: a wave as tall as the stage crosses it and passes over the loser. */
+@keyframes ec-tsunami {
+  0% { left: var(--from); opacity: 0; transform: translate(-50%, -55%) scale(.25); }
+  20% { opacity: 1; transform: translate(-50%, -55%) scale(.8); }
+  80% { opacity: 1; }
+  100% { left: calc(var(--to) + 6rem * var(--dir)); opacity: 0; transform: translate(-50%, -55%) scale(1.15); }
+}
+.ec-tsunami { top: var(--cy); animation: ec-tsunami 1.2s cubic-bezier(.5,0,.8,.6) both; animation-delay: calc(var(--t-effect) - 200ms); }
+/* Blizzard streaks: fast, thin, almost straight. */
+@keyframes ec-streak {
+  0% { left: var(--from); opacity: 0; transform: translate(-50%, -50%) scaleX(.3); }
+  20% { opacity: .95; transform: translate(-50%, -50%) scaleX(1); }
+  100% { left: calc(var(--to) + 5rem * var(--dir)); opacity: 0; transform: translate(-50%, -50%) scaleX(1.2); }
+}
+.ec-streak { top: calc(var(--cy) + var(--dy, 0rem)); animation: ec-streak var(--dur, .5s) linear both; animation-delay: calc(var(--t-effect) + var(--d, 0ms)); }
+/* The ice block closes over the loser from the bottom. */
+@keyframes ec-encase {
+  from { clip-path: inset(100% 0 0 0); opacity: .4; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+/* Ice spikes bursting from the floor. */
+@keyframes ec-spike {
+  0% { transform: scaleY(0); }
+  70% { transform: scaleY(1.12); }
+  100% { transform: scaleY(1); }
+}
+
+/* Loser of a special attack. */
+@keyframes ec-blast {
+  0% { transform: none; filter: none; }
+  15% { transform: translateX(calc(10% * var(--dir))) rotate(calc(9deg * var(--dir))) scale(.94); filter: brightness(2.2); }
+  45% { transform: translateX(calc(6% * var(--dir))) rotate(calc(6deg * var(--dir))) scale(.92); filter: brightness(.6) sepia(.7); }
+  100% { transform: translateX(calc(5% * var(--dir))) rotate(calc(5deg * var(--dir))) scale(.9); filter: brightness(.38) sepia(.8); opacity: .8; }
+}
+.ec-lose-fire-special { animation: ec-blast 1.3s ease-out var(--t-impact) both; }
+@keyframes ec-swept {
+  0% { transform: none; opacity: 1; }
+  30% { transform: translateX(calc(22% * var(--dir))) translateY(-6%) rotate(calc(18deg * var(--dir))); }
+  65% { transform: translateX(calc(30% * var(--dir))) translateY(8%) rotate(calc(28deg * var(--dir))) scale(.85); opacity: .7; }
+  100% { transform: translateX(calc(24% * var(--dir))) translateY(12%) rotate(calc(22deg * var(--dir))) scale(.8); opacity: .5; }
+}
+.ec-lose-water-special { animation: ec-swept 1.6s cubic-bezier(.3,.7,.4,1) var(--t-impact) both; }
+@keyframes ec-frozen {
+  0% { filter: none; transform: none; }
+  10% { transform: translateX(calc(3% * var(--dir))); }
+  20% { transform: translateX(calc(-2% * var(--dir))); }
+  30% { transform: none; }
+  100% { transform: none; }
+}
+.ec-lose-ice-special { animation: ec-frozen 1.4s ease-out var(--t-impact) both; }
+
 /* Motion sensitive: show the end state, keep the static glow. */
 @media (prefers-reduced-motion: reduce) {
   .ec-glow { animation: none; opacity: .75; }
+  .ec-shake { animation: none; }
+  .ec-winner-special { animation: ec-champion .6s ease-out var(--t-result) both; }
 }
 `;

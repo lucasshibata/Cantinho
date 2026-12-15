@@ -5,7 +5,7 @@ import { AttackStage } from "@party-games/game-elemental-cards/attack-stage";
 import type { AttackKind } from "@party-games/game-elemental-cards/attack-stage";
 import type { Card, Element } from "@party-games/game-elemental-cards/server";
 
-/** What can be watched: the six calm attacks, a draw and a strong card (plain reveal). */
+/** What can be watched: the six calm attacks, the three specials (10+) and a draw. */
 const SCENES: { id: string; label: string; winner: Card; loser: Card; kind: AttackKind | null }[] =
   [
     {
@@ -25,10 +25,22 @@ const SCENES: { id: string; label: string; winner: Card; loser: Card; kind: Atta
     },
     { id: "ice-ice", label: "Gelo vence gelo", ...pair("ice", 9, "ice", 4), kind: "ice-ice" },
     {
-      id: "strong",
-      label: "Carta 10+ (sem ataque ainda)",
+      id: "fire-special",
+      label: "Especial: Erupção",
+      ...pair("fire", 12, "ice", 6),
+      kind: "fire-special",
+    },
+    {
+      id: "water-special",
+      label: "Especial: Tsunami",
       ...pair("water", 11, "fire", 12),
-      kind: null,
+      kind: "water-special",
+    },
+    {
+      id: "ice-special",
+      label: "Especial: Nevasca",
+      ...pair("ice", 10, "water", 8),
+      kind: "ice-special",
     },
     { id: "draw", label: "Empate", ...pair("fire", 5, "fire", 5), kind: null },
   ];
