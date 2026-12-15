@@ -35,17 +35,17 @@ const CARD_CY = "10.67rem";
  * top-left corner. Calm attacks use them too, so this is all the attack art.
  */
 export const ATTACK_ART = {
-  wave: "/poder_tsunami_frames.webp",
-  firePillar: "/poder_coluna_fogo_frames.webp",
-  whirlpool: "/efeito_redemoinho.webp",
-  iceSpear: "/efeito_lanca_gelo.webp",
-  cracks: "/efeito_rachaduras.webp",
-  frost: "/efeito_geada.webp",
-  puddle: "/efeito_poca.webp",
-  steam: "/efeito_vapor.webp",
-  fireball: "/poder_bola_de_fogo_frames.webp",
-  iceBlock: "/poder_gelo.webp",
-  particles: "/efeitos_particulas.webp",
+  wave: "/elemental-cards/poder_tsunami_frames.webp",
+  firePillar: "/elemental-cards/poder_coluna_fogo_frames.webp",
+  whirlpool: "/elemental-cards/efeito_redemoinho.webp",
+  iceSpear: "/elemental-cards/efeito_lanca_gelo.webp",
+  cracks: "/elemental-cards/efeito_rachaduras.webp",
+  frost: "/elemental-cards/efeito_geada.webp",
+  puddle: "/elemental-cards/efeito_poca.webp",
+  steam: "/elemental-cards/efeito_vapor.webp",
+  fireball: "/elemental-cards/poder_bola_de_fogo_frames.webp",
+  iceBlock: "/elemental-cards/poder_gelo.webp",
+  particles: "/elemental-cards/efeitos_particulas.webp",
 } as const;
 
 const FIREBALL_FRAMES = 4;

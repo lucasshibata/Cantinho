@@ -175,7 +175,6 @@ export function HandTab({ view, send, onSell }: { view: PlayerView; send(input: 
               <CardRow
                 card={entry.card}
                 onClick={() => setOpenId(entry.card.id)}
-                highlight={canUse}
                 dimmed={!canUse}
                 trailing={canUse ? "›" : undefined}
                 ariaLabel={`${entry.card.name}. ${canUse ? "Dá para usar agora" : "Sem uso agora; toque para ler"}`}

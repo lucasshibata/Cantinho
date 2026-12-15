@@ -52,8 +52,6 @@ export interface CardRowProps {
   disabled?: boolean;
   /** Right-side label (e.g. action hint). */
   trailing?: string;
-  /** Can be used right now: yellow outline. */
-  highlight?: boolean;
   /** Nothing to do with it now: faded (still tappable to read it). */
   dimmed?: boolean;
   ariaLabel?: string;
@@ -86,7 +84,6 @@ export function CardRow({
   disabled = false,
   trailing,
   ariaLabel,
-  highlight = false,
   dimmed = false,
 }: CardRowProps) {
   const art = cardArtUrl(card.id);
@@ -102,7 +99,7 @@ export function CardRow({
         "relative flex w-full touch-manipulation items-center gap-3 rounded-full py-1 pr-5 pl-2 text-left text-white ring-4 transition-transform active:scale-[0.98] disabled:opacity-50",
         "[text-shadow:0_2px_0_rgba(0,0,0,0.75),0_0_4px_rgba(0,0,0,0.6)]",
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
-        selected ? "ring-white" : highlight ? "ring-pop-yellow" : "ring-transparent",
+        selected ? "ring-white" : "ring-transparent",
         dimmed && !selected && "opacity-55 saturate-50",
       )}
     >

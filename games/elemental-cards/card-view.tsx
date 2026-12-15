@@ -25,7 +25,7 @@ export const ELEMENT_LOOK: Record<Element, ElementLook> = {
   fire: {
     icon: "fire",
     label: "Fogo",
-    image: "/carta_fogo.webp",
+    image: "/elemental-cards/carta_fogo.webp",
     window: { top: 16, bottom: 38, left: 21, right: 21 },
     strip: { top: 67, bottom: 17, left: 20, right: 20 },
     fill: "#fff7e0",
@@ -36,7 +36,7 @@ export const ELEMENT_LOOK: Record<Element, ElementLook> = {
   water: {
     icon: "water",
     label: "Água",
-    image: "/carta_agua.webp",
+    image: "/elemental-cards/carta_agua.webp",
     window: { top: 14, bottom: 33, left: 19, right: 19 },
     strip: { top: 71, bottom: 14, left: 17, right: 17 },
     fill: "#ffffff",
@@ -47,7 +47,7 @@ export const ELEMENT_LOOK: Record<Element, ElementLook> = {
   ice: {
     icon: "ice",
     label: "Gelo",
-    image: "/carta_gelo.webp",
+    image: "/elemental-cards/carta_gelo.webp",
     window: { top: 15, bottom: 35, left: 19, right: 19 },
     strip: { top: 69, bottom: 15, left: 18, right: 18 },
     fill: "#ffffff",
@@ -58,7 +58,7 @@ export const ELEMENT_LOOK: Record<Element, ElementLook> = {
 };
 
 /** Card back, cropped and aligned to the same frame box as the faces. */
-const BACK_IMAGE = "/carta_verso.webp";
+const BACK_IMAGE = "/elemental-cards/carta_verso.webp";
 
 /** Card width presets. Everything inside scales with the width (container query units). */
 const sizes = {

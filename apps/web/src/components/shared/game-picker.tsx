@@ -2,6 +2,7 @@
 
 import { GAME_CATEGORIES, type GameInfo } from "@party-games/protocol";
 import { BigButton, cn } from "@party-games/ui";
+import { gameIconUrl } from "@/games/hub-art";
 import { startBlockReason } from "@/lib/lobby";
 import { strings } from "@/lib/strings";
 
@@ -28,41 +29,59 @@ function GameCard({
   tv: boolean;
   onSelect(gameId: string): void;
 }) {
+  const icon = gameIconUrl(game.id);
   return (
     <button
       type="button"
       onClick={() => onSelect(game.id)}
       aria-pressed={selected}
       className={cn(
-        "touch-manipulation flex h-full w-full select-none flex-col items-start justify-start rounded-3xl p-4 text-left transition-all",
+        "game-card-frame touch-manipulation flex h-full w-full select-none items-center gap-3 rounded-2xl p-1 text-left transition-all",
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
+        tv && "[--frame:1.75rem]",
         selected
-          ? "scale-[1.02] bg-pop-violet ring-4 ring-pop-yellow"
-          : "bg-ink-2/85 ring-2 ring-white/10 hover:bg-ink-3/90",
+          ? "scale-[1.02] ring-4 ring-pop-yellow brightness-125"
+          : "hover:brightness-115",
       )}
     >
-      <span className={cn("block font-black", tv ? "text-3xl" : "text-xl")}>{game.name}</span>
-      <span className={cn("mt-1 block text-white/80", tv ? "text-xl" : "text-base")}>
-        {game.description}
-      </span>
-      <span
-        className={cn(
-          "mt-2 inline-block rounded-full bg-black/30 px-3 py-1 font-bold text-pop-cyan",
-          tv ? "text-lg" : "text-sm",
-        )}
-      >
-        {strings.host.playersRange(game.minPlayers, game.maxPlayers)}
-      </span>
-      {game.supportsBots && (
-        <span
-          className={cn(
-            "ml-2 mt-2 inline-block rounded-full bg-pop-yellow/90 px-3 py-1 font-bold text-ink",
-            tv ? "text-lg" : "text-sm",
-          )}
-        >
-          {strings.host.withBots}
-        </span>
+      {icon && (
+        // Small static .webp (256 px, ~15 KB): next/image would add nothing here.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={icon}
+          alt=""
+          draggable={false}
+          className={cn("shrink-0 drop-shadow-md", tv ? "size-28" : "size-20")}
+        />
       )}
+      <span className="flex min-w-0 flex-col items-start">
+        <span className={cn("block font-pixel font-bold leading-tight", tv ? "text-3xl" : "text-xl")}>
+          {game.name}
+        </span>
+        <span className={cn("mt-1 block text-white/80", tv ? "text-xl" : "text-base")}>
+          {game.description}
+        </span>
+        <span className="mt-2 flex flex-wrap gap-2">
+          <span
+            className={cn(
+              "inline-block rounded-full bg-black/30 px-3 py-1 font-bold text-pop-cyan",
+              tv ? "text-lg" : "text-sm",
+            )}
+          >
+            {strings.host.playersRange(game.minPlayers, game.maxPlayers)}
+          </span>
+          {game.supportsBots && (
+            <span
+              className={cn(
+                "inline-block rounded-full bg-pop-yellow/90 px-3 py-1 font-bold text-ink",
+                tv ? "text-lg" : "text-sm",
+              )}
+            >
+              {strings.host.withBots}
+            </span>
+          )}
+        </span>
+      </span>
     </button>
   );
 }

@@ -14,6 +14,20 @@
   --color-pop-lime: #b6ff3b;
   --color-pop-violet: #8b5cf6;
   --font-display: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --font-pixel: var(--font-pixelify), var(--font-display);
+}
+
+/*
+ * Pixel art frame of the lobby game cards (public/hub/game-card.webp, 696x200). 9-slice: the
+ * corners (40 px of the image) keep their shape and the plain middle stretches to any width.
+ * `--frame` is the drawn border size; content padding goes inside it.
+ */
+.game-card-frame {
+  --frame: 1.25rem;
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--frame);
+  border-image: url("/hub/game-card.webp") 40 fill / var(--frame) stretch;
 }
 
 @layer base {
