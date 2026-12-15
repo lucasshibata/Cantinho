@@ -42,6 +42,8 @@ export interface State {
   playerIds: string[];
   /** Cards still in each hand. Secret: never sent to the other player. */
   hands: Record<string, Card[]>;
+  /** Each player's own shuffled draw pile; the hand is refilled from it. Secret. */
+  decks: Record<string, Card[]>;
   /** Card picked this round per player id (secret until the reveal). */
   chosen: Record<string, string>;
   /** Room clock time when the choosing phase times out, null outside `choosing`. */

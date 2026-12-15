@@ -140,7 +140,8 @@ export default function ElementalCardsController({
         {view.hand.map((card) => {
           const picked = view.chosenCardId === card.id;
           return (
-            <li key={card.id}>
+            // Keyed by card id: a refilled card mounts in the slot and drops in.
+            <li key={card.id} className="animate-card-drop">
               <button
                 type="button"
                 aria-label={`Jogar ${ELEMENT_LOOK[card.element].label} ${card.value}`}

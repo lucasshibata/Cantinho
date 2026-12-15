@@ -30,6 +30,9 @@ function play(room: TestRoom<State>, id: string, cardId: string): void {
 function rig(room: TestRoom<State>, a: Card[], b: Card[]): void {
   room.state.hands["a"] = a;
   room.state.hands["b"] = b;
+  // Empty decks: rigged hands are never refilled (a refill could repeat a rigged card).
+  room.state.decks["a"] = [];
+  room.state.decks["b"] = [];
 }
 
 const c = (element: Element, value: number) => makeCard(element, value);
@@ -70,7 +73,11 @@ describe("parseInput", () => {
       cardId: "fire-5",
     });
     expect(parseInput({ type: "play", cardId: "fire-0" })).toBeNull();
-    expect(parseInput({ type: "play", cardId: "fire-10" })).toBeNull();
+    expect(parseInput({ type: "play", cardId: "fire-12" })).toEqual({
+      type: "play",
+      cardId: "fire-12",
+    });
+    expect(parseInput({ type: "play", cardId: "fire-13" })).toBeNull();
     expect(parseInput({ type: "play", cardId: "earth-3" })).toBeNull();
     expect(parseInput({ type: "play", cardId: "fire-3-1" })).toBeNull();
     expect(parseInput({ type: "play", cardId: 3 })).toBeNull();
@@ -86,6 +93,48 @@ describe("dealHand", () => {
     const hand = dealHand(seededRandom(7));
     expect(hand).toHaveLength(5);
     expect(new Set(hand.map((x) => x.id)).size).toBe(5);
+  });
+});
+
+describe("deck and refill", () => {
+  it("each player owns a shuffled deck of every card (hand included)", () => {
+    const room = setup(3);
+    for (const id of ["a", "b"]) {
+      const all = [...(room.state.hands[id] ?? []), ...(room.state.decks[id] ?? [])];
+      expect(all).toHaveLength(36);
+      expect(new Set(all.map((x) => x.id)).size).toBe(36);
+    }
+  });
+
+  it("puts the top card of the deck in the slot of the played card", () => {
+    const room = setup(4);
+    const hand = [...(room.state.hands["a"] ?? [])];
+    const played = hand[2];
+    const top = room.state.decks["a"]?.[0];
+    if (!played || !top) throw new Error("no card");
+    play(room, "a", played.id);
+    play(room, "b", room.state.hands["b"]?.[0]?.id ?? "");
+    const after = room.state.hands["a"] ?? [];
+    expect(after).toHaveLength(5);
+    expect(after[2]).toEqual(top);
+    expect(after.filter((_, i) => i !== 2)).toEqual(hand.filter((_, i) => i !== 2));
+    expect(room.state.decks["a"]).toHaveLength(30);
+  });
+
+  it("keeps 5 distinct cards in hand every round and doesn't refill after the last", () => {
+    const room = setup(5);
+    for (let round = 1; round <= 5; round++) {
+      for (const id of ["a", "b"]) {
+        const hand = room.state.hands[id] ?? [];
+        expect(hand).toHaveLength(5);
+        expect(new Set(hand.map((x) => x.id)).size).toBe(5);
+      }
+      play(room, "a", room.state.hands["a"]?.[0]?.id ?? "");
+      play(room, "b", room.state.hands["b"]?.[0]?.id ?? "");
+      room.advance(REVEAL_MS);
+    }
+    expect(room.state.phase).toBe("final");
+    expect(room.state.hands["a"]).toHaveLength(4);
   });
 });
 

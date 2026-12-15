@@ -31,7 +31,13 @@ export type SoundCue =
   | "bounce"
   | "roll"
   | "pins"
-  | "strike";
+  | "strike"
+  | "splash"
+  | "sizzle"
+  | "frost"
+  | "flare"
+  | "bubbles"
+  | "crack";
 
 interface Note {
   /** Pitch in Hz (for `noise`, the center of the filter). */
@@ -131,6 +137,37 @@ export const cues: Record<SoundCue, readonly Note[]> = {
       start: n.start + 0.25,
       volume: 0.12,
     })),
+  ],
+  /* Soft impacts of the Duelo Elemental attacks (games/elemental-cards/attacks.ts). */
+  splash: [
+    { freq: 1100, start: 0, duration: 0.45, noise: true, volume: 0.2 },
+    { freq: 520, start: 0, duration: 0.22, type: "sine", slideTo: 220, volume: 0.14 },
+  ],
+  sizzle: [
+    { freq: 4200, start: 0, duration: 0.7, noise: true, volume: 0.1 },
+    { freq: 6500, start: 0.15, duration: 0.6, noise: true, volume: 0.07 },
+  ],
+  frost: [
+    { freq: 1568, start: 0, duration: 0.25, type: "sine", volume: 0.09 },
+    { freq: 2093, start: 0.09, duration: 0.3, type: "sine", volume: 0.08 },
+    { freq: 2637, start: 0.18, duration: 0.45, type: "sine", volume: 0.07 },
+  ],
+  flare: [
+    { freq: 380, start: 0, duration: 0.55, noise: true, volume: 0.16 },
+    { freq: 180, start: 0, duration: 0.4, type: "triangle", slideTo: 320, volume: 0.12 },
+  ],
+  bubbles: [0, 0.11, 0.2, 0.33].map((start, i) => ({
+    freq: 380 + i * 90,
+    start,
+    duration: 0.07,
+    type: "sine" as const,
+    slideTo: 760 + i * 120,
+    volume: 0.12,
+  })),
+  crack: [
+    { freq: 2600, start: 0, duration: 0.05, noise: true, volume: 0.24 },
+    { freq: 1800, start: 0.08, duration: 0.06, noise: true, volume: 0.2 },
+    { freq: 320, start: 0, duration: 0.2, type: "triangle", slideTo: 130, volume: 0.14 },
   ],
 };
 

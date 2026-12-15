@@ -5,16 +5,11 @@ import { CharacterPortrait, characterName } from "@party-games/characters";
 import { cn } from "@party-games/ui";
 import { strings } from "@/lib/strings";
 
-/** Outfit color in the picker: the real color is assigned by the server on join. */
-const PICKER_OUTFIT = "#8b5cf6";
-
 interface ProfileFieldsProps {
   name: string;
   avatar: Avatar;
   onNameChange(name: string): void;
   onAvatarChange(avatar: Avatar): void;
-  /** Player color, once the server has assigned one. */
-  color?: string;
 }
 
 /** Name input + avatar picker, shared by the join form and the profile editor. */
@@ -23,7 +18,6 @@ export function ProfileFields({
   avatar,
   onNameChange,
   onAvatarChange,
-  color = PICKER_OUTFIT,
 }: ProfileFieldsProps) {
   return (
     <div className="flex flex-col gap-5">
@@ -49,7 +43,7 @@ export function ProfileFields({
         <legend className="mb-2 text-sm font-bold uppercase tracking-widest text-white/85">
           {strings.controller.avatarLabel}
         </legend>
-        <div className="controls grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-4 gap-3">
           {AVATARS.map((option) => (
             <button
               key={option}
@@ -67,7 +61,6 @@ export function ProfileFields({
             >
               <CharacterPortrait
                 avatar={option}
-                color={color}
                 className="flex h-full w-full items-center justify-center object-cover"
               />
             </button>

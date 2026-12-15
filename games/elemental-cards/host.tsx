@@ -3,6 +3,8 @@
 import type { HostViewProps } from "@party-games/game-sdk";
 import { Icon, InlineAvatar, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
+import { AttackStage } from "./attack-stage";
+import { ATTACKS, attackFor } from "./attacks";
 import { CardView, ELEMENT_LOOK } from "./card-view";
 import { useCountdown } from "./use-countdown";
 import type { HostPlayerInfo, HostView, Reason } from "./types";
@@ -72,45 +74,48 @@ function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlay
 
 function Reveal({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
   const record = view.reveal;
-  if (!record) return null;
+  const [first, second] = record?.plays ?? [];
+  if (!record || !first || !second) return null;
   const winnerPlay = record.plays.find((p) => p.playerId === record.winnerId);
   const loserPlay = record.plays.find((p) => p.playerId !== record.winnerId);
-  const text = REASON_TEXT[record.reason](
-    winnerPlay ? ELEMENT_LOOK[winnerPlay.card.element].label : "",
-    loserPlay ? ELEMENT_LOOK[loserPlay.card.element].label : "",
-  );
+  const kind = attackFor(record);
+  const text = kind
+    ? ATTACKS[kind].caption
+    : REASON_TEXT[record.reason](
+        winnerPlay ? ELEMENT_LOOK[winnerPlay.card.element].label : "",
+        loserPlay ? ELEMENT_LOOK[loserPlay.card.element].label : "",
+      );
   const winner = record.winnerId ? byId.get(record.winnerId) : undefined;
+  const label = (playerId: string, auto: boolean) => {
+    const player = byId.get(playerId);
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <div className="text-2xl font-black text-white">
+          {player && <InlineAvatar player={player} />} {player?.name}
+        </div>
+        {auto && <div className="text-sm font-bold text-white/80">(carta sorteada: sem tempo)</div>}
+      </div>
+    );
+  };
+  const winnerIndex = record.winnerId === null ? null : record.winnerId === first.playerId ? 0 : 1;
   return (
-    <>
-      <div className="flex items-center justify-center gap-12">
-        {record.plays.map((play) => {
-          const player = byId.get(play.playerId);
-          const won = record.winnerId === play.playerId;
-          return (
-            <div key={play.playerId} className="flex flex-col items-center gap-4">
-              <CardView
-                card={play.card}
-                size="xl"
-                className={cn(
-                  won && "[&>div]:ring-pop-yellow",
-                  record.winnerId && !won && "opacity-60",
-                )}
-              />
-              <div className="text-2xl font-black text-white">
-                {player && <InlineAvatar player={player} />} {player?.name}
-              </div>
-              {play.auto && (
-                <div className="text-sm font-bold text-white/80">(carta sorteada: sem tempo)</div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div className="text-5xl font-black text-amber-300">
-        {winner ? `${winner.name} venceu a rodada!` : "Empate!"}
-      </div>
-      <div className="text-2xl font-bold text-white/85">{text}</div>
-    </>
+    <AttackStage
+      key={record.round}
+      kind={kind}
+      winnerIndex={winnerIndex}
+      plays={[
+        { card: first.card, label: label(first.playerId, first.auto) },
+        { card: second.card, label: label(second.playerId, second.auto) },
+      ]}
+      footer={
+        <>
+          <div className="text-5xl font-black text-amber-300">
+            {winner ? `${winner.name} venceu a rodada!` : "Empate!"}
+          </div>
+          <div className="text-2xl font-bold text-white/85">{text}</div>
+        </>
+      }
+    />
   );
 }
 
@@ -149,7 +154,8 @@ export default function ElementalCardsHost({ view, players, lastEvent }: HostVie
   useEventSound(lastEvent, (event) => {
     if (!isGameEvent(event)) return null;
     if (event.type === "card_played") return "card";
-    if (event.type === "reveal") return event.winnerId === null ? "tap" : "match";
+    // The result sound plays from the reveal stage, timed with the attack animation.
+    if (event.type === "reveal") return "whoosh";
     return "win";
   });
   const byId = new Map(players.map((p) => [p.id, p]));

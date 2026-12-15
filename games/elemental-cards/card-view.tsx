@@ -1,4 +1,6 @@
 import { cn, type IconName } from "@party-games/ui";
+import { ATTACK_CSS, STYLE_HREF } from "./attack-styles";
+import { HIGH_CARD_VALUE } from "./rules";
 import type { Card, Element } from "./types";
 
 /** Frame art (apps/web/public, 600x800 webp). */
@@ -15,6 +17,8 @@ interface ElementLook {
   outline: string;
   /** Strip label color. */
   stripText: string;
+  /** Pulsing glow behind strong cards (value >= HIGH_CARD_VALUE). */
+  glow: string;
 }
 
 export const ELEMENT_LOOK: Record<Element, ElementLook> = {
@@ -27,6 +31,7 @@ export const ELEMENT_LOOK: Record<Element, ElementLook> = {
     fill: "#fff7e0",
     outline: "#7a2a08",
     stripText: "#7a2a08",
+    glow: "#ff8a1f",
   },
   water: {
     icon: "water",
@@ -37,6 +42,7 @@ export const ELEMENT_LOOK: Record<Element, ElementLook> = {
     fill: "#ffffff",
     outline: "#0b3a63",
     stripText: "#0b3a63",
+    glow: "#38bdf8",
   },
   ice: {
     icon: "ice",
@@ -47,6 +53,7 @@ export const ELEMENT_LOOK: Record<Element, ElementLook> = {
     fill: "#ffffff",
     outline: "#1d4f7c",
     stripText: "#1d4f7c",
+    glow: "#a5f3fc",
   },
 };
 
@@ -69,8 +76,12 @@ export interface CardViewProps {
   className?: string;
 }
 
+export function isStrongCard(card: Card): boolean {
+  return card.value >= HIGH_CARD_VALUE;
+}
+
 /**
- * A card face; `null` renders the back (hidden card).
+ * A card face; `null` renders the back (hidden card). Strong cards (10+) glow behind.
  * The outer box is the size container, so inner units (cqw) are relative to the card itself.
  */
 export function CardView({ card, size = "md", className }: CardViewProps) {
@@ -89,6 +100,14 @@ export function CardView({ card, size = "md", className }: CardViewProps) {
     >
       {look && card ? (
         <>
+          {isStrongCard(card) && (
+            <>
+              <style href={STYLE_HREF} precedence="default">
+                {ATTACK_CSS}
+              </style>
+              <div aria-hidden className="ec-glow" style={{ background: look.glow }} />
+            </>
+          )}
           <img
             src={look.image}
             alt=""

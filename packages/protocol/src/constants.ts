@@ -37,7 +37,7 @@ export const BOT_NAMES = [
 export const MAX_CLIENT_MESSAGES_PER_SECOND = 120;
 
 /** How long a player's seat is kept after a disconnection (seconds). */
-export const PLAYER_RECONNECT_TIMEOUT_S = 60;
+export const PLAYER_RECONNECT_TIMEOUT_S = 180;
 
 /** How long the room waits for the host to come back before being disposed (seconds). */
 export const HOST_RECONNECT_TIMEOUT_S = 120;

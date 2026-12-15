@@ -47,7 +47,6 @@ export function PlayerAvatar({
       >
         <CharacterPortrait
           avatar={player.avatar}
-          color={player.color}
           className="flex h-full w-full items-center justify-center object-cover"
         />
       </div>
@@ -80,7 +79,6 @@ export function InlineAvatar({
     >
       <CharacterPortrait
         avatar={player.avatar}
-        color={player.color}
         className="flex h-full w-full items-center justify-center object-cover text-[0.8em]"
       />
     </span>

@@ -30,7 +30,7 @@ party-games/
 ├── packages/
 │   ├── protocol/         # Tipos e constantes das mensagens (compartilhado)
 │   ├── game-sdk/         # Interface que todo jogo implementa
-│   ├── characters/       # Bonecos 3D (three.js) usados como avatares
+│   ├── characters/       # Avatares (ilustrações em apps/web/public/avatars) e helpers three.js do Boliche
 │   └── ui/               # Componentes visuais comuns
 ├── games/
 │   ├── bowling/          # Boliche 3D (movimento)
@@ -174,7 +174,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 
 | Pasta | Jogo | Jogadores | Como funciona |
 | --- | --- | --- | --- |
-| `elemental-cards` | Duelo Elemental | 2 | Cartas de fogo, água e gelo, por turnos, com moldura ilustrada por elemento (`card-view.tsx`). Aceita bots. |
+| `elemental-cards` | Duelo Elemental | 2 | Cartas de fogo, água e gelo (1 a 12), por turnos, com moldura ilustrada por elemento (`card-view.tsx`) e animações de ataque na TV. Veja abaixo. Aceita bots. |
 | `most-likely` | Quem é mais provável… | vários | Votação em frases (`prompts.ts`). Aceita bots (sozinho: mesa de 4). |
 | `symbol-match` | Par Perfeito | 2 a 8 | Estilo Dobble; baralho em `deck.ts`. Cada um tem uma pilha; a carta do centro é a mesma na TV e nos celulares; quem acha o símbolo em comum joga a própria carta no centro (ela "desce" com animação e o aviso de quem achou, sem circular o símbolo). `pile-view.tsx` desenha a pilha de cartas (quantas faltam) de cada jogador. |
 | `table-tennis` | Ping Pong | 2 | Movimento, 3D. Veja abaixo. Aceita bots. |
@@ -183,6 +183,14 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | `calcadao` | Calçadão | 2 a 6 | Draft de pedras: pegue todas de uma cor de um monte e monte seu mosaico de calçada. Veja abaixo. Aceita bots. |
 | `dungeon-brawl` | Masmorra do Rolê | 1 a 6 (+ bots) | Cartas de masmorra estilo Munchkin, humor brasileiro. Veja abaixo. |
 | `rei-da-praca` | Rei da Praça | 2 a 6 | Dados com rerrolagem: monstros gigantes brigam pela Praça (quem está dentro bate em todos, quem está fora bate em quem está dentro). Veja abaixo. Aceita bots. |
+
+### Duelo Elemental (`games/elemental-cards`)
+
+- 5 rodadas; água vence fogo, fogo vence gelo, gelo vence água; no mesmo elemento vence o maior número. Cartas de 1 a 12 (`MIN_VALUE`/`MAX_VALUE` em `rules.ts`).
+- Cada jogador tem o **próprio baralho** embaralhado com as 36 cartas (`State.decks`, secreto); a mão começa com 5 e a carta jogada é reposta pela do topo **na mesma posição** (`replaceCard`), menos depois da última rodada. No celular a carta nova entra com `animate-card-drop`.
+- Cartas fortes (`HIGH_CARD_VALUE` = 10 ou mais) têm um brilho pulsante atrás, na cor do elemento (`ELEMENT_LOOK[].glow`, classe `ec-glow`), na TV e no celular.
+- **Animações de ataque** (só apresentação; a TV escolhe pela `RoundRecord` já decidida): `attacks.ts` (puro, `attackFor`, `ATTACK_TIMING`, legenda e som por ataque), `attack-styles.ts` (keyframes em CSS, injetados com `<style href precedence>`, tempos vindos de variáveis CSS) e `attack-stage.tsx` (`AttackStage`: SVG + partículas em `div`, sem imagens e sem dependências). Ataques "tranquilos" quando a carta vencedora é menor que 10: água apaga fogo (onda, respingos, vapor), fogo derrete gelo (brasas, calor, pingos e poça), gelo congela água (flocos, geada nos cantos), fogo engole fogo (chamas puxadas pela maior, fumaça), água arrasta água (correnteza, anéis, a menor afunda), gelo racha gelo (lasca, rachaduras, estilhaços). Empate e vencedora 10+ usam o reveal simples (**ataques especiais das cartas fortes ainda serão desenhados**). `REVEAL_MS` 6,5 s. Sons de impacto novos em `packages/ui/src/sound.ts` (`splash`, `sizzle`, `frost`, `flare`, `bubbles`, `crack`).
+- Página de teste só em desenvolvimento: `/dev/ataques` (`apps/web/src/app/dev/ataques`), com botões por ataque, "Repetir", "Trocar lado" e parâmetros `?cena=<id>&lado=direita&t=<ms>` (`t` congela todas as animações naquele instante, útil para capturas).
 
 ### Ping Pong (`games/table-tennis`)
 
@@ -279,6 +287,12 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-14, Duelo Elemental: reposição, cartas até 12 e animações de ataque.** (1) Cartas vão de 1 a 12 e cada jogador compra do próprio baralho: a carta jogada é reposta na mesma posição (`State.decks`, `replaceCard`). (2) Cartas 10+ (`HIGH_CARD_VALUE`) ganham brilho pulsante atrás. (3) Seis animações "tranquilas" de ataque na TV para vitórias com carta menor que 10 (três entre elementos e três no mesmo elemento), feitas só com CSS/SVG em `attack-stage.tsx`/`attack-styles.ts`, escolhidas por `attacks.ts`; o resultado aparece depois do impacto e `REVEAL_MS` subiu de 5 para 6,5 s. Novos sons de impacto. Página de teste `/dev/ataques` (só em dev). Testes de reposição e de `attackFor`. Decisões do usuário: máximo 12, baralho próprio por jogador; ataques das cartas 10+ ficam para depois. **Falta ver no navegador da TV em partida real e no celular.**
+
+- **2026-12-14, Seleção de personagem rolável e volta à sala.** (1) A grade de avatares (`profile-fields.tsx`) tinha a classe `controls` (`touch-action: none`), que impedia rolar a tela começando pelo dedo ali; agora é `touch-manipulation` por padrão. O botão Entrar ficou com `z-10`, respeita a safe area e o formulário não deixa ícones presos atrás dele no fim da rolagem. (2) Voltar para a sala: quem caiu e entra de novo com o mesmo nome (aba nova, storage limpo, "Entrar de novo") assume o lugar desconectado em vez de receber "nome em uso" (`findStaleSeat`/`evictStaleSeat` em `party-room.ts`; perde o lugar na partida em andamento e entra como espectador, no lobby volta normal). A janela de reconexão por token do jogador subiu de 60 s para 180 s (`PLAYER_RECONNECT_TIMEOUT_S`). Novo teste em `party-room.test.ts`. Pedido do usuário. **Falta conferir no celular real.**
+
+- **2026-12-14, Avatares com ilustrações no lugar dos bonecos 3D.** A tela de escolha de personagem (e todo avatar do app: lobby, placar, TV) agora usa as 16 ilustrações da folha `apps/web/public/icons_animais_personagens.png`, recortadas em `apps/web/public/avatars/<kind>.webp` (192x192; `kind` vem de `catalog.ts`, mesma ordem de `AVATARS`). `CharacterPortrait` virou um `<img>` simples (sem a prop `color`; a cor do jogador continua no anel/disco do `PlayerAvatar`). Removidos os bonecos three.js (`build.ts`, `rig.ts`, `portrait.ts` e seus testes); `packages/characters/src/three` ficou só com `toon`, `addStudioLights` e `disposeGeometries`, usados pelo Boliche. Pedido do usuário. **Falta conferir no navegador.**
 
 - **2026-12-13, Masmorra: boneco sempre colorido.** Com slots vazios ainda apareciam pedaços cinzas (a versão apagada com recortes retangulares por parte do corpo). `equipment-doll.tsx` agora desenha o personagem inteiro em cores, sem recortes nem versão cinza; o que está equipado aparece nas etiquetas e setas (tracejadas quando vazio). Removidos `REGION`/`BODY_REGIONS`. Pedido do usuário.
 

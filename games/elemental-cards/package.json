@@ -6,7 +6,8 @@
   "exports": {
     "./server": "./server.ts",
     "./host": "./host.tsx",
-    "./controller": "./controller.tsx"
+    "./controller": "./controller.tsx",
+    "./attack-stage": "./attack-stage.tsx"
   },
   "scripts": {
     "lint": "eslint .",

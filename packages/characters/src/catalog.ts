@@ -1,8 +1,8 @@
 import { AVATARS, type Avatar } from "@party-games/protocol";
 
 /**
- * Every avatar (emoji id in the protocol) has a 3D character. The emoji stays the
- * wire format and the text fallback; the character is how players are drawn.
+ * Every avatar (emoji id in the protocol) has an illustrated character. The emoji stays the
+ * wire format; the image in `apps/web/public/avatars` is how players are drawn.
  */
 export type CharacterKind =
   | "dog"

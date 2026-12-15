@@ -57,7 +57,6 @@ export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobby
           <ProfileFields
             name={name}
             avatar={avatar}
-            color={me.color}
             onNameChange={setName}
             onAvatarChange={setAvatar}
           />

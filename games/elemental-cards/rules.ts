@@ -5,9 +5,12 @@ import type { Card, Element, Input, Outcome, Reason, RoundRecord, State } from "
 export const TOTAL_ROUNDS = 5;
 export const HAND_SIZE = TOTAL_ROUNDS;
 export const MIN_VALUE = 1;
-export const MAX_VALUE = 9;
+export const MAX_VALUE = 12;
+/** Cards from this value up are "strong": they glow (and will get their own attacks later). */
+export const HIGH_CARD_VALUE = 10;
 export const CHOOSE_MS = 25_000;
-export const REVEAL_MS = 5_000;
+/** Long enough for the attack animation (~3.4 s, attacks.ts) plus reading the result. */
+export const REVEAL_MS = 6_500;
 export const FINAL_MS = 8_000;
 
 export const ELEMENTS: readonly Element[] = ["fire", "water", "ice"];
@@ -62,20 +65,28 @@ export function shuffle<T>(items: readonly T[], random: () => number): T[] {
   return result;
 }
 
-/** A random hand of distinct cards. */
-export function dealHand(random: () => number, size = HAND_SIZE): Card[] {
+/** Every card of the game, once (each player shuffles their own copy). */
+export function fullDeck(): Card[] {
   const deck: Card[] = [];
   for (const element of ELEMENTS) {
     for (let value = MIN_VALUE; value <= MAX_VALUE; value++) deck.push(makeCard(element, value));
   }
-  return shuffle(deck, random).slice(0, size);
+  return deck;
+}
+
+/** A random hand of distinct cards. */
+export function dealHand(random: () => number, size = HAND_SIZE): Card[] {
+  return shuffle(fullDeck(), random).slice(0, size);
 }
 
 export function createInitialState(players: readonly GamePlayer[], random: () => number): State {
   const hands: Record<string, Card[]> = {};
+  const decks: Record<string, Card[]> = {};
   const wins: Record<string, number> = {};
   for (const p of players) {
-    hands[p.id] = dealHand(random);
+    const deck = shuffle(fullDeck(), random);
+    hands[p.id] = deck.splice(0, HAND_SIZE);
+    decks[p.id] = deck;
     wins[p.id] = 0;
   }
   return {
@@ -84,6 +95,7 @@ export function createInitialState(players: readonly GamePlayer[], random: () =>
     totalRounds: TOTAL_ROUNDS,
     playerIds: players.map((p) => p.id),
     hands,
+    decks,
     chosen: {},
     deadline: null,
     history: [],
@@ -132,17 +144,28 @@ export function autoPlayMissing(state: State, random: () => number): string[] {
   return auto;
 }
 
-/** Resolves the round: removes the played cards from the hands and scores the winner. */
+/**
+ * Takes the played card out of the hand and puts the top card of the player's own deck in the
+ * same slot (no refill after the last round, or when the deck is empty).
+ */
+export function replaceCard(state: State, playerId: string, cardId: string, refill: boolean): void {
+  const hand = [...(state.hands[playerId] ?? [])];
+  const index = hand.findIndex((c) => c.id === cardId);
+  if (index < 0) return;
+  const drawn = refill ? state.decks[playerId]?.shift() : undefined;
+  if (drawn) hand[index] = drawn;
+  else hand.splice(index, 1);
+  state.hands[playerId] = hand;
+}
+
+/** Resolves the round: replaces the played cards in the hands and scores the winner. */
 export function resolveRound(state: State, autoIds: readonly string[]): RoundRecord {
   const plays = state.playerIds.flatMap((playerId) => {
     const card = (state.hands[playerId] ?? []).find((c) => c.id === state.chosen[playerId]);
     return card ? [{ playerId, card, auto: autoIds.includes(playerId) }] : [];
   });
-  for (const play of plays) {
-    state.hands[play.playerId] = (state.hands[play.playerId] ?? []).filter(
-      (c) => c.id !== play.card.id,
-    );
-  }
+  const refill = !isLastRound(state);
+  for (const play of plays) replaceCard(state, play.playerId, play.card.id, refill);
   const [first, second] = plays;
   let winnerId: string | null = null;
   let reason: Reason = "draw";

@@ -306,6 +306,20 @@ describe("reconnection, leaving and kicking", () => {
     expect(bia.state.players).toHaveLength(2);
   });
 
+  it("lets a dropped player come back by name, taking over the dead seat", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana");
+    const oldId = ana.id;
+    ana.room.reconnection.maxRetries = 0;
+    await ana.room.leave(false);
+    await host.untilState((s) => s.players.find((p) => p.id === oldId)?.connected === false);
+
+    const again = await h.player("ana");
+    await host.untilState((s) => s.players.length === 1 && s.players[0]?.connected === true);
+    expect(host.state.players[0]).toMatchObject({ id: again.id, isVip: true });
+    expect(again.id).not.toBe(oldId);
+  });
+
   it("informs the running game about drops and reconnections", async () => {
     const { host, ana } = await startedMatch();
     const token = ana.room.reconnectionToken;

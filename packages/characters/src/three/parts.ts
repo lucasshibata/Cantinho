@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 /*
- * Tiny modelling kit: toon materials (cached, shared by every character) and
- * primitive helpers. Characters are built only from spheres, capsules and cones.
+ * three.js helpers shared by the 3D games (bowling): cel-shaded materials, studio
+ * lights and geometry cleanup. The player avatars are no longer 3D: they are images.
  */
 
 let gradient: THREE.DataTexture | null = null;
@@ -21,7 +21,6 @@ function toonGradient(): THREE.DataTexture {
 }
 
 const toonCache = new Map<string, THREE.MeshToonMaterial>();
-const flatCache = new Map<string, THREE.MeshBasicMaterial>();
 
 /** Shared cel-shaded material. Never dispose it: it is cached. */
 export function toon(color: THREE.ColorRepresentation, opacity = 1): THREE.MeshToonMaterial {
@@ -40,80 +39,15 @@ export function toon(color: THREE.ColorRepresentation, opacity = 1): THREE.MeshT
   return material;
 }
 
-/** Unlit material (eyes, highlights). Cached too. */
-export function flat(color: THREE.ColorRepresentation): THREE.MeshBasicMaterial {
-  const hex = new THREE.Color(color).getHexString();
-  let material = flatCache.get(hex);
-  if (!material) {
-    material = new THREE.MeshBasicMaterial({ color: `#${hex}` });
-    flatCache.set(hex, material);
-  }
-  return material;
-}
-
-export function ball(radius: number, material: THREE.Material, segments = 24): THREE.Mesh {
-  return new THREE.Mesh(
-    new THREE.SphereGeometry(radius, segments, Math.max(8, Math.round(segments * 0.7))),
-    material,
-  );
-}
-
-export function capsule(radius: number, length: number, material: THREE.Material): THREE.Mesh {
-  return new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 6, 14), material);
-}
-
-export function cone(radius: number, height: number, material: THREE.Material): THREE.Mesh {
-  return new THREE.Mesh(new THREE.ConeGeometry(radius, height, 18), material);
-}
-
-export function cylinder(
-  radiusTop: number,
-  radiusBottom: number,
-  height: number,
-  material: THREE.Material,
-): THREE.Mesh {
-  return new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 20), material);
-}
-
-export interface Placement {
-  rx?: number;
-  ry?: number;
-  rz?: number;
-  /** Uniform scale. */
-  s?: number;
-  sx?: number;
-  sy?: number;
-  sz?: number;
-}
-
-/** Positions (and optionally rotates/scales) an object, then returns it. */
-export function at<T extends THREE.Object3D>(
-  object: T,
-  x: number,
-  y: number,
-  z: number,
-  placement: Placement = {},
-): T {
-  object.position.set(x, y, z);
-  object.rotation.set(placement.rx ?? 0, placement.ry ?? 0, placement.rz ?? 0);
-  const s = placement.s ?? 1;
-  object.scale.set(placement.sx ?? s, placement.sy ?? s, placement.sz ?? s);
-  return object;
-}
-
-/** Adds `children` to `parent` and returns the parent. */
-export function add(parent: THREE.Object3D, ...children: THREE.Object3D[]): THREE.Object3D {
-  for (const child of children) parent.add(child);
-  return parent;
-}
-
-/** Same object mirrored on the x axis (left/right pairs). */
-export function pair(make: (side: 1 | -1) => THREE.Object3D): [THREE.Object3D, THREE.Object3D] {
-  return [make(1), make(-1)];
-}
-
-export function shade(color: THREE.ColorRepresentation, factor: number): THREE.Color {
-  return new THREE.Color(color).multiplyScalar(factor);
+/** Soft three-light rig (sky, key and rim) for a scene. */
+export function addStudioLights(target: THREE.Object3D): void {
+  target.add(new THREE.HemisphereLight("#fff6ff", "#5a4a8a", 1.6));
+  const key = new THREE.DirectionalLight("#ffffff", 2.2);
+  key.position.set(2, 3, 4);
+  target.add(key);
+  const rim = new THREE.DirectionalLight("#9fe8ff", 1.2);
+  rim.position.set(-3, 2, -2);
+  target.add(rim);
 }
 
 /** Frees the geometries under `root`. Materials are cached and kept. */

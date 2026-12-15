@@ -106,6 +106,7 @@ export class PartyRoom extends Room {
     } else {
       const error = this.validatePlayerJoin(auth.name);
       if (error) throw reject(error);
+      this.evictStaleSeat(auth.name);
       this.addPlayer(client.sessionId, auth.name, auth.avatar);
     }
     this.scheduleFlush();
@@ -171,9 +172,28 @@ export class PartyRoom extends Room {
   }
 
   private validatePlayerJoin(name: string): ErrorCode | null {
-    if (this.players.length >= MAX_PLAYERS_PER_ROOM) return ErrorCode.RoomFull;
-    if (isNameTaken(this.players, name)) return ErrorCode.NameTaken;
+    const stale = this.findStaleSeat(name);
+    const others = this.players.filter((p) => p !== stale);
+    if (others.length >= MAX_PLAYERS_PER_ROOM) return ErrorCode.RoomFull;
+    if (isNameTaken(others, name)) return ErrorCode.NameTaken;
     return null;
+  }
+
+  /**
+   * A human who dropped and is still waiting for the reconnection window keeps the seat
+   * only for their own token. Someone coming back with the same name (new tab, cleared
+   * storage, "Entrar de novo") takes it over instead of being told the name is taken.
+   */
+  private findStaleSeat(name: string): PublicPlayer | undefined {
+    const wanted = name.toLocaleLowerCase();
+    return this.players.find(
+      (p) => !p.isBot && !p.connected && p.name.toLocaleLowerCase() === wanted,
+    );
+  }
+
+  private evictStaleSeat(name: string): void {
+    const stale = this.findStaleSeat(name);
+    if (stale) this.removePlayer(stale.id);
   }
 
   private addPlayer(id: string, name: string, requestedAvatar: unknown): void {
