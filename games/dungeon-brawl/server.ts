@@ -1,6 +1,6 @@
 import { defineGame } from "@party-games/game-sdk";
 import type { Cancel, GamePlayer, Room } from "@party-games/game-sdk";
-import { decideBotInput } from "./bot";
+import { decideBotInput, pendingBotTrades } from "./bot";
 import { getCard } from "./cards";
 import {
   BOT_DELAY_MS,
@@ -86,7 +86,7 @@ function endRoom(room: Room<State>): void {
 function pauseAfter(before: State["phase"], state: State, input: Input): number {
   const combatEnded = (before === "combat" || before === "flee") && state.combat === null && state.lastCombat !== null;
   if (combatEnded) return BOT_RESULT_MS;
-  if (input.type === "pass") return BOT_PASS_MS;
+  if (input.type === "pass" || input.type === "answer_trade") return BOT_PASS_MS;
   if (input.type === "equip" || input.type === "unequip" || input.type === "sell") return BOT_QUICK_MS;
   if (input.type === "play_card") {
     const kind = getCard(input.cardId).kind;
@@ -106,6 +106,14 @@ function play(room: Room<State>, actorId: string, input: Input): boolean {
   return true;
 }
 
+/** Seats the bot timer should act for: awaited automated seats, then bots with a trade offer to answer. */
+function automatedTurns(room: Room<State>): string[] {
+  const state = room.state;
+  const traders = state.order.filter((id) => pendingBotTrades(state, id).length > 0);
+  const waiting = waitingOn(state).filter((id) => isAutomated(room, id));
+  return [...new Set([...traders, ...waiting])];
+}
+
 /** Re-arms the bot timer and the final-screen timer after any state change. */
 function reschedule(room: Room<State>): void {
   const rt = runtimeOf(room);
@@ -117,7 +125,7 @@ function reschedule(room: Room<State>): void {
     rt.finalTimer ??= room.schedule(FINAL_MS, () => endRoom(room));
     return;
   }
-  if (!rt.botTimer && waitingOn(state).some((id) => isAutomated(room, id))) {
+  if (!rt.botTimer && automatedTurns(room).length > 0) {
     rt.botTimer = room.schedule(rt.delay, () => {
       rt.botTimer = null;
       botStep(room);
@@ -140,8 +148,7 @@ function botStep(room: Room<State>): void {
     reschedule(room);
     return;
   }
-  for (const id of waitingOn(state)) {
-    if (!isAutomated(room, id)) continue;
+  for (const id of automatedTurns(room)) {
     const input = decideBotInput(state, id, () => room.random());
     if (!input) continue;
     if (!play(room, id, input)) continue;

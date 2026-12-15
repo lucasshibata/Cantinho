@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { DungeonStyles, toKeyedEvent } from "./anim";
 import { RequirementNamesContext } from "./card-view";
 import { FinalPanel } from "./host-final";
+import { HostOverlays, KICK_MS } from "./host-overlays";
 import { Seat } from "./host-seat";
 import { LevelBoard } from "./level-board";
 import { CombatPanel, DoorPanel, ResultPanel } from "./host-stage";
@@ -62,6 +63,7 @@ export default function DungeonBrawlHost({ view, players, lastEvent }: HostViewP
   const event = toKeyedEvent(lastEvent);
   const combat = view.combat;
   const final = view.phase === "final";
+  const kicked = event?.event.type === "door_opened" && event.event.faceUp;
   const levels = useRef(new Map<string, number>());
   useEventSound(lastEvent, (raw) => (isGameEvent(raw) ? soundFor(raw, levels.current) : null));
   useEffect(() => {
@@ -79,7 +81,12 @@ export default function DungeonBrawlHost({ view, players, lastEvent }: HostViewP
       ) : (
         <div className="flex min-h-0 flex-1 gap-[1rem]">
           {/* Left: the card(s) of the round. */}
-          <main className="flex min-h-0 w-[25rem] shrink-0 flex-col overflow-y-auto rounded-[1.5rem] bg-black/25 p-[1rem]">
+          <main
+            className="relative flex min-h-0 w-[25rem] shrink-0 flex-col overflow-y-auto rounded-[1.5rem] bg-black/25 p-[1rem]"
+            // The card of a kicked door flips in only when the door has flown off.
+            style={{ ["--db-flip-delay" as string]: kicked ? `${KICK_MS - 400}ms` : "0s" }}
+          >
+            <HostOverlays event={event} players={view.players} />
             {combat ? (
               <CombatPanel view={view} combat={combat} event={event} />
             ) : view.lastCombat ? (

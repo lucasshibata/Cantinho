@@ -84,9 +84,9 @@ describe("decideBotInput: heuristics", () => {
   it("combat: a non-fighter passes, but hinders a winning leader when it flips the fight", () => {
     const state = makeState();
     player(state, "a").level = 5;
-    kick(state, "pombo-de-praca");
     give(state, "b", ["mod-mau-humor"]);
     give(state, "c", ["mod-bombado"]);
+    kick(state, "pombo-de-praca");
     expect(decide(state, "b")).toEqual({ type: "pass" });
     expect(decide(state, "c")).toMatchObject({ type: "play_card", cardId: "mod-bombado" });
   });
@@ -107,7 +107,7 @@ describe("decideBotInput: heuristics", () => {
   it("flee: rolls", () => {
     const state = makeState();
     kick(state, "boleto-vencido");
-    for (const id of state.order) mustOk(act(state, id, { type: "pass" }));
+    mustOk(act(state, "a", { type: "pass" })); // b and c have nothing to play: auto-passed
     expect(state.phase).toBe("flee");
     expect(decide(state, "a")).toEqual({ type: "roll_flee" });
   });

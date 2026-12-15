@@ -10,6 +10,9 @@
  *  - own turn out of combat: class/race, level up, equip upgrades, curse the leader, sell unneeded cards.
  *  - fighter: boost with level ups / potions / weakeners only if that flips a loss, else ask help, else flee tools.
  *  - others: hinder only a "leader" fighter that is winning, and only if that flips the fight.
+ *  - fighter facing a help counter: accepts if the pair then wins.
+ *  - trades (bot seats only, never autopilot): accept when what comes in is worth at least what goes out
+ *    (keepValue), giving away its least valuable hand cards.
  */
 import { getCard } from "./cards";
 import { MAX_BUY_LEVEL, SELL_GOLD_PER_LEVEL, WIN_LEVEL } from "./constants";
@@ -18,13 +21,15 @@ import {
   applyInput,
   canManage,
   canSell,
+  canTrade,
   combatTotals,
   combatTreasures,
   handLimitOf,
   playerPower,
+  tradeProblem,
   waitingOn,
 } from "./rules";
-import type { Card, Input, MonsterCard, PlayerState, State } from "./types";
+import type { Card, Input, MonsterCard, PlayerState, State, TradeOffer } from "./types";
 
 type Random = () => number;
 
@@ -161,12 +166,13 @@ function sellPlan(state: State, botId: string): Input | null {
   const sellable = cards.filter((c) => (c.kind === "item" || c.kind === "potion") && !keep.has(c.id));
   const multiplier = hasAbility(player, "sell_bonus") ? 1.5 : 1;
   const total = Math.floor(sellable.reduce((sum, c) => sum + goldOf(c), 0) * multiplier);
-  if (total < SELL_GOLD_PER_LEVEL) return null;
-  const levels = Math.min(Math.floor(total / SELL_GOLD_PER_LEVEL), MAX_BUY_LEVEL - player.level);
+  // Sells only when it buys at least one level now; the piggy bank counts.
+  if (player.savings + total < SELL_GOLD_PER_LEVEL) return null;
+  const levels = Math.min(Math.floor((player.savings + total) / SELL_GOLD_PER_LEVEL), MAX_BUY_LEVEL - player.level);
   const picked: string[] = [];
   let sum = 0;
   for (const card of [...sellable].sort((a, b) => goldOf(a) - goldOf(b))) {
-    if (Math.floor(sum * multiplier) >= levels * SELL_GOLD_PER_LEVEL) break;
+    if (player.savings + Math.floor(sum * multiplier) >= levels * SELL_GOLD_PER_LEVEL) break;
     picked.push(card.id);
     sum += goldOf(card);
   }
@@ -363,6 +369,12 @@ function answerHelp(state: State, botId: string): Input {
   return { type: "answer_help", accept: worthIt };
 }
 
+/** Fighter facing a counter-offer: accept if the pair wins. */
+function answerCounter(state: State, botId: string): Input {
+  const accepted = trial(state, botId, { type: "answer_counter", accept: true });
+  return { type: "answer_counter", accept: accepted !== null && combatTotals(accepted).winning };
+}
+
 function fleeTools(state: State, botId: string, canFlipToWin: boolean): Input | null {
   const cards = handCards(me(state, botId));
   const order = canFlipToWin ? [isFleeBonus] : [isAutoFlee, isFleeBonus];
@@ -380,6 +392,7 @@ function combatMove(state: State, botId: string, random: Random): Input | null {
   if (!combat) return null;
   const pending = combat.help;
   if (pending?.status === "pending" && pending.helperId === botId) return answerHelp(state, botId);
+  if (pending?.status === "countered" && combat.fighterId === botId) return answerCounter(state, botId);
   if (combat.passed.includes(botId)) return null;
   const totals = combatTotals(state);
   const combatant = combat.fighterId === botId || combat.helperId === botId;
@@ -440,12 +453,33 @@ function fallbackMoves(state: State, botId: string): Input[] {
       return [{ type: "charity", cardIds: player.hand.slice(0, excess) }];
     }
     case "combat":
-      return [{ type: "pass" }, { type: "answer_help", accept: false }];
+      return [{ type: "pass" }, { type: "answer_help", accept: false }, { type: "answer_counter", accept: false }];
     case "flee":
       return [{ type: "roll_flee" }];
     case "final":
       return [];
   }
+}
+
+/* ------------------------------ Trades ------------------------------ */
+
+/** Offers waiting for bot `botId` that it can answer now. */
+export function pendingBotTrades(state: State, botId: string): TradeOffer[] {
+  if (!state.players[botId]?.isBot || !canTrade(state, botId)) return [];
+  return state.trades.filter((t) => t.toId === botId);
+}
+
+/** Accept when the value received covers the value given; else refuse. */
+export function answerTrade(state: State, botId: string, offer: TradeOffer): Input {
+  const refuse: Input = { type: "answer_trade", tradeId: offer.id, accept: false, handCardIds: [] };
+  if (tradeProblem(state, offer)) return refuse;
+  const bot = me(state, botId);
+  const handCardIds = lowestValue(bot, offer.wantHandCount);
+  const value = (ids: string[]) => ids.reduce((sum, id) => sum + keepValue(bot, getCard(id)), 0);
+  const gain = value(offer.giveIds);
+  const cost = value([...offer.wantIds, ...handCardIds]);
+  const accept: Input = { type: "answer_trade", tradeId: offer.id, accept: true, handCardIds };
+  return gain >= cost && accepted(state, botId, accept) ? accept : refuse;
 }
 
 /**
@@ -454,6 +488,8 @@ function fallbackMoves(state: State, botId: string): Input[] {
  */
 export function decideBotInput(state: State, botId: string, random: Random): Input | null {
   if (!state.players[botId] || state.phase === "final") return null;
+  const offer = pendingBotTrades(state, botId)[0];
+  if (offer) return answerTrade(state, botId, offer);
   const pendingHelp = state.combat?.help;
   const answering = state.phase === "combat" && pendingHelp?.status === "pending" && pendingHelp.helperId === botId;
   if (!waitingOn(state).includes(botId) && !answering) return null;

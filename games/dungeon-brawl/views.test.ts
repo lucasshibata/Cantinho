@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getCard } from "./cards";
 import { type ApplyResult, applyInput } from "./rules";
 import {
   act, ctxWith, give, kick, makeState, mustOk, passAll, player,
@@ -48,7 +49,12 @@ function inputFor(state: State, playerId: string, cardId: string, action: CardAc
     case "equip": return { type: "equip", cardId };
     case "play": return { type: "play_card", cardId };
     case "modifier": return { type: "play_card", cardId, target: { kind: "monster", index: 0 } };
-    case "wandering": return { type: "play_card", cardId };
+    case "wandering": {
+      // The wandering card and the monster both list the action; the input always carries the monster.
+      const hand = (state.players[playerId] as State["players"][string]).hand;
+      const monster = hand.find((id) => getCard(id).kind === "monster") ?? cardId;
+      return { type: "play_card", cardId: getCard(cardId).kind === "monster" ? cardId : monster };
+    }
     case "use_potion": return { type: "play_card", cardId, target: { kind: "player", playerId } };
     case "curse": return { type: "play_card", cardId, target: { kind: "player", playerId: other } };
     case "fight": return { type: "look_for_trouble", cardId };
@@ -236,7 +242,7 @@ describe("views", () => {
     mustOk(act(state, "b", { type: "play_card", cardId: "mod-bombado" }));
     mustOk(act(state, "a", { type: "ask_help", helperId: "c", share: 1 }));
     const view = buildPlayerView(state, "c", 0);
-    expect(view.helpRequest).toEqual({ fighterId: "a", share: 1 });
+    expect(view.helpRequest).toEqual({ fighterId: "a", share: 1, maxShare: 2 }); // pombo 1 + bombado 1
     expect(view.combat?.monsters[0]).toMatchObject({ power: 6 });
     expect(view.combat?.monsters[0]?.modifiers.map((m) => m.id)).toEqual(["mod-bombado"]);
     expect(view.combat).toMatchObject({ monsterPower: 6, playerPower: 1, winning: false });

@@ -1,7 +1,17 @@
 import { CLASSES, RACES, getCard } from "./cards";
 import { HAND_LIMIT, MAX_BUY_LEVEL } from "./constants";
 import { hasAbility } from "./equipment";
-import { canManage, canSell, cardActions, combatTotals, playerPower } from "./rules";
+import {
+  canManage,
+  canSell,
+  canTrade,
+  cardActions,
+  charityRecipients,
+  combatTotals,
+  combatTreasures,
+  playerPower,
+  tradeProblem,
+} from "./rules";
 import type {
   Card,
   CombatSummaryView,
@@ -13,6 +23,8 @@ import type {
   PublicPlayerInfo,
   RankingEntry,
   State,
+  TradeOffer,
+  TradeView,
 } from "./types";
 
 const REQUIREMENT_NAMES: Record<string, string> = Object.fromEntries(
@@ -121,6 +133,18 @@ export function handActions(state: State, playerId: string): HandCard[] {
   });
 }
 
+function tradeView(state: State, offer: TradeOffer): TradeView {
+  return {
+    id: offer.id,
+    fromId: offer.fromId,
+    toId: offer.toId,
+    give: offer.giveIds.map(getCard),
+    want: offer.wantIds.map(getCard),
+    wantHandCount: offer.wantHandCount,
+    problem: tradeProblem(state, offer),
+  };
+}
+
 export function buildPlayerView(
   state: State,
   playerId: string,
@@ -145,8 +169,14 @@ export function buildPlayerView(
       canPass: false,
       canAskHelp: false,
       helpRequest: null,
+      helpCounter: null,
       canRollFlee: false,
       charityCount: 0,
+      charityTo: [],
+      savings: 0,
+      canTrade: false,
+      trades: { incoming: [], outgoing: [] },
+      notice: null,
       maxBuyLevel: MAX_BUY_LEVEL,
     };
   }
@@ -177,10 +207,22 @@ export function buildPlayerView(
       Object.values(state.players).some((p) => p.id !== playerId && !p.dead),
     helpRequest:
       inCombat && combat.help?.status === "pending" && combat.help.helperId === playerId
-        ? { fighterId: combat.fighterId, share: combat.help.share }
+        ? { fighterId: combat.fighterId, share: combat.help.share, maxShare: combatTreasures(combat) }
+        : null,
+    helpCounter:
+      inCombat && combat.help?.status === "countered" && combat.fighterId === playerId
+        ? { helperId: combat.help.helperId, share: combat.help.share }
         : null,
     canRollFlee: state.phase === "flee" && combat?.pendingFlee[0]?.playerId === playerId,
     charityCount: state.phase === "charity" && isActive ? Math.max(0, me.hand.length - limit) : 0,
+    charityTo: state.phase === "charity" && isActive ? charityRecipients(state) : [],
+    savings: me.savings,
+    canTrade: canTrade(state, playerId),
+    trades: {
+      incoming: state.trades.filter((t) => t.toId === playerId).map((t) => tradeView(state, t)),
+      outgoing: state.trades.filter((t) => t.fromId === playerId).map((t) => tradeView(state, t)),
+    },
+    notice: state.notices[playerId] ?? null,
     maxBuyLevel: MAX_BUY_LEVEL,
   };
 }

@@ -196,6 +196,8 @@ export interface PlayerState {
   dead: boolean;
   /** For `cancel_first_curse`: turn number when the ability was last used. */
   curseShieldUsedTurn: number | null;
+  /** Piggy bank: gold from sales not yet turned into a level (kept on death). */
+  savings: number;
   stats: PlayerStats;
 }
 
@@ -209,7 +211,27 @@ export interface HelpOffer {
   helperId: string;
   /** How many of the won treasures go to the helper (taken last from the draw). */
   share: number;
-  status: "pending" | "accepted";
+  /** pending: waiting for the helper; countered: the helper asked for `share` and the fighter decides. */
+  status: "pending" | "countered" | "accepted";
+}
+
+/** Secret trade between two players (phones only; never on the TV nor in the log). */
+export interface TradeOffer {
+  id: number;
+  fromId: string;
+  toId: string;
+  /** Cards the proposer gives: from the hand or equipped items. */
+  giveIds: string[];
+  /** Equipped items of the other player the proposer asks for. */
+  wantIds: string[];
+  /** How many hand cards the other player gives, of their own choice. */
+  wantHandCount: number;
+}
+
+/** Private one-line message for a player (e.g. "B aceitou sua troca"). */
+export interface Notice {
+  id: number;
+  text: string;
 }
 
 export interface CombatState {
@@ -283,6 +305,12 @@ export interface State {
   ready: string[];
   log: LogEntry[]; // keep the last LOG_LIMIT entries
   nextLogId: number;
+  /** Pending secret trades (see TradeOffer). */
+  trades: TradeOffer[];
+  /** Counter for trade and notice ids. */
+  nextTradeId: number;
+  /** Last private notice per player id. */
+  notices: Record<string, Notice>;
   winnerId: string | null;
 }
 
@@ -309,6 +337,13 @@ export type Input =
   | { type: "pass" } // combat window
   | { type: "ask_help"; helperId: string; share: number } // combat, fighter only
   | { type: "answer_help"; accept: boolean } // combat, the asked helper only
+  | { type: "counter_help"; share: number } // combat, the asked helper: "I help for `share` treasures"
+  | { type: "answer_counter"; accept: boolean } // combat, the fighter answers the helper's counter
+  /** Out of combat, secret: offer cards (hand or equipped) for the other's equipped items and/or N hand cards. */
+  | { type: "propose_trade"; toId: string; giveIds: string[]; wantIds: string[]; wantHandCount: number }
+  /** The receiver accepts (choosing `handCardIds`, exactly `wantHandCount`) or refuses. */
+  | { type: "answer_trade"; tradeId: number; accept: boolean; handCardIds: string[] }
+  | { type: "cancel_trade"; tradeId: number } // the proposer withdraws
   | { type: "roll_flee" } // flee phase, the player whose roll is next
   | { type: "charity"; cardIds: string[] } // charity phase, active only: the excess cards
   | { type: "end_turn" }; // trouble phase after looting/doing nothing is automatic; this ends the turn early when allowed
@@ -407,6 +442,18 @@ export interface HandCard {
   actions: CardAction[];
 }
 
+/** A trade as one of its two players sees it. */
+export interface TradeView {
+  id: number;
+  fromId: string;
+  toId: string;
+  give: Card[];
+  want: Card[];
+  wantHandCount: number;
+  /** Why it cannot be accepted now (cards moved, combat...), or null. */
+  problem: string | null;
+}
+
 export interface PlayerView extends HostView {
   meId: string;
   /** False for spectators (joined mid-game). */
@@ -425,11 +472,23 @@ export interface PlayerView extends HostView {
   canEndTurn: boolean;
   canPass: boolean;
   canAskHelp: boolean;
-  /** Help offer waiting for my answer. */
-  helpRequest: { fighterId: string; share: number } | null;
+  /** Help offer waiting for my answer; `maxShare` = all treasures of the combat (limit of a counter). */
+  helpRequest: { fighterId: string; share: number; maxShare: number } | null;
+  /** I am the fighter and the helper asked for this many treasures (answer_counter). */
+  helpCounter: { helperId: string; share: number } | null;
   canRollFlee: boolean;
   /** Charity phase, me active: how many cards I must give away. */
   charityCount: number;
+  /** Who receives the charity cards (lowest level); empty = they are discarded. */
+  charityTo: string[];
+  /** Piggy bank: gold saved from sales. */
+  savings: number;
+  /** Trading is allowed now (out of combat, alive). */
+  canTrade: boolean;
+  /** Pending trades that involve me. */
+  trades: { incoming: TradeView[]; outgoing: TradeView[] };
+  /** Last private message (trade answered...). */
+  notice: Notice | null;
   /** Max level reachable now by selling/level cards (always 9). */
   maxBuyLevel: number;
 }

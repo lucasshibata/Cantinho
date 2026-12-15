@@ -3,23 +3,24 @@
 import { useEffect, useRef, useState } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { BigButton, Icon, InlineAvatar, cn, type IconName, playCue, useEventSound } from "@party-games/ui";
-import { DungeonStyles, dieFace, toKeyedEvent } from "./anim";
+import { DungeonStyles, RollingDie, toKeyedEvent } from "./anim";
 import { CardChip, RequirementNamesContext } from "./card-view";
-import { CardRow } from "./card-row";
-import { HelpRequestModal, HelpSheet } from "./controller-combat";
+import { Charity } from "./controller-charity";
+import { CombatSummary, HelpCounterModal, HelpRequestModal, HelpSheet } from "./controller-combat";
 import { HandTab } from "./controller-hand";
 import { SellTab } from "./controller-sell";
-import { EquipTab, LogTab, TableTab } from "./controller-tabs";
+import { EquipTab, LogTab } from "./controller-tabs";
+import { TradeTab } from "./controller-trade";
 import { PHASE_LABEL } from "./labels";
 import type { Input, PlayerView } from "./types";
 
-type Tab = "hand" | "equip" | "sell" | "table" | "log";
+type Tab = "hand" | "equip" | "sell" | "trade" | "log";
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: "hand", label: "Mão", icon: "cards" },
   { id: "equip", label: "Equip.", icon: "armor" },
   { id: "sell", label: "Vender", icon: "coins" },
-  { id: "table", label: "Mesa", icon: "users" },
+  { id: "trade", label: "Trocas", icon: "handshake" },
   { id: "log", label: "Log", icon: "scroll" },
 ];
 
@@ -41,41 +42,22 @@ function Centered({ icon, title, text }: { icon: IconName; title: string; text?:
   );
 }
 
-function Charity({ view, send }: { view: PlayerView; send(input: Input): void }) {
-  const [selected, setSelected] = useState<string[]>([]);
-  const need = view.charityCount;
-  const toggle = (id: string) =>
-    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < need ? [...cur, id] : cur));
-  return (
-    <div className="touch-manipulation flex w-full flex-col gap-3">
-      <h2 className="text-2xl font-black">Caridade: dê {need} {need === 1 ? "carta" : "cartas"}</h2>
-      <p className="text-base text-white/80">Você tem cartas demais. Escolha exatamente {need} para entregar.</p>
-      <ul className="flex flex-col gap-2">
-        {view.hand.map(({ card }) => (
-          <li key={card.id}>
-            <CardRow card={card} selectable selected={selected.includes(card.id)} onClick={() => toggle(card.id)} />
-          </li>
-        ))}
-      </ul>
-      <BigButton
-        disabled={selected.length !== need}
-        aria-label="Entregar cartas selecionadas"
-        onClick={() => send({ type: "charity", cardIds: selected })}
-      >
-        Entregar ({selected.length}/{need})
-      </BigButton>
-    </div>
-  );
-}
-
 function ActionBar({ view, send, onAskHelp }: { view: PlayerView; send(input: Input): void; onAskHelp(): void }) {
+  // The fighter's "pass" closes the window for them: on the phone it reads as ending the turn.
+  const fighting = view.combat?.fighterId === view.meId;
   const items: { show: boolean; label: string; aria: string; variant?: "primary" | "secondary" | "danger"; run(): void }[] = [
     { show: view.canReady, label: "Pronto!", aria: "Estou pronto", run: () => send({ type: "ready" }) },
     { show: view.canKickDoor, label: "Chutar a porta!", aria: "Chutar a porta", run: () => send({ type: "kick_door" }) },
     { show: view.canLoot, label: "Saquear a sala", aria: "Saquear a sala", run: () => send({ type: "loot" }) },
     { show: view.canRollFlee, label: "Rolar para fugir", aria: "Rolar o dado para fugir", variant: "danger", run: () => send({ type: "roll_flee" }) },
     { show: view.canAskHelp, label: "Pedir ajuda", aria: "Pedir ajuda", variant: "secondary", run: onAskHelp },
-    { show: view.canPass, label: "Passar", aria: "Passar", variant: "secondary", run: () => send({ type: "pass" }) },
+    {
+      show: view.canPass,
+      label: fighting ? "Encerrar turno" : "Passar",
+      aria: fighting ? "Encerrar turno e resolver a briga" : "Passar",
+      variant: "secondary",
+      run: () => send({ type: "pass" }),
+    },
     { show: view.canEndTurn, label: "Encerrar turno", aria: "Encerrar turno", variant: "secondary", run: () => send({ type: "end_turn" }) },
   ];
   const visible = items.filter((i) => i.show);
@@ -155,13 +137,7 @@ export default function DungeonBrawlController(props: ControllerViewProps<Player
   );
 }
 
-function ControllerScreen({
-  view,
-  me,
-  players,
-  sendInput,
-  lastEvent,
-}: ControllerViewProps<PlayerView, Input>) {
+function ControllerScreen({ view, me, sendInput, lastEvent }: ControllerViewProps<PlayerView, Input>) {
   const [tab, setTab] = useState<Tab>("hand");
   const [helpOpen, setHelpOpen] = useState(false);
   const [sellSeed, setSellSeed] = useState<string | null>(null);
@@ -231,11 +207,14 @@ function ControllerScreen({
       <DungeonStyles />
       <Header view={view} me={me} />
       {myRoll && (
-        <p key={event?.key} className="db-pop text-center text-5xl" aria-live="assertive">
-          {dieFace(myRoll.die)} <span className="text-2xl font-black">{myRoll.success ? "Escapou!" : "Não deu!"}</span>
+        <p className="text-center text-5xl" aria-live="assertive">
+          <RollingDie key={event?.key} die={myRoll.die} className="inline-flex items-center gap-3">
+            <span className="text-2xl font-black">{myRoll.success ? "Escapou!" : "Não deu!"}</span>
+          </RollingDie>
         </p>
       )}
       <ActionBar view={view} send={sendInput} onAskHelp={() => setHelpOpen(true)} />
+      {view.combat && <CombatSummary view={view} combat={view.combat} />}
       <nav role="tablist" aria-label="Seções" className="grid grid-cols-5 gap-1">
         {TABS.map((t) => (
           <button
@@ -250,22 +229,33 @@ function ControllerScreen({
               tab === t.id ? "bg-violet-500 text-white" : "bg-ink-2/85 text-white/85",
             )}
           >
-            <Icon name={t.icon} />
+            <span className="relative">
+              <Icon name={t.icon} />
+              {t.id === "trade" && view.trades.incoming.length > 0 && (
+                <span
+                  aria-label={`${view.trades.incoming.length} proposta(s) recebida(s)`}
+                  className="absolute -right-3 -top-2 min-w-5 rounded-full bg-pop-yellow px-1 text-xs font-black leading-5 text-slate-950"
+                >
+                  {view.trades.incoming.length}
+                </span>
+              )}
+            </span>
             {t.label}
           </button>
         ))}
       </nav>
       <div role="tabpanel">
         {tab === "hand" && <HandTab view={view} send={sendInput} onSell={sellFromHand} />}
-        {tab === "equip" && <EquipTab view={view} send={sendInput} />}
+        {tab === "equip" && <EquipTab view={view} send={sendInput} onSell={sellFromHand} />}
         {tab === "sell" && (
           <SellTab key={sellSeed ?? "none"} view={view} send={sendInput} equipped={mine?.equipped ?? []} initial={sellSeed} />
         )}
-        {tab === "table" && <TableTab view={view} byId={new Map(players.map((p) => [p.id, p]))} />}
+        {tab === "trade" && <TradeTab view={view} send={sendInput} />}
         {tab === "log" && <LogTab view={view} />}
       </div>
       {helpOpen && view.canAskHelp && <HelpSheet view={view} send={sendInput} onClose={() => setHelpOpen(false)} />}
       <HelpRequestModal view={view} send={sendInput} />
+      <HelpCounterModal view={view} send={sendInput} />
       </div>
     </div>
   );

@@ -2,7 +2,8 @@
 
 import { createContext, useContext } from "react";
 import { Icon, cn } from "@party-games/ui";
-import { KIND_ICON, KIND_LABEL, KIND_STYLE, SLOT_ICON, SLOT_LABEL, describeEffects, requirementName, signed } from "./labels";
+import { cardArtUrl } from "./card-art";
+import { ABILITY_TEXT, KIND_ICON, KIND_LABEL, KIND_STYLE, SLOT_ICON, SLOT_LABEL, describeEffects, requirementName, signed } from "./labels";
 import type { Card, Requirement } from "./types";
 
 /** Class/race id -> card name, provided by host and controller from the view. */
@@ -95,6 +96,12 @@ function CardDetails({ card }: { card: Card }) {
   } else if (card.kind === "item") {
     if (card.restriction) lines.push(`Só para ${requirementText(card.restriction)}`);
     if (card.bonusFor) lines.push(`${signed(card.bonusFor.value)} para ${requirementText(card.bonusFor.for)}`);
+  } else if (card.kind === "class" || card.kind === "race") {
+    for (const ability of card.abilities) lines.push(ABILITY_TEXT[ability]);
+  } else if (card.kind === "level_up") {
+    lines.push("Sobe 1 nível (não serve para chegar ao 10)");
+  } else if (card.kind === "wandering") {
+    lines.push("Jogue com um monstro da sua mão: ele entra na briga");
   }
   return (
     <>
@@ -118,6 +125,7 @@ export function cardLabel(card: Card): string {
  */
 export function CardView({ card, size = "md", className, selected = false, compact = false }: CardViewProps) {
   const style = card ? KIND_STYLE[card.kind] : null;
+  const art = card ? cardArtUrl(card.id) : null;
   return (
     <div
       role="img"
@@ -149,12 +157,31 @@ export function CardView({ card, size = "md", className, selected = false, compa
             <div className="absolute left-[21%] right-[21%] top-[10%] flex h-[8.5%] items-center justify-center">
               <span className="line-clamp-2 text-[6.5cqw] font-black leading-[1.05]">{card.name}</span>
             </div>
-            {/* Body: stats, details and flavor text on the parchment. */}
+            {/* Body: illustration, stats, details and flavor text on the parchment. */}
             <div className="absolute inset-x-[12%] bottom-[9%] top-[20%] flex flex-col items-center gap-[2cqw] overflow-hidden">
-              <CardStats card={card} />
-              <CardDetails card={card} />
+              {art && (
+                // The art takes whatever height the text leaves, between 22cqw and 50cqw.
+                <img
+                  src={art}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  className="min-h-[22cqw] max-h-[50cqw] w-full flex-1 object-contain drop-shadow-[0_1cqw_0_rgba(59,36,16,0.35)]"
+                />
+              )}
+              <div className="flex shrink-0 flex-col items-center gap-[2cqw]">
+                <CardStats card={card} />
+                <CardDetails card={card} />
+              </div>
               {!compact && (
-                <p className="mt-auto text-[6.5cqw] font-semibold italic leading-tight opacity-80">{card.text}</p>
+                <p
+                  className={cn(
+                    "shrink-0 text-[6.5cqw] font-semibold italic leading-tight opacity-80",
+                    art ? "line-clamp-3" : "mt-auto",
+                  )}
+                >
+                  {card.text}
+                </p>
               )}
             </div>
             {/* Kind: on the bottom plaque. */}

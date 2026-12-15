@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@party-games/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { isGameEvent, type GameEvent } from "./types";
 
 /** Keyframes used by host and controller (scoped names, honors reduced motion globally). */
@@ -13,7 +13,17 @@ export function DungeonStyles() {
 @keyframes db-pop { 0% { transform: scale(1) } 40% { transform: scale(1.35) } 100% { transform: scale(1) } }
 @keyframes db-death { 0% { filter: none } 30% { filter: grayscale(1) brightness(0.6); transform: translateX(-6px) } 60% { transform: translateX(6px) } 100% { filter: grayscale(1) brightness(0.7); transform: none } }
 @keyframes db-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(255,214,10,0.0) } 50% { box-shadow: 0 0 1.5rem 0.3rem rgba(255,214,10,0.7) } }
-.db-flip { animation: db-flip 0.6s ease-out both }
+@keyframes db-door { 0% { transform: none } 8% { transform: translateX(-14px) rotate(-5deg) } 16% { transform: translateX(14px) rotate(5deg) } 24% { transform: translateX(-10px) rotate(-3deg) } 34% { transform: scale(1.1) rotate(0) } 48% { transform: scale(1.1) rotate(0); opacity: 1 } 100% { transform: translate(150%, -70%) rotate(75deg) scale(0.4); opacity: 0 } }
+@keyframes db-boot { 0% { transform: translateX(-260%) rotate(-35deg); opacity: 0 } 15% { opacity: 1 } 30% { transform: translateX(-70%) rotate(15deg) } 40% { transform: translateX(-110%) rotate(-5deg) } 60% { opacity: 1 } 100% { transform: translateX(-160%) rotate(-20deg); opacity: 0 } }
+@keyframes db-burst { 0%,28% { transform: scale(0); opacity: 0 } 38% { transform: scale(1.35); opacity: 1 } 70% { opacity: 1 } 100% { transform: scale(1.7); opacity: 0 } }
+@keyframes db-fade-out { 0%,78% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes db-tumble { 0% { transform: rotate(0) translateY(0) } 25% { transform: rotate(95deg) translateY(-1.2em) } 50% { transform: rotate(185deg) translateY(0) } 75% { transform: rotate(275deg) translateY(-0.5em) } 100% { transform: rotate(360deg) translateY(0) } }
+.db-flip { animation: db-flip 0.6s ease-out both; animation-delay: var(--db-flip-delay, 0s) }
+.db-door { animation: db-door 1.2s ease-in both }
+.db-boot { animation: db-boot 1.2s ease-out both }
+.db-burst { animation: db-burst 1.2s ease-out both }
+.db-fade-out { animation: db-fade-out var(--db-fade-ms, 1400ms) linear both }
+.db-tumble { animation: db-tumble 0.45s linear infinite }
 .db-shake { animation: db-shake 0.8s ease-in-out infinite }
 .db-pop { animation: db-pop 0.6s ease-out both }
 .db-death { animation: db-death 1.2s ease-out both }
@@ -45,4 +55,39 @@ const DIE_ICONS = ["dice", "die1", "die2", "die3", "die4", "die5", "die6"] as co
 
 export function dieFace(n: number): ReactNode {
   return <Icon name={DIE_ICONS[Math.min(6, Math.max(1, Math.round(n)))] ?? "dice"} />;
+}
+
+/** Duration of the tumbling part of a die roll, before the face is revealed. */
+export const DIE_ROLL_MS = 1100;
+
+/**
+ * A die that tumbles through faces for DIE_ROLL_MS, then lands on `die` and shows `children` (the result).
+ * Pure presentation: the server already rolled. Mount with a new `key` for every roll.
+ */
+export function RollingDie({ die, className, children }: { die: number; className?: string; children?: ReactNode }) {
+  const [face, setFace] = useState(1);
+  const [landed, setLanded] = useState(false);
+  useEffect(() => {
+    let tick = 0;
+    const spin = setInterval(() => {
+      tick++;
+      setFace((tick % 6) + 1);
+    }, 90);
+    const stop = setTimeout(() => {
+      clearInterval(spin);
+      setLanded(true);
+    }, DIE_ROLL_MS);
+    return () => {
+      clearInterval(spin);
+      clearTimeout(stop);
+    };
+  }, []);
+  return (
+    <span className={className}>
+      <span aria-hidden className={landed ? "db-pop inline-block" : "db-tumble inline-block"}>
+        {dieFace(landed ? die : face)}
+      </span>
+      {landed && children}
+    </span>
+  );
 }

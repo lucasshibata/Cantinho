@@ -1,5 +1,6 @@
 import type { IconName } from "@party-games/ui";
 import type {
+  AbilityId,
   Card,
   CardAction,
   CardKind,
@@ -60,6 +61,18 @@ export const KIND_STYLE: Record<CardKind, { bg: string; text: string; ring: stri
   item: { bg: "bg-amber-200", text: "text-yellow-950", ring: "ring-yellow-50" },
   potion: { bg: "bg-teal-300", text: "text-cyan-950", ring: "ring-cyan-50" },
   level_up: { bg: "bg-yellow-300", text: "text-lime-950", ring: "ring-lime-50" },
+};
+
+/** What each class/race ability does (shown on the card). */
+export const ABILITY_TEXT: Record<AbilityId, string> = {
+  wins_ties: "Vence o combate em caso de empate",
+  cancel_first_curse: "Ignora a primeira maldição de cada turno",
+  extra_treasure_solo: "+1 Tesouro ao vencer sem ajudante",
+  sell_bonus: "Itens e poções valem +50% de ouro na venda",
+  flee_bonus: "+1 nas rolagens de fuga",
+  extra_big_item: "Carrega 2 Itens Grandes",
+  hand_limit_6: "Mão de até 6 cartas",
+  power_bonus: "+1 de poder em todo combate",
 };
 
 export const PHASE_LABEL: Record<Phase, string> = {
@@ -141,7 +154,7 @@ export function describeEffect(effect: Effect): string {
     case "death":
       return "Morre!";
     case "combat_bonus":
-      return `${signed(effect.value)} no combate`;
+      return `${signed(effect.value)} para o lado escolhido no combate`;
     case "flee_bonus":
       return `${signed(effect.value)} para fugir`;
     case "auto_flee":

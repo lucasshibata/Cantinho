@@ -1,92 +1,100 @@
 "use client";
 
-import { BigButton, Icon, InlineAvatar, cn } from "@party-games/ui";
-import type { PublicPlayer } from "@party-games/protocol";
-import { CardChip } from "./card-view";
+import { useState } from "react";
+import { BigButton, Icon } from "@party-games/ui";
+import { CardView } from "./card-view";
 import { CardRow } from "./card-row";
-import { CombatSummary } from "./controller-combat";
 import { EquipmentDoll } from "./equipment-doll";
-import { LevelBoard } from "./level-board";
 import { LOG_ICON } from "./labels";
-import type { Input, PlayerView } from "./types";
+import { Sheet } from "./sheet";
+import type { Card, Input, PlayerView } from "./types";
 
-export function EquipTab({ view, send }: { view: PlayerView; send(input: Input): void }) {
+/** Opened card of the Equip tab: the full card plus what can be done with it now. */
+function EquippedSheet({
+  card,
+  view,
+  send,
+  onSell,
+  onClose,
+}: {
+  card: Card;
+  view: PlayerView;
+  send(input: Input): void;
+  onSell(cardId: string): void;
+  onClose(): void;
+}) {
+  const isItem = card.kind === "item";
+  return (
+    <Sheet title={card.name} onClose={onClose}>
+      <div className="flex justify-center">
+        <CardView card={card} size="xl" />
+      </div>
+      {isItem && view.canManageItems && (
+        <BigButton
+          variant="secondary"
+          aria-label={`Desequipar ${card.name}`}
+          onClick={() => {
+            send({ type: "unequip", cardId: card.id });
+            onClose();
+          }}
+        >
+          Desequipar (volta para a mão)
+        </BigButton>
+      )}
+      {isItem && view.canSell && (
+        <BigButton
+          variant="secondary"
+          aria-label={`Vender ${card.name}`}
+          onClick={() => {
+            onSell(card.id);
+            onClose();
+          }}
+        >
+          Vender
+        </BigButton>
+      )}
+    </Sheet>
+  );
+}
+
+export function EquipTab({ view, send, onSell }: { view: PlayerView; send(input: Input): void; onSell(cardId: string): void }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   const me = view.players.find((p) => p.id === view.meId);
   if (!me) return null;
+  const traits = [me.classCard, me.raceCard].filter((c): c is Card => c !== null);
+  const open = [...traits, ...me.equipped].find((c) => c.id === openId) ?? null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2 text-base">
-        {me.classCard ? <CardChip card={me.classCard} /> : <span className="text-white/85">Sem classe</span>}
-        {me.raceCard ? <CardChip card={me.raceCard} /> : <span className="text-white/85">Sem raça</span>}
-      </div>
+      <section aria-label="Classe e raça" className="flex flex-col gap-2">
+        {traits.length === 0 && <p className="text-base font-bold text-white/85">Sem classe e sem raça.</p>}
+        {traits.map((card) => (
+          <CardRow
+            key={card.id}
+            card={card}
+            onClick={() => setOpenId(card.id)}
+            trailing="›"
+            ariaLabel={`${card.name}. Toque para ver o que faz`}
+          />
+        ))}
+        {traits.length === 1 && (
+          <p className="text-base font-bold text-white/80">{me.classCard ? "Sem raça." : "Sem classe."}</p>
+        )}
+      </section>
       <EquipmentDoll equipped={me.equipped} />
       {me.equipped.length === 0 && <p className="p-2 text-center text-lg font-bold text-white/85">Nenhum item equipado.</p>}
       <ul className="flex flex-col gap-2">
         {me.equipped.map((card) => (
-          <li key={card.id} className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <CardRow card={card} />
-            </div>
-            {view.canManageItems && (
-              <BigButton
-                block={false}
-                variant="secondary"
-                className="min-h-14 px-3 py-2 text-base"
-                aria-label={`Desequipar ${card.name}`}
-                onClick={() => send({ type: "unequip", cardId: card.id })}
-              >
-                Desequipar
-              </BigButton>
-            )}
+          <li key={card.id}>
+            <CardRow
+              card={card}
+              onClick={() => setOpenId(card.id)}
+              trailing="›"
+              ariaLabel={`${card.name}. Toque para ver a carta`}
+            />
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-export function TableTab({ view, byId }: { view: PlayerView; byId: Map<string, PublicPlayer> }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <LevelBoard players={view.players} byId={byId} activeId={view.activeId} className="mx-auto w-full" />
-      {view.combat && <CombatSummary view={view} combat={view.combat} />}
-      <ul className="flex flex-col gap-2">
-        {view.players.map((p) => {
-          const human = byId.get(p.id);
-          return (
-            <li
-              key={p.id}
-              className={cn(
-                "flex flex-col gap-1 rounded-2xl bg-ink-2/85 p-3",
-                p.id === view.activeId && "ring-4 ring-pop-yellow",
-              )}
-            >
-              <div className="flex items-center gap-2 text-lg font-black">
-                {human ? <InlineAvatar player={human} /> : <Icon name="bot" />}
-                <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                <span className="rounded-lg bg-pop-yellow px-2 text-xl text-slate-950">{p.level}</span>
-              </div>
-              <p className="text-base font-bold text-white/85">
-                <Icon name="swords" /> {p.power} · <Icon name="cards" /> {p.handCount}
-                {p.dead && (
-                  <>
-                    {" · "}
-                    <Icon name="deadly" /> morto
-                  </>
-                )}
-                {p.autopilot ? " · piloto automático" : ""}
-              </p>
-              <div className="flex flex-wrap gap-1 text-base">
-                {p.classCard && <CardChip card={p.classCard} />}
-                {p.raceCard && <CardChip card={p.raceCard} />}
-                {p.equipped.map((c) => (
-                  <CardChip key={c.id} card={c} />
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {open && <EquippedSheet card={open} view={view} send={send} onSell={onSell} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

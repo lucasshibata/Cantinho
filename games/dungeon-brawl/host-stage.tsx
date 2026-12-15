@@ -115,8 +115,10 @@ export function CombatPanel({ view, combat, event }: { view: HostView; combat: C
       <div className="flex flex-col items-center justify-center gap-[0.4rem] text-center text-[1.1rem] font-bold">
         {combat.help && (
           <span className="rounded-full bg-sky-300 px-[0.9rem] py-[0.2rem] text-sky-950">
-            <Icon name="handshake" /> {nameOf(players, combat.help.helperId)} {combat.help.status === "pending" ? "foi convidado" : "ajuda"}
-            {" "}por {combat.help.share} {combat.help.share === 1 ? "tesouro" : "tesouros"}
+            <Icon name="handshake" /> {nameOf(players, combat.help.helperId)}{" "}
+            {combat.help.status === "pending" ? "foi convidado" : combat.help.status === "countered" ? "pede" : "ajuda"}
+            {combat.help.status === "countered" ? " " : " por "}
+            {combat.help.share} {combat.help.share === 1 ? "tesouro" : "tesouros"}
           </span>
         )}
         {!fleeing && waiting.length > 0 && (

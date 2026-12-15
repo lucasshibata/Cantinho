@@ -65,21 +65,113 @@ export function HelpSheet({ view, send, onClose }: { view: PlayerView; send(inpu
   );
 }
 
-/** Modal shown to the player who was asked to help. */
+function Stepper({
+  value,
+  min,
+  max,
+  onChange,
+  label,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onChange(value: number): void;
+  label: string;
+}) {
+  return (
+    <span className="flex items-center gap-2" aria-label={label}>
+      <button
+        type="button"
+        aria-label="Menos um tesouro"
+        disabled={value <= min}
+        onClick={() => onChange(Math.max(min, value - 1))}
+        className="min-h-12 min-w-12 rounded-xl bg-white/20 text-3xl font-black disabled:opacity-40"
+      >
+        −
+      </button>
+      <output aria-live="polite" className="w-12 text-center text-3xl font-black">
+        {value}
+      </output>
+      <button
+        type="button"
+        aria-label="Mais um tesouro"
+        disabled={value >= max}
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className="min-h-12 min-w-12 rounded-xl bg-white/20 text-3xl font-black disabled:opacity-40"
+      >
+        +
+      </button>
+    </span>
+  );
+}
+
+const treasures = (n: number) => `${n} ${n === 1 ? "tesouro" : "tesouros"}`;
+
+/** Modal shown to the player who was asked to help: accept, refuse or ask for more. */
 export function HelpRequestModal({ view, send }: { view: PlayerView; send(input: Input): void }) {
   const request = view.helpRequest;
+  const [counter, setCounter] = useState<number | null>(null);
   if (!request) return null;
+  const canCounter = request.share < request.maxShare;
+  if (counter !== null) {
+    return (
+      <Sheet title="Pedir mais tesouros" alert>
+        <p className="text-lg font-bold">
+          {nameOf(view, request.fighterId)} ofereceu {treasures(request.share)}. O combate vale {treasures(request.maxShare)}.
+        </p>
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-ink-2/85 p-3">
+          <span className="text-lg font-bold">Eu ajudo por</span>
+          <Stepper value={counter} min={request.share + 1} max={request.maxShare} onChange={setCounter} label="Tesouros pedidos" />
+        </div>
+        <BigButton
+          aria-label={`Pedir ${treasures(counter)}`}
+          onClick={() => {
+            send({ type: "counter_help", share: counter });
+            setCounter(null);
+          }}
+        >
+          Pedir {treasures(counter)}
+        </BigButton>
+        <BigButton variant="ghost" aria-label="Voltar" onClick={() => setCounter(null)}>
+          Voltar
+        </BigButton>
+      </Sheet>
+    );
+  }
   return (
     <Sheet title="Pedido de ajuda!" alert>
       <p className="text-xl font-bold">
-        {nameOf(view, request.fighterId)} quer sua ajuda e oferece {request.share}{" "}
-        {request.share === 1 ? "tesouro" : "tesouros"}.
+        {nameOf(view, request.fighterId)} quer sua ajuda e oferece {treasures(request.share)}.
       </p>
       <BigButton aria-label="Aceitar ajudar" onClick={() => send({ type: "answer_help", accept: true })}>
         Aceitar <Icon name="handshake" />
       </BigButton>
+      {canCounter && (
+        <BigButton variant="secondary" aria-label="Pedir mais tesouros" onClick={() => setCounter(request.share + 1)}>
+          Pedir mais tesouros
+        </BigButton>
+      )}
       <BigButton variant="danger" aria-label="Recusar ajudar" onClick={() => send({ type: "answer_help", accept: false })}>
         Recusar
+      </BigButton>
+    </Sheet>
+  );
+}
+
+/** Modal shown to the fighter when the asked helper wants more treasures. */
+export function HelpCounterModal({ view, send }: { view: PlayerView; send(input: Input): void }) {
+  const counter = view.helpCounter;
+  if (!counter) return null;
+  return (
+    <Sheet title="Contraproposta!" alert>
+      <p className="text-xl font-bold">
+        {nameOf(view, counter.helperId)} topa ajudar, mas quer {treasures(counter.share)}.
+      </p>
+      <BigButton aria-label="Aceitar a contraproposta" onClick={() => send({ type: "answer_counter", accept: true })}>
+        Fechado <Icon name="handshake" />
+      </BigButton>
+      <BigButton variant="danger" aria-label="Recusar a contraproposta" onClick={() => send({ type: "answer_counter", accept: false })}>
+        Caro demais
       </BigButton>
     </Sheet>
   );
@@ -102,6 +194,9 @@ export function CombatSummary({ view, combat }: { view: PlayerView; combat: Comb
         {nameOf(view, combat.fighterId)}
         {combat.helperId ? ` + ${nameOf(view, combat.helperId)}` : ""}
         {combat.help && combat.help.status === "pending" ? ` (convidou ${nameOf(view, combat.help.helperId)})` : ""}
+        {combat.help && combat.help.status === "countered"
+          ? ` (${nameOf(view, combat.help.helperId)} pediu ${treasures(combat.help.share)})`
+          : ""}
       </p>
       <ul className="flex flex-col gap-1">
         {combat.monsters.map(({ card, modifiers, power }) => (

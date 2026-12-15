@@ -1,5 +1,6 @@
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
+import { cardArtUrl } from "./card-art";
 import { KIND_ICON, KIND_LABEL, KIND_STYLE, SLOT_LABEL, signed } from "./labels";
 import type { Card } from "./types";
 
@@ -51,12 +52,27 @@ export interface CardRowProps {
   disabled?: boolean;
   /** Right-side label (e.g. action hint). */
   trailing?: string;
+  /** Can be used right now: yellow outline. */
+  highlight?: boolean;
+  /** Nothing to do with it now: faded (still tappable to read it). */
+  dimmed?: boolean;
   ariaLabel?: string;
 }
 
 /** Tappable row for a card, at least 56px tall. */
-export function CardRow({ card, onClick, selected = false, selectable = false, disabled = false, trailing, ariaLabel }: CardRowProps) {
+export function CardRow({
+  card,
+  onClick,
+  selected = false,
+  selectable = false,
+  disabled = false,
+  trailing,
+  ariaLabel,
+  highlight = false,
+  dimmed = false,
+}: CardRowProps) {
   const style = KIND_STYLE[card.kind];
+  const art = cardArtUrl(card.id);
   return (
     <button
       type="button"
@@ -69,12 +85,23 @@ export function CardRow({ card, onClick, selected = false, selectable = false, d
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
         style.bg,
         style.text,
-        selected ? "ring-white" : "ring-transparent",
+        selected ? "ring-white" : highlight ? "ring-pop-yellow" : "ring-transparent",
+        dimmed && !selected && "opacity-55 saturate-50",
       )}
     >
-      <span aria-hidden className="text-3xl">
-        <Icon name={KIND_ICON[card.kind]} />
-      </span>
+      {art ? (
+        <img
+          src={art}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="-my-1 h-14 w-14 shrink-0 object-contain drop-shadow-[0_2px_0_rgba(0,0,0,0.45)]"
+        />
+      ) : (
+        <span aria-hidden className="text-3xl">
+          <Icon name={KIND_ICON[card.kind]} />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-lg font-black leading-tight">{card.name}</span>
         <span className="block text-base font-bold leading-tight opacity-90">{cardSummary(card)}</span>

@@ -1,8 +1,13 @@
 import { buildHostView } from "./views";
+import { getCard } from "./cards";
+import { applyEffects } from "./effects";
 import { describe, expect, it } from "vitest";
 import {
   BOT_NAMES,
+  SELL_GOLD_PER_LEVEL,
   applyInput,
+  cardActions,
+  charityRecipients,
   combatTotals,
   createInitialState,
   handleTimeout,
@@ -203,6 +208,8 @@ describe("combat resolution", () => {
 
   it("does not resolve until every seat passed", () => {
     const state = makeState();
+    give(state, "b", ["maldicao-wifi-caiu"]);
+    give(state, "c", ["maldicao-conta-de-luz"]);
     kick(state, "pombo-de-praca");
     mustOk(act(state, "a", { type: "pass" }));
     mustOk(act(state, "b", { type: "pass" }));
@@ -330,7 +337,8 @@ describe("modifiers, wandering monsters and potions", () => {
     kick(state, "pombo-de-praca");
     mustOk(act(state, "a", { type: "pass" }));
     mustOk(act(state, "b", { type: "play_card", cardId: "mod-bombado", target: { kind: "monster", index: 0 } }, ctxWith(LOW, 9000)));
-    expect(state.combat?.passed).toEqual([]);
+    // The fighter's pass is cleared; b and c have nothing left to play and pass automatically.
+    expect(state.combat?.passed).toEqual(["b", "c"]);
     expect(state.combat?.monsters[0]?.modifierIds).toEqual(["mod-bombado"]);
     expect(combatTotals(state).monsterPowers).toEqual([6]);
   });
@@ -432,7 +440,7 @@ describe("help", () => {
     mustOk(act(state, "a", { type: "ask_help", helperId: "b", share: 2 }));
     mustOk(act(state, "b", { type: "answer_help", accept: true }));
     expect(state.combat?.helperId).toBe("b");
-    expect(state.combat?.passed).toEqual([]);
+    expect(state.combat?.passed).toEqual(["b", "c"]); // auto-pass: empty hands
     expect(combatTotals(state).playerPower).toBe(11);
     passAll(state);
     expect(player(state, "a").hand).toEqual(["capacete-de-panela"]);
@@ -772,14 +780,27 @@ describe("selling", () => {
     return makeState();
   }
 
-  it("needs at least 1000 gold and gives floor(gold/1000) levels", () => {
+  it("any amount goes to the piggy bank; every 1000 becomes a level and the rest stays", () => {
     const state = atDoor();
     give(state, "a", ["colete-de-isopor", "geladeira-nas-costas", "capacete-de-panela"]);
-    expect(act(state, "a", { type: "sell", cardIds: ["colete-de-isopor", "capacete-de-panela"] }).ok).toBe(false);
-    mustOk(act(state, "a", { type: "sell", cardIds: ["colete-de-isopor", "geladeira-nas-costas"] }));
+    mustOk(act(state, "a", { type: "sell", cardIds: ["colete-de-isopor", "capacete-de-panela"] })); // 400 + 200
+    expect(player(state, "a").level).toBe(1);
+    expect(player(state, "a").savings).toBe(600);
+    mustOk(act(state, "a", { type: "sell", cardIds: ["geladeira-nas-costas"] })); // + 800 = 1400
     expect(player(state, "a").level).toBe(2);
-    expect(player(state, "a").stats.itemsSold).toBe(2);
+    expect(player(state, "a").savings).toBe(400);
+    expect(player(state, "a").stats.itemsSold).toBe(3);
     expect(state.treasureDiscard).toEqual(expect.arrayContaining(["colete-de-isopor", "geladeira-nas-costas"]));
+  });
+
+  it("keeps the savings above the level cap", () => {
+    const state = atDoor();
+    player(state, "a").level = 8;
+    player(state, "a").savings = 900;
+    give(state, "a", ["freezer-horizontal", "geladeira-nas-costas"]);
+    mustOk(act(state, "a", { type: "sell", cardIds: ["freezer-horizontal", "geladeira-nas-costas"] }));
+    expect(player(state, "a").level).toBe(9);
+    expect(player(state, "a").savings).toBeGreaterThan(SELL_GOLD_PER_LEVEL);
   });
 
   it("works with equipped items and potions", () => {
@@ -964,7 +985,7 @@ describe("curses", () => {
     kick(state, "pombo-de-praca");
     mustOk(act(state, "a", { type: "pass" }));
     mustOk(act(state, "b", { type: "play_card", cardId: "maldicao-wifi-caiu", target: { kind: "player", playerId: "a" } }));
-    expect(state.combat?.passed).toEqual([]);
+    expect(state.combat?.passed).not.toContain("a");
   });
 });
 
@@ -1037,6 +1058,8 @@ describe("timeouts", () => {
 describe("waitingOn", () => {
   it("covers door, combat and flee", () => {
     const state = makeState();
+    give(state, "b", ["maldicao-wifi-caiu"]);
+    give(state, "c", ["maldicao-conta-de-luz"]);
     expect(waitingOn(state)).toEqual(["a"]);
     kick(state, "boleto-vencido");
     expect(waitingOn(state)).toEqual(["a", "b", "c"]);
@@ -1046,8 +1069,8 @@ describe("waitingOn", () => {
 
   it("includes the asked helper even after passing", () => {
     const state = makeState();
-    kick(state, "boleto-vencido");
-    mustOk(act(state, "b", { type: "pass" }));
+    give(state, "c", ["maldicao-wifi-caiu"]);
+    kick(state, "boleto-vencido"); // b has nothing to play: auto-passed
     mustOk(act(state, "a", { type: "ask_help", helperId: "b", share: 0 }));
     expect(waitingOn(state)).toEqual(["a", "c", "b"]);
   });
@@ -1124,5 +1147,172 @@ describe("parseInput", () => {
 
   it("drops unknown fields", () => {
     expect(parseInput({ type: "pass", admin: true })).toEqual({ type: "pass" });
+  });
+});
+
+describe("auto-pass", () => {
+  it("passes every non-fighter with nothing to play; the fighter always decides", () => {
+    const state = makeState();
+    player(state, "a").level = 5;
+    give(state, "c", ["mod-bombado"]);
+    kick(state, "pombo-de-praca");
+    expect(state.combat?.passed).toEqual(["b"]);
+    expect(waitingOn(state)).toEqual(["a", "c"]);
+    mustOk(act(state, "c", { type: "pass" }));
+    expect(state.phase).toBe("combat");
+    mustOk(act(state, "a", { type: "pass" }));
+    expect(state.combat).toBeNull();
+  });
+
+  it("level-up cards do not keep a seat in the window", () => {
+    const state = makeState();
+    give(state, "b", ["nivel-cashback"]);
+    kick(state, "pombo-de-praca");
+    expect(state.combat?.passed).toContain("b");
+  });
+});
+
+describe("help counter", () => {
+  function asked() {
+    const state = makeState();
+    player(state, "b").level = 9;
+    give(state, "c", ["maldicao-wifi-caiu"]);
+    kick(state, "boleto-vencido"); // 3 treasures
+    mustOk(act(state, "a", { type: "ask_help", helperId: "b", share: 1 }));
+    return state;
+  }
+
+  it("the helper asks for more and the fighter accepts", () => {
+    const state = asked();
+    expect(act(state, "b", { type: "counter_help", share: 1 }).ok).toBe(false);
+    expect(act(state, "b", { type: "counter_help", share: 4 }).ok).toBe(false);
+    mustOk(act(state, "b", { type: "counter_help", share: 2 }));
+    expect(state.combat?.help).toMatchObject({ status: "countered", share: 2 });
+    expect(waitingOn(state)).toContain("a");
+    expect(act(state, "b", { type: "answer_counter", accept: true }).ok).toBe(false);
+    mustOk(act(state, "a", { type: "answer_counter", accept: true }));
+    expect(state.combat?.helperId).toBe("b");
+    expect(state.combat?.help).toMatchObject({ status: "accepted", share: 2 });
+  });
+
+  it("refusing the counter cancels the help and allows asking again", () => {
+    const state = asked();
+    mustOk(act(state, "b", { type: "counter_help", share: 3 }));
+    mustOk(act(state, "a", { type: "answer_counter", accept: false }));
+    expect(state.combat?.help).toBeNull();
+    mustOk(act(state, "a", { type: "ask_help", helperId: "c", share: 0 }));
+  });
+
+  it("an unanswered counter is dropped when the combat resolves", () => {
+    const state = asked();
+    mustOk(act(state, "b", { type: "counter_help", share: 2 }));
+    mustOk(act(state, "c", { type: "pass" }));
+    mustOk(act(state, "a", { type: "pass" }));
+    expect(state.phase).toBe("flee");
+    expect(state.combat?.helperId).toBeNull();
+  });
+});
+
+describe("trades", () => {
+  function setup() {
+    const state = makeState();
+    give(state, "a", ["capacete-de-panela", "mod-bombado"]);
+    give(state, "b", ["pocao-feijoada", "nivel-cashback"]);
+    player(state, "b").equipped = ["colete-de-isopor"];
+    return state;
+  }
+
+  it("swaps cards secretly: everything received goes to the hand", () => {
+    const state = setup();
+    const logBefore = state.log.length;
+    mustOk(act(state, "a", { type: "propose_trade", toId: "b", giveIds: ["capacete-de-panela"], wantIds: ["colete-de-isopor"], wantHandCount: 1 }));
+    const offer = state.trades[0];
+    expect(offer).toMatchObject({ fromId: "a", toId: "b" });
+    expect(act(state, "b", { type: "answer_trade", tradeId: offer?.id ?? 0, accept: true, handCardIds: [] }).ok).toBe(false);
+    mustOk(act(state, "b", { type: "answer_trade", tradeId: offer?.id ?? 0, accept: true, handCardIds: ["pocao-feijoada"] }));
+    expect(player(state, "a").hand).toEqual(["mod-bombado", "colete-de-isopor", "pocao-feijoada"]);
+    expect(player(state, "b").hand).toEqual(["nivel-cashback", "capacete-de-panela"]);
+    expect(player(state, "b").equipped).toEqual([]);
+    expect(state.trades).toEqual([]);
+    expect(state.notices.a?.text).toContain("aceitou");
+    expect(state.log.length).toBe(logBefore);
+    expect(JSON.stringify(buildHostView(state))).not.toContain("aceitou");
+  });
+
+  it("refusing removes the offer and tells the proposer", () => {
+    const state = setup();
+    mustOk(act(state, "a", { type: "propose_trade", toId: "b", giveIds: ["mod-bombado"], wantIds: [], wantHandCount: 0 }));
+    mustOk(act(state, "b", { type: "answer_trade", tradeId: state.trades[0]?.id ?? 0, accept: false, handCardIds: [] }));
+    expect(state.trades).toEqual([]);
+    expect(state.notices.a?.text).toContain("recusou");
+  });
+
+  it("validates ownership, the target and the phase", () => {
+    const state = setup();
+    const base = { type: "propose_trade" as const, toId: "b", giveIds: [] as string[], wantIds: [] as string[], wantHandCount: 0 };
+    expect(act(state, "a", base).ok).toBe(false); // empty
+    expect(act(state, "a", { ...base, giveIds: ["pocao-feijoada"] }).ok).toBe(false); // not mine
+    expect(act(state, "a", { ...base, wantIds: ["pocao-feijoada"] }).ok).toBe(false); // not equipped
+    expect(act(state, "a", { ...base, toId: "a", giveIds: ["mod-bombado"] }).ok).toBe(false);
+    expect(act(state, "a", { ...base, wantHandCount: 3 }).ok).toBe(false);
+    kick(state, "pombo-de-praca");
+    expect(act(state, "a", { ...base, giveIds: ["mod-bombado"] }).ok).toBe(false); // combat
+  });
+
+  it("a new offer to the same player replaces the old one; stale offers cannot be accepted", () => {
+    const state = setup();
+    mustOk(act(state, "a", { type: "propose_trade", toId: "b", giveIds: ["mod-bombado"], wantIds: [], wantHandCount: 0 }));
+    mustOk(act(state, "a", { type: "propose_trade", toId: "b", giveIds: ["capacete-de-panela"], wantIds: [], wantHandCount: 0 }));
+    expect(state.trades).toHaveLength(1);
+    player(state, "a").hand = [];
+    const id = state.trades[0]?.id ?? 0;
+    expect(act(state, "b", { type: "answer_trade", tradeId: id, accept: true, handCardIds: [] }).ok).toBe(false);
+    mustOk(act(state, "a", { type: "cancel_trade", tradeId: id }));
+    expect(state.trades).toEqual([]);
+  });
+});
+
+describe("charity", () => {
+  it("names the lowest-level others, or nobody when the giver is the lowest", () => {
+    const state = makeState();
+    player(state, "a").level = 4;
+    player(state, "b").level = 2;
+    player(state, "c").level = 2;
+    expect(charityRecipients(state)).toEqual(["b", "c"]);
+    player(state, "a").level = 2;
+    expect(charityRecipients(state)).toEqual([]);
+  });
+
+  it("passes the turn by itself once the hand fits", () => {
+    const state = makeState();
+    state.phase = "charity";
+    give(state, "a", ["capacete-de-panela", "colete-de-isopor", "chinelo-de-dedo", "mod-bombado", "mod-soninho", "geladeira-nas-costas"]);
+    mustOk(act(state, "a", { type: "equip", cardId: "geladeira-nas-costas" }));
+    expect(state.activeId).toBe("b");
+    expect(state.phase).toBe("door");
+  });
+});
+
+describe("wandering", () => {
+  it("both the wandering card and the monster offer the action", () => {
+    const state = makeState();
+    give(state, "b", ["monstro-penetra", "barata-voadora"]);
+    kick(state, "pombo-de-praca");
+    const b = player(state, "b");
+    expect(cardActions(state, b, getCard("monstro-penetra"))).toContain("wandering");
+    expect(cardActions(state, b, getCard("barata-voadora"))).toContain("wandering");
+    mustOk(act(state, "b", { type: "play_card", cardId: "barata-voadora" }));
+    expect(state.combat?.monsters.map((m) => m.cardId)).toEqual(["pombo-de-praca", "barata-voadora"]);
+    expect(b.hand).toEqual([]);
+  });
+});
+
+describe("piggy bank on death", () => {
+  it("is kept", () => {
+    const state = makeState();
+    player(state, "a").savings = 700;
+    applyEffects(state, "a", [{ type: "death" }], ctxWith());
+    expect(player(state, "a").dead).toBe(true);
+    expect(player(state, "a").savings).toBe(700);
   });
 });

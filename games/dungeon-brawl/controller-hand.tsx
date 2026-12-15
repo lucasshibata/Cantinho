@@ -18,7 +18,7 @@ export interface HandSheetProps {
   onSell(cardId: string): void;
 }
 
-function ChoiceList({ options, onPick }: { options: { label: string; target: PlayTarget }[]; onPick(target: PlayTarget): void }) {
+function ChoiceList({ options, onPick }: { options: Choice[]; onPick(choice: Choice): void }) {
   return (
     <div className="flex flex-col gap-3">
       {options.map((option) => (
@@ -26,7 +26,7 @@ function ChoiceList({ options, onPick }: { options: { label: string; target: Pla
           key={option.label}
           variant="secondary"
           aria-label={option.label}
-          onClick={() => onPick(option.target)}
+          onClick={() => onPick(option)}
         >
           {option.label}
         </BigButton>
@@ -35,8 +35,28 @@ function ChoiceList({ options, onPick }: { options: { label: string; target: Pla
   );
 }
 
-function targetOptions(action: CardAction, view: PlayerView): { title: string; options: { label: string; target: PlayTarget }[] } | null {
+/** A choice in the sheet: a target for the card, or (wandering card) which monster of the hand to send. */
+type Choice = { label: string; target?: PlayTarget; cardId?: string };
+
+function targetOptions(
+  action: CardAction,
+  view: PlayerView,
+  card: HandCard["card"],
+): { title: string; options: Choice[] } | null {
   const combat = view.combat;
+  if (action === "wandering") {
+    // The wandering card asks which monster to send; the monster card itself needs no choice.
+    if (card.kind !== "wandering") return null;
+    return {
+      title: "Qual monstro entra na briga?",
+      options: view.hand
+        .filter((h) => h.card.kind === "monster")
+        .map((h) => ({
+          label: `${h.card.name}${h.card.kind === "monster" ? ` (nível ${h.card.level})` : ""}`,
+          cardId: h.card.id,
+        })),
+    };
+  }
   if (action === "curse") {
     return {
       title: "Quem vai ser amaldiçoado?",
@@ -55,7 +75,7 @@ function targetOptions(action: CardAction, view: PlayerView): { title: string; o
       ],
     };
   }
-  if ((action === "modifier" || action === "wandering") && combat && combat.monsters.length > 1) {
+  if (action === "modifier" && combat && combat.monsters.length > 1) {
     return {
       title: "Qual monstro?",
       options: combat.monsters.map((m, index) => ({
@@ -77,7 +97,8 @@ export function HandSheet({ entry, view, send, onClose, onSell }: HandSheetProps
     onClose();
   };
 
-  const run = (action: CardAction, target?: PlayTarget) => {
+  const run = (action: CardAction, choice?: Choice) => {
+    const target = choice?.target;
     switch (action) {
       case "equip":
         return finish({ type: "equip", cardId: card.id });
@@ -86,6 +107,9 @@ export function HandSheet({ entry, view, send, onClose, onSell }: HandSheetProps
       case "sell":
         onSell(card.id);
         return onClose();
+      case "wandering":
+        // Always sent with the MONSTER id (the engine finds the wandering card in the hand).
+        return finish({ type: "play_card", cardId: choice?.cardId ?? card.id });
       default:
         return finish(
           target
@@ -96,16 +120,16 @@ export function HandSheet({ entry, view, send, onClose, onSell }: HandSheetProps
   };
 
   const choose = (action: CardAction) => {
-    if (targetOptions(action, view)) setPending({ action });
+    if (targetOptions(action, view, card)) setPending({ action });
     else run(action);
   };
 
-  const picking = pending ? targetOptions(pending.action, view) : null;
+  const picking = pending ? targetOptions(pending.action, view, card) : null;
   return (
     <Sheet title={picking ? picking.title : card.name} onClose={onClose}>
       {picking && pending ? (
         <>
-          <ChoiceList options={picking.options} onPick={(target) => run(pending.action, target)} />
+          <ChoiceList options={picking.options} onPick={(choice) => run(pending.action, choice)} />
           <BigButton variant="ghost" onClick={() => setPending(null)} aria-label="Voltar">
             Voltar
           </BigButton>
@@ -138,19 +162,27 @@ export function HandTab({ view, send, onSell }: { view: PlayerView; send(input: 
   if (view.hand.length === 0) {
     return <p className="p-6 text-center text-lg font-bold text-white/85">Sua mão está vazia.</p>;
   }
+  // Cards usable right now first (stable order inside each group).
+  const usable = view.hand.filter((h) => h.actions.length > 0);
+  const idle = view.hand.filter((h) => h.actions.length === 0);
   return (
     <>
       <ul className="flex flex-col gap-2">
-        {view.hand.map((entry) => (
-          <li key={entry.card.id}>
-            <CardRow
-              card={entry.card}
-              onClick={() => setOpenId(entry.card.id)}
-              trailing={entry.actions.length > 0 ? "›" : undefined}
-              ariaLabel={`${entry.card.name}. ${entry.actions.length > 0 ? "Toque para ver as ações" : "Sem ações agora"}`}
-            />
-          </li>
-        ))}
+        {[...usable, ...idle].map((entry) => {
+          const canUse = entry.actions.length > 0;
+          return (
+            <li key={entry.card.id}>
+              <CardRow
+                card={entry.card}
+                onClick={() => setOpenId(entry.card.id)}
+                highlight={canUse}
+                dimmed={!canUse}
+                trailing={canUse ? "›" : undefined}
+                ariaLabel={`${entry.card.name}. ${canUse ? "Dá para usar agora" : "Sem uso agora; toque para ler"}`}
+              />
+            </li>
+          );
+        })}
       </ul>
       {open && <HandSheet entry={open} view={view} send={send} onSell={onSell} onClose={() => setOpenId(null)} />}
     </>

@@ -22,6 +22,20 @@
  * 14. Winning at level 10 skips the treasure draw. Cards played in the flee phase do not touch deadlines.
  * 15. There are NO timers: the game always waits for the players (deadline stays null). Asking for help only clears `passed`.
  * 16. Charity: the excess never goes below 0 (equipping or selling during charity may remove it; [] is then valid).
+ *     When the excess reaches 0 the turn passes on its own (settle).
+ * 17. Auto-pass (settle, after every accepted input): in the combat window every seat except the fighter that has
+ *     no card playable in combat (modifier, wandering, potion, curse) passes automatically. The fighter always
+ *     decides ("Encerrar turno" on the phone).
+ * 18. Piggy bank: any amount of items/potions can be sold; the gold goes to `savings` and every 1000 becomes a level
+ *     at once (up to MAX_BUY_LEVEL); the rest stays saved. Savings are kept on death.
+ * 19. Help counter: the asked helper may answer "I help for N" (N > offer, N <= combat treasures); the fighter then
+ *     accepts (helper joins with that share) or refuses (help cancelled, may ask again). Dropped on resolve.
+ * 20. Trades: secret (no log, not in the host view). Allowed out of combat/flee, between living players, in any phase
+ *     but final. Offer = own cards (hand or equipped) for the other's equipped items and/or N hand cards of their
+ *     choice. One pending offer per pair (a new one replaces it). Accepting re-checks ownership; everything
+ *     received goes to the hand. Bots answer by value.
+ * 21. Wandering: the wandering card and the monster card both offer the action; the input is always
+ *     `play_card` with the MONSTER id (assumption 10).
  */
 import { DUNGEON_CARDS, TREASURE_CARDS, getCard } from "./cards";
 import {
@@ -59,6 +73,7 @@ import type {
   PlayTarget,
   PlayerState,
   State,
+  TradeOffer,
 } from "./types";
 
 export * from "./constants";
@@ -83,6 +98,7 @@ function emptyPlayer(id: string, name: string, isBot: boolean): PlayerState {
     raceId: null,
     dead: false,
     curseShieldUsedTurn: null,
+    savings: 0,
     stats: { monstersKilled: 0, cursesCast: 0, itemsSold: 0, deaths: 0, timesHelped: 0 },
   };
 }
@@ -126,6 +142,9 @@ export function createInitialState(
     lastCombat: null,
     log: [],
     nextLogId: 1,
+    trades: [],
+    nextTradeId: 1,
+    notices: {},
     winnerId: null,
   };
   for (const id of order) {
@@ -305,6 +324,7 @@ export function cardActions(state: State, player: PlayerState, card: Card): Card
       if (canCurse(state) && Object.values(state.players).some((p) => !p.dead)) actions.push("curse");
       break;
     case "wandering":
+      if (inCombat && player.hand.some((id) => getCard(id).kind === "monster")) actions.push("wandering");
       break;
   }
   return actions;
@@ -369,16 +389,25 @@ function afterTurn(state: State, ctx: Ctx): void {
   pushLog(state, `${player.name} tem cartas demais e precisa fazer caridade.`, "turn");
 }
 
+/** Who gets the active player's charity cards: the lowest-level others; [] when they are discarded. */
+export function charityRecipients(state: State): string[] {
+  const player = active(state);
+  const others = state.order.filter((id) => id !== player.id).map((id) => state.players[id] as PlayerState);
+  if (others.length === 0) return [];
+  const minOther = Math.min(...others.map((p) => p.level));
+  if (player.level <= minOther) return [];
+  return others.filter((p) => p.level === minOther).map((p) => p.id);
+}
+
 function applyCharity(state: State, cardIds: string[], ctx: Ctx): void {
   const player = active(state);
   for (const id of cardIds) removeFromHand(player, id);
-  const others = state.order.filter((id) => id !== player.id).map((id) => state.players[id] as PlayerState);
-  const minOther = Math.min(...others.map((p) => p.level));
-  if (others.length === 0 || player.level <= minOther) {
+  const recipientIds = charityRecipients(state);
+  if (recipientIds.length === 0) {
     for (const id of cardIds) discardCard(state, id);
     pushLog(state, `${player.name} descartou ${cardIds.length} carta(s) por caridade.`, "turn");
   } else {
-    const recipients = others.filter((p) => p.level === minOther);
+    const recipients = recipientIds.map((id) => state.players[id] as PlayerState);
     cardIds.forEach((id, i) => (recipients[i % recipients.length] as PlayerState).hand.push(id));
     pushLog(
       state,
@@ -451,7 +480,7 @@ function endCombatEscaped(state: State, ctx: Ctx): void {
 function resolveCombat(state: State, ctx: Ctx): GameEvent[] {
   const combat = state.combat;
   if (!combat) return [];
-  if (combat.help?.status === "pending") {
+  if (combat.help && combat.help.status !== "accepted") {
     combat.help = null;
     pushLog(state, "O pedido de ajuda ficou no vácuo.", "help");
   }
@@ -610,8 +639,9 @@ function handleSell(state: State, actor: PlayerState, cardIds: string[]): ApplyR
     total += card.gold;
   }
   if (hasAbility(actor, "sell_bonus")) total = Math.floor(total * 1.5);
-  if (total < SELL_GOLD_PER_LEVEL) return fail("Precisa de pelo menos 1000 de ouro.");
-  const levels = Math.min(Math.floor(total / SELL_GOLD_PER_LEVEL), MAX_BUY_LEVEL - actor.level);
+  actor.savings += total;
+  const levels = Math.min(Math.floor(actor.savings / SELL_GOLD_PER_LEVEL), MAX_BUY_LEVEL - actor.level);
+  actor.savings -= levels * SELL_GOLD_PER_LEVEL;
   for (const id of cardIds) {
     removeFromHand(actor, id);
     actor.equipped = actor.equipped.filter((other) => other !== id);
@@ -744,7 +774,179 @@ function handleAnswerHelp(state: State, actor: PlayerState, accept: boolean): Ap
   return ok();
 }
 
+function handleCounterHelp(state: State, actor: PlayerState, share: number): ApplyResult {
+  const combat = state.combat;
+  if (state.phase !== "combat" || !combat?.help || combat.help.status !== "pending") {
+    return fail("Não há pedido de ajuda.");
+  }
+  if (combat.help.helperId !== actor.id) return fail("O pedido não é para você.");
+  if (share <= combat.help.share || share > combatTreasures(combat)) return fail("Peça mais do que a oferta, até o total de tesouros.");
+  combat.help.share = share;
+  combat.help.status = "countered";
+  pushLog(state, `${actor.name} topa ajudar por ${share} tesouro(s).`, "help");
+  return ok();
+}
+
+function handleAnswerCounter(state: State, actor: PlayerState, accept: boolean): ApplyResult {
+  const combat = state.combat;
+  if (state.phase !== "combat" || !combat?.help || combat.help.status !== "countered") {
+    return fail("Não há contraproposta.");
+  }
+  if (combat.fighterId !== actor.id) return fail("Só quem luta responde.");
+  const helper = state.players[combat.help.helperId] as PlayerState;
+  if (accept) {
+    combat.help.status = "accepted";
+    combat.helperId = helper.id;
+    touchWindow(state);
+    pushLog(state, `${actor.name} aceitou: ${helper.name} entra na briga.`, "help");
+  } else {
+    combat.help = null;
+    pushLog(state, `${actor.name} achou caro demais e dispensou ${helper.name}.`, "help");
+  }
+  return ok();
+}
+
+/* ------------------------------ Trades (secret) --------------------- */
+
+export function canTrade(state: State, playerId: string): boolean {
+  const player = state.players[playerId];
+  return player !== undefined && !player.dead && state.phase !== "combat" && state.phase !== "flee" && state.phase !== "final";
+}
+
+function owns(player: PlayerState, cardId: string): boolean {
+  return player.hand.includes(cardId) || player.equipped.includes(cardId);
+}
+
+/** Why `offer` cannot be accepted right now (pt-BR), or null. */
+export function tradeProblem(state: State, offer: TradeOffer): string | null {
+  const from = state.players[offer.fromId];
+  const to = state.players[offer.toId];
+  if (!from || !to) return "Um dos jogadores saiu.";
+  if (!canTrade(state, from.id) || !canTrade(state, to.id)) return "Só dá para trocar fora da briga.";
+  if (!offer.giveIds.every((id) => owns(from, id))) return `${from.name} não tem mais o que ofereceu.`;
+  if (!offer.wantIds.every((id) => to.equipped.includes(id))) return "Um item pedido não está mais equipado.";
+  if (to.hand.length < offer.wantHandCount) return "Não há cartas suficientes na mão.";
+  return null;
+}
+
+function notify(state: State, playerId: string, text: string): void {
+  state.notices[playerId] = { id: state.nextTradeId++, text };
+}
+
+function takeCard(player: PlayerState, cardId: string): void {
+  removeFromHand(player, cardId);
+  player.equipped = player.equipped.filter((id) => id !== cardId);
+}
+
+function handleProposeTrade(
+  state: State,
+  actor: PlayerState,
+  input: Extract<Input, { type: "propose_trade" }>,
+): ApplyResult {
+  if (!canTrade(state, actor.id)) return fail("Só dá para trocar fora da briga.");
+  const to = state.players[input.toId];
+  if (!to || to.id === actor.id || to.dead) return fail("Jogador inválido para troca.");
+  const unique = (ids: string[]) => new Set(ids).size === ids.length;
+  if (!unique(input.giveIds) || !unique(input.wantIds)) return fail("Seleção inválida.");
+  if (!input.giveIds.every((id) => owns(actor, id))) return fail("Você não tem essa carta.");
+  if (!input.wantIds.every((id) => to.equipped.includes(id))) return fail("Só dá para pedir itens equipados.");
+  if (input.wantHandCount > to.hand.length) return fail(`${to.name} não tem tantas cartas na mão.`);
+  if (input.giveIds.length === 0 && input.wantIds.length === 0 && input.wantHandCount === 0) {
+    return fail("A proposta está vazia.");
+  }
+  state.trades = state.trades.filter((t) => !(t.fromId === actor.id && t.toId === to.id));
+  state.trades.push({
+    id: state.nextTradeId++,
+    fromId: actor.id,
+    toId: to.id,
+    giveIds: [...input.giveIds],
+    wantIds: [...input.wantIds],
+    wantHandCount: input.wantHandCount,
+  });
+  return ok();
+}
+
+function handleAnswerTrade(
+  state: State,
+  actor: PlayerState,
+  input: Extract<Input, { type: "answer_trade" }>,
+): ApplyResult {
+  const offer = state.trades.find((t) => t.id === input.tradeId);
+  if (!offer || offer.toId !== actor.id) return fail("Proposta não encontrada.");
+  const from = state.players[offer.fromId] as PlayerState;
+  if (!input.accept) {
+    state.trades = state.trades.filter((t) => t.id !== offer.id);
+    notify(state, from.id, `${actor.name} recusou sua troca.`);
+    return ok();
+  }
+  const problem = tradeProblem(state, offer);
+  if (problem) return fail(problem);
+  const chosen = input.handCardIds;
+  if (
+    chosen.length !== offer.wantHandCount ||
+    new Set(chosen).size !== chosen.length ||
+    !chosen.every((id) => actor.hand.includes(id))
+  ) {
+    return fail(`Escolha exatamente ${offer.wantHandCount} carta(s) da sua mão.`);
+  }
+  for (const id of offer.giveIds) {
+    takeCard(from, id);
+    actor.hand.push(id);
+  }
+  for (const id of [...offer.wantIds, ...chosen]) {
+    takeCard(actor, id);
+    from.hand.push(id);
+  }
+  enforceEquipment(from);
+  enforceEquipment(actor);
+  state.trades = state.trades.filter((t) => t.id !== offer.id);
+  notify(state, from.id, `${actor.name} aceitou sua troca. As cartas estão na sua mão.`);
+  return ok();
+}
+
+function handleCancelTrade(state: State, actor: PlayerState, tradeId: number): ApplyResult {
+  const offer = state.trades.find((t) => t.id === tradeId);
+  if (!offer || offer.fromId !== actor.id) return fail("Proposta não encontrada.");
+  state.trades = state.trades.filter((t) => t.id !== tradeId);
+  return ok();
+}
+
+/* ------------------------------ Settle ------------------------------ */
+
+const COMBAT_ACTIONS: ReadonlySet<CardAction> = new Set(["modifier", "wandering", "use_potion", "curse"]);
+
+/** True when `player` holds a card that can be played in the current combat window. */
+export function hasCombatPlay(state: State, player: PlayerState): boolean {
+  return player.hand.some((id) => cardActions(state, player, getCard(id)).some((a) => COMBAT_ACTIONS.has(a)));
+}
+
+/**
+ * Automatic steps after every accepted input: auto-pass seats with nothing to play in combat (17) and
+ * end a charity that is no longer needed (16).
+ */
+function settle(state: State, ctx: Ctx): GameEvent[] {
+  if (state.phase === "combat" && state.combat) {
+    const combat = state.combat;
+    for (const id of state.order) {
+      if (id === combat.fighterId || combat.passed.includes(id)) continue;
+      if (!hasCombatPlay(state, state.players[id] as PlayerState)) combat.passed.push(id);
+    }
+    return allPassed(state) ? resolveCombat(state, ctx) : [];
+  }
+  if (state.phase === "charity") {
+    const player = active(state);
+    if (player.hand.length <= handLimit(player)) nextTurn(state, ctx);
+  }
+  return [];
+}
+
 export function applyInput(state: State, actorId: string, input: Input, ctx: Ctx): ApplyResult {
+  const result = applyInputCore(state, actorId, input, ctx);
+  if (!result.ok) return result;
+  return ok([...result.events, ...settle(state, ctx)]);
+}
+
+function applyInputCore(state: State, actorId: string, input: Input, ctx: Ctx): ApplyResult {
   const actor = state.players[actorId];
   if (!actor) return fail("Você não está na partida.");
   if (state.phase === "final") return fail("A partida acabou.");
@@ -800,6 +1002,16 @@ export function applyInput(state: State, actorId: string, input: Input, ctx: Ctx
       return handleAskHelp(state, actor, input.helperId, input.share);
     case "answer_help":
       return handleAnswerHelp(state, actor, input.accept);
+    case "counter_help":
+      return handleCounterHelp(state, actor, input.share);
+    case "answer_counter":
+      return handleAnswerCounter(state, actor, input.accept);
+    case "propose_trade":
+      return handleProposeTrade(state, actor, input);
+    case "answer_trade":
+      return handleAnswerTrade(state, actor, input);
+    case "cancel_trade":
+      return handleCancelTrade(state, actor, input.tradeId);
     case "roll_flee":
       if (state.phase !== "flee" || state.combat?.pendingFlee[0]?.playerId !== actorId) {
         return fail("Não é a sua vez de rolar.");
@@ -833,6 +1045,7 @@ export function waitingOn(state: State): string[] {
       if (!combat) return [];
       const ids = state.order.filter((id) => !combat.passed.includes(id));
       if (combat.help?.status === "pending" && !ids.includes(combat.help.helperId)) ids.push(combat.help.helperId);
+      if (combat.help?.status === "countered" && !ids.includes(combat.fighterId)) ids.push(combat.fighterId);
       return ids;
     }
     case "flee": {
@@ -949,7 +1162,30 @@ export function parseInput(raw: unknown): Input | null {
       return helperId === null || share === null ? null : { type: "ask_help", helperId, share };
     }
     case "answer_help":
-      return typeof r.accept === "boolean" ? { type: "answer_help", accept: r.accept } : null;
+    case "answer_counter":
+      return typeof r.accept === "boolean" ? { type: r.type, accept: r.accept } : null;
+    case "counter_help": {
+      const share = int(r.share, 1, 99);
+      return share === null ? null : { type: "counter_help", share };
+    }
+    case "propose_trade": {
+      const toId = str(r.toId);
+      const giveIds = strList(r.giveIds);
+      const wantIds = strList(r.wantIds);
+      const wantHandCount = int(r.wantHandCount, 0, 20);
+      if (toId === null || giveIds === null || wantIds === null || wantHandCount === null) return null;
+      return { type: "propose_trade", toId, giveIds, wantIds, wantHandCount };
+    }
+    case "answer_trade": {
+      const tradeId = int(r.tradeId, 1, 1_000_000);
+      const handCardIds = r.handCardIds === undefined ? [] : strList(r.handCardIds);
+      if (tradeId === null || typeof r.accept !== "boolean" || handCardIds === null) return null;
+      return { type: "answer_trade", tradeId, accept: r.accept, handCardIds };
+    }
+    case "cancel_trade": {
+      const tradeId = int(r.tradeId, 1, 1_000_000);
+      return tradeId === null ? null : { type: "cancel_trade", tradeId };
+    }
     default:
       return null;
   }
