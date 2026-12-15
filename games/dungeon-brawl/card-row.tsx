@@ -1,7 +1,7 @@
 import { Icon, cn } from "@party-games/ui";
-import type { ReactNode } from "react";
-import { cardArtUrl } from "./card-art";
-import { KIND_ICON, KIND_LABEL, KIND_STYLE, SLOT_LABEL, signed } from "./labels";
+import type { CSSProperties, ReactNode } from "react";
+import { BANNER_SLICE, bannerUrl, cardArtUrl } from "./card-art";
+import { KIND_ICON, KIND_LABEL, SLOT_LABEL, signed } from "./labels";
 import type { Card } from "./types";
 
 /** Short one-line description of a card (phone lists). */
@@ -59,7 +59,25 @@ export interface CardRowProps {
   ariaLabel?: string;
 }
 
-/** Tappable row for a card, at least 56px tall. */
+/** Row height; the banner and the medallion scale with it. */
+const ROW_H_REM = 4.25;
+
+/**
+ * Banner drawn with border-image: the caps keep their proportions and the middle piece tiles,
+ * so the medallion stays round at any row width.
+ */
+function bannerStyle(card: Card): CSSProperties {
+  const { left, right, height } = BANNER_SLICE;
+  const l = `${((left / height) * ROW_H_REM).toFixed(3)}rem`;
+  const r = `${((right / height) * ROW_H_REM).toFixed(3)}rem`;
+  return {
+    borderStyle: "solid",
+    borderWidth: `0 ${r} 0 ${l}`,
+    borderImage: `url(${bannerUrl(card.kind)}) 0 ${right} 0 ${left} fill / 0 ${r} 0 ${l} round`,
+  };
+}
+
+/** Tappable row for a card: the kind's banner, with the art in the medallion. */
 export function CardRow({
   card,
   onClick,
@@ -71,7 +89,6 @@ export function CardRow({
   highlight = false,
   dimmed = false,
 }: CardRowProps) {
-  const style = KIND_STYLE[card.kind];
   const art = cardArtUrl(card.id);
   return (
     <button
@@ -80,38 +97,38 @@ export function CardRow({
       disabled={disabled}
       aria-pressed={selectable ? selected : undefined}
       aria-label={ariaLabel ?? `${card.name}. ${cardSummary(card)}`}
+      style={{ height: `${ROW_H_REM}rem` }}
       className={cn(
-        "touch-manipulation flex min-h-[3.75rem] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left ring-4 transition-transform active:scale-[0.98] disabled:opacity-50",
+        "relative flex w-full touch-manipulation items-center gap-3 rounded-full py-1 pr-5 pl-2 text-left text-white ring-4 transition-transform active:scale-[0.98] disabled:opacity-50",
+        "[text-shadow:0_2px_0_rgba(0,0,0,0.75),0_0_4px_rgba(0,0,0,0.6)]",
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
-        style.bg,
-        style.text,
         selected ? "ring-white" : highlight ? "ring-pop-yellow" : "ring-transparent",
         dimmed && !selected && "opacity-55 saturate-50",
       )}
     >
-      {art ? (
-        <img
-          src={art}
-          alt=""
-          aria-hidden
-          draggable={false}
-          className="-my-1 h-14 w-14 shrink-0 object-contain drop-shadow-[0_2px_0_rgba(0,0,0,0.45)]"
-        />
-      ) : (
-        <span aria-hidden className="text-3xl">
+      <span aria-hidden className="pointer-events-none absolute inset-0" style={bannerStyle(card)} />
+      <span aria-hidden className="relative flex h-12 w-12 shrink-0 items-center justify-center text-3xl">
+        {art ? (
+          <img
+            src={art}
+            alt=""
+            draggable={false}
+            className="h-full w-full object-contain drop-shadow-[0_2px_0_rgba(0,0,0,0.45)]"
+          />
+        ) : (
           <Icon name={KIND_ICON[card.kind]} />
-        </span>
-      )}
-      <span className="min-w-0 flex-1">
+        )}
+      </span>
+      <span className="relative min-w-0 flex-1">
         <span className="block truncate text-lg font-black leading-tight">{card.name}</span>
-        <span className="block text-base font-bold leading-tight opacity-90">{cardSummary(card)}</span>
+        <span className="block truncate text-base font-bold leading-tight opacity-95">{cardSummary(card)}</span>
       </span>
       {selected && (
-        <span aria-hidden className="text-2xl font-black">
+        <span aria-hidden className="relative text-2xl font-black">
           <Icon name="check" />
         </span>
       )}
-      {trailing && <span className="text-base font-black">{trailing}</span>}
+      {trailing && <span className="relative text-base font-black">{trailing}</span>}
     </button>
   );
 }
