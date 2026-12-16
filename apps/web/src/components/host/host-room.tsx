@@ -13,6 +13,7 @@ import { ConnectionOverlay } from "@/components/shared/connection-overlay";
 import { HomeLink } from "@/components/shared/home-link";
 import { LoadingScreen } from "@/components/shared/loading-screen";
 import { MessageScreen } from "@/components/shared/message-screen";
+import { ScoreboardCountdown } from "@/components/shared/scoreboard-countdown";
 import { useWakeLock } from "@/lib/device/wake-lock";
 import { getGameComponents } from "@/games/registry";
 import { useHostRoom } from "@/lib/realtime/hooks";
@@ -127,6 +128,9 @@ export function HostRoom({ code }: { code: string }) {
 
       {snapshot.phase === "lobby" && <HostLobby snapshot={snapshot} send={send} />}
       {snapshot.phase === "playing" && <HostGameView snapshot={snapshot} lastEvent={lastEvent} />}
+      {snapshot.phase === "playing" && (
+        <ScoreboardCountdown remainingMs={snapshot.scoreboardInMs} size="tv" />
+      )}
       {snapshot.phase === "scoreboard" && <HostScoreboard snapshot={snapshot} send={send} />}
 
       <Toast

@@ -1,38 +1,61 @@
 "use client";
 
 import { BigButton, Icon } from "@party-games/ui";
-import { useState } from "react";
-import { canLockLandscape, lockLandscape, useIsPortraitTouch } from "@/lib/device/orientation";
+import {
+  canLockOrientation,
+  lockOrientation,
+  useIsLandscapePhone,
+  useIsPortraitTouch,
+  type PhoneOrientation,
+} from "@/lib/device/orientation";
 import { useIsClient } from "@/lib/device/use-is-client";
 import { strings } from "@/lib/strings";
+import { LeaveButton } from "./leave-button";
+
+interface RotatePromptProps {
+  /** How the game must be played: the prompt covers the screen while the phone is held otherwise. */
+  to: PhoneOrientation;
+  onLeave(): void;
+}
 
 /**
- * Covers the controller while a landscape game is held upright on a phone. Android can rotate
- * by itself (fullscreen + orientation lock); iOS cannot, so the player turns the phone. The
- * player may also dismiss it and keep playing upright (the game still has a portrait layout).
+ * Covers the controller while the phone is held the wrong way for the game (`orientation` in the
+ * web game registry). Android can rotate by itself (fullscreen + orientation lock); iOS cannot,
+ * so the player turns the phone. It cannot be dismissed; leaving stays possible.
  */
-export function RotatePrompt() {
+export function RotatePrompt({ to, onLeave }: RotatePromptProps) {
   const isClient = useIsClient();
   const portrait = useIsPortraitTouch();
-  const [dismissed, setDismissed] = useState(false);
-  if (!isClient || !portrait || dismissed) return null;
-  const canLock = canLockLandscape();
+  const landscapePhone = useIsLandscapePhone();
+  const wrong = to === "landscape" ? portrait : landscapePhone;
+  if (!isClient || !wrong) return null;
+  const canLock = canLockOrientation();
+  const upright = to === "portrait";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="rotate-title"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-ink/95 p-8 text-center text-white"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-ink/95 p-8 text-center text-white landscape:gap-3 landscape:p-4"
     >
-      <Icon name="phone" className="animate-turn-sideways text-8xl text-amber-300" />
+      <Icon
+        name="phone"
+        className={
+          upright
+            ? "animate-turn-upright text-6xl text-amber-300"
+            : "animate-turn-sideways text-8xl text-amber-300"
+        }
+      />
       <h2 id="rotate-title" className="text-3xl font-black">
-        {strings.controller.rotateTitle}
+        {upright ? strings.controller.uprightTitle : strings.controller.rotateTitle}
       </h2>
-      <p className="text-lg font-bold text-white/85">{strings.controller.rotateBody}</p>
+      <p className="text-lg font-bold text-white/85">
+        {upright ? strings.controller.uprightBody : strings.controller.rotateBody}
+      </p>
       <div className="flex w-full max-w-xs flex-col gap-3">
         {canLock ? (
-          <BigButton onClick={() => void lockLandscape()}>
+          <BigButton onClick={() => void lockOrientation(to)}>
             {strings.controller.rotateLock}
           </BigButton>
         ) : (
@@ -40,9 +63,9 @@ export function RotatePrompt() {
             {strings.controller.rotateIosHint}
           </p>
         )}
-        <BigButton variant="secondary" onClick={() => setDismissed(true)}>
-          {strings.controller.rotateKeepPortrait}
-        </BigButton>
+      </div>
+      <div className="absolute left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,env(safe-area-inset-top))]">
+        <LeaveButton onLeave={onLeave} compact />
       </div>
     </div>
   );

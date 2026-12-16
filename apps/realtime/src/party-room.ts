@@ -75,6 +75,8 @@ export class PartyRoom extends Room {
   private players: PublicPlayer[] = [];
   private selectedGameId: string | null = null;
   private lastResults: ScoreEntry[] | null = null;
+  /** `timers.now()` when the running game announced it ends (`Room.announceEnd`), or null. */
+  private scoreboardAt: number | null = null;
   private session: GameSession | null = null;
   private flushHandle: NodeJS.Immediate | null = null;
   private disposed = false;
@@ -344,6 +346,7 @@ export class PartyRoom extends Room {
     }
     this.phase = "playing";
     this.lastResults = null;
+    this.scoreboardAt = null;
     this.session.start();
     this.scheduleFlush();
   }
@@ -437,6 +440,9 @@ export class PartyRoom extends Room {
       const gameId = this.session?.game.id;
       if (gameId) this.broadcast(ServerMessage.GameEvent, { gameId, event });
     },
+    announceEnd: (ms) => {
+      this.scoreboardAt = this.timers.now() + ms;
+    },
     finish: (scores) => this.finishGame(scores),
     fault: (error, where) => this.abortGame(error, where),
   };
@@ -476,6 +482,7 @@ export class PartyRoom extends Room {
   private endSession(): void {
     this.session?.stop();
     this.session = null;
+    this.scoreboardAt = null;
   }
 
   private logFault(error: unknown, where: string): void {
@@ -511,6 +518,10 @@ export class PartyRoom extends Room {
       games: this.games,
       selectedGameId: this.selectedGameId,
       lastResults: this.lastResults,
+      scoreboardInMs:
+        this.phase === "playing" && this.scoreboardAt !== null
+          ? Math.max(0, Math.round(this.scoreboardAt - this.timers.now()))
+          : null,
     };
     const session = this.session;
     const gameId = session?.game.id ?? "";

@@ -17,6 +17,7 @@ export interface RoomSnapshotSource {
   games: readonly AnyGame[];
   selectedGameId: string | null;
   lastResults: readonly ScoreEntry[] | null;
+  scoreboardInMs: number | null;
 }
 
 export function toGameInfo(game: AnyGame): GameInfo {
@@ -42,6 +43,7 @@ function buildBase(source: RoomSnapshotSource): BaseSnapshot {
     availableGames: source.games.map(toGameInfo),
     selectedGameId: source.selectedGameId,
     lastResults: source.lastResults ? source.lastResults.map((entry) => ({ ...entry })) : null,
+    scoreboardInMs: source.scoreboardInMs,
   };
 }
 

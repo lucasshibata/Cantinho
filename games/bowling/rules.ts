@@ -7,7 +7,7 @@ export const READY_MS = 5_000;
 /** A player who does nothing for this long throws automatically (keeps the game moving). */
 export const TURN_MS = 30_000;
 export const RESULT_MS = 2_600;
-export const FINAL_MS = 10_000;
+export const FINAL_MS = 8_000;
 /** Time the pins need to settle after the ball arrives. */
 export const SETTLE_MS = 1_100;
 

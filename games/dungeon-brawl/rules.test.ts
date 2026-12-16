@@ -658,17 +658,45 @@ describe("death", () => {
   });
 });
 
-describe("death and revive flow", () => {
-  it("revives at the start of its own turn with 4+4 cards", () => {
+describe("death is final", () => {
+  it("skips the turn of the dead, who never come back and cannot act", () => {
     const state = makeState();
     player(state, "a").dead = true;
     state.activeId = "c";
     state.phase = "trouble";
     mustOk(act(state, "c", { type: "end_turn" }));
-    expect(state.activeId).toBe("a");
-    expect(player(state, "a").dead).toBe(false);
-    expect(player(state, "a").hand).toHaveLength(8);
-    expect(state.phase).toBe("door");
+    expect(state.activeId).toBe("b");
+    expect(player(state, "a").dead).toBe(true);
+    expect(player(state, "a").hand).toHaveLength(0);
+    give(state, "a", ["mod-bombado"]);
+    expect(act(state, "a", { type: "pass" }).ok).toBe(false);
+  });
+
+  it("the last one standing wins at once", () => {
+    const state = makeState();
+    player(state, "b").dead = true;
+    player(state, "a").level = 4;
+    kick(state, "sindico-do-apocalipse");
+    expect(waitingOn(state)).not.toContain("b");
+    passAll(state);
+    mustOk(act(state, "a", { type: "roll_flee" }, ctxWith(LOW)));
+    expect(player(state, "a").dead).toBe(true);
+    expect(state.phase).toBe("final");
+    expect(state.winnerId).toBe("c");
+  });
+
+  it("ends when no human is alive: highest living level wins", () => {
+    const state = makeState();
+    player(state, "b").isBot = true;
+    player(state, "c").isBot = true;
+    player(state, "a").level = 4;
+    player(state, "b").level = 3;
+    player(state, "c").level = 2;
+    kick(state, "sindico-do-apocalipse");
+    passAll(state);
+    mustOk(act(state, "a", { type: "roll_flee" }, ctxWith(LOW)));
+    expect(state.phase).toBe("final");
+    expect(state.winnerId).toBe("b");
   });
 
   it("dead players cannot be cursed", () => {

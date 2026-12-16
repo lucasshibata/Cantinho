@@ -1,5 +1,5 @@
 /**
- * Calçadão engine (pure, no network). Decisions on top of the written rules:
+ * Caleidoscópio engine (pure, no network). Decisions on top of the written rules:
  *
  * - No setup phase: `startRound` opens round 1 (called by `onStart`); seat 0 starts.
  * - A turn takes ALL stones of one color from one pile or the center. A pile's other stones go to
@@ -324,7 +324,7 @@ export function applyInput(state: State, playerId: string, input: Input, _ctx: C
   if (input.type === "focus") {
     if (input.source !== null) {
       const stones = input.source === "center" ? state.center : state.factories[input.source];
-      if (!stones || stones.length === 0) return fail("Esse monte está vazio");
+      if (!stones || stones.length === 0) return fail("Esse forno está vazio");
     }
     state.focus = { playerId, source: input.source, color: input.color };
     return ok([]);

@@ -49,11 +49,13 @@ function setup(game: AnyGame = fakeGame) {
     events: [] as unknown[],
     finished: null as GameScores | null,
     faults: 0,
+    announced: null as number | null,
   };
   const host: SessionHost = {
     getPlayer: (id) => roster.find((p) => p.id === id),
     requestSync: () => void calls.syncs++,
     emit: (event) => void calls.events.push(event),
+    announceEnd: (ms) => void (calls.announced = ms),
     finish: (scores) => void (calls.finished = scores),
     fault: () => void calls.faults++,
   };

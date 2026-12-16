@@ -85,6 +85,8 @@ export function killPlayer(state: State, victimId: string, ctx: Ctx): GameEvent[
   victim.equipped = [];
   victim.dead = true;
   victim.stats.deaths++;
+  // Out until the next game: pending secret trades with them are void.
+  state.trades = state.trades.filter((t) => t.fromId !== victimId && t.toId !== victimId);
   const heirs = state.order
     .map((id, seat) => ({ player: state.players[id], seat }))
     .filter((entry) => entry.player && entry.player.id !== victimId && !entry.player.dead)

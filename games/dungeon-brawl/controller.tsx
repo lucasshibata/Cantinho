@@ -99,6 +99,11 @@ function Header({ view, me }: { view: PlayerView; me: ControllerViewProps<Player
         {mine?.raceCard && <CardChip card={mine.raceCard} />}
         {mine?.dead && <span className="rounded-full bg-slate-300 px-3 font-black text-slate-900"><Icon name="deadly" /> Morto</span>}
       </div>
+      {mine?.dead && view.phase !== "final" && (
+        <p className="rounded-xl bg-slate-300 px-3 py-2 text-center text-base font-black text-slate-900" role="status">
+          Você morreu e está fora até a próxima partida. Acompanhe pela TV.
+        </p>
+      )}
       <p className={cn("flex items-center justify-between text-lg font-black", myTurn ? "text-pop-yellow" : "text-white")} aria-live="polite">
         <span>
           {myTurn ? "Sua vez · " : active ? `Vez de ${active.name} · ` : ""}

@@ -84,6 +84,7 @@ function finish(room: Room<State>): void {
   finishGame(room.state);
   emit(room, { type: "game_over", winnerIds: room.state.winnerIds });
   setTimer(room, FINAL_MS, () => endGame(room));
+  room.announceEnd(FINAL_MS);
 }
 
 /** Gives the turn to the next player, or ends the game when everybody is done. */

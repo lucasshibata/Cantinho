@@ -3,6 +3,7 @@
 import type { ControllerViewProps, HostViewProps } from "@party-games/game-sdk";
 import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
+import type { PhoneOrientation } from "@/lib/device/orientation";
 import { strings } from "@/lib/strings";
 
 export type HostComponent = ComponentType<HostViewProps<unknown>>;
@@ -14,10 +15,11 @@ export interface GameComponents {
   /** Motion games own all touch gestures (no scroll/zoom); the rest keep native scrolling. */
   lockTouch?: boolean;
   /**
-   * Phone layout the game is designed for. "landscape": the controller uses the whole screen
-   * width and a phone held upright is asked to turn sideways (`RotatePrompt`). Default: portrait.
+   * Phone orientation the game requires (`RotatePrompt` covers the screen otherwise, no way to
+   * dismiss). "landscape": the controller also uses the whole screen width. "portrait": a phone
+   * lying down must stand up. Default: none enforced.
    */
-  orientation?: "landscape";
+  orientation?: PhoneOrientation;
 }
 
 /*
@@ -36,6 +38,7 @@ function widenController<PV, I>(
 
 const gameRegistry: Record<string, GameComponents> = {
   "dungeon-brawl": {
+    orientation: "portrait",
     Host: widenHost(dynamic(() => import("@party-games/game-dungeon-brawl/host"), { ssr: false })),
     Controller: widenController(
       dynamic(() => import("@party-games/game-dungeon-brawl/controller"), { ssr: false }),
@@ -74,11 +77,11 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-dobradinha/controller"), { ssr: false }),
     ),
   },
-  calcadao: {
+  caleidoscopio: {
     orientation: "landscape",
-    Host: widenHost(dynamic(() => import("@party-games/game-calcadao/host"), { ssr: false })),
+    Host: widenHost(dynamic(() => import("@party-games/game-caleidoscopio/host"), { ssr: false })),
     Controller: widenController(
-      dynamic(() => import("@party-games/game-calcadao/controller"), { ssr: false }),
+      dynamic(() => import("@party-games/game-caleidoscopio/controller"), { ssr: false }),
     ),
   },
   "rei-da-praca": {

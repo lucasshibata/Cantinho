@@ -2,18 +2,21 @@
 
 import { ClientMessage, isValidRoomCode, type PlayerSnapshot } from "@party-games/protocol";
 import { BigButton, Icon, Toast, cn } from "@party-games/ui";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { unlockAudio, useMuted } from "@/lib/sound";
 import { ConnectionOverlay } from "@/components/shared/connection-overlay";
 import { HomeLink } from "@/components/shared/home-link";
 import { LoadingScreen } from "@/components/shared/loading-screen";
 import { MessageScreen } from "@/components/shared/message-screen";
+import { ScoreboardCountdown } from "@/components/shared/scoreboard-countdown";
 import { getGameComponents } from "@/games/registry";
+import { unlockOrientation } from "@/lib/device/orientation";
 import { useWakeLock } from "@/lib/device/wake-lock";
 import { usePlayerRoom } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
 import { ControllerLobby } from "./controller-lobby";
 import { ControllerScoreboard } from "./controller-scoreboard";
+import { FullscreenButton } from "./fullscreen-button";
 import { JoinForm } from "./join-form";
 import { LeaveButton } from "./leave-button";
 import { RotatePrompt } from "./rotate-prompt";
@@ -29,6 +32,14 @@ export function ControllerRoom({ code }: { code: string }) {
   const inRoom = validCode && (status === "connected" || status === "reconnecting");
 
   useWakeLock(inRoom);
+  // Orientation the running game requires (web registry), if any.
+  const required =
+    snapshot?.phase === "playing" && snapshot.game
+      ? getGameComponents(snapshot.game.id).orientation
+      : undefined;
+  // A lock made for the previous game (Android) must not outlive it: e.g. leaving a landscape
+  // game for one played upright.
+  useEffect(() => unlockOrientation(), [required]);
   const dismissError = useCallback(() => session?.clearError(), [session]);
   const onLeave = useCallback(() => void session?.leave(), [session]);
 
@@ -94,10 +105,7 @@ export function ControllerRoom({ code }: { code: string }) {
 
   const me = snapshot?.players.find((player) => player.id === snapshot.you);
   if (!snapshot || !me) return <LoadingScreen label={strings.connection.connecting} />;
-  const landscapeGame =
-    snapshot.phase === "playing" &&
-    snapshot.game !== null &&
-    getGameComponents(snapshot.game.id).orientation === "landscape";
+  const landscapeGame = required === "landscape";
 
   return (
     <main
@@ -129,7 +137,10 @@ export function ControllerRoom({ code }: { code: string }) {
 
       <Toast toastKey={error?.key ?? 0} message={error?.message ?? null} onDismiss={dismissError} />
       {status === "reconnecting" && <ConnectionOverlay />}
-      {landscapeGame && <RotatePrompt />}
+      {snapshot.phase === "playing" && (
+        <ScoreboardCountdown remainingMs={snapshot.scoreboardInMs} size="phone" />
+      )}
+      {required && <RotatePrompt to={required} onLeave={onLeave} />}
     </main>
   );
 }
@@ -152,17 +163,20 @@ function PlayingView({ snapshot, me, send, lastEvent, onLeave }: PlayingViewProp
     <div className={cn("flex min-h-0 flex-1 flex-col", lockTouch && "controls")}>
       <div className="mb-1 flex items-center justify-between">
         <LeaveButton onLeave={onLeave} compact />
-        <button
-          type="button"
-          aria-label={muted ? strings.host.unmute : strings.host.mute}
-          onClick={() => {
-            unlockAudio();
-            toggle();
-          }}
-          className="touch-manipulation rounded-xl px-2 py-1 text-lg"
-        >
-          <Icon name={muted ? "mute" : "sound"} />
-        </button>
+        <div className="flex items-center gap-1">
+          <FullscreenButton compact />
+          <button
+            type="button"
+            aria-label={muted ? strings.host.unmute : strings.host.mute}
+            onClick={() => {
+              unlockAudio();
+              toggle();
+            }}
+            className="touch-manipulation rounded-xl px-2 py-1 text-lg"
+          >
+            <Icon name={muted ? "mute" : "sound"} />
+          </button>
+        </div>
       </div>
       {!snapshot.isParticipant && (
         <p className="mb-2 rounded-xl bg-ink-2/85 px-3 py-2 text-center text-sm font-bold">

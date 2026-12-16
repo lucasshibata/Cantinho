@@ -64,7 +64,11 @@ function autopilotIds(room: Room<State>): Set<string> {
 
 function finalScores(room: Room<State>): Record<string, number> {
   const scores: Record<string, number> = {};
-  for (const p of room.players) scores[p.id] = room.state.players[p.id]?.level ?? 0;
+  // The dead score 0 (decided by the user); the living score their level.
+  for (const p of room.players) {
+    const seat = room.state.players[p.id];
+    scores[p.id] = seat && !seat.dead ? seat.level : 0;
+  }
   return scores;
 }
 
@@ -122,7 +126,10 @@ function reschedule(room: Room<State>): void {
   if (state.phase === "final") {
     rt.botTimer?.();
     rt.botTimer = null;
-    rt.finalTimer ??= room.schedule(FINAL_MS, () => endRoom(room));
+    if (!rt.finalTimer) {
+      rt.finalTimer = room.schedule(FINAL_MS, () => endRoom(room));
+      room.announceEnd(FINAL_MS);
+    }
     return;
   }
   if (!rt.botTimer && automatedTurns(room).length > 0) {

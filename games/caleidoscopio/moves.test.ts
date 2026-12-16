@@ -4,7 +4,7 @@ import { pickOptions, targetPreview, validateMove } from "./moves";
 import { boardWith, playingState } from "./test-helpers";
 import { wallCol } from "./types";
 
-describe("calcadao targetPreview", () => {
+describe("caleidoscopio targetPreview", () => {
   it("fills a line, overflows to the floor and reports the wall points", () => {
     const p = targetPreview(boardWith(), "red", 3, false, 1);
     expect(p).toMatchObject({ valid: true, placed: 2, toFloor: 1, completes: true, wallPoints: 1, floorPenalty: -1 });
@@ -24,7 +24,7 @@ describe("calcadao targetPreview", () => {
     const walled = boardWith([[3, wallCol(3, "yellow")]]);
     expect(targetPreview(walled, "yellow", 1, false, 3)).toMatchObject({
       valid: false,
-      reason: "Sua calçada já tem Ocre nessa linha",
+      reason: "Seu vitral já tem Âmbar nessa linha",
     });
   });
 
@@ -41,7 +41,7 @@ describe("calcadao targetPreview", () => {
   });
 });
 
-describe("calcadao pickOptions / validateMove", () => {
+describe("caleidoscopio pickOptions / validateMove", () => {
   const state = () => playingState(["a", "b"], [["red", "red", "blue", "blue"], []], ["red", "white"]);
 
   it("one option per (source, color) with the five lines and the floor", () => {
@@ -58,7 +58,7 @@ describe("calcadao pickOptions / validateMove", () => {
   it("validates sources, colors and targets", () => {
     const s = state();
     expect(validateMove(s, "a", { source: 0, color: "red", target: 1 }).ok).toBe(true);
-    expect(validateMove(s, "a", { source: 0, color: "white", target: 1 })).toMatchObject({ ok: false, error: "Esse monte não tem essa cor" });
+    expect(validateMove(s, "a", { source: 0, color: "white", target: 1 })).toMatchObject({ ok: false, error: "Esse forno não tem essa cor" });
     expect(validateMove(s, "a", { source: 1, color: "red", target: 1 }).ok).toBe(false);
     expect(validateMove(s, "a", { source: "center", color: "blue", target: 1 })).toMatchObject({ ok: false, error: "O meio não tem essa cor" });
     s.boards["a"]!.lines[1] = { color: "blue", count: 1 };

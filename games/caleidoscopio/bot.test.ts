@@ -8,7 +8,7 @@ import { playingState } from "./test-helpers";
 
 const seed = () => 0.42;
 
-describe("calcadao bot", () => {
+describe("caleidoscopio bot", () => {
   it("prefers completing a line", () => {
     const s = playingState(["a", "b"], [["red", "blue", "blue", "yellow"], ["black", "black", "white", "white"]]);
     s.boards["a"]!.lines[2] = { color: "blue", count: 1 }; // two more blues fill it

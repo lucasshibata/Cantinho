@@ -20,7 +20,7 @@ COPY packages/game-sdk/package.json packages/game-sdk/
 COPY packages/ui/package.json packages/ui/
 COPY packages/characters/package.json packages/characters/
 COPY games/bowling/package.json games/bowling/
-COPY games/calcadao/package.json games/calcadao/
+COPY games/caleidoscopio/package.json games/caleidoscopio/
 COPY games/dobradinha/package.json games/dobradinha/
 COPY games/dungeon-brawl/package.json games/dungeon-brawl/
 COPY games/rei-da-praca/package.json games/rei-da-praca/

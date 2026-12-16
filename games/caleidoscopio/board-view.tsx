@@ -3,12 +3,12 @@
 import { cn } from "@party-games/ui";
 import type { CSSProperties, ReactNode } from "react";
 import { FLOOR_PENALTIES, FLOOR_SLOTS } from "./constants";
-import { MarkerView, StoneView } from "./stone-view";
+import { MarkerView, ShardsView, StoneView } from "./stone-view";
 import type { Board, Color, Target, TargetPreview } from "./types";
 import { BOARD_SIZE, wallColor } from "./types";
 
 /** Shared keyframes (render once per screen). */
-export const CALCADAO_CSS = `
+export const CALEIDOSCOPIO_CSS = `
 @keyframes cal-pop { 0% { transform: translate(-50%, 0) scale(0.6); opacity: 0 }
   20% { transform: translate(-50%, -30%) scale(1.2); opacity: 1 }
   100% { transform: translate(-50%, -110%) scale(1); opacity: 0 } }
@@ -111,7 +111,7 @@ function FloorRow({ board, ghost }: { board: Board; ghost: BoardGhost | null | u
     }
     for (const node of extra) if (items.length < FLOOR_SLOTS) items.push(node);
   }
-  while (items.length < FLOOR_SLOTS) items.push(<StoneView key={`e${items.length}`} color={null} />);
+  while (items.length < FLOOR_SLOTS) items.push(<ShardsView key={`e${items.length}`} />);
   return (
     <span className="flex" style={{ gap: GAP }}>
       {items.map((node, i) => (
@@ -170,7 +170,7 @@ export function BoardView({
           state === "invalid" && "opacity-40",
           selected && "bg-amber-300/40 ring-4 ring-amber-300",
         )}
-        style={{ ...pad, minHeight: "max(var(--stone), 2.25rem)" }}
+        style={{ ...pad, minHeight: "max(var(--stone), 2rem)" }}
       >
         {children}
       </button>
@@ -210,7 +210,7 @@ export function BoardView({
         ))}
       </div>
       <div className="flex items-start justify-between" style={{ gap: ROW_GAP }}>
-        {wrapTarget("floor", "Entulho", <FloorRow board={board} ghost={ghost} />)}
+        {wrapTarget("floor", "Cacos", <FloorRow board={board} ghost={ghost} />)}
         {!hideScore && (
           <span
             className="flex flex-col items-end leading-none"

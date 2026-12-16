@@ -1,4 +1,4 @@
-/** Calçadão bot brain: pure functions; tuning constants on top. */
+/** Caleidoscópio bot brain: pure functions; tuning constants on top. */
 import { between, rollOnce, type BotPlan } from "@party-games/game-sdk";
 import { BOT_MAX_MS, BOT_MIN_MS } from "./constants";
 import { pickOptions } from "./moves";

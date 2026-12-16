@@ -12,6 +12,7 @@ import { BotControls } from "@/components/shared/bot-controls";
 import { GamePicker } from "@/components/shared/game-picker";
 import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
+import { FullscreenButton } from "./fullscreen-button";
 import { LeaveButton } from "./leave-button";
 import { ProfileFields } from "./profile-fields";
 
@@ -42,8 +43,9 @@ export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobby
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex justify-start">
+      <div className="flex items-center justify-between gap-2">
         <LeaveButton onLeave={onLeave} />
+        <FullscreenButton />
       </div>
       <section className="flex flex-col items-center gap-3 rounded-3xl bg-ink-2/85 p-4 text-center">
         <h1 className="title-pop text-3xl">{strings.controller.inRoom}</h1>

@@ -3,12 +3,14 @@
  *
  * Assumptions (decided, keep in sync with the tests):
  *  1. Setup: every seat may equip and play class/race (no selling), then "ready". All ready (or timeout) -> turn 1.
- *  2. Turn start: a dead active player is revived and dealt 4 dungeon + 4 treasure cards.
+ *  2. Death is final for this match: the dead are out (no turns, no cards, no passing, 0 points) until the
+ *     next game. Their turn is skipped. One living seat left -> it wins at once. No living human left ->
+ *     the game ends and the highest-level living seat wins (tie = no winner). See `checkEliminations`.
  *  3. Door: monster -> combat; curse -> hits the active player and is discarded; anything else -> hand. Then "trouble".
  *  4. Trouble: fight a monster from hand, loot (face-down dungeon card) or end the turn. Skipped after any combat.
  *  5. Charity: limit 5 (6 with hand_limit_6). Cards go to the lowest-level OTHER players (round-robin on ties);
  *     if the active player is (co-)lowest they are discarded.
- *  6. Decks reshuffle their discard when empty. Dungeon deck dry on a needed draw -> game ends (highest level wins).
+ *  6. Decks reshuffle their discard when empty. Dungeon deck dry on a needed draw -> game ends (highest living level wins).
  *  7. Management (equip/unequip/sell/class/race) only out of combat: own turn in door/trouble/charity, anyone in setup.
  *     Selling is not allowed in setup. level_up works in any phase but final (own level, never to 10).
  *  8. Equipping something that conflicts returns the conflicting items to the hand (oldest first).
@@ -281,9 +283,14 @@ function isCombatant(state: State, playerId: string): boolean {
   return c !== null && (c.fighterId === playerId || c.helperId === playerId);
 }
 
+/** Seats still in the match (the dead are out until the next game, assumption 2). */
+export function livingIds(state: State): string[] {
+  return state.order.filter((id) => !(state.players[id] as PlayerState).dead);
+}
+
 function allPassed(state: State): boolean {
   const passed = state.combat?.passed ?? [];
-  return state.order.every((id) => passed.includes(id));
+  return livingIds(state).every((id) => passed.includes(id));
 }
 
 function wanderingInHand(player: PlayerState): string | undefined {
@@ -341,40 +348,67 @@ function finishGame(state: State, winnerId: string | null): GameEvent[] {
   return [{ type: "game_over", winnerId }];
 }
 
-/** Dungeon deck ran dry: highest level wins; ties = no winner. */
-function endByExhaustion(state: State): GameEvent[] {
-  const levels = state.order.map((id) => (state.players[id] as PlayerState).level);
-  const top = Math.max(...levels);
-  const leaders = state.order.filter((id) => (state.players[id] as PlayerState).level === top);
+/** Highest level among the living wins; ties (or nobody alive) = no winner. */
+function endByHighestLevel(state: State): GameEvent[] {
+  const living = livingIds(state);
+  if (living.length === 0) return finishGame(state, null);
+  const levelOf = (id: string) => (state.players[id] as PlayerState).level;
+  const top = Math.max(...living.map(levelOf));
+  const leaders = living.filter((id) => levelOf(id) === top);
   return finishGame(state, leaders.length === 1 ? (leaders[0] as string) : null);
 }
 
-function beginTurn(state: State, ctx: Ctx): void {
-  const player = active(state);
-  if (player.dead) {
-    player.dead = false;
-    drawToHand(state, player, "dungeon", START_DUNGEON_CARDS, ctx);
-    drawToHand(state, player, "treasure", START_TREASURE_CARDS, ctx);
-    pushLog(state, `${player.name} ressuscitou com uma mão nova.`, "death");
+/** Dungeon deck ran dry: highest living level wins; ties = no winner. */
+function endByExhaustion(state: State): GameEvent[] {
+  return endByHighestLevel(state);
+}
+
+/**
+ * After a death (assumption 2): one living seat left wins; no living human left ends the game
+ * (highest living level wins). Returns null when the match goes on.
+ */
+export function checkEliminations(state: State): GameEvent[] | null {
+  if (state.phase === "final") return null;
+  const living = livingIds(state);
+  if (living.length <= 1) {
+    const survivor = living[0] ?? null;
+    if (survivor) pushLog(state, `${state.players[survivor]?.name ?? "?"} é o último de pé!`, "death");
+    return finishGame(state, survivor);
   }
+  if (!living.some((id) => !(state.players[id] as PlayerState).isBot)) {
+    pushLog(state, "Não sobrou nenhuma pessoa viva na masmorra.", "death");
+    return endByHighestLevel(state);
+  }
+  return null;
+}
+
+function beginTurn(state: State): void {
+  const player = active(state);
   state.doorCardId = null;
   state.combat = null;
   state.phase = "door";
   pushLog(state, `Vez de ${player.name}.`, "turn");
 }
 
-function startGame(state: State, ctx: Ctx): void {
+function startGame(state: State, _ctx: Ctx): void {
   state.ready = [...state.order];
   state.activeId = state.order[0] as string;
   state.turn = 1;
-  beginTurn(state, ctx);
+  beginTurn(state);
 }
 
-function nextTurn(state: State, ctx: Ctx): void {
+function nextTurn(state: State, _ctx: Ctx): void {
   const index = state.order.indexOf(state.activeId);
-  state.activeId = state.order[(index + 1) % state.order.length] as string;
+  // The dead are skipped (assumption 2); `checkEliminations` guarantees two or more are alive.
+  for (let step = 1; step <= state.order.length; step++) {
+    const id = state.order[(index + step) % state.order.length] as string;
+    if (!(state.players[id] as PlayerState).dead) {
+      state.activeId = id;
+      break;
+    }
+  }
   state.turn++;
-  beginTurn(state, ctx);
+  beginTurn(state);
 }
 
 /** Ends the active player's actions: charity if the hand is too big, else the next turn. */
@@ -392,7 +426,9 @@ function afterTurn(state: State, ctx: Ctx): void {
 /** Who gets the active player's charity cards: the lowest-level others; [] when they are discarded. */
 export function charityRecipients(state: State): string[] {
   const player = active(state);
-  const others = state.order.filter((id) => id !== player.id).map((id) => state.players[id] as PlayerState);
+  const others = livingIds(state)
+    .filter((id) => id !== player.id)
+    .map((id) => state.players[id] as PlayerState);
   if (others.length === 0) return [];
   const minOther = Math.min(...others.map((p) => p.level));
   if (player.level <= minOther) return [];
@@ -558,7 +594,11 @@ function rollFlee(state: State, ctx: Ctx): GameEvent[] {
   } else {
     pushLog(state, `${player.name} tirou ${die} e ${monster.name} o pegou!`, "combat");
     events.push(...applyEffects(state, player.id, monster.badStuff, ctx));
-    if (player.dead) combat.pendingFlee = combat.pendingFlee.filter((e) => e.playerId !== player.id);
+    if (player.dead) {
+      combat.pendingFlee = combat.pendingFlee.filter((e) => e.playerId !== player.id);
+      const ended = checkEliminations(state);
+      if (ended) return [...events, ...ended];
+    }
   }
   if (combat.pendingFlee.length === 0) {
     recordCombat(state, combat.fleeRolls.some((roll) => !roll.success) ? "caught" : "fled");
@@ -927,7 +967,7 @@ export function hasCombatPlay(state: State, player: PlayerState): boolean {
 function settle(state: State, ctx: Ctx): GameEvent[] {
   if (state.phase === "combat" && state.combat) {
     const combat = state.combat;
-    for (const id of state.order) {
+    for (const id of livingIds(state)) {
       if (id === combat.fighterId || combat.passed.includes(id)) continue;
       if (!hasCombatPlay(state, state.players[id] as PlayerState)) combat.passed.push(id);
     }
@@ -950,6 +990,7 @@ function applyInputCore(state: State, actorId: string, input: Input, ctx: Ctx): 
   const actor = state.players[actorId];
   if (!actor) return fail("Você não está na partida.");
   if (state.phase === "final") return fail("A partida acabou.");
+  if (actor.dead) return fail("Você morreu: está fora até a próxima partida.");
   const isActive = state.activeId === actorId;
   switch (input.type) {
     case "ready": {
@@ -1043,7 +1084,7 @@ export function waitingOn(state: State): string[] {
     case "combat": {
       const combat = state.combat;
       if (!combat) return [];
-      const ids = state.order.filter((id) => !combat.passed.includes(id));
+      const ids = livingIds(state).filter((id) => !combat.passed.includes(id));
       if (combat.help?.status === "pending" && !ids.includes(combat.help.helperId)) ids.push(combat.help.helperId);
       if (combat.help?.status === "countered" && !ids.includes(combat.fighterId)) ids.push(combat.fighterId);
       return ids;

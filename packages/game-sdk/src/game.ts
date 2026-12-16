@@ -50,6 +50,12 @@ export interface Room<S> {
    * Include every current participant (0 allowed); ids of players who left are ignored.
    */
   endGame(scores: GameScores): void;
+  /**
+   * Tells the room that `endGame` will be called in about `ms` (the final screen's timer), so
+   * the TV and the phones show a countdown to the room scoreboard. Call it when scheduling that
+   * timer (calling again replaces the deadline). Purely informative: it does not end the game.
+   */
+  announceEnd(ms: number): void;
 }
 
 /**

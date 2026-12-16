@@ -69,7 +69,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `packages/ui`           | Componentes visuais compartilhados                                  |
 | `packages/characters`   | Avatares ilustrados (imagens) e helpers three.js do Boliche          |
 | `games/bowling`         | Boliche 3D (movimento: balançar o celular, 1 a 6 jogadores)         |
-| `games/calcadao`        | Calçadão (pegue pedras de uma cor e monte seu mosaico de calçada; 2 a 6 jogadores) |
+| `games/caleidoscopio`   | Caleidoscópio (pegue vidros de uma cor e monte seu vitral; 2 a 6 jogadores) |
 | `games/dobradinha`      | Dobradinha (cartas: jogue igual ou maior, igualou dobra; 2 a 6 jogadores) |
 | `games/dungeon-brawl`   | Masmorra do Rolê (cartas de masmorra com humor, 1 a 6 jogadores + bots) |
 | `games/rei-da-praca`    | Rei da Praça (dados e briga de monstros pela Praça; 2 a 6 jogadores) |

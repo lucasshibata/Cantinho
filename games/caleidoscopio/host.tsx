@@ -2,12 +2,13 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import { Icon, InlineAvatar, cn, useEventSound } from "@party-games/ui";
-import type { CSSProperties } from "react";
-import { CALCADAO_CSS } from "./board-view";
+import { useState, type CSSProperties } from "react";
+import { CALEIDOSCOPIO_CSS } from "./board-view";
 import { replaySeat, useTilingStep } from "./host-replay";
 import { Final } from "./host-result";
 import { SeatCard } from "./host-seats";
 import { PilesView } from "./piles-view";
+import { RulesSheet } from "./rules-sheet";
 import { COLOR_LABEL } from "./stone-view";
 import type { Color, HostView, SeatView } from "./types";
 import { isGameEvent } from "./types";
@@ -32,7 +33,7 @@ function sizeVars(top: number, bottom: number, piles: number): CSSProperties {
   } as CSSProperties;
 }
 
-export default function CalcadaoHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+export default function CaleidoscopioHost({ view, players, lastEvent }: HostViewProps<HostView>) {
   useEventSound(lastEvent, (event) => {
     if (!isGameEvent(event)) return null;
     switch (event.type) {
@@ -51,6 +52,7 @@ export default function CalcadaoHost({ view, players, lastEvent }: HostViewProps
     }
   });
 
+  const [rulesOpen, setRulesOpen] = useState(false);
   const byId = new Map(players.map((p) => [p.id, p]));
   const step = useTilingStep(view);
   const tiling = view.phase === "tiling";
@@ -87,7 +89,7 @@ export default function CalcadaoHost({ view, players, lastEvent }: HostViewProps
       className="flex flex-1 flex-col items-center justify-center gap-[calc(var(--stone)*0.4)] py-2"
       style={sizeVars(top.length, bottom.length, view.factories.length)}
     >
-      <style>{CALCADAO_CSS}</style>
+      <style>{CALEIDOSCOPIO_CSS}</style>
 
       <div
         className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 font-black uppercase tracking-wider text-white/90"
@@ -105,13 +107,21 @@ export default function CalcadaoHost({ view, players, lastEvent }: HostViewProps
             <InlineAvatar player={turnPlayer} /> Vez de {turnPlayer.name}
           </span>
         )}
-        {tiling && <span className="rounded-full bg-violet-500 px-4 text-white">Assentando as pedras…</span>}
+        {tiling && <span className="rounded-full bg-violet-500 px-4 text-white">Encaixando os vidros…</span>}
         {tiling && view.endTriggered && (
           <span className="rounded-full bg-rose-600 px-4 text-white" role="status">
             <Icon name="flag" /> Última rodada! Fim de jogo
           </span>
         )}
+        <button
+          type="button"
+          onClick={() => setRulesOpen(true)}
+          className="inline-flex items-center gap-2 rounded-full bg-ink-2/85 px-3 uppercase ring-2 ring-white/30 hover:bg-ink-3 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300"
+        >
+          <Icon name="question" /> Como jogar
+        </button>
       </div>
+      {rulesOpen && <RulesSheet tv onClose={() => setRulesOpen(false)} />}
 
       <div className="flex flex-wrap items-start justify-center" style={{ gap: "calc(var(--stone) * 0.5)" }}>
         {top.map(renderSeat)}

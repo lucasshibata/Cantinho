@@ -38,11 +38,11 @@ function firstMove(r: R, id: string) {
   return { source: option.source, color: option.color, target: "floor" as const };
 }
 
-describe("calcadao server", () => {
+describe("caleidoscopio server", () => {
   it("is registered as a classic 2-6 player game with bots", () => {
     expect(game).toMatchObject({
-      id: "calcadao",
-      name: "Calçadão",
+      id: "caleidoscopio",
+      name: "Caleidoscópio",
       minPlayers: 2,
       maxPlayers: 6,
       soloPlayers: 3,

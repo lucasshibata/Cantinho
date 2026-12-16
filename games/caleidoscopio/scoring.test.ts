@@ -13,7 +13,7 @@ import {
 
 const all = Array.from({ length: 5 }, (_, r) => Array.from({ length: 5 }, (_, c) => [r, c] as const)).flat();
 
-describe("calcadao scoring", () => {
+describe("caleidoscopio scoring", () => {
   it("an isolated stone scores 1", () => {
     expect(placementPoints(boardWith().wall, 2, 2)).toBe(1);
     expect(placementPoints(boardWith([[0, 0]]).wall, 2, 2)).toBe(1);

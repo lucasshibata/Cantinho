@@ -106,6 +106,7 @@ function syncTimer(room: Room<State>): void {
     syncTimer(room);
   });
   timers.set(s, { cancel, at });
+  if (s.phase === "final") room.announceEnd(at - room.now());
 }
 
 function qualityOf(speed: number): HitQuality {

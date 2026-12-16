@@ -1,4 +1,4 @@
-/** Every tunable number of Calçadão lives here. */
+/** Every tunable number of Caleidoscópio lives here. */
 
 /** Minimum / maximum seats. One human alone plays with bots up to `SOLO_SEATS`. */
 export const MIN_SEATS = 2;
@@ -33,7 +33,7 @@ export const TILING_MS = 7_000;
 /** Extra tiling time per seat beyond 2 (more boards to animate). */
 export const TILING_MS_PER_EXTRA_SEAT = 800;
 /** Final ranking on screen before the room scoreboard. */
-export const FINAL_MS = 25_000;
+export const FINAL_MS = 12_000;
 
 /** A disconnected human on turn is played by the bot brain after this wait... */
 export const AUTOPILOT_AFTER_MS = 20_000;

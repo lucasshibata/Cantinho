@@ -3,25 +3,27 @@
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BoardView, CALCADAO_CSS } from "./board-view";
+import { BoardView, CALEIDOSCOPIO_CSS } from "./board-view";
 import type { BoardGhost } from "./board-view";
-import { FinalPanel, OthersSheet, TilingPanel } from "./controller-parts";
+import { FinalPanel, TilingPanel } from "./controller-parts";
 import { describeMove, describePick } from "./move-summary";
 import { PilesView } from "./piles-view";
-import { RulesSheet } from "./rules-sheet";
 import type { Color, Input, PlayerView, Source, Target } from "./types";
 import { isGameEvent } from "./types";
 
 type Props = ControllerViewProps<PlayerView, Input>;
 
 /*
- * Stone size: landscape is limited by the height (the board is ~7.8 stones tall and the shell
- * keeps a thin "Sair" bar) and by the width (the board takes ~40%); portrait by the width.
- * Piles use a slightly bigger stone (--pstone) because they are the tap targets.
+ * Stone size, for every phone. Landscape (the way this game is played): the board column has the
+ * whole height below the shell's thin "Sair" bar (~5rem with the "Seu vitral" title) and is
+ * ~8.4 stones tall; it is ~11.4 stones wide and must leave ~60% of the width to the piles, hence
+ * 3.4vw. That gives ~19px on a 568x320 phone, ~27px on 800x360 and ~32px on 932x430.
+ * Portrait (tablets, desktop windows) is limited by the width. Piles use a slightly bigger stone
+ * (--pstone) because they are the tap targets.
  */
-const CSS = `${CALCADAO_CSS}
-.cal-ctl { --stone: clamp(18px, min(calc((100dvh - 8rem) / 7.8), calc(100vw * 0.037)), 46px); --pstone: calc(var(--stone) * 1.15); }
-@media (orientation: portrait) { .cal-ctl { --stone: clamp(18px, calc((100vw - 2rem) / 12), 40px); --pstone: calc(var(--stone) * 1.2); } }
+const CSS = `${CALEIDOSCOPIO_CSS}
+.cal-ctl { --stone: clamp(16px, min(calc((100dvh - 5rem) / 8.4), calc(100vw * 0.034)), 38px); --pstone: calc(var(--stone) * 1.1); }
+@media (orientation: portrait) { .cal-ctl { --stone: clamp(16px, calc((100vw - 2rem) / 12.5), 36px); --pstone: calc(var(--stone) * 1.15); } }
 `;
 
 interface Selection {
@@ -46,11 +48,9 @@ function optionOf(view: PlayerView, sel: Selection | null) {
   return view.options.find((o) => o.source === sel.source && o.color === sel.color) ?? null;
 }
 
-export default function CalcadaoController({ view, me, players, sendInput, lastEvent }: Props) {
+export default function CaleidoscopioController({ view, me, players, sendInput, lastEvent }: Props) {
   const [sel, setSel] = useState<Selection | null>(null);
   const [planned, setPlanned] = useState(false);
-  const [rulesOpen, setRulesOpen] = useState(false);
-  const [othersOpen, setOthersOpen] = useState(false);
   const [localToast, setLocalToast] = useState<LocalToast | null>(null);
   const [dismissedKey, setDismissedKey] = useState<number | null>(null);
   const [prevTurn, setPrevTurn] = useState(view.myTurn);
@@ -151,7 +151,7 @@ export default function CalcadaoController({ view, me, players, sendInput, lastE
   const pickTarget = (target: Target) => {
     if (!canAct) return;
     if (!option || !sel) {
-      notify("Escolha primeiro as pedras de um monte");
+      notify("Escolha primeiro os vidros de um forno");
       return;
     }
     const t = option.targets.find((x) => x.target === target);
@@ -190,12 +190,49 @@ export default function CalcadaoController({ view, me, players, sendInput, lastE
         ? `Vez de ${nameOf(view.turnId)}`
         : "";
 
+  // What the phone is waiting for, in one short line (the move summary once a target is picked).
+  const hint = !canAct
+    ? null
+    : !option
+      ? view.myTurn
+        ? "Toque num vidro de um forno ou do meio."
+        : `Já pode planejar: toque num vidro.`
+      : !preview
+        ? `${describePick(option)}${option.takesMarker ? " (pega o marcador)" : ""}: toque numa fileira ou nos cacos.`
+        : `${!view.myTurn ? (planned ? "Planejada: " : "Planejando: ") : ""}${describeMove(option, preview)}`;
+
+  // Small action buttons right next to the turn tag: no extra bar, no scroll.
+  // `!`: BigButton has no class merging, its own min-h-14/px-6/py-4/text-xl must lose.
+  const smallButton = "min-h-9! rounded-full! px-3! py-1! text-sm! normal-case";
+  const actions = canAct && option && (
+    <div className="flex items-center gap-1.5">
+      <BigButton variant="secondary" block={false} className={smallButton} onClick={clear}>
+        Cancelar
+      </BigButton>
+      {preview &&
+        (view.myTurn ? (
+          <BigButton block={false} className={smallButton} onClick={confirm}>
+            Confirmar
+          </BigButton>
+        ) : (
+          <BigButton
+            block={false}
+            className={smallButton}
+            disabled={planned}
+            onClick={() => setPlanned(true)}
+          >
+            {planned ? "Planejada" : "Planejar"}
+          </BigButton>
+        ))}
+    </div>
+  );
+
   const header = (
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-black uppercase tracking-wide">
+    <header className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-black uppercase tracking-wide">
         <span className="text-white/85">Rodada {view.round}</span>
         {!view.spectator && view.myBoard && (
-          <span className="rounded-full bg-ink-2/85 px-3 py-1 tabular-nums ring-1 ring-white/30">
+          <span className="rounded-full bg-ink-3 px-3 py-1 tabular-nums ring-1 ring-white/30">
             {view.myBoard.score} pts
           </span>
         )}
@@ -204,93 +241,31 @@ export default function CalcadaoController({ view, me, players, sendInput, lastE
             role="status"
             className={cn(
               "rounded-full px-3 py-1",
-              view.myTurn ? "bg-amber-300 text-ink" : "bg-ink-2/85 text-white ring-1 ring-white/30",
+              view.myTurn ? "bg-amber-300 text-ink" : "bg-ink-3 text-white ring-1 ring-white/30",
             )}
           >
             {turnLabel}
           </span>
         )}
+        {actions}
       </div>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setOthersOpen(true)}
-          className="inline-flex min-h-10 touch-manipulation items-center gap-2 rounded-full bg-ink-2/85 px-3 text-sm font-black ring-2 ring-white/30"
-        >
-          <Icon name="users" /> Mesa
-        </button>
-        <button
-          type="button"
-          onClick={() => setRulesOpen(true)}
-          aria-label="Como jogar"
-          className="inline-flex min-h-10 min-w-10 touch-manipulation items-center justify-center gap-2 rounded-full bg-ink-2/85 px-3 text-sm font-black ring-2 ring-white/30"
-        >
-          <Icon name="question" /> <span className="hidden landscape:inline">Como jogar</span>
-        </button>
-      </div>
+      {hint && (
+        <p className="truncate text-xs font-bold text-white/90" aria-live="polite">
+          {hint}
+        </p>
+      )}
     </header>
   );
 
-  const actionBar = canAct && (
-    <div className="flex flex-col gap-2 rounded-2xl bg-ink-2/85 p-2 ring-1 ring-white/20" aria-live="polite">
-      {!option ? (
-        <p className="text-center text-sm font-bold text-white/90">
-          {view.myTurn
-            ? "Sua vez: toque numa pedra de um monte ou do meio."
-            : `Vez de ${nameOf(view.turnId)}. Já pode planejar: toque numa pedra.`}
-        </p>
-      ) : !preview ? (
-        <>
-          <p className="text-center text-sm font-bold text-white/90">
-            {describePick(option)}
-            {option.takesMarker && " (pega o marcador)"}: toque numa fileira ou no entulho.
-          </p>
-          <BigButton variant="secondary" className="min-h-10 py-1 text-base" onClick={clear}>
-            Cancelar
-          </BigButton>
-        </>
-      ) : (
-        <>
-          {!view.myTurn && (
-            <p className="text-center text-xs font-black uppercase tracking-wide text-amber-300">
-              {planned ? "Jogada planejada" : "Planejando"}
-            </p>
-          )}
-          <p className="text-center text-base font-black leading-snug">{describeMove(option, preview)}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <BigButton variant="secondary" className="min-h-10 py-1 text-base" onClick={clear}>
-              Cancelar
-            </BigButton>
-            {view.myTurn ? (
-              <BigButton className="min-h-10 py-1 text-base" onClick={confirm}>
-                Confirmar
-              </BigButton>
-            ) : (
-              <BigButton
-                className="min-h-10 py-1 text-base"
-                disabled={planned}
-                onClick={() => setPlanned(true)}
-              >
-                {planned ? "Planejada" : "Planejar"}
-              </BigButton>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-
   const table = (
-    <section
-      className="flex min-h-0 flex-1 flex-col gap-2 landscape:overflow-y-auto"
-      aria-label="Montes e meio"
-    >
+    <section className="flex flex-1 flex-col gap-2" aria-label="Fornos e meio">
       {view.autopilot && (
         <p className="rounded-xl bg-sky-700 px-3 py-2 text-center text-sm font-black" role="status">
           <Icon name="robot" /> Jogamos por você enquanto estava fora
         </p>
       )}
       <PilesView
+        className="p-[calc(var(--pstone)*0.2)]"
         factories={view.factories}
         center={view.center}
         markerInCenter={view.markerInCenter}
@@ -302,20 +277,26 @@ export default function CalcadaoController({ view, me, players, sendInput, lastE
           <Icon name="eye" /> Você está assistindo esta partida.
         </p>
       )}
-      <div className="mt-auto">{actionBar}</div>
     </section>
   );
 
+  // Landscape: the board column takes the whole height (my-auto centers it without cutting the
+  // top when a very short screen makes it scroll).
   const board = view.myBoard && (
-    <section className="flex flex-col items-center gap-1 landscape:shrink-0" aria-label="Seu calçadão">
-      <h2 className="text-xs font-black uppercase tracking-widest text-white/85">Seu calçadão</h2>
-      <BoardView
-        board={view.myBoard}
-        targets={option && playing ? option.targets : null}
-        selectedTarget={sel?.target ?? null}
-        ghost={ghost}
-        onPickTarget={canAct ? pickTarget : undefined}
-      />
+    <section
+      className="flex flex-col items-center p-1 landscape:min-h-0 landscape:shrink-0 landscape:overflow-y-auto"
+      aria-label="Seu vitral"
+    >
+      <div className="flex flex-col items-center gap-1 landscape:my-auto">
+        <h2 className="text-xs font-black uppercase tracking-widest text-white/85">Seu vitral</h2>
+        <BoardView
+          board={view.myBoard}
+          targets={option && playing ? option.targets : null}
+          selectedTarget={sel?.target ?? null}
+          ghost={ghost}
+          onPickTarget={canAct ? pickTarget : undefined}
+        />
+      </div>
     </section>
   );
 
@@ -323,32 +304,44 @@ export default function CalcadaoController({ view, me, players, sendInput, lastE
     <div
       className={cn(
         // The room shell gives a fixed-height box: scroll inside it instead of cutting content.
-        "cal-ctl touch-manipulation flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl p-1 text-white transition-colors",
-        view.myTurn && playing && "bg-emerald-900",
+        "cal-ctl touch-manipulation flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto text-white",
+        view.phase !== "final" && "landscape:overflow-hidden",
       )}
     >
       <style>{CSS}</style>
-      {header}
+      {/* The game covers the whole screen (no forest photo behind): a flat backdrop painted right
+          above `body::before`, green on my turn. */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none fixed inset-0 transition-colors duration-500",
+          view.myTurn && playing ? "bg-emerald-900" : "bg-ink-2",
+        )}
+        style={{ zIndex: -1 }}
+      />
 
       {view.phase === "final" ? (
-        <FinalPanel view={view} me={me} players={players} />
+        <>
+          {header}
+          <FinalPanel view={view} me={me} players={players} />
+        </>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row">
-          {view.phase === "tiling" ? (
-            <section className="flex min-h-0 flex-1 flex-col gap-2 landscape:overflow-y-auto">
-              <TilingPanel view={view} meId={me.id} />
-            </section>
-          ) : (
-            table
-          )}
+          {/* Landscape: header + piles on the left (scrolls if needed), board on the right. */}
+          <div className="flex flex-col gap-2 px-1 landscape:min-h-0 landscape:flex-1 landscape:overflow-y-auto">
+            {header}
+            {view.phase === "tiling" ? (
+              <section className="flex flex-1 flex-col gap-2">
+                <TilingPanel view={view} meId={me.id} />
+              </section>
+            ) : (
+              table
+            )}
+          </div>
           {board}
         </div>
       )}
 
-      {rulesOpen && <RulesSheet onClose={() => setRulesOpen(false)} />}
-      {othersOpen && (
-        <OthersSheet view={view} meId={me.id} players={players} onClose={() => setOthersOpen(false)} />
-      )}
       <Toast
         toastKey={toast?.key ?? 0}
         message={toast?.message ?? null}

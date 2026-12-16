@@ -260,6 +260,19 @@ describe("game cycle", () => {
     expect(host.state.lastResults).toHaveLength(3);
   });
 
+  it("counts down to the scoreboard once the game announces its end", async () => {
+    const { host, ana } = await startedMatch();
+    expect(host.state.scoreboardInMs).toBeNull();
+    ana.input({ type: "announce" });
+    await host.untilState((s) => s.scoreboardInMs !== null);
+    expect(host.state.scoreboardInMs).toBeGreaterThan(4000);
+    expect(host.state.scoreboardInMs).toBeLessThanOrEqual(5000);
+    await ana.untilState((s) => s.scoreboardInMs !== null);
+    ana.input({ type: "finish" });
+    await host.untilState((s) => s.phase === "scoreboard");
+    expect(host.state.scoreboardInMs).toBeNull();
+  });
+
   it("delivers scheduled callbacks and game events", async () => {
     const { host, ana } = await startedMatch();
     ana.input({ type: "later" });

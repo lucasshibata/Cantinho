@@ -112,6 +112,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     if (room.state.phase === "final") {
       emit(room, { type: "game_over", winnerId: room.state.winnerId });
       setTimer(room, FINAL_MS, () => room.endGame(finalScores(room.state, allIds(room))));
+      room.announceEnd(FINAL_MS);
     }
   },
 

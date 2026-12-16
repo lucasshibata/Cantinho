@@ -10,6 +10,7 @@ const snapshot: HostSnapshot = {
   availableGames: [],
   selectedGameId: null,
   lastResults: null,
+  scoreboardInMs: null,
   game: null,
 };
 

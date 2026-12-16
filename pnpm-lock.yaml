@@ -230,9 +230,9 @@ importers:
       '@party-games/game-bowling':
         specifier: workspace:*
         version: link:../../games/bowling
-      '@party-games/game-calcadao':
+      '@party-games/game-caleidoscopio':
         specifier: workspace:*
-        version: link:../../games/calcadao
+        version: link:../../games/caleidoscopio
       '@party-games/game-dobradinha':
         specifier: workspace:*
         version: link:../../games/dobradinha
@@ -294,9 +294,9 @@ importers:
       '@party-games/game-bowling':
         specifier: workspace:*
         version: link:../../games/bowling
-      '@party-games/game-calcadao':
+      '@party-games/game-caleidoscopio':
         specifier: workspace:*
-        version: link:../../games/calcadao
+        version: link:../../games/caleidoscopio
       '@party-games/game-dobradinha':
         specifier: workspace:*
         version: link:../../games/dobradinha
@@ -399,7 +399,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
-  games/calcadao:
+  games/caleidoscopio:
     dependencies:
       '@party-games/game-sdk':
         specifier: workspace:*

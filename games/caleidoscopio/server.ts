@@ -133,6 +133,7 @@ function reconcile(room: Room<State>): void {
     });
   } else if (state.phase === "final") {
     set(room, key, FINAL_MS, () => room.endGame(scores(room)));
+    room.announceEnd(FINAL_MS);
   } else {
     const id = state.turnId;
     const delay = state.autopilotIds.includes(id) ? AUTOPILOT_MOVE_MS : AUTOPILOT_AFTER_MS;
@@ -172,10 +173,10 @@ function endIfNoHumans(room: Room<State>): boolean {
 }
 
 export default defineGame<State, Input, HostView, PlayerView>({
-  id: "calcadao",
-  name: "Calçadão",
+  id: "caleidoscopio",
+  name: "Caleidoscópio",
   description:
-    "Escolha pedras dos montes e monte seu mosaico de pedra portuguesa. Cuidado com o entulho!",
+    "Escolha vidros coloridos dos fornos e monte seu vitral de caleidoscópio. Cuidado com os cacos!",
   minPlayers: MIN_SEATS,
   maxPlayers: MAX_SEATS,
   category: "classic",

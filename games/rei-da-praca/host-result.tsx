@@ -167,11 +167,6 @@ export function Final({ view, byId }: { view: HostView; byId: Map<string, Public
           })}
         </tbody>
       </table>
-      {view.nextInMs !== null && (
-        <p className="text-xl font-semibold text-white/85">
-          Placar da sala em {Math.ceil(view.nextInMs / 1000)} s
-        </p>
-      )}
     </div>
   );
 }

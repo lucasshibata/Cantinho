@@ -2,7 +2,7 @@
 
 import { cn } from "@party-games/ui";
 import type { ReactNode } from "react";
-import { COLOR_LABEL, MarkerView, StoneView } from "./stone-view";
+import { COLOR_LABEL, MarkerView, PIECE_ART, StoneView } from "./stone-view";
 import type { Color, Source } from "./types";
 import { COLORS } from "./types";
 
@@ -49,7 +49,7 @@ export function PilesView({
     const dim = !!active && active.source === source && !isLit;
     const stone = <StoneView color={color} size={SIZE} highlight={isLit} dim={dim} />;
     if (!onPick) return <span key={key}>{stone}</span>;
-    const where = source === "center" ? "meio" : `monte ${source + 1}`;
+    const where = source === "center" ? "meio" : `forno ${source + 1}`;
     return (
       <button
         key={key}
@@ -83,14 +83,23 @@ export function PilesView({
         <div
           key={i}
           className={cn(
-            "relative grid grid-cols-2 place-items-center rounded-full bg-ink-2/85 ring-2",
-            eyeing(i) ? "ring-4 ring-amber-300" : "ring-white/25",
+            "relative isolate grid grid-cols-2 place-items-center rounded-full",
+            eyeing(i) && "ring-4 ring-amber-300",
             pile.length === 0 && "opacity-40",
           )}
           style={{ gap: GAP, padding: `calc(${U} * 0.25)` }}
           role="group"
-          aria-label={`Monte ${i + 1}`}
+          aria-label={`Forno ${i + 1}`}
         >
+          {/* Furnace plate: a bit larger than the box and out of the flow, so sizes stay the same. */}
+          <img
+            src={PIECE_ART.furnace}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="pointer-events-none absolute -z-10 max-w-none"
+            style={{ inset: `calc(${U} * -0.15)`, width: `calc(100% + ${U} * 0.3)`, height: `calc(100% + ${U} * 0.3)` }}
+          />
           {pile.length === 0
             ? Array.from({ length: 4 }, (_, k) => <StoneView key={k} color={null} size={SIZE} faint />)
             : pile.map((color, k) => stoneNode(i, color, k))}

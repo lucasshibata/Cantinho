@@ -43,7 +43,7 @@ export const YIELD_MS = 12_000;
 export const YIELD_ABSENT_MS = 3_000;
 
 /** Final ranking on screen before the room scoreboard. */
-export const FINAL_MS = 20_000;
+export const FINAL_MS = 12_000;
 
 /** A disconnected human on turn is played by the bot brain after this wait... */
 export const AUTOPILOT_AFTER_MS = 15_000;

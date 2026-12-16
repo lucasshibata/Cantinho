@@ -23,7 +23,7 @@ export const MAX_WILD = 12;
 /** How long the round result stays on screen before the next round starts by itself. */
 export const ROUND_RESULT_MS = 15_000;
 /** Final ranking on screen before the room scoreboard. */
-export const FINAL_MS = 20_000;
+export const FINAL_MS = 12_000;
 /** A dropped player on turn can be removed after this much waiting. */
 export const REMOVE_AFTER_MS = 30_000;
 

@@ -16,6 +16,8 @@ export interface SessionHost {
   /** Asks the room to push fresh snapshots (coalesced by the room). */
   requestSync(): void;
   emit(event: unknown): void;
+  /** The game announced that `endGame` comes in `ms`. */
+  announceEnd(ms: number): void;
   /** The game called `endGame`. */
   finish(scores: GameScores): void;
   /** A game callback threw. The room must abort the game. */
@@ -89,6 +91,12 @@ export class GameSession implements Room<unknown> {
 
   emit(event: unknown): void {
     if (!this.stopped) this.host.emit(event);
+  }
+
+  announceEnd(ms: number): void {
+    if (this.stopped || this.ended) return;
+    this.host.announceEnd(Math.max(0, ms));
+    this.host.requestSync();
   }
 
   endGame(scores: GameScores): void {

@@ -6,7 +6,12 @@ interface FakeState {
 }
 
 type FakeInput =
-  { type: "press" } | { type: "finish" } | { type: "boom" } | { type: "later" } | { type: "quiet" };
+  | { type: "press" }
+  | { type: "finish" }
+  | { type: "boom" }
+  | { type: "later" }
+  | { type: "quiet" }
+  | { type: "announce" };
 
 /** Minimal game for tests. `finish` ends the match with presses as points. */
 export const fakeGame = defineGame<FakeState, FakeInput, unknown, unknown>({
@@ -26,7 +31,8 @@ export const fakeGame = defineGame<FakeState, FakeInput, unknown, unknown>({
       type === "finish" ||
       type === "boom" ||
       type === "later" ||
-      type === "quiet"
+      type === "quiet" ||
+      type === "announce"
       ? ({ type } as FakeInput)
       : null;
   },
@@ -45,6 +51,7 @@ export const fakeGame = defineGame<FakeState, FakeInput, unknown, unknown>({
       room.state.presses[player.id] = (room.state.presses[player.id] ?? 0) + 1;
     if (input.type === "finish") room.endGame(room.state.presses);
     if (input.type === "boom") throw new Error("boom");
+    if (input.type === "announce") room.announceEnd(5000);
     if (input.type === "later") {
       room.schedule(20, () => {
         room.state.log.push("later");

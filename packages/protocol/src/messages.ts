@@ -80,6 +80,11 @@ interface BaseSnapshot {
   selectedGameId: string | null;
   /** Filled while phase === "scoreboard". */
   lastResults: ScoreEntry[] | null;
+  /**
+   * While playing: ms until the game ends and the room scoreboard shows (the final screen's
+   * countdown), or null when no end is announced. A duration, not a timestamp (clocks differ).
+   */
+  scoreboardInMs: number | null;
 }
 
 /** Full room state sent to the host. `game.view` is the game's host view (opaque here). */

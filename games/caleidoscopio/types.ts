@@ -1,17 +1,17 @@
 /**
- * Shared contract of Calçadão (tile drafting: take all stones of one color from a pile, lay them
- * on your own sidewalk). Safe to import from host and controller: server state, inputs, views
+ * Shared contract of Caleidoscópio (tile drafting: take all stones of one color from a pile, lay them
+ * on your own stained-glass window). Safe to import from host and controller: server state, inputs, views
  * and events, plus the tiny pure helpers both sides need (`COLORS`, `wallColor`, `wallCol`).
  *
  * Owned by both sides: the engine (rules.ts/server.ts) produces these shapes and the UI
  * (host.tsx/controller.tsx) only reads them. Change it only with both sides in mind.
  *
- * Board vocabulary (pt-BR in the UI):
- * - pile (`factories[i]`, "monte"): up to 4 stones dealt from the bag each round.
+ * Board vocabulary (pt-BR in the UI; a "stone" in code is a glass piece, "vidro", on screen):
+ * - pile (`factories[i]`, "forno"): up to 4 stones dealt from the bag each round.
  * - center ("meio"): leftovers pushed off the piles, plus the start marker ("marcador").
  * - pattern line (`lines[r]`, "fileira de preparo"): row r holds up to r + 1 stones of one color.
- * - wall (`wall[r][c]`, "calçada"): 5x5 mosaic; each cell has a fixed color (`wallColor`).
- * - floor (`floor`, "entulho"): overflow; every slot costs points at the end of the round.
+ * - wall (`wall[r][c]`, "vitral"): 5x5 mosaic; each cell has a fixed color (`wallColor`).
+ * - floor (`floor`, "cacos"): overflow; every slot costs points at the end of the round.
  */
 
 /* ------------------------------------------------------------------ */
@@ -192,7 +192,7 @@ export type Input =
 export interface TargetPreview {
   target: Target;
   valid: boolean;
-  /** pt-BR reason when invalid (e.g. "Essa fileira já tem pedras vermelhas"), else null. */
+  /** pt-BR reason when invalid (e.g. "Essa fileira já tem outra cor"), else null. */
   reason: string | null;
   /** Stones that go into the line (0 for the floor target). */
   placed: number;

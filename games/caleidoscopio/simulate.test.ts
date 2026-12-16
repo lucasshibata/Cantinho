@@ -84,7 +84,7 @@ function playMatch(seats: number, seed: number): Outcome {
   };
 }
 
-describe("calcadao simulation", () => {
+describe("caleidoscopio simulation", () => {
   it(`plays ${GAMES} bot-only matches keeping every invariant`, () => {
     const outcomes: Outcome[] = [];
     for (let i = 0; i < GAMES; i++) outcomes.push(playMatch(2 + (i % 5), 1_000 + i));
@@ -99,7 +99,7 @@ describe("calcadao simulation", () => {
         `${seats} lugares: ${rounds.toFixed(1)} rodadas, pontuação média ${avg.toFixed(1)}, fim por linha ${(byRow * 100).toFixed(0)}%`,
       );
     }
-    console.log(`Calçadão, resumo de ${GAMES} partidas:\n${summary.join("\n")}`);
+    console.log(`Caleidoscópio, resumo de ${GAMES} partidas:\n${summary.join("\n")}`);
     expect(outcomes.every((o) => o.rounds <= MAX_ROUNDS)).toBe(true);
     // Almost every match ends because somebody completed a row, not by the safety net.
     expect(outcomes.filter((o) => o.endedByRow).length / outcomes.length).toBeGreaterThan(0.8);

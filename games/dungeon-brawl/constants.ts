@@ -28,5 +28,5 @@ export const BOT_DELAY_MS = 3000; // pause before a bot / autopilot plays a visi
 export const BOT_PASS_MS = 1800; // pause before a bot passes in a combat window
 export const BOT_QUICK_MS = 1500; // pause after housekeeping moves (equip, sell, class, level up)
 export const BOT_RESULT_MS = 6000; // pause after a combat ends, to read the result
-export const FINAL_MS = 30_000; // final screen before the room scoreboard
+export const FINAL_MS = 15_000; // final screen before the room scoreboard
 export const MAX_AUTOMATED_ACTIONS = 150; // per turn+phase; beyond this the engine's own default action is forced

@@ -23,7 +23,7 @@ const take = (source: Source, color: Color, target: number | "floor"): Input => 
   target,
 });
 
-describe("calcadao setup", () => {
+describe("caleidoscopio setup", () => {
   it("builds the bag by table size and deals the piles of round 1", () => {
     const small = createInitialState([{ id: "a" }, { id: "b" }], seededRandom(1));
     expect(small.bag).toHaveLength(100);
@@ -47,7 +47,7 @@ describe("calcadao setup", () => {
   });
 });
 
-describe("calcadao turn", () => {
+describe("caleidoscopio turn", () => {
   const fresh = () => playingState(["a", "b", "c"], [["red", "red", "blue", "blue"], ["black", "black", "black", "white"]]);
 
   it("takes every stone of a color, pushes the rest to the center and passes the turn", () => {
@@ -99,7 +99,7 @@ describe("calcadao turn", () => {
     const before = JSON.stringify(s);
     const cases: [string, Input, string][] = [
       ["b", take(0, "red", 1), "Não é a sua vez"],
-      ["a", take(0, "white", 1), "Esse monte não tem essa cor"],
+      ["a", take(0, "white", 1), "Esse forno não tem essa cor"],
       ["a", take("center", "red", 1), "O meio não tem essa cor"],
       ["z", take(0, "red", 1), "Você não está nesta partida"],
     ];
@@ -131,7 +131,7 @@ describe("calcadao turn", () => {
   });
 });
 
-describe("calcadao round end", () => {
+describe("caleidoscopio round end", () => {
   it("tiles when the last stone is taken, scores adjacency and the floor", () => {
     const s = playingState(["a", "b"], [["red"]], [], false);
     s.markerHolderId = "b";
@@ -233,7 +233,7 @@ describe("calcadao round end", () => {
   });
 });
 
-describe("calcadao leaving", () => {
+describe("caleidoscopio leaving", () => {
   it("a removed seat is skipped and, with 2 seats left, the game goes on", () => {
     const s = playingState(["a", "b", "c"], [["red", "red", "blue", "blue"], ["black"]]);
     s.turnId = "b";
@@ -271,7 +271,7 @@ describe("calcadao leaving", () => {
   });
 });
 
-describe("calcadao parseInput", () => {
+describe("caleidoscopio parseInput", () => {
   it("accepts well-formed inputs and rejects the rest", () => {
     expect(parseInput({ type: "take", source: "center", color: "red", target: "floor" })).toEqual({
       type: "take",

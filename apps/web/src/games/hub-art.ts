@@ -1,6 +1,7 @@
 /**
- * Pixel art for the game cards in the lobby (`apps/web/public/hub`). Icons are 256x256 `.webp`
- * cut out from the user's generated art; a game without an entry shows only its text.
+ * Pixel art for the game cards in the lobby (`apps/web/public/hub`, or the game's own art folder).
+ * Icons are 256x256 `.webp` cut out from the user's generated art; a game without an entry
+ * shows only its text.
  * The card frame itself is `game-card.webp`, drawn by the `.game-card-frame` class (globals.css).
  */
 const GAME_ICONS: Readonly<Record<string, string>> = {
@@ -9,6 +10,8 @@ const GAME_ICONS: Readonly<Record<string, string>> = {
   "symbol-match": "/hub/symbol-match.webp",
   "most-likely": "/hub/most-likely.webp",
   dobradinha: "/hub/dobradinha.webp",
+  caleidoscopio: "/caleidoscopio/hub-icon.webp",
+  "rei-da-praca": "/hub/rei-da-praca.webp",
 };
 
 export function gameIconUrl(gameId: string): string | null {

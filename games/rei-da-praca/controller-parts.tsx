@@ -402,11 +402,6 @@ export function FinalPanel({
           </li>
         ))}
       </ol>
-      {view.nextInMs !== null && (
-        <p className="text-sm font-bold text-white/85">
-          Placar da sala em {secondsLeft(view.nextInMs)}s
-        </p>
-      )}
     </section>
   );
 }

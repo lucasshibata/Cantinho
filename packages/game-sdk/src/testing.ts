@@ -42,6 +42,8 @@ interface ScheduledTask {
 export interface TestRoom<S> extends Room<S> {
   /** Moves the fake clock forward, running due scheduled callbacks in order. */
   advance(ms: number): void;
+  /** Last `announceEnd` value (ms from when it was called), or null if never called. */
+  readonly announcedEndMs: number | null;
   /** Scores passed to endGame, or null while the game is running. */
   readonly endedWith: GameScores | null;
   /** Every event passed to emit, in order. */
@@ -72,6 +74,7 @@ export function createTestRoom<S, I, HV, PV>(
   let endedWith: GameScores | null = null;
   const events: unknown[] = [];
   let syncCount = 0;
+  let announcedEndMs: number | null = null;
 
   const room: TestRoom<S> = {
     state: game.createState(initialPlayers, random),
@@ -98,6 +101,12 @@ export function createTestRoom<S, I, HV, PV>(
       if (endedWith) throw new Error("endGame called twice");
       endedWith = scores;
       tasks = [];
+    },
+    announceEnd(ms) {
+      announcedEndMs = Math.max(0, ms);
+    },
+    get announcedEndMs() {
+      return announcedEndMs;
     },
     advance(ms) {
       const target = time + ms;

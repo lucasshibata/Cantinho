@@ -78,11 +78,23 @@ export function buildRanking(state: State): RankingEntry[] {
   if (state.phase !== "final") return [];
   const sorted = state.order
     .map((id) => state.players[id] as PlayerState)
-    .sort((a, b) => b.level - a.level || b.stats.monstersKilled - a.stats.monstersKilled);
+    // The winner first, then the living (the dead are out, 0 points), then level and kills.
+    .sort(
+      (a, b) =>
+        Number(b.id === state.winnerId) - Number(a.id === state.winnerId) ||
+        Number(a.dead) - Number(b.dead) ||
+        b.level - a.level ||
+        b.stats.monstersKilled - a.stats.monstersKilled,
+    );
   const result: RankingEntry[] = [];
   sorted.forEach((p, i) => {
     const prev = sorted[i - 1];
-    const tied = prev && prev.level === p.level && prev.stats.monstersKilled === p.stats.monstersKilled;
+    const tied =
+      prev &&
+      prev.id !== state.winnerId &&
+      prev.dead === p.dead &&
+      prev.level === p.level &&
+      prev.stats.monstersKilled === p.stats.monstersKilled;
     const rank = tied ? (result[i - 1] as RankingEntry).rank : i + 1;
     result.push({ playerId: p.id, name: p.name, level: p.level, rank, stats: { ...p.stats } });
   });

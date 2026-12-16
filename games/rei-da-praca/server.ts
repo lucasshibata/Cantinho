@@ -181,6 +181,7 @@ function reconcile(room: Room<State>): void {
 
   if (state.phase === "final") {
     setTimer(room, key, [{ ms: FINAL_MS, fire: () => room.endGame(scores(room)) }]);
+    room.announceEnd(FINAL_MS);
   } else if (state.phase === "yield" && state.pendingYield) {
     const remaining = state.pendingYield.deadline - room.now();
     const absentMs = Math.min(YIELD_ABSENT_MS, remaining);

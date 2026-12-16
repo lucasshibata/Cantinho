@@ -58,6 +58,7 @@ export function mustOk(result: ApplyResult): void {
 export function passAll(state: State, ctx: Ctx = ctxWith()): void {
   for (const id of state.order) {
     if (state.phase !== "combat") return;
+    if (player(state, id).dead) continue;
     mustOk(applyInput(state, id, { type: "pass" }, ctx));
   }
 }

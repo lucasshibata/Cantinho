@@ -3,8 +3,6 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import { useEffect, useState } from "react";
-import { BoardView } from "./board-view";
-import { Sheet } from "./rules-sheet";
 import { COLOR_LABEL } from "./stone-view";
 import type { PlayerView } from "./types";
 
@@ -44,7 +42,7 @@ export function TilingPanel({ view, meId }: { view: PlayerView; meId: string }) 
       {line ? (
         <>
           {line.placements.length === 0 ? (
-            <p className="text-base font-bold text-white/85">Nenhuma pedra assentada.</p>
+            <p className="text-base font-bold text-white/85">Nenhum vidro encaixado.</p>
           ) : (
             <ul className="flex flex-col gap-1 text-base font-bold">
               {line.placements.map((p) => (
@@ -58,7 +56,7 @@ export function TilingPanel({ view, meId }: { view: PlayerView; meId: string }) 
             </ul>
           )}
           <div className="flex justify-between gap-3 text-base font-bold">
-            <span>Entulho</span>
+            <span>Cacos</span>
             <span className={cn("tabular-nums", line.floorPenalty < 0 ? "text-rose-300" : "text-white/85")}>
               {line.floorPenalty}
             </span>
@@ -123,43 +121,5 @@ export function FinalPanel({
         })}
       </ul>
     </Panel>
-  );
-}
-
-/** Read-only boards of the other players. */
-export function OthersSheet({
-  view,
-  meId,
-  players,
-  onClose,
-}: {
-  view: PlayerView;
-  meId: string;
-  players: readonly PublicPlayer[];
-  onClose: () => void;
-}) {
-  const others = view.seats.filter((s) => s.playerId !== meId);
-  return (
-    <Sheet title="Mesa" onClose={onClose}>
-      {others.length === 0 && <p className="text-lg font-bold">Não há outros jogadores.</p>}
-      <div className="flex flex-wrap justify-center gap-4">
-        {others.map((seat) => {
-          const p = players.find((x) => x.id === seat.playerId);
-          return (
-            <div key={seat.playerId} className="flex flex-col gap-1 rounded-2xl bg-ink-2/85 p-3">
-              <div className="flex items-center gap-2 text-base font-black">
-                {p && <InlineAvatar player={p} />}
-                <span className="truncate">{p?.name ?? "Jogador"}</span>
-                {view.turnId === seat.playerId && <span className="rounded-full bg-amber-300 px-2 text-xs text-ink">vez</span>}
-                {seat.isStart && <Icon name="flag" label="Começa a rodada" />}
-                {seat.removed && <span className="text-xs text-white/85">saiu</span>}
-                {seat.autopilot && <Icon name="robot" label="Piloto automático" />}
-              </div>
-              <BoardView board={seat.board} stone="clamp(12px, 2.6vw, 22px)" />
-            </div>
-          );
-        })}
-      </div>
-    </Sheet>
   );
 }

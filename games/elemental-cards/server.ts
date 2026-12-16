@@ -91,6 +91,7 @@ function afterReveal(room: Room<State>): void {
   }
   room.state.phase = "final";
   emit(room, { type: "game_over", winnerIds: matchWinners(room.state) });
+  room.announceEnd(FINAL_MS);
   setTimer(room, FINAL_MS, () =>
     room.endGame(
       finalScores(

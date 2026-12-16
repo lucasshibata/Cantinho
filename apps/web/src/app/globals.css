@@ -161,6 +161,22 @@
   animation: turn-sideways 1.8s ease-in-out infinite alternate;
 }
 
+/* The opposite hint, for portrait-only games on a phone lying down. */
+@keyframes turn-upright {
+  0%,
+  20% {
+    transform: rotate(-90deg);
+  }
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@utility animate-turn-upright {
+  animation: turn-upright 1.8s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

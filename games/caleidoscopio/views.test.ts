@@ -5,7 +5,7 @@ import { playingState } from "./test-helpers";
 
 const state = () => playingState(["a", "b", "c"], [["red", "red", "blue", "blue"], []], ["white"]);
 
-describe("calcadao views", () => {
+describe("caleidoscopio views", () => {
   it("host view hides the bag (only counts) and flags the turn", () => {
     const s = state();
     s.bag = ["red", "blue"];

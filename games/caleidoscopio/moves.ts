@@ -15,11 +15,11 @@ import {
 } from "./types";
 
 export const COLOR_NAME: Readonly<Record<Color, string>> = {
-  black: "Basalto",
-  white: "Calcário",
-  red: "Coral",
-  blue: "Anil",
-  yellow: "Ocre",
+  black: "Obsidiana",
+  white: "Cristal",
+  red: "Rubi",
+  blue: "Safira",
+  yellow: "Âmbar",
 };
 
 /** What happens if `count` stones of `color` (plus the marker, maybe) go to `target`. */
@@ -59,7 +59,7 @@ export function targetPreview(
   if (line.color !== null && line.color !== color) return invalid("Essa fileira já tem outra cor");
   if (line.color === color && line.count >= capacity) return invalid("Essa fileira já está cheia");
   const col = wallCol(target, color);
-  if (board.wall[target]?.[col]) return invalid(`Sua calçada já tem ${COLOR_NAME[color]} nessa linha`);
+  if (board.wall[target]?.[col]) return invalid(`Seu vitral já tem ${COLOR_NAME[color]} nessa linha`);
   const placed = Math.min(count, capacity - line.count);
   const toFloor = count - placed;
   const completes = line.count + placed === capacity;
@@ -112,7 +112,7 @@ export function validateMove(state: State, playerId: string, move: Move): MoveCh
   if (!option) {
     return {
       ok: false,
-      error: move.source === "center" ? "O meio não tem essa cor" : "Esse monte não tem essa cor",
+      error: move.source === "center" ? "O meio não tem essa cor" : "Esse forno não tem essa cor",
     };
   }
   const preview = option.targets.find((t) => t.target === move.target);

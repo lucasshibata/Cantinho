@@ -110,6 +110,7 @@ function reconcile(room: Room<State>): void {
       room.endGame(scores(room));
     });
     timers.set(state, { phase: "final", endsAt: room.now() + FINAL_MS, cancel });
+    room.announceEnd(FINAL_MS);
   }
 }
 

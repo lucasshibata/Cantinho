@@ -58,7 +58,7 @@ export function SeatCard({
           className="cal-pop absolute bottom-[18%] right-[8%] rounded-full bg-rose-500 px-[0.5em] font-black text-white"
           style={{ fontSize: "calc(var(--stone) * 0.7)" }}
         >
-          Entulho {display.floorPenalty}
+          Cacos {display.floorPenalty}
         </span>
       )}
     </div>

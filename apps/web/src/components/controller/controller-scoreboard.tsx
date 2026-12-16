@@ -4,6 +4,7 @@ import { ClientMessage, type PlayerSnapshot, type PublicPlayer } from "@party-ga
 import { BigButton, Scoreboard } from "@party-games/ui";
 import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
+import { FullscreenButton } from "./fullscreen-button";
 import { LeaveButton } from "./leave-button";
 
 interface ControllerScoreboardProps {
@@ -19,8 +20,9 @@ export function ControllerScoreboard({ snapshot, me, send, onLeave }: Controller
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex justify-start">
+      <div className="flex items-center justify-between gap-2">
         <LeaveButton onLeave={onLeave} />
+        <FullscreenButton />
       </div>
       <section className="rounded-3xl bg-pop-violet/40 p-6 text-center ring-4 ring-pop-yellow">
         <p className="text-sm font-bold uppercase tracking-widest text-white/85">
