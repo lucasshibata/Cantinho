@@ -69,7 +69,7 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
         <li>Sem jogada boa? Pegue a pilha: as cartas vão para a sua pilha de pontos e você abre a próxima subida.</li>
         <li>Quem abre a subida pode jogar qualquer carta.</li>
         <li>Depois de jogar, compre cartas até o limite da mão e finalize o turno.</li>
-        <li>Finalizar sem comprar dá a carta &quot;Ops! Esqueci!&quot; (-1 ponto no fim da rodada).</li>
+        <li>Esqueceu de comprar e finalizou? Você recebe as cartas do mesmo jeito e pega a carta &quot;Ops! Esqueci!&quot;. Só existe uma: ela passa para o próximo que esquecer, e quem estiver com ela no fim da rodada perde 1 ponto.</li>
         <li>No fim da rodada, quem tem MAIS cartas na pilha ganha 1 ponto; quem tem menos ganha mais pontos. Empates dividem a posição.</li>
         <li>Vence quem somar mais pontos no fim das rodadas.</li>
       </ul>

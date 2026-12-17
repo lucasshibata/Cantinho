@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@party-games/ui";
+import type { CSSProperties } from "react";
 import { CardView, cardLabel } from "./card-view";
 import type { Card, PlayOption } from "./types";
 
@@ -41,11 +42,14 @@ export function Hand({
   }
   return (
     <div
-      className="touch-manipulation overflow-x-auto overflow-y-hidden px-2 pb-3 pt-4"
+      // `@container`: the fan in controller.tsx measures this box to squeeze the cards in.
+      className="@container touch-manipulation overflow-hidden px-2 pb-2 pt-4"
+      style={{ "--n": hand.length } as CSSProperties}
       aria-label="Sua mão"
     >
-      {/* Landscape: cards overlap like a fan, so a full hand fits without scrolling. */}
-      <div className="mx-auto flex w-max gap-2 landscape:gap-0">
+      {/* Landscape: cards overlap like a fan (`.dob-fan`, overlap relative to --dob-card in
+          controller.tsx), so a full hand fits without scrolling. */}
+      <div className="dob-fan mx-auto flex w-max max-w-full">
         {hand.map((card) => {
           const isSel = selected.includes(card.id);
           return (
@@ -56,14 +60,13 @@ export function Hand({
               aria-pressed={isSel}
               aria-label={cardLabel(card)}
               className={cn(
-                "relative touch-manipulation rounded-2xl p-1 transition-transform focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
-                "landscape:-ml-10 landscape:first:ml-0",
+                "relative touch-manipulation rounded-2xl p-0.5 transition-transform focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
                 isSel && "z-10 -translate-y-3",
               )}
             >
               <CardView
                 card={card}
-                size="lg"
+                size="fluid"
                 selected={isSel}
                 dimmed={isDimmed(card, options, selected, active)}
               />

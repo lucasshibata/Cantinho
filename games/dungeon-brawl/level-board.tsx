@@ -5,7 +5,7 @@ import { Icon, cn } from "@party-games/ui";
 import type { PublicPlayerInfo } from "./types";
 
 /** Board art (apps/web/public): the parchment map with tiles 1..10, transparent background. */
-const MAP_IMAGE = "/dungeon-map.webp";
+const MAP_IMAGE = "/dungeon-brawl/dungeon-map.webp";
 const MAP_WIDTH = 707;
 const MAP_HEIGHT = 1079;
 

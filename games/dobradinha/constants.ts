@@ -16,6 +16,9 @@ export const TWO_PLAYER_SET_ASIDE = 10;
  */
 export const SPECIALS_CAN_OPEN = false;
 
+/** Points lost at the end of the round by whoever holds the "Ops! Esqueci!" card. */
+export const FORGOTTEN_PENALTY = 1;
+
 /** Values a wild card may take. */
 export const MIN_WILD = 2;
 export const MAX_WILD = 12;

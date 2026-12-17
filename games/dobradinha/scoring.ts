@@ -1,3 +1,4 @@
+import { FORGOTTEN_PENALTY } from "./constants";
 import { tieValue } from "./deck";
 import type { Card, RoundScoreLine, State } from "./types";
 
@@ -12,7 +13,7 @@ export function sumValues(cards: readonly Card[]): number {
 /**
  * Round scoring: the MOST cards in the score pile is position 1 (1 point) ... the fewest gets the
  * highest position (N points). Ties share the position and the next positions are skipped
- * (1, 2, 2, 4). Holding the Forgotten card at the end costs 1 point.
+ * (1, 2, 2, 4). Holding the Forgotten card at the end costs `FORGOTTEN_PENALTY`.
  */
 export function scoreRound(
   state: Pick<State, "seatIds" | "removedIds" | "scorePiles" | "forgottenId">,
@@ -23,7 +24,7 @@ export function scoreRound(
     const count = counts.get(playerId) ?? 0;
     const position = 1 + ids.filter((id) => (counts.get(id) ?? 0) > count).length;
     const tied = ids.some((id) => id !== playerId && counts.get(id) === count);
-    const forgottenPenalty = state.forgottenId === playerId ? -1 : 0;
+    const forgottenPenalty = state.forgottenId === playerId ? -FORGOTTEN_PENALTY : 0;
     return {
       playerId,
       pileCount: count,

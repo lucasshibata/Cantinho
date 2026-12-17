@@ -8,6 +8,11 @@
  * - A climb with only specials has value 0: the next player may play any card, nothing doubles.
  * - A play is always followed by the refill step; if the draw pile is empty there is nothing to
  *   draw, so the turn passes at once (the Forgotten card can only be taken while cards remain).
+ * - Forgetting: ending the turn below the hand limit while the draw pile has cards still fills the
+ *   hand (the player gets the cards anyway) AND takes the "Ops! Esqueci!" card from whoever had it.
+ *   Only one exists; whoever holds it when the round ends loses `FORGOTTEN_PENALTY` points.
+ *   Forgetting again while holding it changes nothing (no new event). The phone shows the draw
+ *   button small on purpose and never warns before ending the turn.
  * - The last round goes straight to `final` (the round result is `lastResult`).
  * - Removing a seat in `setup` just drops it; in play it joins `removedIds`, its hand goes back to
  *   the draw pile (shuffled) and its score pile is gathered with everything at the next deal.
@@ -249,9 +254,12 @@ function applyEndTurn(state: State, playerId: string, ctx: Ctx): Result {
   const cardsLeft = state.drawPile.length > 0;
   if (hand.length === 0 && cardsLeft) return fail("Compre cartas antes de passar a vez.");
   const events: GameEvent[] = [];
-  if (hand.length < handLimit(state) && cardsLeft && state.forgottenId !== playerId) {
-    state.forgottenId = playerId;
-    events.push({ type: "forgot", playerId });
+  if (hand.length < handLimit(state) && cardsLeft) {
+    if (state.forgottenId !== playerId) {
+      state.forgottenId = playerId;
+      events.push({ type: "forgot", playerId });
+    }
+    fillHand(state, playerId, events);
   }
   giveTurn(state, nextSeat(state, playerId), ctx, events);
   return ok(events);

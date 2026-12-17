@@ -115,12 +115,14 @@ export function Final({ view, byId }: { view: HostView; byId: ById }) {
   const biggest = view.stats.biggestDouble;
   return (
     <div className="flex w-full max-w-4xl flex-col items-center gap-5">
-      <h2 className="text-center text-6xl font-black text-amber-300">
-        <Icon name="trophy" />{" "}
-        {winners.length > 1
-          ? `${winners.join(" e ")} dividem a vitória!`
-          : `${winners[0] ?? "Ninguém"} venceu!`}
-      </h2>
+      <div className="flex items-center gap-6">
+        <img src="/dobradinha/bobo-campeao.webp" alt="" className="h-48 shrink-0" />
+        <h2 className="text-center text-6xl font-black text-amber-300">
+          {winners.length > 1
+            ? `${winners.join(" e ")} dividem a vitória!`
+            : `${winners[0] ?? "Ninguém"} venceu!`}
+        </h2>
+      </div>
       <ol className="flex w-full flex-col gap-2">
         {ranking.map((seat, i) => {
           const won = view.winnerIds.includes(seat.playerId);

@@ -60,6 +60,7 @@ import {
   LuPlug,
   LuRadioTower,
   LuShieldAlert,
+  LuTriangleAlert,
   LuSkull,
   LuSmartphone,
   LuSmile,
@@ -135,6 +136,7 @@ const ICONS = {
   badge: LuBadgeCheck,
   chat: LuMessageCircle,
   alert: LuShieldAlert,
+  warning: LuTriangleAlert,
   // elements
   fire: LuFlame,
   water: LuDroplet,

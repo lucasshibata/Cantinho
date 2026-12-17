@@ -181,7 +181,7 @@ describe("turn flow", () => {
 });
 
 describe("forgotten card", () => {
-  const base = () => playingState(["a", "b"], { a: cards("n5-0", "n6-0"), b: cards("n9-0", "n8-0", "n7-0", "n6-1", "n5-1", "n4-0") }, cards("n2-0", "n3-0", "n4-1"));
+  const base = () => playingState(["a", "b"], { a: cards("n5-0", "n6-0"), b: cards("n9-0", "n8-0", "n7-0", "n6-1", "n5-1", "n4-0") }, cards("n2-0", "n3-0", "n4-1", "n2-1", "n3-1", "n10-0", "n11-0", "n12-0", "n10-1", "n11-1", "n12-1"));
 
   it("ending the turn below the limit with cards left takes it; the owner changes", () => {
     const s = base();
@@ -189,6 +189,9 @@ describe("forgotten card", () => {
     const events = apply(s, "a", { type: "end_turn" });
     expect(events[0]).toEqual({ type: "forgot", playerId: "a" });
     expect(s.forgottenId).toBe("a");
+    // gets the cards anyway: hand back to the limit (6 with two seats)
+    expect(events).toContainEqual({ type: "drew", playerId: "a", count: 5 });
+    expect(s.hands["a"]).toHaveLength(6);
     // b plays and forgets too: takes it from a
     apply(s, "b", { type: "play", cardIds: ["n5-1"] });
     apply(s, "b", { type: "end_turn" });
@@ -201,6 +204,7 @@ describe("forgotten card", () => {
     apply(s, "a", { type: "play", cardIds: ["n5-0"] });
     const events = apply(s, "a", { type: "end_turn" });
     expect(events.some((e) => e.type === "forgot")).toBe(false);
+    expect(s.hands["a"]).toHaveLength(6);
     const t = base();
     apply(t, "a", { type: "play", cardIds: ["n5-0"] });
     apply(t, "a", { type: "draw" });
@@ -224,7 +228,7 @@ describe("forgotten card", () => {
     const s = base();
     s.options.autoDraw = true;
     apply(s, "a", { type: "play", cardIds: ["n5-0"] });
-    expect(s.hands["a"]).toHaveLength(4);
+    expect(s.hands["a"]).toHaveLength(6);
     expect(s.turnId).toBe("b");
     expect(s.turnStep).toBe("act");
     expect(s.forgottenId).toBeNull();
