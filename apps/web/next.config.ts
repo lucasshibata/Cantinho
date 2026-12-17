@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     "@party-games/game-table-tennis",
     "@party-games/game-elemental-cards",
     "@party-games/game-most-likely",
-    "@party-games/game-rei-da-praca",
+    "@party-games/game-rei-das-lendas",
     "@party-games/game-symbol-match",
   ],
   // Dev server is opened from phones on the LAN.

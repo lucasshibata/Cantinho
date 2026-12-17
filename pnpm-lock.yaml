@@ -245,9 +245,9 @@ importers:
       '@party-games/game-most-likely':
         specifier: workspace:*
         version: link:../../games/most-likely
-      '@party-games/game-rei-da-praca':
+      '@party-games/game-rei-das-lendas':
         specifier: workspace:*
-        version: link:../../games/rei-da-praca
+        version: link:../../games/rei-das-lendas
       '@party-games/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
@@ -309,9 +309,9 @@ importers:
       '@party-games/game-most-likely':
         specifier: workspace:*
         version: link:../../games/most-likely
-      '@party-games/game-rei-da-praca':
+      '@party-games/game-rei-das-lendas':
         specifier: workspace:*
-        version: link:../../games/rei-da-praca
+        version: link:../../games/rei-das-lendas
       '@party-games/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
@@ -524,7 +524,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
-  games/rei-da-praca:
+  games/rei-das-lendas:
     dependencies:
       '@party-games/game-sdk':
         specifier: workspace:*

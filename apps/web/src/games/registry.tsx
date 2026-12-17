@@ -84,11 +84,11 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-caleidoscopio/controller"), { ssr: false }),
     ),
   },
-  "rei-da-praca": {
+  "rei-das-lendas": {
     orientation: "landscape",
-    Host: widenHost(dynamic(() => import("@party-games/game-rei-da-praca/host"), { ssr: false })),
+    Host: widenHost(dynamic(() => import("@party-games/game-rei-das-lendas/host"), { ssr: false })),
     Controller: widenController(
-      dynamic(() => import("@party-games/game-rei-da-praca/controller"), { ssr: false }),
+      dynamic(() => import("@party-games/game-rei-das-lendas/controller"), { ssr: false }),
     ),
   },
   "elemental-cards": {
