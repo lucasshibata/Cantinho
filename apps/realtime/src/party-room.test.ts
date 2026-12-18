@@ -247,6 +247,27 @@ describe("game cycle", () => {
     await host.untilError(ErrorCode.NotAllowed);
   });
 
+  it("forwards TV inputs to games that take them; players and the lobby are refused", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana");
+    host.send(ClientMessage.HostGameInput, { input: { type: "press" } });
+    await host.untilError(ErrorCode.WrongPhase);
+    await h.player("Bia");
+    host.send(ClientMessage.SelectGame, { gameId: "fake" });
+    await host.untilState((s) => s.selectedGameId === "fake");
+    host.send(ClientMessage.StartGame, {});
+    await host.untilState((s) => s.phase === "playing");
+
+    host.send(ClientMessage.HostGameInput, { input: { type: "press" } });
+    await host.untilState((s) =>
+      ((s.game?.view as { log: string[] } | undefined)?.log ?? []).includes("host:press"),
+    );
+    host.send(ClientMessage.HostGameInput, { input: { type: "nope" } });
+    await host.untilError(ErrorCode.InvalidInput);
+    ana.send(ClientMessage.HostGameInput, { input: { type: "press" } });
+    await ana.untilError(ErrorCode.NotAllowed);
+  });
+
   it("treats mid-game joiners as spectators", async () => {
     const { host, ana } = await startedMatch();
     const late = await h.player("Caio");

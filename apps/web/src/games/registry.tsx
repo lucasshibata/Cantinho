@@ -26,7 +26,7 @@ export interface GameComponents {
  * Each game package default-exports its components from `./host` and `./controller`.
  * Views are `unknown` at the protocol level, so the typed components are widened here once.
  */
-function widenHost<HV>(component: ComponentType<HostViewProps<HV>>): HostComponent {
+function widenHost<HV, I>(component: ComponentType<HostViewProps<HV, I>>): HostComponent {
   return component as unknown as HostComponent;
 }
 
@@ -89,6 +89,12 @@ const gameRegistry: Record<string, GameComponents> = {
     Host: widenHost(dynamic(() => import("@party-games/game-rei-das-lendas/host"), { ssr: false })),
     Controller: widenController(
       dynamic(() => import("@party-games/game-rei-das-lendas/controller"), { ssr: false }),
+    ),
+  },
+  bingo: {
+    Host: widenHost(dynamic(() => import("@party-games/game-bingo/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-bingo/controller"), { ssr: false }),
     ),
   },
   "elemental-cards": {

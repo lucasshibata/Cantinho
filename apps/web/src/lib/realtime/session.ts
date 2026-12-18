@@ -106,7 +106,9 @@ export class RoomSession<S extends Snapshot> {
       return false;
     }
     sendMessage(this.room, type, payload);
-    if (type === ClientMessage.GameInput) this.monitor?.afterSend();
+    if (type === ClientMessage.GameInput || type === ClientMessage.HostGameInput) {
+      this.monitor?.afterSend();
+    }
     return true;
   };
 

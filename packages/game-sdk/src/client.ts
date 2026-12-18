@@ -5,10 +5,12 @@ import type { PublicPlayer } from "@party-games/protocol";
  * Kept free of React imports so this package stays framework-agnostic.
  */
 
-/** Props of a game's host component (the TV). */
-export interface HostViewProps<HV> {
+/** Props of a game's host component (the TV). `I`: inputs the TV may send (see `onHostInput`). */
+export interface HostViewProps<HV, I = unknown> {
   view: HV;
   players: readonly PublicPlayer[];
+  /** Sends a game input from the TV. Only games with `onHostInput` accept it. */
+  sendInput(input: I): void;
   /** Last one-off event emitted by the game (for sounds/animations), with a unique key. */
   lastEvent: { key: number; event: unknown } | null;
 }

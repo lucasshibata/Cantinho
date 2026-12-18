@@ -64,6 +64,16 @@
     background-blend-mode: multiply;
     pointer-events: none;
   }
+  /* Printing (bingo cards): white paper, no forest background. */
+  @media print {
+    html,
+    body {
+      background: #fff !important;
+    }
+    body::before {
+      display: none;
+    }
+  }
   /* Tailwind v4 resets buttons to the default cursor; clickable things should show the hand. */
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {

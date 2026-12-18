@@ -31,6 +31,7 @@ import {
 } from "./guards";
 import {
   checkGameInput,
+  checkHostGameInput,
   checkKick,
   canControlRoom,
   checkManageBots,
@@ -423,6 +424,7 @@ export class PartyRoom extends Room {
     this.onMessage(ClientMessage.AddBot, (c) => this.onAddBot(c));
     this.onMessage(ClientMessage.RemoveBot, (c, p) => this.onRemoveBot(c, p));
     this.onMessage(ClientMessage.GameInput, (c, p) => this.onGameInput(c, p));
+    this.onMessage(ClientMessage.HostGameInput, (c, p) => this.onHostGameInput(c, p));
     this.onMessage(ClientMessage.UpdateProfile, (c, p) => this.onUpdateProfile(c, p));
     this.onMessage(ClientMessage.Ping, (c, p) => this.onPing(c, p));
     // Without a wildcard Colyseus disconnects clients that send unknown message types.
@@ -522,6 +524,16 @@ export class PartyRoom extends Room {
     if (this.reportCheck(client, checkGameInput(isParticipant, this.phase))) return;
     if (!player || !session) return;
     if (!session.handleInput(player.id, parsed.input)) {
+      this.sendError(client, ErrorCode.InvalidInput);
+    }
+  }
+
+  private onHostGameInput(client: PartyClient, payload: unknown): void {
+    const sender = this.senderOf(client);
+    const parsed = this.parseOrReport(client, parseGameInput(payload));
+    if (!sender || !parsed) return;
+    if (this.reportCheck(client, checkHostGameInput(sender, this.phase))) return;
+    if (!this.session?.handleHostInput(parsed.input)) {
       this.sendError(client, ErrorCode.InvalidInput);
     }
   }

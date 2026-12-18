@@ -59,6 +59,9 @@ export const fakeGame = defineGame<FakeState, FakeInput, unknown, unknown>({
       });
     }
   },
+  onHostInput(room, input) {
+    room.state.log.push(`host:${input.type}`);
+  },
   getHostView: (room) => ({ presses: room.state.presses, log: room.state.log }),
   getPlayerView: (room, player) => ({
     mine: room.state.presses[player.id] ?? 0,

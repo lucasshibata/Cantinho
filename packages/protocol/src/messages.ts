@@ -122,6 +122,11 @@ export const ClientMessage = {
   RemoveBot: "remove_bot",
   /** Player sends an input to the running game. Payload validated by the game. */
   GameInput: "game_input",
+  /**
+   * The TV sends an input to the running game (games that implement `onHostInput`, e.g. the
+   * bingo globe's "draw" button). Payload validated by the game.
+   */
+  HostGameInput: "host_game_input",
   /** Player changes name/avatar while in the lobby. */
   UpdateProfile: "update_profile",
   /** Keep-alive / latency probe. */
@@ -137,6 +142,7 @@ export interface ClientMessagePayloads {
   [ClientMessage.AddBot]: Record<string, never>;
   [ClientMessage.RemoveBot]: { playerId: string };
   [ClientMessage.GameInput]: { input: unknown };
+  [ClientMessage.HostGameInput]: { input: unknown };
   [ClientMessage.UpdateProfile]: { name?: string; avatar?: Avatar };
   [ClientMessage.Ping]: { sentAt: number };
 }

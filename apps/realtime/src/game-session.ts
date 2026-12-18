@@ -139,6 +139,23 @@ export class GameSession implements Room<unknown> {
     return true;
   }
 
+  /** Parses and forwards a TV input. Returns false when the game rejected (or takes none). */
+  handleHostInput(rawInput: unknown): boolean {
+    const { onHostInput } = this.game;
+    if (this.stopped || !onHostInput) return false;
+    let parsed: unknown;
+    try {
+      parsed = this.game.parseInput(rawInput);
+    } catch (error) {
+      this.host.fault(error, "parseInput");
+      return true;
+    }
+    if (parsed === null) return false;
+    this.run("onHostInput", () => onHostInput.call(this.game, this, parsed));
+    this.afterCallback();
+    return true;
+  }
+
   playerReconnected(player: GamePlayer): void {
     if (!this.isParticipant(player.id)) return;
     this.run("onPlayerJoin", () => this.game.onPlayerJoin(this, player));

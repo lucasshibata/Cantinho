@@ -96,6 +96,12 @@ export interface Game<S, I, HV, PV> {
   /** A validated input from a participant. Check the phase of the game before acting. */
   onInput(room: Room<S>, player: GamePlayer, input: I): void;
   /**
+   * An input sent by the TV (host). Optional: games whose TV has controls implement it (the
+   * TV never decides rules, it only asks, like a phone). Already validated by `parseInput`;
+   * the game checks which inputs the TV may send. Without it the runtime rejects TV inputs.
+   */
+  onHostInput?(room: Room<S>, input: I): void;
+  /**
    * High-frequency inputs (e.g. phone orientation at 60 Hz) can be declared "quiet": after
    * them the runtime does NOT push views to the clients. The game must sync by itself
    * (usually in `tick`, with `room.sync()` at a lower rate).

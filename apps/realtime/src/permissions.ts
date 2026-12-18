@@ -60,6 +60,12 @@ export function checkGameInput(isParticipant: boolean, phase: RoomPhase): Check 
   return null;
 }
 
+export function checkHostGameInput(sender: Sender, phase: RoomPhase): Check {
+  if (sender.role !== "host") return ErrorCode.NotAllowed;
+  if (phase !== "playing") return ErrorCode.WrongPhase;
+  return null;
+}
+
 export function checkUpdateProfile(sender: Sender, phase: RoomPhase): Check {
   if (sender.role !== "player") return ErrorCode.NotAllowed;
   if (phase !== "lobby") return ErrorCode.WrongPhase;

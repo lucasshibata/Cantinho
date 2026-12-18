@@ -2,6 +2,7 @@ import { ErrorCode } from "@party-games/protocol";
 import { describe, expect, it } from "vitest";
 import {
   checkGameInput,
+  checkHostGameInput,
   checkKick,
   checkReturnToLobby,
   checkSelectGame,
@@ -57,6 +58,12 @@ describe("permissions", () => {
     expect(checkGameInput(true, "playing")).toBeNull();
     expect(checkGameInput(true, "lobby")).toBe(ErrorCode.WrongPhase);
     expect(checkGameInput(false, "playing")).toBe(ErrorCode.NotAllowed);
+  });
+
+  it("host game input: only the TV, while playing", () => {
+    expect(checkHostGameInput(host, "playing")).toBeNull();
+    expect(checkHostGameInput(host, "lobby")).toBe(ErrorCode.WrongPhase);
+    expect(checkHostGameInput(vip, "playing")).toBe(ErrorCode.NotAllowed);
   });
 
   it("update profile: players in lobby", () => {

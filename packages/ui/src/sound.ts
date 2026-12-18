@@ -41,7 +41,9 @@ export type SoundCue =
   | "charge"
   | "eruption"
   | "tsunami"
-  | "blizzard";
+  | "blizzard"
+  | "globe"
+  | "plim";
 
 interface Note {
   /** Pitch in Hz (for `noise`, the center of the filter). */
@@ -195,6 +197,18 @@ export const cues: Record<SoundCue, readonly Note[]> = {
     { freq: 1568, start: 0.15, duration: 0.35, type: "sine", volume: 0.08 },
     { freq: 2349, start: 0.25, duration: 0.4, type: "sine", volume: 0.07 },
     { freq: 3136, start: 0.35, duration: 0.5, type: "sine", volume: 0.06 },
+  ],
+  // Bingo: bolinhas batendo dentro do globo (cerca de 1,5 s) e o "plim" da bolinha revelada.
+  globe: Array.from({ length: 14 }, (_, i) => ({
+    freq: 2200 + ((i * 523) % 1400),
+    start: i * 0.1,
+    duration: 0.05,
+    noise: true,
+    volume: 0.1,
+  })),
+  plim: [
+    { freq: 1568, start: 0, duration: 0.5, type: "sine", volume: 0.16 },
+    { freq: 2093, start: 0.08, duration: 0.7, type: "sine", volume: 0.12 },
   ],
 };
 

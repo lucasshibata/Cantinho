@@ -62,13 +62,22 @@ function useHostSounds(snapshot: HostSnapshot | null): void {
 function HostGameView({
   snapshot,
   lastEvent,
+  sendInput,
 }: {
   snapshot: HostSnapshot;
   lastEvent: { key: number; event: unknown } | null;
+  sendInput: (input: unknown) => void;
 }) {
   if (!snapshot.game) return <LoadingScreen label={strings.host.loading} />;
   const { Host } = getGameComponents(snapshot.game.id);
-  return <Host view={snapshot.game.view} players={snapshot.players} lastEvent={lastEvent} />;
+  return (
+    <Host
+      view={snapshot.game.view}
+      players={snapshot.players}
+      lastEvent={lastEvent}
+      sendInput={sendInput}
+    />
+  );
 }
 
 export function HostRoom({ code }: { code: string }) {
@@ -127,7 +136,13 @@ export function HostRoom({ code }: { code: string }) {
       </header>
 
       {snapshot.phase === "lobby" && <HostLobby snapshot={snapshot} send={send} />}
-      {snapshot.phase === "playing" && <HostGameView snapshot={snapshot} lastEvent={lastEvent} />}
+      {snapshot.phase === "playing" && (
+        <HostGameView
+          snapshot={snapshot}
+          lastEvent={lastEvent}
+          sendInput={(input) => send(ClientMessage.HostGameInput, { input })}
+        />
+      )}
       {snapshot.phase === "playing" && (
         <ScoreboardCountdown remainingMs={snapshot.scoreboardInMs} size="tv" />
       )}
