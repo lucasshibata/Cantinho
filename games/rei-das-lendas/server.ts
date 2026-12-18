@@ -1,5 +1,5 @@
 import { defineGame } from "@party-games/game-sdk";
-import type { Cancel, GamePlayer, Room } from "@party-games/game-sdk";
+import type { AbsentTurn, Cancel, GamePlayer, Room } from "@party-games/game-sdk";
 import { chooseBotInput, decideBot } from "./bot";
 import {
   AUTOPILOT_AFTER_MS,
@@ -21,7 +21,7 @@ import {
   startFirstTurn,
   type Ctx,
 } from "./rules";
-import { buildHostView, buildPlayerView } from "./views";
+import { buildHostView, buildPlayerView, type ViewOptions } from "./views";
 import type { GameEvent, HostView, Input, PlayerView, State } from "./types";
 
 export type {
@@ -216,7 +216,27 @@ function nextInMs(room: Room<State>): number | null {
   return timer && room.state.phase === "final" ? Math.max(0, timer.endsAt - room.now()) : null;
 }
 
+/** Who the table waits on (or is played for by the autopilot), with the time left of the grace. */
+function absentTurn(room: Room<State>): AbsentTurn | null {
+  const state = room.state;
+  const id = absentOnTurn(room);
+  if (!id) return null;
+  const timer = timers.get(state);
+  const waiting = timer?.key === `auto:${state.turnNo}` && !state.autopilotIds.includes(id);
+  return {
+    playerId: id,
+    name: room.getPlayer(id)?.name ?? "Jogador",
+    inMs: waiting && timer ? Math.max(0, timer.endsAt - room.now()) : 0,
+  };
+}
+
+function viewOptions(room: Room<State>): ViewOptions {
+  return { now: room.now(), nextInMs: nextInMs(room), absent: absentTurn(room) };
+}
+
 function run(room: Room<State>, playerId: string, input: Input): void {
+  // Any input shows the player is back and playing: the "autopilot played for you" notice goes away.
+  room.state.autopilotNoticeIds = room.state.autopilotNoticeIds.filter((id) => id !== playerId);
   const result = applyInput(room.state, playerId, input, makeCtx(room));
   if (!result.ok) {
     room.emit({ type: "rejected", playerId, message: result.error } satisfies GameEvent);
@@ -263,6 +283,9 @@ export default defineGame<State, Input, HostView, PlayerView>({
   onPlayerJoin(room, player: GamePlayer) {
     if (player.isBot) return;
     const state = room.state;
+    if (state.autopilotIds.includes(player.id) && !state.autopilotNoticeIds.includes(player.id)) {
+      state.autopilotNoticeIds.push(player.id);
+    }
     state.autopilotIds = state.autopilotIds.filter((id) => id !== player.id);
     reconcile(room);
   },
@@ -281,8 +304,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     run(room, player.id, input);
   },
 
-  getHostView: (room) => buildHostView(room.state, { now: room.now(), nextInMs: nextInMs(room) }),
+  getHostView: (room) => buildHostView(room.state, viewOptions(room)),
 
-  getPlayerView: (room, player) =>
-    buildPlayerView(room.state, player, { now: room.now(), nextInMs: nextInMs(room) }),
+  getPlayerView: (room, player) => buildPlayerView(room.state, player, viewOptions(room)),
 });

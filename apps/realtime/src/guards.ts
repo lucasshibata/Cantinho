@@ -63,8 +63,14 @@ export function parseUpdateProfile(
   return { ok: true, value };
 }
 
+const PLAYER_KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+
+function isPlayerKey(value: unknown): value is string {
+  return typeof value === "string" && PLAYER_KEY_PATTERN.test(value);
+}
+
 export type ParsedJoinOptions =
-  { role: "host" } | { role: "player"; name: string; avatar: unknown };
+  { role: "host" } | { role: "player"; name: string; avatar: unknown; playerKey?: string };
 
 /** Validates the options a client sends when creating/joining a room. */
 export function parseJoinOptions(options: unknown): ParseResult<ParsedJoinOptions> {
@@ -73,7 +79,17 @@ export function parseJoinOptions(options: unknown): ParseResult<ParsedJoinOption
   if (options.role === "player") {
     const name = sanitizePlayerName(options.name);
     if (name === null) return invalid(ErrorCode.InvalidName);
-    return { ok: true, value: { role: "player", name, avatar: options.avatar } };
+    const key = options.playerKey;
+    if (key !== undefined && !isPlayerKey(key)) return invalid();
+    return {
+      ok: true,
+      value: {
+        role: "player",
+        name,
+        avatar: options.avatar,
+        ...(key !== undefined ? { playerKey: key } : {}),
+      },
+    };
   }
   return invalid();
 }

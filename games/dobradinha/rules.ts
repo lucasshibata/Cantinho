@@ -81,6 +81,9 @@ export function createInitialState(
     points: zero(),
     results: [],
     waitingSince: null,
+    droppedAt: {},
+    autopilotIds: [],
+    autopilotNoticeIds: [],
     winnerIds: [],
     stats: { biggestDouble: null, pilesTaken: zero() },
   };
@@ -111,6 +114,12 @@ export function nextSeat(state: State, fromId: string): string {
     if (!state.removedIds.includes(id)) return id;
   }
   return fromId;
+}
+
+/** A human disconnected for at least `REMOVE_AFTER_MS` (in a row) can be removed from the match. */
+export function isRemovable(state: State, id: string, now: number): boolean {
+  const since = state.droppedAt[id];
+  return since !== undefined && now - since >= REMOVE_AFTER_MS;
 }
 
 /** Marks/clears the wait for a dropped player on turn. */
@@ -278,6 +287,9 @@ export function removeSeat(state: State, id: string, ctx: Ctx): GameEvent[] {
   if (state.phase === "final") return events;
   const wasTurn = state.phase === "playing" && state.turnId === id;
   state.removedIds.push(id);
+  state.droppedAt = Object.fromEntries(Object.entries(state.droppedAt).filter(([k]) => k !== id));
+  state.autopilotIds = state.autopilotIds.filter((a) => a !== id);
+  state.autopilotNoticeIds = state.autopilotNoticeIds.filter((a) => a !== id);
   state.drawPile.push(...(state.hands[id] ?? []));
   state.hands[id] = [];
   shuffle(state.drawPile, ctx.random);
@@ -320,10 +332,10 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
     case "remove_player": {
       if (state.phase !== "playing") return fail("Não há ninguém para remover.");
       if (!ctx.isHuman(playerId) || !ctx.connected(playerId)) return fail("Você não pode remover.");
-      if (state.waitingSince === null || input.playerId !== state.turnId) {
+      if (input.playerId === playerId || !activeSeatIds(state).includes(input.playerId)) {
         return fail("Esse jogador não está sendo esperado.");
       }
-      if (ctx.now - state.waitingSince < REMOVE_AFTER_MS) {
+      if (!isRemovable(state, input.playerId, ctx.now)) {
         return fail("Espere um pouco mais antes de remover.");
       }
       return ok(removeSeat(state, input.playerId, ctx));

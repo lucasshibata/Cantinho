@@ -155,6 +155,7 @@ export function createInitialState(
     winnerIds: [],
     endReason: null,
     autopilotIds: [],
+    autopilotNoticeIds: [],
     outCount: 0,
   };
 }
@@ -481,6 +482,7 @@ export function removeSeat(state: State, playerId: string, _ctx?: Pick<Ctx, "now
   const m = state.monsters[playerId];
   if (!m || m.removed) return [];
   state.autopilotIds = state.autopilotIds.filter((id) => id !== playerId);
+  state.autopilotNoticeIds = state.autopilotNoticeIds.filter((id) => id !== playerId);
   if (state.phase === "final") {
     m.removed = true;
     return [];

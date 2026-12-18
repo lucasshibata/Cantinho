@@ -5,6 +5,7 @@ import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Hand, matchingOption } from "./controller-hand";
 import { FORGOTTEN_CARD_URL } from "./card-view";
+import { AbsentBanner } from "./host-absent";
 import { RulesSheet } from "./rules-sheet";
 import type { Input, PlayerView } from "./types";
 import { isGameEvent } from "./types";
@@ -311,23 +312,30 @@ export default function DobradinhaController({ view, me, players, sendInput, las
               </div>
             )}
 
-            {view.waitingForId && (
-              <div className="flex flex-col gap-2 rounded-2xl bg-ink-3/90 p-3 text-center">
-                <p className="text-lg font-black">
+            {view.autopilotNotice && (
+              <p className="rounded-xl bg-sky-700 px-3 py-2 text-center text-sm font-black" role="status">
+                <Icon name="robot" /> O piloto automático jogou por você enquanto você estava fora.
+              </p>
+            )}
+
+            {view.absent ? (
+              <AbsentBanner absent={view.absent} small />
+            ) : (
+              view.waitingForId && (
+                <p className="rounded-2xl bg-ink-3/90 p-3 text-center text-lg font-black">
                   <Icon name="hourglass" /> Aguardando {nameOf(view.waitingForId)}
                 </p>
-                {view.canRemoveWaiting && (
-                  <BigButton
-                    variant="danger"
-                    onClick={() =>
-                      sendInput({ type: "remove_player", playerId: view.waitingForId ?? "" })
-                    }
-                  >
-                    Remover {nameOf(view.waitingForId)}
-                  </BigButton>
-                )}
-              </div>
+              )
             )}
+            {view.removableIds.map((removeId) => (
+              <BigButton
+                key={removeId}
+                variant="danger"
+                onClick={() => sendInput({ type: "remove_player", playerId: removeId })}
+              >
+                Remover {nameOf(removeId)}
+              </BigButton>
+            ))}
           </aside>
 
           {!view.spectator && (

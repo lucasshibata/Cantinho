@@ -27,8 +27,13 @@ export const MAX_WILD = 12;
 export const ROUND_RESULT_MS = 15_000;
 /** Final ranking on screen before the room scoreboard. */
 export const FINAL_MS = 12_000;
-/** A dropped player on turn can be removed after this much waiting. */
+/**
+ * A human gone for this long (continuously disconnected) can be removed by any connected human.
+ * Longer than the autopilot grace (`ABSENT_GRACE_MS`): the bot plays for them first.
+ */
 export const REMOVE_AFTER_MS = 30_000;
+/** Pace of the autopilot steps (play, draw, end turn) once it has taken over a dropped player. */
+export const AUTOPILOT_STEP_MS = 1_500;
 
 /** Minimum / maximum seats. */
 export const MIN_SEATS = 2;

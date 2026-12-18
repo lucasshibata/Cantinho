@@ -95,6 +95,7 @@ export function createInitialState(
     endBonuses: [],
     winnerIds: [],
     autopilotIds: [],
+    autopilotNoticeIds: [],
   };
 }
 
@@ -256,6 +257,7 @@ export function removeSeat(state: State, playerId: string): GameEvent[] {
   if (!state.seatIds.includes(playerId) || state.removedIds.includes(playerId)) return [];
   state.removedIds.push(playerId);
   state.autopilotIds = state.autopilotIds.filter((id) => id !== playerId);
+  state.autopilotNoticeIds = state.autopilotNoticeIds.filter((id) => id !== playerId);
   if (state.phase === "final") return [];
   if (activeSeatIds(state).length < 2) return finishMatch(state);
   const events: GameEvent[] = [];

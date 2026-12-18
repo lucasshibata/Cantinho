@@ -4,6 +4,7 @@ import type { HostViewProps } from "@party-games/game-sdk";
 import { Icon, InlineAvatar, cn, useEventSound } from "@party-games/ui";
 import { useState, type CSSProperties } from "react";
 import { CALEIDOSCOPIO_CSS } from "./board-view";
+import { AbsentBanner } from "./host-absent";
 import { replaySeat, useTilingStep } from "./host-replay";
 import { Final } from "./host-result";
 import { SeatCard } from "./host-seats";
@@ -121,6 +122,7 @@ export default function CaleidoscopioHost({ view, players, lastEvent }: HostView
           <Icon name="question" /> Como jogar
         </button>
       </div>
+      {view.absent && <AbsentBanner absent={view.absent} />}
       {rulesOpen && <RulesSheet tv onClose={() => setRulesOpen(false)} />}
 
       <div className="flex flex-wrap items-start justify-center" style={{ gap: "calc(var(--stone) * 0.5)" }}>

@@ -35,6 +35,7 @@ export class TestClient<S extends Snapshot = Snapshot> {
   errors: ErrorCode[] = [];
   events: unknown[] = [];
   kicked = false;
+  replaced = false;
   closing: string | null = null;
   private waiters: Array<() => void> = [];
 
@@ -60,14 +61,20 @@ export class TestClient<S extends Snapshot = Snapshot> {
       this.kicked = true;
       this.notify();
     });
+    room.onMessage(ServerMessage.SessionReplaced, () => {
+      this.replaced = true;
+      this.notify();
+    });
     room.onMessage(ServerMessage.RoomClosing, (m: { reason: string }) => {
       this.closing = m.reason;
       this.notify();
     });
   }
 
+  /** Stable player id once a snapshot arrived (hosts have none: falls back to the session). */
   get id(): string {
-    return this.room.sessionId;
+    const last = this.states.at(-1);
+    return last && "you" in last ? last.you : this.room.sessionId;
   }
 
   get state(): S {
@@ -150,7 +157,9 @@ export async function startHarness(games: readonly AnyGame[]): Promise<Harness> 
     },
     async player(name, options = {}) {
       const room = await sdk.joinById(code, { role: "player", name, ...options });
-      return track<PlayerSnapshot>(room);
+      const client = track<PlayerSnapshot>(room);
+      await client.untilState(() => true);
+      return client;
     },
     async stop() {
       for (const client of clients) client.room.connection.close();

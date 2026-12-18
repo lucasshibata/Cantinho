@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tests index known players */
+import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 import { createTestRoom, makeBot, makePlayer } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
 import {
@@ -89,6 +90,33 @@ describe("rei-das-lendas server", () => {
     back(r, "a");
     expect(r.state.autopilotIds).toEqual([]);
     expect(game.getHostView(r).seats[0]!.autopilot).toBe(false);
+  });
+
+  it("the wait before the autopilot is the shared grace period", () => {
+    expect(AUTOPILOT_AFTER_MS).toBe(ABSENT_GRACE_MS);
+  });
+
+  it("the host view says who is awaited and for how long; a reconnect clears it", () => {
+    const r = room(3);
+    expect(game.getHostView(r).absent).toBeNull();
+    drop(r, "a");
+    expect(game.getHostView(r).absent).toEqual({ playerId: "a", name: "a", inMs: ABSENT_GRACE_MS });
+    r.advance(5_000);
+    expect(game.getHostView(r).absent?.inMs).toBe(ABSENT_GRACE_MS - 5_000);
+    back(r, "a");
+    expect(game.getHostView(r).absent).toBeNull();
+    expect(game.getPlayerView(r, r.getPlayer("a")!).autopilotNotice).toBe(false);
+  });
+
+  it("after the grace the host shows 0 and the returning player gets a notice until their next input", () => {
+    const r = room(3);
+    drop(r, "a");
+    r.advance(ABSENT_GRACE_MS);
+    expect(game.getHostView(r).absent?.inMs).toBe(0);
+    back(r, "a");
+    expect(game.getPlayerView(r, r.getPlayer("a")!).autopilotNotice).toBe(true);
+    send(r, "a", { type: "roll" });
+    expect(game.getPlayerView(r, r.getPlayer("a")!).autopilotNotice).toBe(false);
   });
 
   it("the autopilot always finishes the turn (the bot stub returns nothing: default actions)", () => {

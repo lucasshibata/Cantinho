@@ -56,3 +56,13 @@ describe("backoffDelay", () => {
     expect(backoffDelay(20)).toBe(5000);
   });
 });
+
+describe("replaced session", () => {
+  it("closes with the replaced reason and ignores a late drop", () => {
+    let s = sessionReducer(initialSessionState(), { type: "connected" });
+    s = sessionReducer(s, { type: "closed", reason: "replaced" });
+    s = sessionReducer(s, { type: "reconnecting" });
+    expect(s.status).toBe("closed");
+    expect(s.closedReason).toBe("replaced");
+  });
+});

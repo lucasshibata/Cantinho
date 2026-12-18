@@ -1,3 +1,4 @@
+import type { AbsentTurn } from "@party-games/game-sdk";
 import { CLASSES, RACES, getCard } from "./cards";
 import { HAND_LIMIT, MAX_BUY_LEVEL } from "./constants";
 import { hasAbility } from "./equipment";
@@ -117,7 +118,12 @@ function lastCombatView(state: State): CombatSummaryView | null {
   };
 }
 
-export function buildHostView(state: State, _now = 0, autopilotIds: ReadonlySet<string> = new Set()): HostView {
+export function buildHostView(
+  state: State,
+  _now = 0,
+  autopilotIds: ReadonlySet<string> = new Set(),
+  absent: AbsentTurn | null = null,
+): HostView {
   return {
     phase: state.phase,
     turn: state.turn,
@@ -132,6 +138,7 @@ export function buildHostView(state: State, _now = 0, autopilotIds: ReadonlySet<
     winnerId: state.winnerId,
     ranking: buildRanking(state),
     readyIds: state.phase === "setup" ? [...state.ready] : [],
+    absent,
     requirementNames: { ...REQUIREMENT_NAMES },
   };
 }
@@ -162,8 +169,10 @@ export function buildPlayerView(
   playerId: string,
   now: number,
   autopilotIds: ReadonlySet<string> = new Set(),
+  absent: AbsentTurn | null = null,
+  autopilotNotice = false,
 ): PlayerView {
-  const base = buildHostView(state, now, autopilotIds);
+  const base = buildHostView(state, now, autopilotIds, absent);
   const me = state.players[playerId];
   if (!me) {
     return {
@@ -189,6 +198,7 @@ export function buildPlayerView(
       canTrade: false,
       trades: { incoming: [], outgoing: [] },
       notice: null,
+      autopilotNotice: false,
       maxBuyLevel: MAX_BUY_LEVEL,
     };
   }
@@ -235,6 +245,7 @@ export function buildPlayerView(
       outgoing: state.trades.filter((t) => t.fromId === playerId).map((t) => tradeView(state, t)),
     },
     notice: state.notices[playerId] ?? null,
+    autopilotNotice,
     maxBuyLevel: MAX_BUY_LEVEL,
   };
 }

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tests index known players */
+import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 import { createTestRoom, makeBot, makePlayer } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { AUTOPILOT_AFTER_MS, AUTOPILOT_MOVE_MS, FINAL_MS } from "./constants";
@@ -100,6 +101,37 @@ describe("caleidoscopio server", () => {
     expect(r.state.autopilotIds).toEqual(["a"]);
     back(r, "a");
     expect(r.state.autopilotIds).toEqual([]);
+  });
+
+  it("the grace is the shared one and the host view counts it down", () => {
+    expect(AUTOPILOT_AFTER_MS).toBe(ABSENT_GRACE_MS);
+    const r = room(2);
+    expect(game.getHostView(r).absent).toBeNull();
+    drop(r, "a");
+    expect(game.getHostView(r).absent).toEqual({ playerId: "a", name: "a", inMs: ABSENT_GRACE_MS });
+    r.advance(4_000);
+    expect(game.getHostView(r).absent?.inMs).toBe(ABSENT_GRACE_MS - 4_000);
+    back(r, "a");
+    expect(game.getHostView(r).absent).toBeNull();
+  });
+
+  it("the returning player gets a notice after the autopilot played, until their next input", () => {
+    const r = room(2);
+    drop(r, "a");
+    r.advance(ABSENT_GRACE_MS);
+    expect(game.getHostView(r).absent?.inMs ?? 0).toBe(0);
+    back(r, "a");
+    expect(game.getPlayerView(r, r.getPlayer("a")!).autopilotNotice).toBe(true);
+    send(r, "a", { type: "take", ...firstMove(r, "a") });
+    expect(game.getPlayerView(r, r.getPlayer("a")!).autopilotNotice).toBe(false);
+  });
+
+  it("no notice when the player returns before the autopilot played", () => {
+    const r = room(2);
+    drop(r, "a");
+    r.advance(ABSENT_GRACE_MS / 2);
+    back(r, "a");
+    expect(game.getPlayerView(r, r.getPlayer("a")!).autopilotNotice).toBe(false);
   });
 
   it("tiling lasts tilingMs, then the next round; a complete row ends the match; endGame after FINAL_MS", () => {

@@ -1,4 +1,5 @@
-import { Room, ServerError, type Client } from "@colyseus/core";
+import { createHash } from "node:crypto";
+import { CloseCode, Room, ServerError, type Client } from "@colyseus/core";
 import type { AnyGame, GameScores } from "@party-games/game-sdk";
 import {
   ClientMessage,
@@ -16,6 +17,7 @@ import {
   type ScoreEntry,
   type ServerMessagePayloads,
 } from "@party-games/protocol";
+import { logRoom } from "./log";
 import { GameSession, type SessionHost } from "./game-session";
 import {
   parseGameInput,
@@ -50,8 +52,16 @@ import { createNodeTimers, type Timers } from "./timers";
 const JOIN_REJECTED = 4400;
 
 type PartyClient = Client;
+type Hold = ReturnType<Room["allowReconnection"]>;
 
-type AuthData = { role: "host" } | { role: "player"; name: string; avatar: unknown };
+type AuthData =
+  | { role: "host" }
+  | { role: "player"; name: string; avatar: unknown; keyHash: string | null };
+
+/** The resume secret is only ever kept hashed. */
+function hashKey(key: string | undefined): string | null {
+  return key ? createHash("sha256").update(key).digest("hex") : null;
+}
 
 function reject(code: ErrorCode): ServerError {
   return new ServerError(JOIN_REJECTED, code);
@@ -81,6 +91,16 @@ export class PartyRoom extends Room {
   private flushHandle: NodeJS.Immediate | null = null;
   private disposed = false;
   private botSeq = 0;
+  private playerSeq = 0;
+  /** Connection (Colyseus sessionId) -> stable player id. Identity is not the connection. */
+  private readonly sessionToPlayer = new Map<string, string>();
+  private readonly playerToSession = new Map<string, string>();
+  /** Hash of each human's resume key (never sent to any client). */
+  private readonly seatKeys = new Map<string, string>();
+  /** Pending `allowReconnection` windows, by player id, so a resume can cancel them. */
+  private readonly holds = new Map<string, Hold>();
+  /** `timers.now()` when each human (by player id) lost the connection; the host uses "host". */
+  private readonly dropStartedAt = new Map<string, number>();
 
   /* ------------------------------- Lifecycle ------------------------------- */
 
@@ -105,11 +125,16 @@ export class PartyRoom extends Room {
   override onJoin(client: PartyClient, _options: unknown, auth: AuthData): void {
     if (auth.role === "host") {
       this.hostConnected = true;
+      logRoom(this.code, "host_join");
     } else {
-      const error = this.validatePlayerJoin(auth.name);
-      if (error) throw reject(error);
-      this.evictStaleSeat(auth.name);
-      this.addPlayer(client.sessionId, auth.name, auth.avatar);
+      const resumed = this.findResumeSeat(auth.keyHash, auth.name);
+      if (resumed) {
+        this.resumeSeat(resumed, client, auth.keyHash);
+      } else {
+        const error = this.validatePlayerJoin(auth.name);
+        if (error) throw reject(error);
+        this.addPlayer(client, auth.name, auth.avatar, auth.keyHash);
+      }
     }
     this.scheduleFlush();
   }
@@ -117,13 +142,17 @@ export class PartyRoom extends Room {
   override onDrop(client: PartyClient): void {
     if (this.isHost(client)) {
       this.hostConnected = false;
-      this.holdSeat(client, HOST_RECONNECT_TIMEOUT_S);
+      this.dropStartedAt.set("host", this.timers.now());
+      logRoom(this.code, "host_drop");
+      this.holdSeat(client, HOST_RECONNECT_TIMEOUT_S, null);
     } else {
-      const player = this.findPlayer(client.sessionId);
+      const player = this.playerOf(client);
       if (!player) return;
       player.connected = false;
+      this.dropStartedAt.set(player.id, this.timers.now());
+      logRoom(this.code, "drop", { player: player.id });
       this.session?.playerLeft(player, "disconnected");
-      this.holdSeat(client, PLAYER_RECONNECT_TIMEOUT_S);
+      this.holdSeat(client, PLAYER_RECONNECT_TIMEOUT_S, player.id);
     }
     this.scheduleFlush();
   }
@@ -131,9 +160,15 @@ export class PartyRoom extends Room {
   override onReconnect(client: PartyClient): void {
     if (this.isHost(client)) {
       this.hostConnected = true;
+      logRoom(this.code, "host_reconnect", { downSec: this.takeDropSeconds("host") });
     } else {
-      const player = this.findPlayer(client.sessionId);
+      const player = this.playerOf(client);
       if (!player) return;
+      logRoom(this.code, "reconnect", {
+        player: player.id,
+        downSec: this.takeDropSeconds(player.id),
+      });
+      this.holds.delete(player.id);
       player.connected = true;
       this.session?.playerReconnected(player);
     }
@@ -142,16 +177,23 @@ export class PartyRoom extends Room {
   }
 
   /** Consented leave, or the reconnection window expired. */
-  override onLeave(client: PartyClient): void {
+  override onLeave(client: PartyClient, code?: number): void {
+    const how = code === CloseCode.CONSENTED ? "consented" : "expired";
     if (this.isHost(client)) {
+      logRoom(this.code, "host_leave", { how });
       this.closeRoom();
-    } else if (this.findPlayer(client.sessionId)) {
-      this.removePlayer(client.sessionId);
+    } else {
+      const player = this.playerOf(client);
+      if (player) {
+        logRoom(this.code, "leave", { player: player.id, how });
+        this.removePlayer(player.id);
+      }
     }
   }
 
   override onDispose(): void {
     this.disposed = true;
+    logRoom(this.code, "dispose", { players: this.players.length });
     if (this.flushHandle) clearImmediate(this.flushHandle);
     this.flushHandle = null;
     this.session?.stop();
@@ -168,43 +210,108 @@ export class PartyRoom extends Room {
       if (this.hostSessionId !== null) throw reject(ErrorCode.NotAllowed);
       return { role: "host" };
     }
-    const error = this.validatePlayerJoin(parsed.value.name);
-    if (error) throw reject(error);
-    return parsed.value;
+    const { name, avatar } = parsed.value;
+    const keyHash = hashKey(parsed.value.playerKey);
+    if (!this.findResumeSeat(keyHash, name)) {
+      const error = this.validatePlayerJoin(name);
+      if (error) throw reject(error);
+    }
+    return { role: "player", name, avatar, keyHash };
   }
 
   private validatePlayerJoin(name: string): ErrorCode | null {
-    const stale = this.findStaleSeat(name);
-    const others = this.players.filter((p) => p !== stale);
-    if (others.length >= MAX_PLAYERS_PER_ROOM) return ErrorCode.RoomFull;
-    if (isNameTaken(others, name)) return ErrorCode.NameTaken;
+    if (this.players.length >= MAX_PLAYERS_PER_ROOM) return ErrorCode.RoomFull;
+    if (isNameTaken(this.players, name)) return ErrorCode.NameTaken;
     return null;
   }
 
   /**
-   * A human who dropped and is still waiting for the reconnection window keeps the seat
-   * only for their own token. Someone coming back with the same name (new tab, cleared
-   * storage, "Entrar de novo") takes it over instead of being told the name is taken.
+   * The seat a joiner gets back: the one holding their resume key (any state), or else a
+   * human seat with the same name that is disconnected (new tab, cleared storage,
+   * "Entrar de novo"). A connected human with that name is NOT taken over (name in use).
    */
-  private findStaleSeat(name: string): PublicPlayer | undefined {
+  private findResumeSeat(keyHash: string | null, name: string): PublicPlayer | undefined {
+    if (keyHash) {
+      for (const [playerId, stored] of this.seatKeys) {
+        const seat = this.findPlayer(playerId);
+        if (stored === keyHash && seat) return seat;
+      }
+    }
     const wanted = name.toLocaleLowerCase();
     return this.players.find(
       (p) => !p.isBot && !p.connected && p.name.toLocaleLowerCase() === wanted,
     );
   }
 
-  private evictStaleSeat(name: string): void {
-    const stale = this.findStaleSeat(name);
-    if (stale) this.removePlayer(stale.id);
+  /** Binds an existing seat to a new connection, cleanly detaching the previous one. */
+  private resumeSeat(player: PublicPlayer, client: PartyClient, keyHash: string | null): void {
+    const oldSession = this.playerToSession.get(player.id);
+    const oldClient = oldSession
+      ? this.clients.find((c) => c.sessionId === oldSession)
+      : undefined;
+    logRoom(this.code, "resume", {
+      player: player.id,
+      via: keyHash && this.seatKeys.get(player.id) === keyHash ? "key" : "name",
+      oldAttached: oldClient !== undefined,
+      downSec: this.takeDropSeconds(player.id),
+    });
+    if (oldSession) {
+      // Unmapping first makes the old client's later onDrop/onLeave no-ops.
+      this.sessionToPlayer.delete(oldSession);
+      if (oldClient) {
+        oldClient.send(ServerMessage.SessionReplaced, {});
+        oldClient.leave();
+      }
+    }
+    const hold = this.holds.get(player.id);
+    if (hold) {
+      this.holds.delete(player.id);
+      hold.reject(false);
+    }
+    this.bindSeat(player.id, client.sessionId);
+    if (keyHash) this.seatKeys.set(player.id, keyHash);
+    const wasConnected = player.connected;
+    player.connected = true;
+    if (!wasConnected) this.session?.playerReconnected(player);
   }
 
-  private addPlayer(id: string, name: string, requestedAvatar: unknown): void {
+  /** Seconds since the drop of `id` (and forgets it), or null when no drop was recorded. */
+  private takeDropSeconds(id: string): number | null {
+    const at = this.dropStartedAt.get(id);
+    this.dropStartedAt.delete(id);
+    return at === undefined ? null : Math.round((this.timers.now() - at) / 1000);
+  }
+
+  private bindSeat(playerId: string, sessionId: string): void {
+    this.sessionToPlayer.set(sessionId, playerId);
+    this.playerToSession.set(playerId, sessionId);
+  }
+
+  private playerOf(client: PartyClient): PublicPlayer | undefined {
+    const id = this.sessionToPlayer.get(client.sessionId);
+    return id === undefined ? undefined : this.findPlayer(id);
+  }
+
+  private clientOf(playerId: string): PartyClient | undefined {
+    const sessionId = this.playerToSession.get(playerId);
+    return sessionId === undefined
+      ? undefined
+      : this.clients.find((c) => c.sessionId === sessionId);
+  }
+
+  private addPlayer(
+    client: PartyClient,
+    name: string,
+    requestedAvatar: unknown,
+    keyHash: string | null,
+  ): void {
     const avatar = pickAvatar(
       requestedAvatar,
       this.players.map((p) => p.avatar),
     );
     const color = pickColor(this.players.map((p) => p.color));
     if (!avatar || !color) throw reject(ErrorCode.RoomFull);
+    const id = `p-${++this.playerSeq}`;
     this.players.push({
       id,
       name,
@@ -215,6 +322,9 @@ export class PartyRoom extends Room {
       isVip: !this.players.some((p) => !p.isBot),
       isBot: false,
     });
+    this.bindSeat(id, client.sessionId);
+    if (keyHash) this.seatKeys.set(id, keyHash);
+    logRoom(this.code, "join", { player: id, players: this.players.length });
   }
 
   /** Adds a computer player to the roster. Null when the room (or its bot quota) is full. */
@@ -266,9 +376,13 @@ export class PartyRoom extends Room {
 
   /* ----------------------------- Reconnection ----------------------------- */
 
-  private holdSeat(client: PartyClient, seconds: number): void {
-    // Rejection (window expired) is expected: Colyseus then calls onLeave.
-    this.allowReconnection(client, seconds).catch(() => undefined);
+  private holdSeat(client: PartyClient, seconds: number, playerId: string | null): void {
+    const hold = this.allowReconnection(client, seconds);
+    if (playerId) this.holds.set(playerId, hold);
+    // Rejection (window expired or seat resumed) is expected: Colyseus then calls onLeave.
+    hold.catch(() => {
+      if (playerId && this.holds.get(playerId) === hold) this.holds.delete(playerId);
+    });
   }
 
   private removePlayer(playerId: string): void {
@@ -276,6 +390,12 @@ export class PartyRoom extends Room {
     const removed = this.players[index];
     if (!removed) return;
     this.players.splice(index, 1);
+    const sessionId = this.playerToSession.get(playerId);
+    if (sessionId !== undefined) this.sessionToPlayer.delete(sessionId);
+    this.playerToSession.delete(playerId);
+    this.seatKeys.delete(playerId);
+    this.holds.delete(playerId);
+    this.dropStartedAt.delete(playerId);
     if (removed.isVip) this.reassignVip();
     removed.connected = false;
     this.session?.playerLeft(removed, "left");
@@ -384,8 +504,9 @@ export class PartyRoom extends Room {
     if (!this.findPlayer(parsed.playerId)) return this.sendError(client, ErrorCode.InvalidInput);
 
     // Remove first: the resulting disconnection then finds no player and holds no seat.
+    const target = this.clientOf(parsed.playerId);
+    logRoom(this.code, "kick", { player: parsed.playerId });
     this.removePlayer(parsed.playerId);
-    const target = this.clients.getById(parsed.playerId);
     if (target) {
       target.send(ServerMessage.Kicked, {});
       target.leave();
@@ -395,7 +516,7 @@ export class PartyRoom extends Room {
   private onGameInput(client: PartyClient, payload: unknown): void {
     const parsed = this.parseOrReport(client, parseGameInput(payload));
     if (!parsed) return;
-    const player = this.findPlayer(client.sessionId);
+    const player = this.playerOf(client);
     const session = this.session;
     const isParticipant = !!player && !!session && session.isParticipant(player.id);
     if (this.reportCheck(client, checkGameInput(isParticipant, this.phase))) return;
@@ -407,7 +528,7 @@ export class PartyRoom extends Room {
 
   private onUpdateProfile(client: PartyClient, payload: unknown): void {
     const sender = this.senderOf(client);
-    const player = this.findPlayer(client.sessionId);
+    const player = this.playerOf(client);
     const result = parseUpdateProfile(payload);
     if (!result.ok) return this.sendError(client, result.code);
     if (!sender || !player) return this.sendError(client, ErrorCode.NotAllowed);
@@ -531,7 +652,7 @@ export class PartyRoom extends Room {
       if (session && this.session !== session) return this.buildSnapshotFor(client);
       return buildHostSnapshot(source, session ? { id: gameId, view } : null);
     }
-    const player = this.findPlayer(client.sessionId);
+    const player = this.playerOf(client);
     if (!player) return null;
     const view = session ? session.playerView(player) : undefined;
     if (session && this.session !== session) return this.buildSnapshotFor(client);
@@ -563,7 +684,7 @@ export class PartyRoom extends Room {
 
   private senderOf(client: PartyClient): Sender | null {
     if (this.isHost(client)) return { role: "host", isVip: false };
-    const player = this.findPlayer(client.sessionId);
+    const player = this.playerOf(client);
     return player ? { role: "player", isVip: player.isVip } : null;
   }
 

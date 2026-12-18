@@ -1,3 +1,4 @@
+import type { AbsentTurn } from "@party-games/game-sdk";
 import { defIdOf, cardDefOf } from "./cards";
 import { MONSTER_NAMES, SWEEP_COST } from "./constants";
 import { previewDice } from "./dice";
@@ -13,11 +14,13 @@ import type {
   YieldView,
 } from "./types";
 
-interface ViewOptions {
+export interface ViewOptions {
   /** Room time (`room.now()`), to turn the yield deadline into a remaining time. */
   now: number;
   /** Time left in `final`, null otherwise. */
   nextInMs: number | null;
+  /** The disconnected human the table is waiting on (computed by server.ts). */
+  absent?: AbsentTurn | null;
 }
 
 function seatView(state: State, m: Monster): SeatView {
@@ -75,6 +78,7 @@ export function buildHostView(state: State, options: ViewOptions): HostView {
     winnerIds: [...state.winnerIds],
     endReason: state.endReason,
     nextInMs: state.phase === "final" ? options.nextInMs : null,
+    absent: options.absent ?? null,
   };
 }
 
@@ -120,5 +124,6 @@ export function buildPlayerView(
     sweepCost: SWEEP_COST,
     canEndTurn: buying,
     autopilot: state.autopilotIds.includes(player.id),
+    autopilotNotice: state.autopilotNoticeIds.includes(player.id),
   };
 }

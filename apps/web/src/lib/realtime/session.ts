@@ -1,5 +1,6 @@
 import { CloseCode, MatchMakeError, ServerError, type Room } from "@colyseus/sdk";
 import {
+  ClientMessage,
   HOST_RECONNECT_TIMEOUT_S,
   PLAYER_RECONNECT_TIMEOUT_S,
   ROOM_NAME,
@@ -16,8 +17,11 @@ import {
   type ServerMessagePayloads,
 } from "@party-games/protocol";
 import { getClient } from "./client";
+import { ConnectionMonitor } from "./connection-monitor";
 import { describeJoinError, isErrorCode } from "./errors";
 import { sendMessage } from "./send";
+import { shouldToastSendFailure } from "./send-feedback";
+import { strings } from "../strings";
 import {
   backoffDelay,
   initialSessionState,
@@ -38,6 +42,20 @@ function isSnapshot(value: unknown): value is Snapshot {
   );
 }
 
+/**
+ * Stops a room for good without telling the server we left (a consented leave
+ * would free the seat). Does not wait: closing a half-open socket may never report back.
+ */
+function neutralizeRoom(room: Room): void {
+  try {
+    room.reconnection.enabled = false;
+    room.removeAllListeners();
+    room.leave(false).catch(() => undefined);
+  } catch {
+    /* the old room is already gone */
+  }
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -55,6 +73,8 @@ export class RoomSession<S extends Snapshot> {
   private started = false;
   private run = 0;
   private dropAt: number | null = null;
+  private monitor: ConnectionMonitor | null = null;
+  private lastSendToastAt: number | null = null;
 
   constructor(
     readonly role: ClientRole,
@@ -81,10 +101,24 @@ export class RoomSession<S extends Snapshot> {
 
   /** Sends a protocol message; returns false when not connected. */
   send = <T extends ClientMessageType>(type: T, payload: ClientMessagePayloads[T]): boolean => {
-    if (!this.room || this.state.status !== "connected") return false;
+    if (!this.room || this.state.status !== "connected") {
+      this.notifySendFailed();
+      return false;
+    }
     sendMessage(this.room, type, payload);
+    if (type === ClientMessage.GameInput) this.monitor?.afterSend();
     return true;
   };
+
+  /** Tells the user an action was not sent (only while (re)connecting), at most every ~3 s. */
+  private notifySendFailed(): void {
+    const { status } = this.state;
+    if (status !== "reconnecting" && status !== "connecting") return;
+    const now = Date.now();
+    if (!shouldToastSendFailure(now, this.lastSendToastAt)) return;
+    this.lastSendToastAt = now;
+    this.dispatch({ type: "error", code: null, message: strings.connection.sendFailed });
+  }
 
   /** Starts restoring a stored session (idempotent). Resolves when the attempt ends. */
   async restore(): Promise<void> {
@@ -103,6 +137,7 @@ export class RoomSession<S extends Snapshot> {
   retry(): void {
     this.terminal = false;
     this.started = false;
+    this.stopMonitor();
     this.room = null;
     this.run++;
     this.clearToken();
@@ -114,10 +149,12 @@ export class RoomSession<S extends Snapshot> {
     this.started = true;
     this.terminal = false;
     this.run++;
+    this.stopMonitor();
     this.room = room;
     this.dropAt = null;
     this.saveToken(room);
     this.bind(room);
+    this.startMonitor(room);
     this.dispatch({ type: "connected" });
   }
 
@@ -125,13 +162,47 @@ export class RoomSession<S extends Snapshot> {
   async join(name: string, avatar?: Avatar): Promise<void> {
     if (this.room) return;
     this.dispatch({ type: "connecting" });
-    const options: PlayerJoinOptions = { role: "player", name, ...(avatar ? { avatar } : {}) };
+    const options: PlayerJoinOptions = {
+      role: "player",
+      name,
+      playerKey: this.ensureSeatKey(),
+      ...(avatar ? { avatar } : {}),
+    };
     try {
       const room = await getClient().joinById(this.code, options);
       this.adopt(room);
     } catch (error) {
       this.dispatch({ type: "closed", reason: "no_session" });
       throw new Error(describeJoinError(error), { cause: error });
+    }
+  }
+
+  /** Random resume secret per room; survives `retry()` so the same phone retakes its seat. */
+  private ensureSeatKey(): string {
+    const key = storageKeys.playerSeatKey(this.code);
+    try {
+      const stored = localStorage.getItem(key);
+      if (stored && stored.length >= 16) return stored;
+    } catch {
+      /* storage unavailable: a fresh key per join */
+    }
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const fresh = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    try {
+      localStorage.setItem(key, fresh);
+    } catch {
+      /* ignore */
+    }
+    return fresh;
+  }
+
+  private clearSeatKey(): void {
+    if (this.role !== "player") return;
+    try {
+      localStorage.removeItem(storageKeys.playerSeatKey(this.code));
+    } catch {
+      /* ignore */
     }
   }
 
@@ -144,7 +215,9 @@ export class RoomSession<S extends Snapshot> {
   dispose(): void {
     this.terminal = true;
     this.run++;
+    this.stopMonitor();
     this.clearToken();
+    this.clearSeatKey();
     const room = this.room;
     this.room = null;
     if (room) room.leave(true).catch(() => undefined);
@@ -153,38 +226,68 @@ export class RoomSession<S extends Snapshot> {
   private finish(reason: ClosedReason): void {
     this.terminal = true;
     this.run++;
+    this.stopMonitor();
     this.clearToken();
+    // "lost" keeps the seat key: the person may retake the seat by typing the name again.
+    if (reason !== "lost" && reason !== "no_session") this.clearSeatKey();
     const room = this.room;
     this.room = null;
     if (room) room.leave(true).catch(() => undefined);
     this.dispatch({ type: "closed", reason });
   }
 
+  /**
+   * The seat now belongs to a newer connection (another tab or device). The stored token
+   * and seat key are shared with that tab, so nothing is cleared here.
+   */
+  private finishReplaced(): void {
+    this.terminal = true;
+    this.run++;
+    this.stopMonitor();
+    const room = this.room;
+    this.room = null;
+    if (room) neutralizeRoom(room);
+    this.dispatch({ type: "closed", reason: "replaced" });
+  }
+
   private bind(room: Room): void {
     const isCurrent = () => this.room === room;
+    const touch = () => {
+      if (isCurrent()) this.monitor?.touch();
+    };
 
     room.onMessage(ServerMessage.State, (payload: unknown) => {
+      touch();
       if (isCurrent() && isSnapshot(payload))
         this.dispatch({ type: "snapshot", snapshot: payload as S });
     });
     room.onMessage(ServerMessage.Error, (payload: ServerMessagePayloads["error"]) => {
+      touch();
       if (!isCurrent()) return;
       const code = isErrorCode(payload.code) ? payload.code : null;
       this.dispatch({ type: "error", code, message: payload.message });
     });
     room.onMessage(ServerMessage.GameEvent, (payload: ServerMessagePayloads["game_event"]) => {
+      touch();
       if (isCurrent()) this.dispatch({ type: "event", event: payload.event });
     });
     room.onMessage(ServerMessage.Kicked, () => {
+      touch();
       if (isCurrent()) this.finish("kicked");
     });
+    room.onMessage(ServerMessage.SessionReplaced, () => {
+      touch();
+      if (isCurrent()) this.finishReplaced();
+    });
     room.onMessage(ServerMessage.RoomClosing, () => {
+      touch();
       if (isCurrent()) this.finish("room_closing");
     });
-    room.onMessage(ServerMessage.Pong, () => undefined);
+    room.onMessage(ServerMessage.Pong, touch);
 
     room.onDrop(() => {
       if (!isCurrent() || this.terminal) return;
+      this.stopMonitor();
       this.dropAt ??= Date.now();
       this.dispatch({ type: "reconnecting" });
     });
@@ -192,10 +295,12 @@ export class RoomSession<S extends Snapshot> {
       if (!isCurrent()) return;
       this.dropAt = null;
       this.saveToken(room);
+      this.startMonitor(room);
       this.dispatch({ type: "connected" });
     });
     room.onLeave((code) => {
       if (!isCurrent() || this.terminal) return;
+      this.stopMonitor();
       this.room = null;
       if (code === CloseCode.CONSENTED) {
         this.finish("room_closing");
@@ -206,6 +311,39 @@ export class RoomSession<S extends Snapshot> {
       void this.reconnectLoop("drop");
     });
     room.onError(() => undefined);
+  }
+
+  private startMonitor(room: Room): void {
+    this.stopMonitor();
+    if (typeof window === "undefined") return;
+    const monitor = new ConnectionMonitor({
+      ping: () => {
+        if (this.room === room) sendMessage(room, ClientMessage.Ping, { sentAt: Date.now() });
+      },
+      onDead: () => this.handleDeadConnection(room),
+    });
+    this.monitor = monitor;
+    monitor.start();
+  }
+
+  private stopMonitor(): void {
+    this.monitor?.stop();
+    this.monitor = null;
+  }
+
+  /**
+   * The socket looks alive to the browser but the server stopped answering
+   * (half-open after a network switch or a locked screen). Silence the old room
+   * so it can never reconnect by itself and steal the seat, then reconnect with the token.
+   */
+  private handleDeadConnection(room: Room): void {
+    if (this.room !== room || this.terminal) return;
+    this.stopMonitor();
+    this.room = null;
+    neutralizeRoom(room);
+    this.dropAt ??= Date.now();
+    this.dispatch({ type: "reconnecting" });
+    void this.reconnectLoop("drop");
   }
 
   /**

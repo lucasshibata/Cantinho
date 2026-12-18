@@ -80,6 +80,7 @@ export const strings = {
     reconnecting: "Reconectando…",
     reconnectingHint: "Sua conexão caiu. Estamos tentando voltar para a sala.",
     connecting: "Conectando…",
+    sendFailed: "Sem conexão. Tentando reconectar…",
     serverUnreachable: "Não foi possível conectar ao servidor.",
   },
   controller: {
@@ -113,6 +114,8 @@ export const strings = {
     leaveButton: "Sair da sala",
     leaveConfirm: "Sair da sala? Você perde seu lugar na partida.",
     retryJoin: "Entrar de novo",
+    replacedTitle: "Você entrou na sala em outra aba ou aparelho",
+    replacedBody: "Esta tela foi desconectada porque você voltou à sala em outro lugar.",
     backToLobbyVip: "Voltar ao lobby",
     playAgainVip: "Jogar de novo",
     rotateTitle: "Gire o celular",

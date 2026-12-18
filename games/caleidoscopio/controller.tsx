@@ -259,9 +259,9 @@ export default function CaleidoscopioController({ view, me, players, sendInput, 
 
   const table = (
     <section className="flex flex-1 flex-col gap-2" aria-label="Fornos e meio">
-      {view.autopilot && (
+      {view.autopilotNotice && (
         <p className="rounded-xl bg-sky-700 px-3 py-2 text-center text-sm font-black" role="status">
-          <Icon name="robot" /> Jogamos por você enquanto estava fora
+          <Icon name="robot" /> O piloto automático jogou por você enquanto você estava fora.
         </p>
       )}
       <PilesView

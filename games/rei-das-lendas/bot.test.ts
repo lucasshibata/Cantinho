@@ -62,6 +62,7 @@ function makeState(patch: Partial<State> = {}): State {
     winnerIds: [],
     endReason: null,
     autopilotIds: [],
+    autopilotNoticeIds: [],
     outCount: 0,
     ...patch,
   };

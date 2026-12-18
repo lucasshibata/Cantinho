@@ -6,6 +6,7 @@ import { Icon, InlineAvatar, cn, useEventSound } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { CardView, FORGOTTEN_CARD_URL } from "./card-view";
+import { AbsentBanner } from "./host-absent";
 import { Final, RoundEnd } from "./host-result";
 import { PixelNumber } from "./pixel-number";
 import { Seat } from "./host-seats";
@@ -196,10 +197,14 @@ function SidePanel({ view, waiting }: { view: HostView; waiting: PublicPlayer | 
           </span>
         )}
       </div>
-      {waiting && (
-        <div className="rounded-2xl bg-amber-300 px-4 py-3 text-center text-2xl font-black text-ink" role="status">
-          <Icon name="hourglass" /> Aguardando {waiting.name}…
-        </div>
+      {view.absent ? (
+        <AbsentBanner absent={view.absent} />
+      ) : (
+        waiting && (
+          <div className="rounded-2xl bg-amber-300 px-4 py-3 text-center text-2xl font-black text-ink" role="status">
+            <Icon name="hourglass" /> Aguardando {waiting.name}…
+          </div>
+        )
       )}
     </aside>
   );

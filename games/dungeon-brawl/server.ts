@@ -1,5 +1,5 @@
-import { defineGame } from "@party-games/game-sdk";
-import type { Cancel, GamePlayer, Room } from "@party-games/game-sdk";
+import { ABSENT_GRACE_MS, defineGame, graceRemainingMs } from "@party-games/game-sdk";
+import type { AbsentTurn, Cancel, GamePlayer, Room } from "@party-games/game-sdk";
 import { decideBotInput, pendingBotTrades } from "./bot";
 import { getCard } from "./cards";
 import {
@@ -20,6 +20,15 @@ export type { GameEvent, HostView, Input, PlayerView, State } from "./types";
 interface Runtime {
   botTimer: Cancel | null;
   finalTimer: Cancel | null;
+  /** Wakes the bot timer logic when the grace of a dropped human ends. */
+  graceTimer: Cancel | null;
+  graceDeadline: number;
+  /** When each human dropped (continuous disconnection); removed on return. */
+  droppedAt: Map<string, number>;
+  /** Humans the autopilot has played for (to tell them when they return). */
+  autoPlayed: Set<string>;
+  /** Humans who returned after the autopilot played for them and have not played since. */
+  notice: Set<string>;
   streakKey: string;
   streak: number;
   /** Pause before the next automated move (depends on what was just played). */
@@ -32,7 +41,19 @@ const runtimes = new WeakMap<State, Runtime>();
 function runtimeOf(room: Room<State>): Runtime {
   let rt = runtimes.get(room.state);
   if (!rt) {
-    rt = { botTimer: null, finalTimer: null, streakKey: "", streak: 0, delay: BOT_DELAY_MS, finished: false };
+    rt = {
+      botTimer: null,
+      finalTimer: null,
+      graceTimer: null,
+      graceDeadline: 0,
+      droppedAt: new Map(),
+      autoPlayed: new Set(),
+      notice: new Set(),
+      streakKey: "",
+      streak: 0,
+      delay: BOT_DELAY_MS,
+      finished: false,
+    };
     runtimes.set(room.state, rt);
   }
   return rt;
@@ -46,12 +67,42 @@ function emitAll(room: Room<State>, events: GameEvent[]): void {
   for (const event of events) room.emit(event);
 }
 
-/** Bots and humans who dropped or left play automatically; connected humans always get all the time they want. */
+/**
+ * Bots play automatically; a human only after being disconnected for `ABSENT_GRACE_MS` in a row
+ * (a brief network drop must not cost them their turn). Connected humans always get all the time they want.
+ */
 function isAutomated(room: Room<State>, id: string): boolean {
   const seat = room.state.players[id];
   if (!seat) return false;
   if (seat.isBot) return true;
-  return !room.getPlayer(id)?.connected;
+  if (room.getPlayer(id)?.connected) return false;
+  const since = runtimeOf(room).droppedAt.get(id);
+  return since === undefined || room.now() - since >= ABSENT_GRACE_MS;
+}
+
+/** Awaited humans who are disconnected but still inside the grace period. */
+function graceWaiting(room: Room<State>): string[] {
+  return waitingOn(room.state).filter((id) => {
+    const seat = room.state.players[id];
+    return seat && !seat.isBot && !room.getPlayer(id)?.connected && !isAutomated(room, id);
+  });
+}
+
+/** The awaited absent human the TV should mention (still in grace first, then already automated). */
+function absentTurn(room: Room<State>): AbsentTurn | null {
+  const rt = runtimeOf(room);
+  const waiting = waitingOn(room.state).filter((id) => {
+    const seat = room.state.players[id];
+    return seat && !seat.isBot && !room.getPlayer(id)?.connected;
+  });
+  const id = waiting.find((w) => !isAutomated(room, w)) ?? waiting[0];
+  if (!id) return null;
+  const since = rt.droppedAt.get(id);
+  return {
+    playerId: id,
+    name: room.state.players[id]?.name ?? "Jogador",
+    inMs: since === undefined ? 0 : graceRemainingMs(since, room.now()),
+  };
 }
 
 function autopilotIds(room: Room<State>): Set<string> {
@@ -75,7 +126,8 @@ function finalScores(room: Room<State>): Record<string, number> {
 function cancelTimers(rt: Runtime): void {
   rt.botTimer?.();
   rt.finalTimer?.();
-  rt.botTimer = rt.finalTimer = null;
+  rt.graceTimer?.();
+  rt.botTimer = rt.finalTimer = rt.graceTimer = null;
 }
 
 function endRoom(room: Room<State>): void {
@@ -105,7 +157,9 @@ function play(room: Room<State>, actorId: string, input: Input): boolean {
   const before = state.phase;
   const result = applyInput(state, actorId, input, ctxOf(room));
   if (!result.ok) return false;
-  runtimeOf(room).delay = pauseAfter(before, state, input);
+  const rt = runtimeOf(room);
+  rt.delay = pauseAfter(before, state, input);
+  if (isAutomated(room, actorId) && !state.players[actorId]?.isBot) rt.autoPlayed.add(actorId);
   emitAll(room, result.events);
   return true;
 }
@@ -116,6 +170,26 @@ function automatedTurns(room: Room<State>): string[] {
   const traders = state.order.filter((id) => pendingBotTrades(state, id).length > 0);
   const waiting = waitingOn(state).filter((id) => isAutomated(room, id));
   return [...new Set([...traders, ...waiting])];
+}
+
+/** Re-checks everything when the grace of the next dropped human on turn ends (reconnecting cancels it). */
+function rearmGrace(room: Room<State>, rt: Runtime): void {
+  const dropped = graceWaiting(room)
+    .map((id) => rt.droppedAt.get(id))
+    .filter((t): t is number => t !== undefined);
+  if (dropped.length === 0) {
+    rt.graceTimer?.();
+    rt.graceTimer = null;
+    return;
+  }
+  const deadline = Math.min(...dropped) + ABSENT_GRACE_MS;
+  if (rt.graceTimer && rt.graceDeadline === deadline) return;
+  rt.graceTimer?.();
+  rt.graceDeadline = deadline;
+  rt.graceTimer = room.schedule(Math.max(0, deadline - room.now()), () => {
+    rt.graceTimer = null;
+    reschedule(room);
+  });
 }
 
 /** Re-arms the bot timer and the final-screen timer after any state change. */
@@ -132,6 +206,7 @@ function reschedule(room: Room<State>): void {
     }
     return;
   }
+  rearmGrace(room, rt);
   if (!rt.botTimer && automatedTurns(room).length > 0) {
     rt.botTimer = room.schedule(rt.delay, () => {
       rt.botTimer = null;
@@ -181,31 +256,52 @@ export default defineGame<State, Input, HostView, PlayerView>({
   parseInput,
 
   onStart(room) {
+    const rt = runtimeOf(room);
+    for (const p of room.players) if (!p.isBot && !p.connected) rt.droppedAt.set(p.id, room.now());
     reschedule(room);
   },
 
-  onPlayerJoin(room) {
+  onPlayerJoin(room, player) {
+    const rt = runtimeOf(room);
+    rt.droppedAt.delete(player.id);
+    if (rt.autoPlayed.delete(player.id)) rt.notice.add(player.id);
     reschedule(room);
   },
 
-  onPlayerLeave(room, _player, reason) {
-    if (reason === "left" && room.players.length === 0) {
-      endRoom(room);
-      return;
+  onPlayerLeave(room, player, reason) {
+    const rt = runtimeOf(room);
+    if (reason === "left") {
+      rt.droppedAt.delete(player.id);
+      rt.autoPlayed.delete(player.id);
+      rt.notice.delete(player.id);
+      if (room.players.length === 0) {
+        endRoom(room);
+        return;
+      }
+    } else if (!player.isBot && !rt.droppedAt.has(player.id)) {
+      rt.droppedAt.set(player.id, room.now());
     }
     reschedule(room);
   },
 
   onInput(room, player, input) {
+    runtimeOf(room).notice.delete(player.id);
     if (!play(room, player.id, input)) return;
     reschedule(room);
   },
 
   getHostView(room): HostView {
-    return buildHostView(room.state, room.now(), autopilotIds(room));
+    return buildHostView(room.state, room.now(), autopilotIds(room), absentTurn(room));
   },
 
   getPlayerView(room, player): PlayerView {
-    return buildPlayerView(room.state, player.id, room.now(), autopilotIds(room));
+    return buildPlayerView(
+      room.state,
+      player.id,
+      room.now(),
+      autopilotIds(room),
+      absentTurn(room),
+      runtimeOf(room).notice.has(player.id),
+    );
   },
 });

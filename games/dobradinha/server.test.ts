@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tests index known players */
+import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 import { createTestRoom, makePlayer } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { FINAL_MS, REMOVE_AFTER_MS, ROUND_RESULT_MS } from "./constants";
+import { AUTOPILOT_STEP_MS, FINAL_MS, REMOVE_AFTER_MS, ROUND_RESULT_MS } from "./constants";
 import game from "./server";
 import { cards } from "./test-helpers";
 import type { GameEvent } from "./types";
@@ -109,7 +110,7 @@ describe("dobradinha server", () => {
     expect(game.getHostView(r).waitingForId).toBe(turn);
     r.advance(REMOVE_AFTER_MS + 1);
     const helper = r.players.find((p) => p.id !== turn) as ReturnType<typeof makePlayer>;
-    expect(game.getPlayerView(r, helper).canRemoveWaiting).toBe(true);
+    expect(game.getPlayerView(r, helper).removableIds).toContain(turn);
     send(r, helper.id, { type: "remove_player", playerId: turn });
     expect(r.state.removedIds).toEqual([turn]);
     expect(r.state.turnId).not.toBe(turn);
@@ -123,6 +124,71 @@ describe("dobradinha server", () => {
     r.setPlayers(r.players.map((p) => (p.id === turn2 ? { ...p, connected: true } : p)));
     game.onPlayerJoin(r, r.getPlayer(turn2)!);
     expect(r.state.waitingSince).toBeNull();
+  });
+
+  function dropTurnPlayer(r: ReturnType<typeof room>) {
+    send(r, "a", { type: "start" });
+    const turn = r.state.turnId;
+    r.setPlayers(r.players.map((p) => (p.id === turn ? { ...p, connected: false } : p)));
+    game.onPlayerLeave(r, r.getPlayer(turn)!, "disconnected");
+    return turn;
+  }
+  const comeBack = (r: ReturnType<typeof room>, id: string) => {
+    r.setPlayers(r.players.map((p) => (p.id === id ? { ...p, connected: true } : p)));
+    game.onPlayerJoin(r, r.getPlayer(id)!);
+  };
+
+  it("does not play for a dropped player before the grace; the host view counts it down", () => {
+    const r = room(3);
+    const turn = dropTurnPlayer(r);
+    expect(game.getHostView(r).absent).toEqual({ playerId: turn, name: turn, inMs: ABSENT_GRACE_MS });
+    r.advance(ABSENT_GRACE_MS - 1);
+    expect(r.state.turnId).toBe(turn);
+    expect(r.state.autopilotIds).toEqual([]);
+    expect(game.getHostView(r).absent?.inMs).toBe(1);
+  });
+
+  it("after the grace the bot brain plays step by step (act, then refill) and passes the turn", () => {
+    const r = room(3);
+    const turn = dropTurnPlayer(r);
+    r.advance(ABSENT_GRACE_MS);
+    expect(r.state.autopilotIds).toEqual([turn]);
+    expect(events(r).some((e) => e.type === "played" || e.type === "pile_taken")).toBe(true);
+    r.advance(AUTOPILOT_STEP_MS * 6);
+    expect(r.state.turnId).not.toBe(turn);
+    expect(game.getHostView(r).absent).toBeNull();
+  });
+
+  it("returning before the grace cancels the autopilot and shows no notice", () => {
+    const r = room(3);
+    const turn = dropTurnPlayer(r);
+    r.advance(ABSENT_GRACE_MS / 2);
+    comeBack(r, turn);
+    r.advance(ABSENT_GRACE_MS * 2);
+    expect(r.state.turnId).toBe(turn);
+    expect(r.state.autopilotIds).toEqual([]);
+    expect(game.getPlayerView(r, r.getPlayer(turn)!).autopilotNotice).toBe(false);
+  });
+
+  it("returning after the autopilot played gives a notice until their next input", () => {
+    const r = room(3);
+    const turn = dropTurnPlayer(r);
+    r.advance(ABSENT_GRACE_MS);
+    comeBack(r, turn);
+    expect(game.getPlayerView(r, r.getPlayer(turn)!).autopilotNotice).toBe(true);
+    send(r, turn, { type: "end_turn" });
+    expect(game.getPlayerView(r, r.getPlayer(turn)!).autopilotNotice).toBe(false);
+  });
+
+  it("a player gone for REMOVE_AFTER_MS can be removed even when it is not their turn", () => {
+    const r = room(3);
+    const turn = dropTurnPlayer(r);
+    r.advance(REMOVE_AFTER_MS + AUTOPILOT_STEP_MS * 8);
+    const helper = r.players.find((p) => p.id !== turn && p.connected)!;
+    expect(game.getPlayerView(r, helper).removableIds).toContain(turn);
+    send(r, helper.id, { type: "remove_player", playerId: turn });
+    expect(r.state.removedIds).toContain(turn);
+    expect(r.state.autopilotIds).not.toContain(turn);
   });
 
   it("a player who leaves for good is removed at once; the match ends below two seats", () => {

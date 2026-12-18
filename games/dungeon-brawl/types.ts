@@ -1,3 +1,4 @@
+import type { AbsentTurn } from "@party-games/game-sdk";
 /**
  * Shared types of "Masmorra do Rolê" (dungeon-brawl). Safe to import (type-only) from host and controller.
  *
@@ -422,6 +423,8 @@ export interface HostView {
   ranking: RankingEntry[];
   /** Setup phase: ids of seats that already pressed "ready" (empty otherwise). */
   readyIds: string[];
+  /** The disconnected human the table is waiting on (null if none); `inMs` 0 = autopilot plays. */
+  absent: AbsentTurn | null;
   /** Class/race card id -> card name (for "Só para ..." texts on cards). */
   requirementNames: Record<string, string>;
 }
@@ -489,6 +492,8 @@ export interface PlayerView extends HostView {
   trades: { incoming: TradeView[]; outgoing: TradeView[] };
   /** Last private message (trade answered...). */
   notice: Notice | null;
+  /** I came back after the autopilot played for me; cleared by my next input. */
+  autopilotNotice: boolean;
   /** Max level reachable now by selling/level cards (always 9). */
   maxBuyLevel: number;
 }

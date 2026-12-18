@@ -1,3 +1,4 @@
+import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 /** Every tunable number of Rei das Lendas lives here. */
 
 /** Minimum / maximum seats. One human alone plays with bots up to `SOLO_SEATS`. */
@@ -45,8 +46,8 @@ export const YIELD_ABSENT_MS = 3_000;
 /** Final ranking on screen before the room scoreboard. */
 export const FINAL_MS = 12_000;
 
-/** A disconnected human on turn is played by the bot brain after this wait... */
-export const AUTOPILOT_AFTER_MS = 15_000;
+/** A disconnected human on turn is played by the bot brain after this wait (the shared grace)... */
+export const AUTOPILOT_AFTER_MS = ABSENT_GRACE_MS;
 /** ...and then each of their steps (roll, mark, buy...) after this delay while disconnected. */
 export const AUTOPILOT_STEP_MS = 1_200;
 

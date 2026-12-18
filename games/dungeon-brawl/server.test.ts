@@ -1,3 +1,4 @@
+import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 import { createTestRoom, makePlayer } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { decideBotInput } from "./bot";
@@ -99,14 +100,47 @@ describe("dungeon-brawl server wrapper", () => {
     const stateRef = room.state;
     room.setPlayers([{ ...h1, connected: false }, players[1] as (typeof players)[number]]);
     game.onPlayerLeave(room, { ...h1, connected: false }, "disconnected");
+    expect(game.getHostView(room).players.find((p) => p.id === "h1")?.autopilot).toBe(false);
+    room.advance(ABSENT_GRACE_MS + 3000);
     expect(game.getHostView(room).players.find((p) => p.id === "h1")?.autopilot).toBe(true);
-    room.advance(3000);
     room.setPlayers(players);
     game.onPlayerJoin(room, h1);
     expect(room.state).toBe(stateRef);
     expect(game.getHostView(room).players.find((p) => p.id === "h1")?.autopilot).toBe(false);
     expect(room.state.players.h1?.hand.length).toBeGreaterThanOrEqual(handBefore.length - 4);
     expect(game.getPlayerView(room, h1).seated).toBe(true);
+  });
+
+  it("a brief drop is not played: the bot waits for the grace, the TV counts it down, returning cancels", () => {
+    const { room, players } = setup(["h1", "h2"]);
+    const h1 = players[0] as (typeof players)[number];
+    room.setPlayers([{ ...h1, connected: false }, players[1] as (typeof players)[number]]);
+    game.onPlayerLeave(room, { ...h1, connected: false }, "disconnected");
+    expect(game.getHostView(room).absent).toEqual({ playerId: "h1", name: "h1", inMs: ABSENT_GRACE_MS });
+    room.advance(ABSENT_GRACE_MS - 1000);
+    expect(room.state.ready).not.toContain("h1");
+    expect(game.getHostView(room).absent?.inMs).toBe(1000);
+    room.setPlayers(players);
+    game.onPlayerJoin(room, h1);
+    expect(game.getHostView(room).absent).toBeNull();
+    expect(game.getPlayerView(room, h1).autopilotNotice).toBe(false);
+    room.advance(ABSENT_GRACE_MS * 3);
+    expect(room.state.ready).not.toContain("h1");
+  });
+
+  it("after the grace the autopilot plays for the human and the returning player is told", () => {
+    const { room, players } = setup(["h1", "h2"]);
+    const h1 = players[0] as (typeof players)[number];
+    room.setPlayers([{ ...h1, connected: false }, players[1] as (typeof players)[number]]);
+    game.onPlayerLeave(room, { ...h1, connected: false }, "disconnected");
+    room.advance(ABSENT_GRACE_MS + 10_000);
+    expect(room.state.ready).toContain("h1");
+    expect(game.getHostView(room).players.find((p) => p.id === "h1")?.autopilot).toBe(true);
+    room.setPlayers(players);
+    game.onPlayerJoin(room, h1);
+    expect(game.getPlayerView(room, h1).autopilotNotice).toBe(true);
+    game.onInput(room, h1, { type: "equip", cardId: "nope" } as never);
+    expect(game.getPlayerView(room, h1).autopilotNotice).toBe(false);
   });
 
   it("a disconnected human is played by the autopilot and the game still finishes", () => {

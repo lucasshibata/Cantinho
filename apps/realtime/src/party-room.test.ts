@@ -304,6 +304,7 @@ describe("reconnection, leaving and kicking", () => {
 
     const id = ana.id;
     const token = ana.room.reconnectionToken;
+    const sessionId = ana.room.sessionId;
     ana.room.reconnection.maxRetries = 0;
     await ana.room.leave(false);
     await host.untilState((s) => s.players.find((p) => p.id === id)?.connected === false);
@@ -311,7 +312,7 @@ describe("reconnection, leaving and kicking", () => {
 
     const back = await h.sdk.reconnect(token);
     ana.bind(back);
-    expect(back.sessionId).toBe(id);
+    expect(back.sessionId).toBe(sessionId);
     await host.untilState((s) => s.players.find((p) => p.id === id)?.connected === true);
     await ana.untilState((s) => s.phase === "scoreboard");
     expect(ana.state).toMatchObject({ you: id });
@@ -319,7 +320,7 @@ describe("reconnection, leaving and kicking", () => {
     expect(bia.state.players).toHaveLength(2);
   });
 
-  it("lets a dropped player come back by name, taking over the dead seat", async () => {
+  it("lets a dropped player come back by name, resuming the same seat", async () => {
     const host = await h.host();
     const ana = await h.player("Ana");
     const oldId = ana.id;
@@ -329,8 +330,8 @@ describe("reconnection, leaving and kicking", () => {
 
     const again = await h.player("ana");
     await host.untilState((s) => s.players.length === 1 && s.players[0]?.connected === true);
-    expect(host.state.players[0]).toMatchObject({ id: again.id, isVip: true });
-    expect(again.id).not.toBe(oldId);
+    expect(host.state.players[0]).toMatchObject({ id: oldId, isVip: true });
+    expect(again.id).toBe(oldId);
   });
 
   it("informs the running game about drops and reconnections", async () => {
@@ -378,3 +379,99 @@ describe("reconnection, leaving and kicking", () => {
     ).not.toBe("");
   });
 });
+
+describe("stable identity and seat resume", () => {
+  const KEY = "k".repeat(32);
+
+  it("uses ids independent of the connection", async () => {
+    await h.host();
+    const ana = await h.player("Ana");
+    expect(ana.id).toMatch(/^p-\d+$/);
+    expect(ana.id).not.toBe(ana.room.sessionId);
+  });
+
+  it("resumes a participant: game gets onPlayerJoin, not leave(left)", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana", { playerKey: KEY });
+    const bia = await h.player("Bia");
+    host.send(ClientMessage.SelectGame, { gameId: "fake" });
+    await host.untilState((s) => s.selectedGameId === "fake");
+    host.send(ClientMessage.StartGame, {});
+    await host.untilState((s) => s.phase === "playing");
+    const id = ana.id;
+    ana.input({ type: "press" });
+    ana.room.reconnection.maxRetries = 0;
+    await ana.room.leave(false);
+    await host.untilState((s) => s.players.find((p) => p.id === id)?.connected === false);
+
+    const back = await h.player("Ana outra vez", { playerKey: KEY });
+    expect(back.id).toBe(id);
+    await back.untilState((s) => s.players.find((p) => p.id === id)?.connected === true);
+    expect(back.state.isParticipant).toBe(true);
+    expect((back.state.game?.view as { mine: number }).mine).toBe(1);
+    const log = (host.state.game?.view as { log: string[] }).log;
+    expect(log).toContain(`join:${id}:true`);
+    expect(log.filter((l) => l.startsWith("leave:") && l.endsWith(":false"))).toEqual([
+      `leave:${id}:false`,
+    ]);
+    expect(bia.state.players.map((p) => p.name)).toEqual(["Ana", "Bia"]);
+  });
+
+  it("resumes while the old socket is still attached, ignoring its later leave", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana", { playerKey: KEY });
+    await h.player("Bia");
+    const id = ana.id;
+    const back = await h.player("Ana", { playerKey: KEY });
+    expect(back.id).toBe(id);
+    await ana.until(() => ana.room.connection.isOpen === false, 3000).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 100));
+    await host.untilState((s) => s.players.length === 2);
+    expect(host.state.players.find((p) => p.id === id)).toMatchObject({
+      connected: true,
+      isVip: true,
+    });
+    back.input({ type: "press" });
+    await back.until(() => back.errors.length === 0);
+  });
+
+  it("tells a still-attached old connection that its session was replaced", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana", { playerKey: KEY });
+    await h.player("Bia");
+    await h.player("Ana", { playerKey: KEY });
+    await ana.until(() => ana.replaced);
+    expect(ana.replaced).toBe(true);
+    expect(host.replaced).toBe(false);
+  });
+
+  it("refuses the name of a connected player without the key", async () => {
+    await h.host();
+    await h.player("Ana", { playerKey: KEY });
+    expect(await rejection(h.player("ana"))).toBe(ErrorCode.NameTaken);
+    expect(await rejection(h.player("Ana", { playerKey: "z".repeat(32) }))).toBe(
+      ErrorCode.NameTaken,
+    );
+  });
+
+  it("never exposes the key in snapshots", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana", { playerKey: KEY });
+    await host.untilState((s) => s.players.length === 1);
+    expect(JSON.stringify(host.states)).not.toContain(KEY);
+    expect(JSON.stringify(ana.states)).not.toContain(KEY);
+  });
+
+  it("kicks by stable id and the key no longer resumes", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana", { playerKey: KEY });
+    await h.player("Bia");
+    host.send(ClientMessage.KickPlayer, { playerId: ana.id });
+    await ana.until(() => ana.kicked);
+    await host.untilState((s) => s.players.length === 1);
+    const again = await h.player("Ana", { playerKey: KEY });
+    expect(again.id).not.toBe(ana.id);
+    await host.untilState((s) => s.players.length === 2);
+  });
+});
+

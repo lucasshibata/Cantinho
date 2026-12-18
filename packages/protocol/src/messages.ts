@@ -16,6 +16,8 @@ export interface PlayerJoinOptions {
   role: "player";
   name: string;
   avatar?: Avatar;
+  /** Random secret kept by the phone; lets the same person take their seat back. */
+  playerKey?: string;
 }
 
 export type JoinOptions = HostCreateOptions | PlayerJoinOptions;
@@ -155,6 +157,8 @@ export const ServerMessage = {
   /** Room is closing (host timed out). */
   RoomClosing: "room_closing",
   Pong: "pong",
+  /** The seat was taken over by a newer connection (other tab or device). Do not clear stored keys. */
+  SessionReplaced: "session_replaced",
 } as const;
 export type ServerMessageType = (typeof ServerMessage)[keyof typeof ServerMessage];
 
@@ -197,6 +201,7 @@ export interface ServerMessagePayloads {
   [ServerMessage.Kicked]: Record<string, never>;
   [ServerMessage.RoomClosing]: { reason: "host_timeout" | "empty" };
   [ServerMessage.Pong]: { sentAt: number; serverTime: number };
+  [ServerMessage.SessionReplaced]: Record<string, never>;
 }
 
 /**

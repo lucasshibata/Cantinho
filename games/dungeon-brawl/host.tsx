@@ -5,6 +5,7 @@ import { Icon, useEventSound } from "@party-games/ui";
 import { useEffect, useRef } from "react";
 import { DungeonStyles, toKeyedEvent } from "./anim";
 import { RequirementNamesContext } from "./card-view";
+import { AbsentBanner } from "./host-absent";
 import { FinalPanel } from "./host-final";
 import { HostOverlays, KICK_MS } from "./host-overlays";
 import { Seat } from "./host-seat";
@@ -74,6 +75,7 @@ export default function DungeonBrawlHost({ view, players, lastEvent }: HostViewP
     <div className="flex min-h-0 flex-1 flex-col gap-[0.75rem]">
       <DungeonStyles />
       <TopBar view={view} />
+      {view.absent && !final && <AbsentBanner absent={view.absent} />}
       {final ? (
         <main className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] bg-black/25 p-[1rem]">
           <FinalPanel view={view} byId={byId} />

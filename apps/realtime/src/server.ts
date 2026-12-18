@@ -12,6 +12,14 @@ import { ROOM_NAME, isValidRoomCode } from "@party-games/protocol";
 import { createPartyRoom } from "./party-room";
 import type { Timers } from "./timers";
 
+/**
+ * Transport keep-alive. The client detects dead sockets itself (heartbeat), so the server
+ * tolerates mobile jitter: a socket is dropped after PING_MAX_RETRIES unanswered pings,
+ * i.e. about PING_INTERVAL_MS * PING_MAX_RETRIES (12 s).
+ */
+const PING_INTERVAL_MS = 4000;
+const PING_MAX_RETRIES = 3;
+
 export interface RealtimeServerOptions {
   games: readonly AnyGame[];
   /** Overrides the timers used by games (tests). */
@@ -35,7 +43,7 @@ const roomExists = createEndpoint("/rooms/:code", { method: "GET" }, async (ctx)
  */
 export function createRealtimeServer({ games, timers }: RealtimeServerOptions): Server {
   return defineServer({
-    transport: new WebSocketTransport(),
+    transport: new WebSocketTransport({ pingInterval: PING_INTERVAL_MS, pingMaxRetries: PING_MAX_RETRIES }),
     greet: false,
     gracefullyShutdown: false,
     rooms: { [ROOM_NAME]: defineRoom(createPartyRoom(games, timers)) },

@@ -1,3 +1,4 @@
+import type { AbsentTurn } from "@party-games/game-sdk";
 /**
  * Shared contract of Dobradinha (climbing card game: play equal or higher, equal doubles).
  * Safe to import (type-only) from host and controller. Server state, inputs, views and events.
@@ -128,6 +129,12 @@ export interface State {
   results: RoundResult[];
   /** Room time when the current player dropped while on turn (null if connected). */
   waitingSince: number | null;
+  /** Room time when each human dropped (continuous disconnection); cleared on return. */
+  droppedAt: Record<string, number>;
+  /** Dropped humans the bot brain is playing for (managed by server.ts). */
+  autopilotIds: string[];
+  /** Humans who came back after the autopilot played for them and have not played since. */
+  autopilotNoticeIds: string[];
   /** Winners of the match (shared win possible); only in `final`. */
   winnerIds: string[];
   /** Stats for the end screen. */
@@ -161,7 +168,7 @@ export type Input =
   | { type: "end_turn" }
   /** Any participant, `round_end`: skip to the next round. */
   | { type: "next_round" }
-  /** Any connected human, after `REMOVE_AFTER_MS` of waiting: removes the dropped current player. */
+  /** Any connected human: removes a human gone for `REMOVE_AFTER_MS` or more (their hand goes back to the deck). */
   | { type: "remove_player"; playerId: string };
 
 /* ------------------------------------------------------------------ */
@@ -196,6 +203,8 @@ export interface HostView {
   forgottenId: string | null;
   /** Dropped current player being waited on. */
   waitingForId: string | null;
+  /** The dropped player on turn: ms until the autopilot plays for them (0 = it already does). */
+  absent: AbsentTurn | null;
   /** Last finished round (shown in `round_end` and kept for `final`). */
   lastResult: RoundResult | null;
   /** Time left until the next round starts by itself; only in `round_end`. */
@@ -240,8 +249,12 @@ export interface PlayerView {
   myPoints: number;
   hasForgotten: boolean;
   waitingForId: string | null;
-  /** Can press "Remover" on the dropped player. */
-  canRemoveWaiting: boolean;
+  /** The dropped player on turn: ms until the autopilot plays for them (0 = it already does). */
+  absent: AbsentTurn | null;
+  /** Dropped players I may press "Remover" on (gone for `REMOVE_AFTER_MS` or more). */
+  removableIds: string[];
+  /** I came back after the autopilot played for me; cleared by my next input. */
+  autopilotNotice: boolean;
   lastResult: RoundResult | null;
   nextRoundInMs: number | null;
   winnerIds: string[];

@@ -1,10 +1,13 @@
+import type { AbsentTurn } from "@party-games/game-sdk";
 import { pickOptions } from "./moves";
 import { completeRows } from "./scoring";
 import type { HostView, PlayerView, SeatView, State } from "./types";
 
-interface ViewOptions {
+export interface ViewOptions {
   /** Time left in `tiling` / `final`, null otherwise. */
   nextInMs: number | null;
+  /** The disconnected human the table is waiting on (computed by server.ts). */
+  absent?: AbsentTurn | null;
 }
 
 function seatViews(state: State): SeatView[] {
@@ -39,6 +42,7 @@ export function buildHostView(state: State, options: ViewOptions): HostView {
     endBonuses: state.endBonuses,
     winnerIds: state.winnerIds,
     nextInMs: state.phase === "playing" ? null : options.nextInMs,
+    absent: state.phase === "playing" ? (options.absent ?? null) : null,
   };
 }
 
@@ -57,6 +61,7 @@ export function buildPlayerView(
     myBoard: seated ? (state.boards[player.id] ?? null) : null,
     options: active && state.phase === "playing" ? pickOptions(state, player.id) : [],
     autopilot: state.autopilotIds.includes(player.id),
+    autopilotNotice: state.autopilotNoticeIds.includes(player.id),
   };
 }
 

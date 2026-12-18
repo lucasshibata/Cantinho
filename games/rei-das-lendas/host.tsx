@@ -10,6 +10,7 @@ import { Final, ResolutionSummary } from "./host-result";
 import { SeatCard } from "./host-seats";
 import { Spots } from "./host-spots";
 import { DiceTray } from "./host-tray";
+import { AbsentBanner } from "./host-absent";
 import { YieldBanner } from "./host-yield";
 import type { HostView, Resolution } from "./types";
 import { isGameEvent } from "./types";
@@ -125,6 +126,7 @@ export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewP
       <div className="flex flex-1 flex-wrap items-center justify-center gap-6">
         <Spots view={view} byId={byId} />
         <div className="flex flex-col items-center gap-3">
+          {view.absent && <AbsentBanner absent={view.absent} />}
           {view.phase === "yield" && view.pendingYield ? (
             <YieldBanner pending={view.pendingYield} byId={byId} />
           ) : summary ? (

@@ -4,7 +4,7 @@ export type ConnectionStatus =
   "idle" | "connecting" | "connected" | "reconnecting" | "closed" | "error";
 
 /** Why a session ended for good. `no_session` = nothing to restore / could not restore. */
-export type ClosedReason = "kicked" | "room_closing" | "lost" | "no_session" | "left";
+export type ClosedReason = "kicked" | "room_closing" | "lost" | "no_session" | "left" | "replaced";
 
 export interface SessionError {
   /** Increments on every error so UIs can re-show the same message. */

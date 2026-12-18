@@ -1,3 +1,4 @@
+import type { AbsentTurn } from "@party-games/game-sdk";
 /**
  * Shared contract of Caleidoscópio (tile drafting: take all stones of one color from a pile, lay them
  * on your own stained-glass window). Safe to import from host and controller: server state, inputs, views
@@ -172,6 +173,8 @@ export interface State {
   winnerIds: string[];
   /** Disconnected humans being played by the bot brain (managed by server.ts). */
   autopilotIds: string[];
+  /** Humans who came back after the autopilot played for them and have not played since. */
+  autopilotNoticeIds: string[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -246,6 +249,8 @@ interface CommonView {
   winnerIds: string[];
   /** Time left in `tiling` (next round) or `final` (scoreboard); null otherwise. */
   nextInMs: number | null;
+  /** The disconnected human whose turn the table is waiting on (null if none). */
+  absent: AbsentTurn | null;
 }
 
 export type HostView = CommonView;
@@ -263,6 +268,8 @@ export interface PlayerView extends CommonView {
   options: PickOption[];
   /** The server is playing for me (I was disconnected); goes away on reconnect. */
   autopilot: boolean;
+  /** I came back after the autopilot played for me; cleared by my next input. */
+  autopilotNotice: boolean;
 }
 
 /* ------------------------------------------------------------------ */

@@ -286,10 +286,11 @@ describe("dropped players", () => {
     expect(s.phase).toBe("playing");
   });
 
-  it("remove_player waits REMOVE_AFTER_MS and only for the waited player", () => {
+  it("remove_player waits REMOVE_AFTER_MS of continuous absence and only for an absent player", () => {
     const s = playingState(["a", "b", "c"], { a: cards("n5-0"), b: cards("n7-0"), c: cards("n8-0") }, cards("n2-0"), "a");
     const gone = (id: string) => id !== "a";
     s.waitingSince = 1000;
+    s.droppedAt = { a: 1000 };
     const early = makeCtx({ now: 20_000, connected: gone });
     expect(applyInput(s, "b", { type: "remove_player", playerId: "a" }, early).ok).toBe(false);
     const late = makeCtx({ now: 31_000, connected: gone });

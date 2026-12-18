@@ -67,6 +67,17 @@ export function ControllerRoom({ code }: { code: string }) {
         </MessageScreen>
       );
     }
+    if (closedReason === "replaced") {
+      return (
+        <MessageScreen
+          icon={<Icon name="signal" />}
+          title={strings.controller.replacedTitle}
+          body={strings.controller.replacedBody}
+        >
+          <BackHome label={strings.closed.home} />
+        </MessageScreen>
+      );
+    }
     if (closedReason === "room_closing") {
       return (
         <MessageScreen

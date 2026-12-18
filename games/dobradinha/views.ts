@@ -1,6 +1,5 @@
-import type { GamePlayer } from "@party-games/game-sdk";
-import { REMOVE_AFTER_MS } from "./constants";
-import { handLimit } from "./rules";
+import type { AbsentTurn, GamePlayer } from "@party-games/game-sdk";
+import { handLimit, isRemovable } from "./rules";
 import { validPlays } from "./plays";
 import { activeSeatIds } from "./scoring";
 import type { Card, HostView, PlayerView, SeatInfo, State } from "./types";
@@ -9,6 +8,8 @@ export interface ViewEnv {
   now: number;
   /** Time left to the next round (durations, never timestamps). */
   nextRoundInMs: number | null;
+  /** The dropped player the table waits on (computed by server.ts). */
+  absent?: AbsentTurn | null;
 }
 
 const KIND_ORDER: Record<Card["kind"], number> = { number: 0, wild: 1, skip: 2, reverse: 3 };
@@ -53,6 +54,7 @@ export function buildHostView(state: State, env: ViewEnv): HostView {
     turnStep: state.turnStep,
     forgottenId: state.forgottenId,
     waitingForId: waitingFor(state),
+    absent: state.phase === "playing" ? (env.absent ?? null) : null,
     lastResult: state.results[state.results.length - 1] ?? null,
     nextRoundInMs: state.phase === "round_end" ? env.nextRoundInMs : null,
     winnerIds: state.phase === "final" ? state.winnerIds : [],
@@ -75,14 +77,10 @@ export function buildPlayerView(
   const limit = handLimit(state);
   const cardsLeft = state.drawPile.length > 0;
   const waitingForId = waitingFor(state);
-  const canRemoveWaiting =
-    seated &&
-    !viewer.isBot &&
-    viewer.connected &&
-    waitingForId !== null &&
-    waitingForId !== id &&
-    state.waitingSince !== null &&
-    env.now - state.waitingSince >= REMOVE_AFTER_MS;
+  const removableIds =
+    seated && playing && !viewer.isBot && viewer.connected
+      ? activeSeatIds(state).filter((other) => other !== id && isRemovable(state, other, env.now))
+      : [];
   return {
     phase: state.phase,
     options: state.options,
@@ -108,7 +106,9 @@ export function buildPlayerView(
     myPoints: state.points[id] ?? 0,
     hasForgotten: state.forgottenId === id,
     waitingForId,
-    canRemoveWaiting,
+    absent: playing ? (env.absent ?? null) : null,
+    removableIds,
+    autopilotNotice: state.autopilotNoticeIds.includes(id),
     lastResult: state.results[state.results.length - 1] ?? null,
     nextRoundInMs: state.phase === "round_end" ? env.nextRoundInMs : null,
     winnerIds: state.phase === "final" ? state.winnerIds : [],

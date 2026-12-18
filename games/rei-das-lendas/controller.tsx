@@ -332,19 +332,19 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
         // The room shell gives a fixed-height box: scroll inside it instead of cutting content.
         "rdp-ctl touch-manipulation flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-2xl p-1 text-white transition-colors landscape:grid landscape:grid-cols-[25%_minmax(0,1fr)_28%] landscape:overflow-hidden",
         // Bounded row: without it the row grows with its content and the columns never scroll.
-        view.autopilot
+        view.autopilotNotice
           ? "landscape:grid-rows-[auto_minmax(0,1fr)]"
           : "landscape:grid-rows-[minmax(0,1fr)]",
         view.myTurn && view.phase !== "final" && "bg-emerald-900",
       )}
     >
       <style>{CSS}</style>
-      {view.autopilot && (
+      {view.autopilotNotice && (
         <p
           className="rounded-xl bg-sky-700 px-3 py-2 text-center text-sm font-black landscape:col-span-3"
           role="status"
         >
-          <Icon name="robot" /> Jogamos por você enquanto estava fora
+          <Icon name="robot" /> O piloto automático jogou por você enquanto você estava fora.
         </p>
       )}
       <StatusPanel

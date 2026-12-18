@@ -56,3 +56,19 @@ describe("payload guards", () => {
     expect(parseJoinOptions(undefined).ok).toBe(false);
   });
 });
+
+describe("playerKey in join options", () => {
+  it("accepts a safe key, omits it when absent, rejects bad ones", () => {
+    const key = "a".repeat(32);
+    expect(parseJoinOptions({ role: "player", name: "Ana", playerKey: key })).toMatchObject({
+      ok: true,
+      value: { playerKey: key },
+    });
+    const without = parseJoinOptions({ role: "player", name: "Ana" });
+    expect(without.ok && "playerKey" in without.value).toBe(false);
+    for (const bad of ["short", "a".repeat(200), "has space!!!!!!!!!!!!", 12, null]) {
+      expect(parseJoinOptions({ role: "player", name: "Ana", playerKey: bad }).ok).toBe(false);
+    }
+  });
+});
+

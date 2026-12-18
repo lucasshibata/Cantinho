@@ -42,6 +42,18 @@ export const PLAYER_RECONNECT_TIMEOUT_S = 180;
 /** How long the room waits for the host to come back before being disposed (seconds). */
 export const HOST_RECONNECT_TIMEOUT_S = 120;
 
+/** How often a connected client sends a `ping` to detect a half-open socket (ms). */
+export const HEARTBEAT_INTERVAL_MS = 4000;
+
+/** No server message for this long means the connection is dead (ms). Must be > the interval. */
+export const HEARTBEAT_TIMEOUT_MS = 9000;
+
+/** After an on-demand probe (tab visible, back online, input sent), how long to wait for any reply (ms). */
+export const PROBE_TIMEOUT_MS = 2500;
+
+/** After sending an input, probe only if the server was silent for at least this long (ms). */
+export const SEND_PROBE_QUIET_MS = 3000;
+
 /** Avatars a player can pick (emoji). The server assigns a free one when none is chosen. */
 export const AVATARS = [
   "🐶",
@@ -82,6 +94,7 @@ export const PLAYER_COLORS = [
 /** localStorage key helpers (shared so web and tests agree). */
 export const storageKeys = {
   playerReconnectionToken: (code: string) => `pg:player:${code}:token`,
+  playerSeatKey: (code: string) => `pg:player:${code}:seat`,
   hostReconnectionToken: (code: string) => `pg:host:${code}:token`,
   playerName: "pg:player:name",
   playerAvatar: "pg:player:avatar",

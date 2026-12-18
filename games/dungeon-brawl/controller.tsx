@@ -211,6 +211,11 @@ function ControllerScreen({ view, me, sendInput, lastEvent }: ControllerViewProp
       <div className="flex flex-col gap-3">
       <DungeonStyles />
       <Header view={view} me={me} />
+      {view.autopilotNotice && (
+        <p className="rounded-xl bg-sky-700 px-3 py-2 text-center text-sm font-black" role="status">
+          <Icon name="robot" /> O piloto automático jogou por você enquanto você estava fora.
+        </p>
+      )}
       {myRoll && (
         <p className="text-center text-5xl" aria-live="assertive">
           <RollingDie key={event?.key} die={myRoll.die} className="inline-flex items-center gap-3">
