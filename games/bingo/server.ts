@@ -1,5 +1,6 @@
 import { defineGame } from "@party-games/game-sdk";
 import type { Cancel, Room } from "@party-games/game-sdk";
+import { decideBot } from "./bot";
 import { FINAL_MS } from "./constants";
 import {
   applyControl,
@@ -121,6 +122,10 @@ export default defineGame<State, Input, HostView, PlayerView>({
   },
 
   parseInput,
+
+  // Sem `soloPlayers`: bots só entram quando alguém os adiciona no lobby (uma família jogando
+  // no papel com um celular só não ganha adversários-surpresa disputando os prêmios).
+  decideBot: (room, bot) => decideBot(room.state, bot.id, room.now(), () => room.random()),
 
   onStart() {
     // Começa na escolha do modo de vitória; o sorteio só anda com "Começar".

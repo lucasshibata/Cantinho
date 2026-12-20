@@ -12,35 +12,25 @@ import {
   useMuted,
 } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CardGrid } from "./card-grid";
 import { BALL_SPIN_MS, MAX_NUMBER, RECENT_BALLS } from "./constants";
 import { ConfirmDialog } from "./dialog";
 import { Board } from "./host-board";
-import { Ball, BingoStyles } from "./look";
+import { CheckCelebration } from "./host-celebration";
+import { Parrot, parrotPoseFor, useIdle } from "./host-parrot";
+import { Setup } from "./host-setup";
+import { Final } from "./host-final";
+import { BallStage, Flags, PrizeBanner, Rack, useArtPreload } from "./host-stage";
+import { BingoStyles } from "./look";
 import { ballLabel } from "./numbers";
-import {
-  CheckCardModal,
-  HistoryModal,
-  IntervalStepper,
-  SetupOptions,
-  VoiceModal,
-  VoiceNotice,
-} from "./panels";
+import { CheckCardModal, HistoryModal, IntervalStepper, PaperModal, VoiceModal } from "./panels";
 import { announcementText, phraseFor } from "./speech-text";
-import {
-  cardOwnerName,
-  checkSpeech,
-  checkTitle,
-  missingText,
-  placeLabel,
-  sortedWinners,
-  WIN_MODE_LABEL,
-} from "./texts";
+import { cardOwnerName, checkSpeech, sortedWinners, stageLabel, WIN_MODE_LABEL } from "./texts";
 import type { CheckView, ControlInput, DrawnBall, HostView } from "./types";
 import {
   speak,
   unlockSpeech,
   usePortugueseVoices,
+  useSpeaking,
   useVoiceSettings,
   type VoiceSettings,
 } from "./voice";
@@ -164,6 +154,40 @@ function useAudioGate(): [boolean, () => void] {
   return [ready, activate];
 }
 
+/**
+ * Toca o suspense quando alguém (jogador ou papel) ENTRA em "por uma!" (nada ao recarregar).
+ * Espera o globo parar: tocar durante o giro entregaria o que a bolinha vai fazer.
+ */
+function useNearSound(near: readonly string[], paperNear: readonly string[], spinning: boolean) {
+  const seen = useRef<Set<string> | null>(null);
+  const key = [...near.map((id) => `p:${id}`), ...paperNear.map((id) => `c:${id}`)];
+  const signature = spinning ? null : key.join("|");
+  useEffect(() => {
+    if (signature === null) return;
+    const current = new Set(signature ? signature.split("|") : []);
+    const before = seen.current;
+    seen.current = current;
+    if (before === null) return;
+    if ([...current].some((k) => !before.has(k))) playCue("suspense");
+  }, [signature]);
+}
+
+/** Som e voz quando passa para o próximo prêmio (nada ao recarregar). */
+function useStageAnnouncement(view: HostView, say: Announcer["say"]) {
+  const seen = useRef<number | null>(null);
+  const { stage, settings } = view;
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = stage;
+    if (before === null || stage <= before) return;
+    const current = settings.stages[stage];
+    if (!current) return;
+    playCue("prize");
+    const prize = current.prize ? ` Prêmio: ${current.prize}.` : "";
+    say(`${stageLabel(stage)}: ${WIN_MODE_LABEL[current.mode]}.${prize}`, false);
+  }, [stage, settings, say]);
+}
+
 /* ------------------------------------------------------------------ */
 /* Partes da tela                                                      */
 /* ------------------------------------------------------------------ */
@@ -180,103 +204,73 @@ function SoundGate({ onActivate }: { onActivate: () => void }) {
   );
 }
 
-function Setup({
-  view,
-  send,
-  onStart,
+function CurrentBall({
+  last,
+  spinning,
+  count,
   announcer,
+  recent,
+  view,
 }: {
-  view: HostView;
-  send: Send;
-  onStart: () => void;
-  announcer: Announcer;
-}) {
-  return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-8">
-      <div className="text-center">
-        <h1 className="font-pixel text-[7rem] font-black leading-none text-white">BINGO</h1>
-        <p className="mt-2 text-2xl text-white/85">
-          75 bolinhas. A TV sorteia, fala e confere; cada celular já tem a sua cartela.
-        </p>
-      </div>
-      <div className="rounded-3xl bg-ink-2/85 p-6">
-        <SetupOptions
-          settings={view.settings}
-          onConfigure={(patch) => send({ type: "configure", ...patch })}
-        />
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-4">
-        <a
-          href="/bingo/cartelas"
-          target="_blank"
-          rel="noreferrer"
-          className="rounded-2xl bg-ink-2/85 px-6 py-4 text-xl font-extrabold text-white ring-2 ring-white/30 hover:ring-amber-300"
-        >
-          <Icon name="cards" /> Imprimir cartelas de papel
-        </a>
-        <BigButton block={false} className="px-10 text-2xl" onClick={onStart}>
-          <Icon name="sound" /> Ativar som e começar
-        </BigButton>
-      </div>
-      <VoiceNotice status={announcer.status} />
-    </div>
-  );
-}
-
-function CurrentBall({ last, spinning, count, announcer }: {
   last: number | null;
   spinning: boolean;
   count: number;
   announcer: Announcer;
+  recent: readonly number[];
+  view: HostView;
 }) {
+  const speaking = useSpeaking();
+  const idle = useIdle(view);
+  const pose = parrotPoseFor({ spinning, speaking, idle, view });
   const phrase = last !== null && !spinning ? phraseFor(last, announcer.settings) : null;
   return (
-    <div className="flex flex-col items-center gap-3">
-      {spinning ? (
-        <Ball n={null} size="15rem" spinning />
-      ) : last === null ? (
-        <Ball n={null} size="15rem" className="opacity-50" />
-      ) : (
-        <Ball key={count} n={last} size="15rem" className="bingo-drop" />
-      )}
-      <div className="h-[6.5rem] text-center text-[6rem] font-black leading-none text-white">
+    <div className="flex min-h-0 flex-col items-center gap-2">
+      <div className="flex items-end gap-4">
+        <BallStage last={last} spinning={spinning} count={count} />
+        <Parrot pose={pose} className="mb-2 w-[min(9rem,15vh)] shrink-0" />
+      </div>
+      <div className="h-[5rem] text-center text-[4.5rem] font-black leading-none text-white">
         {spinning ? "…" : last !== null ? ballLabel(last) : ""}
       </div>
-      <div className="h-10 text-center text-3xl font-bold italic text-amber-200">
+      <div className="h-9 text-center text-2xl font-bold italic text-amber-200">
         {phrase ? `“${phrase}”` : ""}
       </div>
-    </div>
-  );
-}
-
-function Recent({ balls }: { balls: readonly number[] }) {
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <span className="text-lg font-bold uppercase tracking-wide text-white/80">Anteriores</span>
-      <div className="flex h-[5rem] items-center gap-3">
-        {balls.map((n, i) => (
-          <Ball key={`${i}-${n}`} n={n} size="5rem" className={cn(i > 0 && "opacity-80")} />
-        ))}
+      <div className="flex flex-col items-center gap-1">
+        <span className="text-base font-bold uppercase tracking-wide text-white/80">Anteriores</span>
+        <Rack balls={recent} />
       </div>
     </div>
   );
 }
 
-function PeopleStrip({ view, players }: { view: HostView; players: Players }) {
-  const winners = sortedWinners(view.winners);
-  const near = view.near
-    .map((id) => players.find((p) => p.id === id))
-    .filter((p): p is PublicPlayer => !!p);
-  if (winners.length === 0 && near.length === 0) return null;
+const chipClass = "flex items-center gap-2 rounded-full px-4 py-1 text-xl font-black";
+
+function PeopleStrip({
+  view,
+  players,
+  send,
+  spinning,
+}: {
+  view: HostView;
+  players: Players;
+  send: Send;
+  spinning: boolean;
+}) {
+  // Só os vencedores do prêmio atual (os anteriores aparecem na tela final).
+  const winners = sortedWinners(view.winners.filter((w) => w.stage === view.stage));
+  // Enquanto o globo gira, "por uma!" e "tem bingo!" esperariam a bolinha aparecer.
+  const near = spinning
+    ? []
+    : view.near.map((id) => players.find((p) => p.id === id)).filter((p): p is PublicPlayer => !!p);
+  const paperNear = spinning ? [] : view.paperNear;
+  const paperReady = spinning ? [] : view.paperReady;
+  if (winners.length + near.length + paperNear.length + paperReady.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center justify-center gap-3">
       {winners.map((w) => {
         const player = w.playerId ? players.find((p) => p.id === w.playerId) : undefined;
         return (
-          <span
-            key={w.cardId}
-            className="flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-1 text-xl font-black text-white"
-          >
+          <span key={`${w.stage}-${w.cardId}`} className={cn(chipClass, "bg-emerald-500 text-white")}>
             <Icon name="trophy" /> {w.place}º
             {player ? <PlayerAvatar player={player} size="sm" /> : null}
             {cardOwnerName(players, w.playerId, w.cardId)}
@@ -284,18 +278,32 @@ function PeopleStrip({ view, players }: { view: HostView; players: Players }) {
         );
       })}
       {near.map((p) => (
-        <span
-          key={p.id}
-          className="flex items-center gap-2 rounded-full bg-amber-300 px-4 py-1 text-xl font-black text-ink"
-        >
+        <span key={p.id} className={cn(chipClass, "bg-amber-300 text-ink")}>
           <PlayerAvatar player={p} size="sm" /> {p.name}: por uma!
+        </span>
+      ))}
+      {paperNear.map((id) => (
+        <span key={id} className={cn(chipClass, "bg-amber-300 text-ink")}>
+          <Icon name="cards" /> Cartela #{id}: por uma!
+        </span>
+      ))}
+      {paperReady.map((id) => (
+        <span key={id} className={cn(chipClass, "bingo-pulse bg-emerald-500 text-white")}>
+          <Icon name="trophy" /> Cartela #{id} tem bingo!
+          <button
+            type="button"
+            className="rounded-full bg-ink-2/85 px-3 py-0.5 text-base text-white ring-2 ring-white/30"
+            onClick={() => send({ type: "check_card", cardId: id })}
+          >
+            Conferir
+          </button>
         </span>
       ))}
     </div>
   );
 }
 
-type Dialog = "check" | "history" | "voice" | "undo" | "reset" | "finish" | null;
+type Dialog = "check" | "history" | "voice" | "paper" | "undo" | "reset" | "finish" | null;
 
 function ControlBar({
   view,
@@ -313,6 +321,7 @@ function ControlBar({
   const c = view.controls;
   const allOut = view.drawn.length >= MAX_NUMBER;
   const small = "min-h-0 py-2 px-4 text-base";
+  const intervalSeconds = view.settings.autoIntervalS;
   return (
     <div className="flex flex-wrap items-center justify-center gap-3 rounded-3xl bg-ink-2/85 p-3">
       <BigButton
@@ -335,7 +344,7 @@ function ControlBar({
           {c.auto ? "Pausar automático" : view.drawn.length > 0 ? "Continuar automático" : "Automático"}
         </BigButton>
         <IntervalStepper
-          seconds={view.settings.autoIntervalS}
+          seconds={intervalSeconds}
           onChange={(autoIntervalS) => send({ type: "configure", autoIntervalS })}
         />
       </div>
@@ -347,6 +356,12 @@ function ControlBar({
       </BigButton>
       <BigButton block={false} variant="secondary" className={small} onClick={() => openDialog("check")} disabled={!c.canCheck}>
         <Icon name="check" /> Conferir cartela
+      </BigButton>
+      <BigButton block={false} variant="secondary" className={small} onClick={() => openDialog("paper")}>
+        <Icon name="cards" /> Papel
+        {view.paperCount > 0 && (
+          <span className="ml-2 rounded-full bg-amber-300 px-2 text-ink">{view.paperCount}</span>
+        )}
       </BigButton>
       <BigButton block={false} variant="secondary" className={small} onClick={() => openDialog("history")}>
         <Icon name="scroll" /> Ordem
@@ -364,102 +379,6 @@ function ControlBar({
   );
 }
 
-/** Conferências na tela: BINGO (espera Continuar/Encerrar) ou "Ainda não!" (some sozinho). */
-function ChecksOverlay({
-  view,
-  players,
-  send,
-}: {
-  view: HostView;
-  players: Players;
-  send: Send;
-}) {
-  if (view.checks.length === 0) return null;
-  const drawn = new Set(view.drawn.map((b) => b.n));
-  const pendingWin = view.controls.canResume;
-  return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-black/70 p-8">
-      <div className="flex flex-wrap items-stretch justify-center gap-6">
-        {view.checks.map((check) => {
-          const owner = cardOwnerName(players, check.playerId, check.cardId);
-          const win = check.result === "win";
-          const winCells = new Set(check.winCells);
-          return (
-            <div
-              key={check.id}
-              className={cn(
-                "bingo-pop flex w-[26rem] flex-col items-center gap-3 rounded-3xl p-5",
-                win ? "bg-emerald-600" : "bg-ink-2",
-              )}
-            >
-              <div className={cn("text-center font-black text-white", win ? "text-5xl" : "text-3xl")}>
-                {checkTitle(check, owner)}
-              </div>
-              <div className="text-lg font-bold text-white/85">Cartela #{check.cardId}</div>
-              <CardGrid
-                cells={check.cells}
-                className="w-full text-[2rem]"
-                lookOf={(n, index) =>
-                  winCells.has(index) ? "win" : n === 0 || drawn.has(n) ? "marked" : "plain"
-                }
-              />
-              {check.result === "not_yet" && (
-                <div className="text-2xl font-black text-amber-300">{missingText(check.missing)}</div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {pendingWin && (
-        <div className="flex gap-4">
-          <BigButton block={false} className="px-10 text-2xl" onClick={() => send({ type: "resume" })}>
-            Continuar sorteio
-          </BigButton>
-          <BigButton
-            block={false}
-            variant="secondary"
-            className="px-10 text-2xl"
-            onClick={() => send({ type: "finish" })}
-          >
-            Encerrar partida
-          </BigButton>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Final({ view, players }: { view: HostView; players: Players }) {
-  const winners = sortedWinners(view.winners);
-  return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-6">
-      <h1 className="text-[6rem] font-black text-white">Fim do bingo!</h1>
-      <p className="text-2xl text-white/85">
-        {view.drawn.length} de {MAX_NUMBER} bolinhas · {WIN_MODE_LABEL[view.settings.winMode]}
-      </p>
-      {winners.length === 0 ? (
-        <p className="text-4xl font-black text-white/85">Ninguém fez bingo desta vez.</p>
-      ) : (
-        <div className="flex w-full flex-col gap-3">
-          {winners.map((w) => {
-            const player = w.playerId ? players.find((p) => p.id === w.playerId) : undefined;
-            return (
-              <div key={w.cardId} className="flex items-center gap-5 rounded-2xl bg-ink-2/85 px-6 py-3">
-                <span className="w-40 text-4xl font-black text-amber-300">{placeLabel(w.place)}</span>
-                {player && <PlayerAvatar player={player} size="md" />}
-                <span className="flex-1 truncate text-4xl font-bold text-white">
-                  {cardOwnerName(players, w.playerId, w.cardId)}
-                </span>
-                <span className="text-xl text-white/80">na {w.ballCount}ª bolinha</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /* TV                                                                  */
 /* ------------------------------------------------------------------ */
@@ -468,8 +387,11 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
   const announcer = useAnnouncer();
   const [audioReady, activateAudio] = useAudioGate();
   const [dialog, setDialog] = useState<Dialog>(null);
+  useArtPreload();
   const spinning = useReveal(view.drawn, announcer.announce);
   useCheckAnnouncements(view.checks, players, announcer.say);
+  useNearSound(view.near, view.paperNear, spinning);
+  useStageAnnouncement(view, announcer.say);
 
   const visible = spinning ? view.drawn.slice(0, -1) : view.drawn;
   const last = spinning ? null : (visible[visible.length - 1]?.n ?? null);
@@ -499,13 +421,14 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
       <BingoStyles />
+      {view.phase !== "final" && <Flags />}
       {!audioReady && view.phase !== "setup" && <SoundGate onActivate={activateAudio} />}
 
       {view.phase === "setup" && (
         <Setup
           view={view}
           send={sendInput}
-          announcer={announcer}
+          voiceStatus={announcer.status}
           onStart={() => {
             activateAudio();
             sendInput({ type: "begin" });
@@ -516,23 +439,22 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
       {view.phase === "playing" && (
         <>
           <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3.2fr)] gap-6">
-            <section className="flex min-h-0 flex-col items-center justify-center gap-5 rounded-3xl bg-ink-2/85 p-5">
+            <section className="flex min-h-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl bg-ink-2/85 p-4">
+              <PrizeBanner view={view} />
               <CurrentBall
                 last={last}
                 spinning={spinning}
                 count={view.drawn.length}
                 announcer={announcer}
+                recent={recent}
+                view={view}
               />
-              <div className="text-3xl font-black text-white">
+              <div className="text-2xl font-black text-white">
                 {view.drawn.length >= MAX_NUMBER
                   ? "Todas as bolinhas foram sorteadas"
                   : `${visible.length} de ${MAX_NUMBER} bolinhas sorteadas`}
               </div>
-              {recent.length > 0 && <Recent balls={recent} />}
-              <PeopleStrip view={view} players={players} />
-              <div className="text-lg font-bold text-white/70">
-                Vale: {WIN_MODE_LABEL[view.settings.winMode]}
-              </div>
+              <PeopleStrip view={view} players={players} send={sendInput} spinning={spinning} />
             </section>
             <section className="min-h-0">
               <Board drawn={drawnSet} last={last} />
@@ -547,7 +469,7 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
             }}
             openDialog={setDialog}
           />
-          <ChecksOverlay view={view} players={players} send={sendInput} />
+          <CheckCelebration view={view} players={players} send={sendInput} />
         </>
       )}
 
@@ -556,6 +478,7 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
       {dialog === "check" && (
         <CheckCardModal onCheck={(cardId) => sendInput({ type: "check_card", cardId })} onClose={close} />
       )}
+      {dialog === "paper" && <PaperModal view={view} send={sendInput} onClose={close} />}
       {dialog === "history" && <HistoryModal drawn={view.drawn} onClose={close} />}
       {dialog === "voice" && (
         <VoiceModal

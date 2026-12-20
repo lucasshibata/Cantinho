@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 /*
  * Voz da TV (Web Speech API). Só apresentação: o texto vem de `speech-text.ts` e as
@@ -130,6 +130,27 @@ export function usePortugueseVoices(): { voices: SpeechSynthesisVoice[]; status:
   return { voices, status };
 }
 
+/* Estado de fala observável (o papagaio "anuncia" enquanto a TV fala). */
+const speakingNow = new Set<SpeechSynthesisUtterance>();
+const speakingListeners = new Set<() => void>();
+const notifySpeaking = () => speakingListeners.forEach((l) => l());
+
+function finishUtterance(utterance: SpeechSynthesisUtterance): void {
+  if (speakingNow.delete(utterance)) notifySpeaking();
+}
+
+/** true enquanto a TV está falando (ou com fala na fila). */
+export function useSpeaking(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      speakingListeners.add(listener);
+      return () => speakingListeners.delete(listener);
+    },
+    () => speakingNow.size > 0,
+    () => false,
+  );
+}
+
 /**
  * Fala o texto com as preferências. `interrupt` (padrão) corta o que estiver falando; sem ele,
  * a fala entra na fila (ex.: um BINGO gritado logo depois de uma bolinha).
@@ -142,18 +163,37 @@ export function speak(
 ): void {
   if (!settings.enabled || !speechSupported() || voices.length === 0) return;
   const synth = window.speechSynthesis;
-  if (interrupt) synth.cancel();
+  if (interrupt) {
+    synth.cancel();
+    if (speakingNow.size > 0) {
+      speakingNow.clear();
+      notifySpeaking();
+    }
+  }
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = voices.find((v) => v.voiceURI === settings.voiceURI) ?? voices[0];
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang ?? "pt-BR";
   utterance.volume = settings.volume;
   utterance.rate = settings.rate;
+  utterance.onstart = () => {
+    speakingNow.add(utterance);
+    notifySpeaking();
+  };
+  utterance.onend = () => finishUtterance(utterance);
+  utterance.onerror = () => finishUtterance(utterance);
+  speakingNow.add(utterance);
+  notifySpeaking();
+  // Rede de segurança: alguns navegadores não disparam `onend`.
+  window.setTimeout(() => finishUtterance(utterance), 20_000);
   synth.speak(utterance);
 }
 
 export function stopSpeaking(): void {
-  if (speechSupported()) window.speechSynthesis.cancel();
+  if (!speechSupported()) return;
+  window.speechSynthesis.cancel();
+  speakingNow.clear();
+  notifySpeaking();
 }
 
 /**

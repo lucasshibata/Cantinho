@@ -9,16 +9,56 @@
 export type Letter = "B" | "I" | "N" | "G" | "O";
 
 /**
- * Como se ganha. `line`: qualquer linha, coluna ou diagonal. `full`: cartela cheia.
+ * Como se ganha. `line`: qualquer linha, coluna ou diagonal. `corners`: os 4 cantos.
+ * `x`: as duas diagonais. `frame`: a moldura (borda inteira). `letter_t`: linha de cima +
+ * coluna do meio. `letter_l`: coluna da esquerda + linha de baixo. `full`: cartela cheia.
  * A casa LIVRE do centro conta como marcada em todos os modos.
  */
-export type WinMode = "line" | "row" | "column" | "diagonal" | "full";
-export const WIN_MODES: readonly WinMode[] = ["line", "row", "column", "diagonal", "full"];
+export type WinMode =
+  | "line"
+  | "row"
+  | "column"
+  | "diagonal"
+  | "corners"
+  | "x"
+  | "frame"
+  | "letter_t"
+  | "letter_l"
+  | "full";
+export const WIN_MODES: readonly WinMode[] = [
+  "line",
+  "row",
+  "column",
+  "diagonal",
+  "corners",
+  "x",
+  "frame",
+  "letter_t",
+  "letter_l",
+  "full",
+];
+
+/**
+ * Um prêmio da partida. A partida tem de 1 a `MAX_STAGES` prêmios, jogados em sequência
+ * (ex.: primeiro qualquer linha, depois cartela cheia), sem zerar o globo entre eles.
+ */
+export interface Stage {
+  mode: WinMode;
+  /** Texto livre do prêmio ("bolo de pote"), até `PRIZE_MAX_LENGTH`; "" = sem prêmio escrito. */
+  prize: string;
+}
 
 export interface Settings {
-  winMode: WinMode;
+  /** Prêmios em ordem (1 a MAX_STAGES). */
+  stages: Stage[];
   /** Intervalo do sorteio automático (AUTO_INTERVAL_MIN_S a AUTO_INTERVAL_MAX_S). */
   autoIntervalS: number;
+}
+
+/** O que dá para mudar no `configure` (cada campo é opcional). */
+export interface ConfigurePatch {
+  stages?: Stage[];
+  autoIntervalS?: number;
 }
 
 /** `setup`: escolher o modo e começar. `playing`: sorteio. `final`: tela final antes do placar. */
@@ -43,18 +83,34 @@ export interface Card {
 
 /** Inputs de quem controla o globo: a TV ou o celular do VIP. */
 export type ControlInput =
-  | { type: "configure"; winMode?: WinMode; autoIntervalS?: number }
+  /** `stages` só no setup; `autoIntervalS` no setup e durante a partida. */
+  | ({ type: "configure" } & ConfigurePatch)
   | { type: "begin" }
   | { type: "draw" }
   | { type: "auto"; on: boolean }
   | { type: "undo" }
   | { type: "check_card"; cardId: string }
-  | { type: "resume" }
+  /**
+   * Depois de um bingo válido. Sem `advance`: continua valendo o mesmo prêmio (2º lugar...).
+   * `advance: true`: passa para o próximo prêmio (só se houver; `controls.canAdvance`).
+   */
+  | { type: "resume"; advance?: boolean }
   | { type: "finish" }
-  | { type: "reset" };
+  | { type: "reset" }
+  /**
+   * Registra cartelas de papel na sala (IDs impressos), até `MAX_PAPER_CARDS` no total. A TV
+   * passa a mostrar "por uma!" e avisar quando uma delas tem bingo. Repetidos são ignorados.
+   */
+  | { type: "register_paper"; cardIds: string[] }
+  | { type: "clear_paper" };
 
 /** Inputs de qualquer jogador com cartela no celular. */
-export type PlayerInput = { type: "mark"; n: number; on: boolean } | { type: "claim" };
+export type PlayerInput =
+  | { type: "mark"; cardId: string; n: number; on: boolean }
+  /** Confere todas as cartelas do jogador no prêmio atual. */
+  | { type: "claim" }
+  /** Quantas cartelas quer (1 a MAX_CARDS_PER_PLAYER); só no setup. */
+  | { type: "set_cards"; count: number };
 
 export type Input = ControlInput | PlayerInput;
 
@@ -72,6 +128,8 @@ export interface CheckView {
   cardId: string;
   /** Jogador dono da cartela, ou null para cartela de papel. */
   playerId: string | null;
+  /** Índice do prêmio (em `settings.stages`) que estava valendo. */
+  stage: number;
   result: CheckResult;
   cells: number[];
   /** Casas da linha vencedora (vazio se não ganhou). */
@@ -83,7 +141,9 @@ export interface CheckView {
 export interface WinnerView {
   cardId: string;
   playerId: string | null;
-  /** Colocação (empates na mesma bolinha dividem a colocação). */
+  /** Índice do prêmio ganho (em `settings.stages`). */
+  stage: number;
+  /** Colocação dentro do prêmio (empates na mesma bolinha dividem a colocação). */
   place: number;
   /** Quantas bolinhas tinham saído quando ganhou. */
   ballCount: number;
@@ -99,34 +159,82 @@ export interface ControlsView {
   canCheck: boolean;
   /** Um bingo está sendo anunciado: o sorteio espera "Continuar" ou "Encerrar". */
   canResume: boolean;
+  /** Com bingo anunciado e outro prêmio depois deste: "Próximo prêmio". */
+  canAdvance: boolean;
+  /** Registrar/limpar cartelas de papel (setup e partida). */
+  canRegisterPaper: boolean;
   canFinish: boolean;
   canReset: boolean;
   canConfigureMode: boolean;
 }
 
+/** Estatísticas da partida (só na fase `final`). */
+export interface StatsView {
+  ballsDrawn: number;
+  /** Do começo do sorteio até o fim. */
+  durationMs: number;
+  /** Quantas bolinhas de cada letra saíram. */
+  letterCounts: Record<Letter, number>;
+  /** Quantas vezes cada jogador ficou "por uma!" (entrou nesse estado), maior primeiro, só > 0. */
+  nearCounts: { playerId: string; count: number }[];
+  /** Bingos falsos por jogador, maior primeiro, só > 0. */
+  falseClaims: { playerId: string; count: number }[];
+  /** Em qual bolinha (contagem) saiu o primeiro bingo; null se ninguém ganhou. */
+  firstWinBall: number | null;
+  /** A bolinha sorteada que ficou mais tempo sem sair depois da anterior (maior espera), ou null. */
+  longestWait: { n: number; waitMs: number } | null;
+}
+
 export interface HostView {
   phase: Phase;
   settings: Settings;
+  /** Índice do prêmio que está valendo (em `settings.stages`). */
+  stage: number;
   drawn: DrawnBall[];
   checks: CheckView[];
   winners: WinnerView[];
-  /** Jogadores (celular) a uma bolinha de ganhar. */
+  /** Jogadores (celular ou bot) a uma bolinha de ganhar o prêmio atual, em qualquer cartela. */
   near: string[];
+  /** Quantas cartelas de papel estão registradas. */
+  paperCount: number;
+  /** Cartelas de papel registradas a uma bolinha do prêmio atual. */
+  paperNear: string[];
+  /** Cartelas de papel registradas que já completam o prêmio atual e ainda não foram conferidas. */
+  paperReady: string[];
   controls: ControlsView;
+  /** Só na fase `final`. */
+  stats: StatsView | null;
+}
+
+/** Uma cartela do celular. */
+export interface PlayerCardView {
+  id: string;
+  cells: number[];
+  /** Números marcados pelo jogador (ajuda visual; o servidor confere pelo sorteio). */
+  marks: number[];
+  /** Quantos faltam para o prêmio atual. */
+  missing: number;
+  /** Índices dos prêmios que esta cartela já ganhou. */
+  wonStages: number[];
 }
 
 export interface PlayerView {
   phase: Phase;
   isParticipant: boolean;
   settings: Settings;
-  card: Card | null;
-  marks: number[];
+  /** Índice do prêmio que está valendo. */
+  stage: number;
+  /** As cartelas do jogador (vazio para espectador). */
+  cards: PlayerCardView[];
+  /** No setup: pode escolher quantas cartelas quer (input `set_cards`). */
+  canSetCards: boolean;
   /** Números sorteados, na ordem. */
   drawn: number[];
   checks: CheckView[];
   winners: WinnerView[];
-  /** Quantos faltam para ganhar (null sem cartela). */
+  /** Menor `missing` entre as cartelas (null sem cartela). */
   missing: number | null;
+  /** Já ganhou o prêmio atual com alguma cartela. */
   hasWon: boolean;
   canClaim: boolean;
   /** Espera depois de um bingo falso. */
@@ -144,5 +252,7 @@ export type GameEvent =
   | { type: "draw"; n: number; count: number }
   | { type: "undo"; n: number }
   | { type: "check"; id: number; result: CheckResult }
+  /** Passou para o próximo prêmio. */
+  | { type: "stage"; stage: number }
   | { type: "reset" }
   | { type: "final" };

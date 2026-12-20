@@ -10,14 +10,14 @@ import { LETTERS, letterRange } from "./numbers";
  */
 export function Board({ drawn, last }: { drawn: ReadonlySet<number>; last: number | null }) {
   return (
-    <div className="grid h-full grid-cols-[auto_repeat(15,minmax(0,1fr))] grid-rows-5 gap-[0.35rem] rounded-3xl bg-ink-2/85 p-3">
+    <div className="bingo-board-frame grid h-full grid-cols-[auto_repeat(15,minmax(0,1fr))] grid-rows-5 gap-[0.3rem] bg-ink-2">
       {LETTERS.map((letter) => {
         const { min } = letterRange(letter);
         const color = LETTER_COLOR[letter];
         return [
           <div
             key={letter}
-            className="flex aspect-square h-full items-center justify-center rounded-2xl text-[3rem] font-black text-white"
+            className="flex aspect-square h-full items-center justify-center rounded-2xl text-[clamp(1.5rem,4vh,3rem)] font-black text-white"
             style={{ backgroundColor: color }}
           >
             {letter}
@@ -29,9 +29,9 @@ export function Board({ drawn, last }: { drawn: ReadonlySet<number>; last: numbe
               <div
                 key={n}
                 className={cn(
-                  "flex min-h-0 items-center justify-center rounded-xl text-[1.9rem] font-black tabular-nums transition-colors duration-500",
+                  "flex min-h-0 items-center justify-center rounded-xl text-[clamp(0.9rem,2.4vh,1.9rem)] font-black tabular-nums transition-colors duration-500",
                   out ? "text-white" : "bg-black/35 text-white/30",
-                  n === last && "bingo-pulse ring-4 ring-yellow-300",
+                  n === last && "bingo-pulse ring-4 ring-yellow-300 z-10",
                 )}
                 style={out ? { backgroundColor: color } : undefined}
               >

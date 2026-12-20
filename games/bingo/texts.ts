@@ -8,6 +8,11 @@ export const WIN_MODE_LABEL: Record<WinMode, string> = {
   row: "Linha deitada",
   column: "Coluna",
   diagonal: "Diagonal",
+  corners: "Quatro cantos",
+  x: "Xis",
+  frame: "Moldura",
+  letter_t: "Letra T",
+  letter_l: "Letra L",
   full: "Cartela cheia",
 };
 
@@ -16,8 +21,16 @@ export const WIN_MODE_HINT: Record<WinMode, string> = {
   row: "Uma linha de lado a lado",
   column: "Uma coluna de cima a baixo",
   diagonal: "De canto a canto",
+  corners: "Os quatro cantos da cartela",
+  x: "As duas diagonais",
+  frame: "A borda inteira",
+  letter_t: "Linha de cima e coluna do meio",
+  letter_l: "Coluna da esquerda e linha de baixo",
   full: "Todos os números da cartela",
 };
+
+/** Nome do prêmio na tela: "1º prêmio", "2º prêmio"... */
+export const stageLabel = (stage: number) => `${stage + 1}º prêmio`;
 
 /** Nome de quem é a cartela: o jogador do celular ou "Cartela #ABCDE" (papel). */
 export function cardOwnerName(

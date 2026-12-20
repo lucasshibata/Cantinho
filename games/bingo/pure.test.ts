@@ -100,6 +100,30 @@ describe("cartelas", () => {
     expect(winPatterns("full")[0]).toHaveLength(25);
   });
 
+  it("padrões novos: cantos, X, moldura, T e L", () => {
+    expect(winPatterns("corners")).toEqual([[0, 4, 20, 24]]);
+    const x = winPatterns("x");
+    expect(x).toHaveLength(1);
+    expect(x[0]).toEqual([0, 4, 6, 8, 12, 16, 18, 20, 24]);
+    const frame = winPatterns("frame")[0] ?? [];
+    expect(frame).toHaveLength(16);
+    expect(frame).not.toContain(FREE_CELL);
+    expect(frame).not.toContain(6);
+    expect(winPatterns("letter_t")[0]).toEqual([0, 1, 2, 3, 4, 7, 12, 17, 22]);
+    expect(winPatterns("letter_l")[0]).toEqual([0, 5, 10, 15, 20, 21, 22, 23, 24]);
+  });
+
+  it("cada padrão novo ganha só com todas as casas (LIVRE conta)", () => {
+    const { cells } = cardFromId("ABCDE");
+    for (const mode of ["corners", "x", "frame", "letter_t", "letter_l"] as const) {
+      const pattern = winPatterns(mode)[0] ?? [];
+      const numbers = pattern.map((i) => cells[i] ?? 0).filter((n) => n !== 0);
+      expect(evaluateCard(cells, new Set(numbers), mode).won).toBe(true);
+      const almost = evaluateCard(cells, new Set(numbers.slice(1)), mode);
+      expect(almost).toMatchObject({ won: false, missing: 1 });
+    }
+  });
+
   it("linha com a casa LIVRE precisa só de 4 números", () => {
     const { cells } = cardFromId("ABCDE");
     const middleRow = [10, 11, 13, 14].map((i) => cells[i] ?? 0);

@@ -3,13 +3,15 @@
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { BigButton, Icon, cn } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
-import { CardGrid, type CellLook } from "./card-grid";
+import { CardCountPicker, CardsArea } from "./controller-cards";
+import { usePrefs } from "./controller-prefs";
+import { CardSettings } from "./controller-settings";
 import { BALL_SPIN_MS, MAX_NUMBER } from "./constants";
 import { ConfirmDialog } from "./dialog";
 import { Ball, BingoStyles } from "./look";
 import { ballLabel } from "./numbers";
 import { CheckCardModal, IntervalStepper, SetupOptions } from "./panels";
-import { missingText, placeLabel, sortedWinners, WIN_MODE_LABEL } from "./texts";
+import { missingText, placeLabel, sortedWinners, stageLabel, WIN_MODE_LABEL } from "./texts";
 import type { ControlsView, Input, PlayerView } from "./types";
 
 type Send = (input: Input) => void;
@@ -19,20 +21,15 @@ type Send = (input: Input) => void;
  * entregar o número antes da hora. Devolve quantas bolinhas mostrar.
  */
 function useVisibleCount(count: number): number {
-  const [hidden, setHidden] = useState(0);
-  const previous = useRef(count);
+  // Guarda quantas já foram reveladas: a bolinha nova fica escondida desde o primeiro render
+  // (antes ela aparecia por um quadro, até o efeito rodar).
+  const [shown, setShown] = useState(count);
   useEffect(() => {
-    const before = previous.current;
-    previous.current = count;
-    if (count <= before) {
-      setHidden(0);
-      return;
-    }
-    setHidden(count - before);
-    const timer = window.setTimeout(() => setHidden(0), BALL_SPIN_MS);
+    setShown((prev) => Math.min(prev, count)); // desfeita ou nova partida: na hora
+    const timer = window.setTimeout(() => setShown(count), BALL_SPIN_MS);
     return () => window.clearTimeout(timer);
   }, [count]);
-  return Math.max(0, count - hidden);
+  return Math.min(count, shown);
 }
 
 /** Contagem regressiva local (a espera depois do bingo falso). */
@@ -78,8 +75,17 @@ function VipControls({ controls, view, send }: { controls: ControlsView; view: P
       <div className="mt-3 flex flex-col gap-2">
         {controls.canResume ? (
           <div className="grid grid-cols-2 gap-2">
-            <BigButton className={small} onClick={() => send({ type: "resume" })}>
-              Continuar sorteio
+            {controls.canAdvance && (
+              <BigButton className={cn(small, "col-span-2")} onClick={() => send({ type: "resume", advance: true })}>
+                Próximo prêmio
+              </BigButton>
+            )}
+            <BigButton
+              variant={controls.canAdvance ? "secondary" : "primary"}
+              className={small}
+              onClick={() => send({ type: "resume" })}
+            >
+              {controls.canAdvance ? "Mesmo prêmio" : "Continuar sorteio"}
             </BigButton>
             <BigButton variant="secondary" className={small} onClick={() => send({ type: "finish" })}>
               Encerrar
@@ -157,7 +163,7 @@ function VipControls({ controls, view, send }: { controls: ControlsView; view: P
 /** Resultado da última conferência desta cartela (bingo ou "ainda não"). */
 function MyStatus({ view, me }: { view: PlayerView; me: string }) {
   const mine = [...view.checks].reverse().find((c) => c.playerId === me);
-  const myWin = view.winners.find((w) => w.playerId === me);
+  const myWin = view.winners.find((w) => w.playerId === me && w.stage === view.stage);
   if (myWin) {
     return (
       <div className="bingo-pop rounded-2xl bg-emerald-500 p-3 text-center text-2xl font-black text-white">
@@ -182,31 +188,75 @@ function MyStatus({ view, me }: { view: PlayerView; me: string }) {
   return null;
 }
 
-function Playing({ view, me, send }: { view: PlayerView; me: string; send: Send }) {
-  const card = view.card;
-  const visibleCount = useVisibleCount(view.drawn.length);
+/** Prêmio que está valendo, com aviso quando ele muda. */
+function PrizeBar({ view }: { view: PlayerView }) {
+  const stage = view.settings.stages[view.stage];
+  const [notice, setNotice] = useState<string | null>(null);
+  const previous = useRef(view.stage);
+  useEffect(() => {
+    if (view.stage === previous.current) return;
+    previous.current = view.stage;
+    const next = view.settings.stages[view.stage];
+    if (!next) return;
+    setNotice(`Agora vale: ${WIN_MODE_LABEL[next.mode]}!`);
+    navigator.vibrate?.([120, 80, 120]);
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [view.stage, view.settings.stages]);
+  if (!stage) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      {notice && (
+        <div className="bingo-pop rounded-2xl bg-amber-300 p-2 text-center text-xl font-black text-ink">{notice}</div>
+      )}
+      <div className="rounded-2xl bg-ink-2/85 p-2 text-center ring-1 ring-white/20">
+        <div className="text-base font-black text-white">
+          {stageLabel(view.stage)} · {WIN_MODE_LABEL[stage.mode]}
+        </div>
+        {stage.prize && <div className="text-sm font-bold text-amber-300">{stage.prize}</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Enquanto a bolinha nova está escondida (a TV ainda gira), mostra as cartelas e o "por uma!"
+ * da view anterior: senão "Falta N" mudaria antes do número aparecer.
+ */
+function useShownCards(view: PlayerView, visibleCount: number): Pick<PlayerView, "cards" | "missing"> {
+  const stale = useRef<Pick<PlayerView, "cards" | "missing"> | null>(null);
+  const revealed = visibleCount >= view.drawn.length;
+  if (revealed) stale.current = { cards: view.cards, missing: view.missing };
+  if (revealed || !stale.current) return view;
+  // As marcações seguem ao vivo (tocar num número antigo durante o giro não pode sumir).
+  const live = new Map(view.cards.map((c) => [c.id, c.marks]));
+  return {
+    missing: stale.current.missing,
+    cards: stale.current.cards.map((c) => ({ ...c, marks: live.get(c.id) ?? c.marks })),
+  };
+}
+
+function Playing({ view: liveView, me, send }: { view: PlayerView; me: string; send: Send }) {
+  const [prefs, setPrefs] = usePrefs();
+  const visibleCount = useVisibleCount(liveView.drawn.length);
+  const view: PlayerView = { ...liveView, ...useShownCards(liveView, visibleCount) };
   const visible = view.drawn.slice(0, visibleCount);
   const visibleSet = new Set(visible);
   const last = visible[visible.length - 1] ?? null;
-  const marks = new Set(view.marks);
   const cooldown = useCountdown(view.claimCooldownMs);
 
-  // Vibra (Android) quando sai um número da sua cartela.
+  // Vibra (Android) quando sai um número de alguma cartela; padrão diferente se ficou "por uma".
   const lastSeen = useRef(last);
   useEffect(() => {
-    if (last !== null && last !== lastSeen.current && card?.cells.includes(last)) {
-      navigator.vibrate?.(80);
+    if (last !== null && last !== lastSeen.current && view.cards.some((c) => c.cells.includes(last))) {
+      navigator.vibrate?.(view.missing === 1 ? [80, 60, 80, 60, 200] : 80);
     }
     lastSeen.current = last;
-  }, [last, card]);
-
-  const lookOf = (n: number): CellLook => {
-    if (n === 0 || marks.has(n)) return "marked";
-    return visibleSet.has(n) ? "drawn" : "plain";
-  };
+  }, [last, view.cards, view.missing]);
 
   return (
     <>
+      <PrizeBar view={view} />
       <div className="flex items-center gap-3 rounded-2xl bg-ink-2/85 p-3">
         {last !== null ? (
           <Ball key={visible.length} n={last} size="4.5rem" className="bingo-drop" />
@@ -216,7 +266,7 @@ function Playing({ view, me, send }: { view: PlayerView; me: string; send: Send 
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-3xl font-black text-white">{last !== null ? ballLabel(last) : "Aguarde…"}</span>
           <span className="text-sm font-bold text-white/80">
-            {visible.length} de {MAX_NUMBER} · vale {WIN_MODE_LABEL[view.settings.winMode]}
+            {visible.length} de {MAX_NUMBER}
           </span>
         </div>
         <div className="flex -space-x-2">
@@ -231,32 +281,64 @@ function Playing({ view, me, send }: { view: PlayerView; me: string; send: Send 
 
       <MyStatus view={view} me={me} />
 
-      {card && (
-        <div className="flex flex-col gap-1">
-          <CardGrid
-            cells={card.cells}
-            className="w-full text-[min(7vw,2.25rem)]"
-            lookOf={lookOf}
-            onCell={(n) => send({ type: "mark", n, on: !marks.has(n) })}
-          />
-          <div className="flex justify-between px-1 text-sm text-white/80">
-            <span>Toque para marcar</span>
-            <span>Cartela #{card.id}</span>
-          </div>
-        </div>
-      )}
+      <CardsArea
+        view={view}
+        me={me}
+        prefs={prefs}
+        visible={visibleSet}
+        interactive
+        onMark={(cardId, n, on) => send({ type: "mark", cardId, n, on })}
+      />
+      <div className="px-1 text-center text-sm text-white/80">
+        {prefs.autoMark ? "O celular marca os números sozinho" : "Toque nos números que saíram para marcar"}
+      </div>
 
       <BigButton
         className={cn("min-h-20 text-4xl", view.canClaim && "bg-amber-400 text-ink shadow-[0_6px_0_0_#b45309]")}
         disabled={!view.canClaim}
         onClick={() => send({ type: "claim" })}
       >
-        {view.hasWon
-          ? "Você já fez bingo!"
-          : cooldown > 0
-            ? `Espere ${Math.ceil(cooldown / 1000)} s`
+        {cooldown > 0
+          ? `Espere ${Math.ceil(cooldown / 1000)} s`
+          : !view.canClaim && view.hasWon
+            ? "Você já fez bingo!"
             : "BINGO!"}
       </BigButton>
+      <CardSettings prefs={prefs} onChange={setPrefs} />
+    </>
+  );
+}
+
+function Setup({ view, send }: { view: PlayerView; send: Send }) {
+  const [prefs, setPrefs] = usePrefs();
+  const controls = view.controls;
+  return (
+    <>
+      {controls ? (
+        <div className="flex flex-col gap-3 rounded-2xl bg-ink-2/85 p-3">
+          <SetupOptions settings={view.settings} onConfigure={(patch) => send({ type: "configure", ...patch })} />
+          <BigButton disabled={!controls.canBegin} onClick={() => send({ type: "begin" })}>
+            Começar o sorteio
+          </BigButton>
+        </div>
+      ) : (
+        <Message icon="hourglass" title="Quase lá!">
+          <ul className="flex flex-col gap-0.5">
+            {view.settings.stages.map((s, i) => (
+              <li key={i}>
+                {stageLabel(i)} · {WIN_MODE_LABEL[s.mode]}
+                {s.prize ? ` (${s.prize})` : ""}
+              </li>
+            ))}
+          </ul>
+          Esperando o sorteio começar.
+        </Message>
+      )}
+      {view.canSetCards && (
+        <CardCountPicker count={view.cards.length} onPick={(count) => send({ type: "set_cards", count })} />
+      )}
+      <CardsArea view={view} me="" prefs={prefs} visible={new Set()} interactive={false} onMark={() => undefined} />
+      <CardSettings prefs={prefs} onChange={setPrefs} />
     </>
   );
 }
@@ -277,34 +359,7 @@ export default function BingoController({ view, me, sendInput }: ControllerViewP
     <div className="flex min-h-0 w-full flex-1 touch-manipulation flex-col gap-3 overflow-y-auto pb-2">
       <BingoStyles />
 
-      {view.phase === "setup" && (
-        <>
-          {controls ? (
-            <div className="flex flex-col gap-3 rounded-2xl bg-ink-2/85 p-3">
-              <SetupOptions
-                settings={view.settings}
-                compact
-                onConfigure={(patch) => sendInput({ type: "configure", ...patch })}
-              />
-              <BigButton disabled={!controls.canBegin} onClick={() => sendInput({ type: "begin" })}>
-                Começar o sorteio
-              </BigButton>
-            </div>
-          ) : (
-            <Message icon="hourglass" title="Quase lá!">
-              Vale: {WIN_MODE_LABEL[view.settings.winMode]}. Esperando o sorteio começar.
-            </Message>
-          )}
-          {view.card && (
-            <div className="flex flex-col gap-1">
-              <span className="text-center text-sm font-bold text-white/80">
-                Sua cartela #{view.card.id}
-              </span>
-              <CardGrid cells={view.card.cells} className="w-full text-[min(7vw,2.25rem)]" />
-            </div>
-          )}
-        </>
-      )}
+      {view.phase === "setup" && <Setup view={view} send={sendInput} />}
 
       {view.phase === "playing" && (
         <>
@@ -319,15 +374,37 @@ export default function BingoController({ view, me, sendInput }: ControllerViewP
 }
 
 function FinalResult({ view, me }: { view: PlayerView; me: string }) {
-  const mine = view.winners.find((w) => w.playerId === me);
-  const winners = sortedWinners(view.winners);
+  const mine = sortedWinners(view.winners.filter((w) => w.playerId === me));
+  const total = view.winners.length;
   return (
-    <div className="flex flex-1 flex-col justify-center">
-      <Message icon={mine ? "trophy" : "party"} title={mine ? `Você ficou em ${placeLabel(mine.place)}!` : "Fim do bingo"}>
-        {winners.length === 0
+    <div className="flex flex-1 flex-col justify-center gap-3">
+      <Message icon={mine.length > 0 ? "trophy" : "party"} title={mine.length > 0 ? "Você ganhou!" : "Fim do bingo"}>
+        {total === 0
           ? "Ninguém fez bingo desta vez."
-          : `${winners.length} ${winners.length === 1 ? "cartela ganhou" : "cartelas ganharam"}.`}
+          : mine.length === 0
+            ? `${total} ${total === 1 ? "cartela ganhou" : "cartelas ganharam"}.`
+            : null}
       </Message>
+      {mine.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {mine.map((w, i) => {
+            const stage = view.settings.stages[w.stage];
+            return (
+              <li key={i} className="rounded-2xl bg-ink-2/85 p-3 text-center ring-1 ring-white/20">
+                <div className="text-xl font-black text-white">
+                  {stageLabel(w.stage)}: {placeLabel(w.place)}
+                </div>
+                {stage && (
+                  <div className="text-base font-bold text-amber-300">
+                    {WIN_MODE_LABEL[stage.mode]}
+                    {stage.prize ? ` · ${stage.prize}` : ""}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

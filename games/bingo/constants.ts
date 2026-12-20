@@ -39,3 +39,16 @@ export const FINAL_MS = 10_000;
 
 /** Últimas bolinhas mostradas em destaque. */
 export const RECENT_BALLS = 5;
+
+/** Quantos prêmios em sequência uma partida pode ter (ex.: linha e depois cartela cheia). */
+export const MAX_STAGES = 3;
+/** Tamanho máximo do texto de um prêmio ("bolo de pote"). */
+export const PRIZE_MAX_LENGTH = 40;
+/** Quantas cartelas cada celular pode ter (cada um escolhe no setup). */
+export const MAX_CARDS_PER_PLAYER = 4;
+/** Quantas cartelas de papel a sala pode registrar (mesmo limite da folha de impressão). */
+export const MAX_PAPER_CARDS = 60;
+
+/** Bots: o grito de BINGO sai depois da TV revelar a bolinha, com tempo de reação humano. */
+export const BOT_CLAIM_MIN_MS = BALL_SPIN_MS + 1_200;
+export const BOT_CLAIM_MAX_MS = BALL_SPIN_MS + 5_000;

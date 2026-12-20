@@ -92,6 +92,14 @@ const DIAGONALS = [
   range(CARD_SIZE).map((i) => i * CARD_SIZE + (CARD_SIZE - 1 - i)),
 ];
 const FULL = [range(CARD_SIZE * CARD_SIZE)];
+const LAST = CARD_SIZE - 1;
+const union = (...groups: number[][]): number[] =>
+  [...new Set(groups.flat())].sort((a, b) => a - b);
+const CORNERS = [[0, LAST, LAST * CARD_SIZE, LAST * CARD_SIZE + LAST]];
+const X_SHAPE = [union(...DIAGONALS)];
+const FRAME = [union(ROWS[0] ?? [], ROWS[LAST] ?? [], COLUMNS[0] ?? [], COLUMNS[LAST] ?? [])];
+const LETTER_T = [union(ROWS[0] ?? [], COLUMNS[2] ?? [])];
+const LETTER_L = [union(COLUMNS[0] ?? [], ROWS[LAST] ?? [])];
 
 /** Grupos de casas que, completos, dão bingo no modo escolhido. */
 export function winPatterns(mode: WinMode): number[][] {
@@ -104,6 +112,16 @@ export function winPatterns(mode: WinMode): number[][] {
       return DIAGONALS;
     case "full":
       return FULL;
+    case "corners":
+      return CORNERS;
+    case "x":
+      return X_SHAPE;
+    case "frame":
+      return FRAME;
+    case "letter_t":
+      return LETTER_T;
+    case "letter_l":
+      return LETTER_L;
     case "line":
       return [...ROWS, ...COLUMNS, ...DIAGONALS];
   }

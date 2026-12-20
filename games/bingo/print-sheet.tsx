@@ -3,6 +3,7 @@
 import { BigButton, Icon } from "@party-games/ui";
 import { useEffect, useState } from "react";
 import { CardGrid } from "./card-grid";
+import { MAX_PAPER_CARDS } from "./constants";
 import { cardFromId, isValidCardId, normalizeCardId, randomCardId } from "./cards";
 
 /*
@@ -11,7 +12,7 @@ import { cardFromId, isValidCardId, normalizeCardId, randomCardId } from "./card
  * Os IDs ficam no endereço (?ids=...), então dá para reimprimir a mesma folha depois.
  */
 
-export const MAX_PRINT_CARDS = 60;
+export const MAX_PRINT_CARDS = MAX_PAPER_CARDS;
 const DEFAULT_COUNT = 6;
 
 /** Aleatório do navegador (crypto) para os IDs impressos. */
@@ -21,7 +22,8 @@ function cryptoRandom(): number {
   return (buffer[0] ?? 0) / 4294967296;
 }
 
-function newIds(count: number): string[] {
+/** Sorteia `count` IDs de cartela diferentes (aleatório do navegador). */
+export function newCardIds(count: number): string[] {
   const ids = new Set<string>();
   while (ids.size < count) ids.add(randomCardId(cryptoRandom));
   return [...ids];
@@ -50,14 +52,14 @@ export default function BingoPrintSheet() {
 
   useEffect(() => {
     const fromUrl = idsFromUrl();
-    const initial = fromUrl ?? newIds(DEFAULT_COUNT);
+    const initial = fromUrl ?? newCardIds(DEFAULT_COUNT);
     setIds(initial);
     setCount(initial.length);
     if (!fromUrl) saveToUrl(initial);
   }, []);
 
   const generate = () => {
-    const next = newIds(Math.min(MAX_PRINT_CARDS, Math.max(1, count)));
+    const next = newCardIds(Math.min(MAX_PRINT_CARDS, Math.max(1, count)));
     setIds(next);
     saveToUrl(next);
   };
@@ -70,6 +72,10 @@ export default function BingoPrintSheet() {
           Imprima e distribua. Quem gritar BINGO no papel diz o código da cartela e a TV confere em
           “Conferir cartela”. Para PDF, escolha “Salvar como PDF” na janela de impressão. Este
           endereço guarda as cartelas: abra de novo para reimprimir as mesmas.
+        </p>
+        <p className="rounded-2xl bg-amber-300 px-4 py-2 font-bold text-ink">
+          Registre as cartelas na TV (Cartelas de papel) para ela avisar quando alguém estiver por
+          uma.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 font-bold text-white">
