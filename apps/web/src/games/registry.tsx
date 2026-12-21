@@ -91,6 +91,13 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-rei-das-lendas/controller"), { ssr: false }),
     ),
   },
+  tijolinhos: {
+    orientation: "landscape",
+    Host: widenHost(dynamic(() => import("@party-games/game-tijolinhos/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-tijolinhos/controller"), { ssr: false }),
+    ),
+  },
   bingo: {
     Host: widenHost(dynamic(() => import("@party-games/game-bingo/host"), { ssr: false })),
     Controller: widenController(

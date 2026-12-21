@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     "@party-games/game-dungeon-brawl",
     "@party-games/game-table-tennis",
     "@party-games/game-bingo",
+    "@party-games/game-tijolinhos",
     "@party-games/game-elemental-cards",
     "@party-games/game-most-likely",
     "@party-games/game-rei-das-lendas",

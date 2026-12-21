@@ -22,6 +22,7 @@
     "@party-games/game-rei-das-lendas": "workspace:*",
     "@party-games/game-table-tennis": "workspace:*",
     "@party-games/game-bingo": "workspace:*",
+    "@party-games/game-tijolinhos": "workspace:*",
     "@party-games/game-elemental-cards": "workspace:*",
     "@party-games/game-most-likely": "workspace:*",
     "@party-games/game-sdk": "workspace:*",

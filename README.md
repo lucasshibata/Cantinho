@@ -75,6 +75,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `games/rei-das-lendas`  | Rei das Lendas (dados e briga de criaturas mitológicas pelo Olimpo; 2 a 6 jogadores) |
 | `games/table-tennis`    | Ping Pong 3D (movimento: o celular é a raquete, 2 jogadores)        |
 | `games/bingo`           | Bingo de 75 bolinhas (a TV é o globo e fala; cartelas no celular ou no papel; 1 a 12) |
+| `games/tijolinhos`      | Tijolinhos (peças numeradas: grupos e sequências, reorganize a mesa; 2 a 4) |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
 | `games/most-likely`     | Quem é mais provável…                                               |
 | `games/symbol-match`    | Par Perfeito (estilo Dobble, 2 a 8 jogadores)                       |
