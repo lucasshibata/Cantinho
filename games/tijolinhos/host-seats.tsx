@@ -12,11 +12,14 @@ export function SeatCard({
   player,
   onTurn,
   openingReady,
+  color,
 }: {
   seat: SeatView;
   player: PublicPlayer | undefined;
   onTurn: boolean;
   openingReady: boolean | null;
+  /** Color of the ring on the tiles this player changed. */
+  color: string;
 }) {
   const name = player?.name ?? "Jogador";
   return (
@@ -30,7 +33,8 @@ export function SeatCard({
       {player && <PlayerAvatar player={player} size="md" />}
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-2 truncate text-2xl font-black">
-          {name}
+          <span aria-hidden className="size-6 shrink-0 rounded-md ring-2 ring-ink" style={{ backgroundColor: color }} />
+          <span className="truncate">{name}</span>
           {seat.autopilot && <Icon name="robot" label="Piloto automático" />}
         </span>
         <span className={cn("text-base font-bold", onTurn ? "text-ink/80" : "text-white/80")}>

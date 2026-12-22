@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { OPENED_ART, POOL_ART, POOL_EMPTY_ART } from "./art";
 import { OPENING_MELD_SIZE, TIMER_WARNING_MS } from "./constants";
 import { Art } from "./look";
+import { seatColor } from "./marks";
 import type { PlayerView } from "./types";
 
 /** Milliseconds left, ticking locally between server updates (restarts on every new value/turn). */
@@ -94,6 +95,11 @@ export function SeatsList({
               seat.removed && "opacity-50 line-through",
             )}
           >
+            <span
+              aria-hidden
+              className="size-3.5 shrink-0 rounded ring-1 ring-ink"
+              style={{ backgroundColor: seatColor(view.seats, seat.playerId) }}
+            />
             {player && <InlineAvatar player={player} />}
             <span className="min-w-0 flex-1 truncate">{player?.name ?? "Jogador"}</span>
             {seat.autopilot && <Icon name="robot" label="Piloto automático" />}

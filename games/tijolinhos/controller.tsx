@@ -5,12 +5,13 @@ import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CONTROLLER_ART } from "./art";
 import { FinalPanel, RoundEndPanel } from "./controller-result";
-import { RackArea } from "./controller-rack";
-import { canDropOn, canPickTile, toDestination, type DropTarget } from "./controller-select";
+import { RackArea, type SelectionActions } from "./controller-rack";
+import { canDropOn, tileLocation, toDestination, toggleTile, type DropTarget } from "./controller-select";
 import { SetupPanel } from "./controller-setup";
 import { OpeningBadge, PoolCounter, SeatsList, TurnClock } from "./controller-status";
 import { TableArea, type BoardCtx } from "./controller-table";
 import { TijolinhosStyles, usePreloadArt } from "./look";
+import { tileMarks } from "./marks";
 import { RulesSheet } from "./rules-sheet";
 import type { Input, PlayerView } from "./types";
 import { isGameEvent } from "./types";
@@ -26,8 +27,11 @@ type Props = ControllerViewProps<PlayerView, Input>;
  * 800x360, ~39px on 932x430. Portrait (tablet, desktop window) is limited by the width.
  */
 const CSS = `
-.tj-ctl { --tile: clamp(20px, min(calc((100dvh - 4rem) / 9), 4.2vw), 40px); }
+.tj-ctl { --tj-gap: 0.16; --tile: clamp(20px, min(calc((100dvh - 4rem) / 9), 4.2vw), 40px); }
 @media (orientation: portrait) { .tj-ctl { --tile: clamp(22px, calc((100vw - 2rem) / 9.5), 40px); } }
+@keyframes tj-gap-line { 0%, 100% { opacity: 0.45; transform: scaleY(0.8); } 50% { opacity: 1; transform: scaleY(1); } }
+.tj-gap-line { animation: tj-gap-line 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .tj-gap-line { animation: none; } }
 `;
 
 const SMALL_BUTTON = "min-h-10! rounded-xl! px-3! py-1.5! text-sm! normal-case";
@@ -43,9 +47,17 @@ interface LocalToast {
   message: string;
 }
 
+/** Tiles picked in turn `seq`; from another turn it no longer counts. */
+interface Selection {
+  seq: number;
+  ids: readonly string[];
+}
+
+const NO_SELECTION: Selection = { seq: -1, ids: [] };
+
 export default function TijolinhosController({ view, me, players, sendInput, lastEvent }: Props) {
   usePreloadArt(CONTROLLER_ART);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [sort, setSort] = useSortPref();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [localToast, setLocalToast] = useState<LocalToast | null>(null);
@@ -54,24 +66,26 @@ export default function TijolinhosController({ view, me, players, sendInput, las
   const playing = view.phase === "playing";
   const canAct = playing && !view.spectator && view.myTurn && view.turn !== null;
   // A selection never outlives its tile or my turn (the server moves things under me).
-  const selected = canAct && selectedId !== null && canPickTile(view, selectedId) ? selectedId : null;
+  const seq = view.turn?.seq ?? -1;
+  const selected = canAct && selection.seq === seq ? selection.ids.filter((id) => tileLocation(view, id)) : [];
+  const select = (ids: readonly string[]) => setSelection({ seq, ids });
 
-  const moveTile = (tileId: string, target: DropTarget) => {
-    if (!canDropOn(view, tileId, target)) return;
-    sendInput({ type: "move", tileId, to: toDestination(target) });
-    setSelectedId(null);
+  const move = (tileIds: readonly string[], target: DropTarget) => {
+    if (!canDropOn(view, tileIds, target)) return;
+    sendInput({ type: "move", tileIds: [...tileIds], to: toDestination(target) });
+    setSelection(NO_SELECTION);
   };
 
   const ctx: BoardCtx = {
     view,
-    selectedId: selected,
-    onPick: (tileId) => {
-      if (!canPickTile(view, tileId)) return;
-      setSelectedId((prev) => (prev === tileId ? null : tileId));
-    },
-    onTarget: (target) => {
-      if (selected) moveTile(selected, target);
-    },
+    selected,
+    marks: tileMarks(view, me.id),
+    onPick: (tileId) => select(toggleTile(view, selected, tileId)),
+    onTarget: (target) => move(selected, target),
+  };
+  const actions: SelectionActions = {
+    onSelect: select,
+    onSplit: (tileIds) => move(tileIds, { kind: "new" }),
   };
 
   // Vibrate when the turn becomes mine.
@@ -125,7 +139,7 @@ export default function TijolinhosController({ view, me, players, sendInput, las
     </div>
   );
 
-  const actions = canAct && (
+  const turnButtons = canAct && (
     <div className="flex flex-col gap-1.5">
       <BigButton className={SMALL_BUTTON} disabled={!view.canConfirm} onClick={confirm}>
         <Icon name="check" /> Confirmar
@@ -136,10 +150,10 @@ export default function TijolinhosController({ view, me, players, sendInput, las
         </p>
       )}
       <div className="flex gap-1.5">
-        <BigButton variant="secondary" className={cn(SMALL_BUTTON, "flex-1")} disabled={!view.canUndo} onClick={() => sendInput({ type: "undo" })}>
-          <Icon name="back" /> Desfazer
+        <BigButton variant="secondary" className={cn(SMALL_BUTTON, "min-w-0 flex-1 px-1!")} disabled={!view.canUndo} onClick={() => sendInput({ type: "undo" })}>
+          Desfazer
         </BigButton>
-        <BigButton variant="secondary" className={cn(SMALL_BUTTON, "flex-1")} disabled={!view.canDraw} onClick={draw}>
+        <BigButton variant="secondary" className={cn(SMALL_BUTTON, "min-w-0 flex-1 px-1!")} disabled={!view.canDraw} onClick={draw}>
           {view.drawIsPass ? "Passar" : "Comprar"}
         </BigButton>
       </div>
@@ -159,9 +173,10 @@ export default function TijolinhosController({ view, me, players, sendInput, las
           <Icon name="robot" /> O piloto automático jogou por você enquanto você estava fora.
         </p>
       )}
-      {actions}
-      <PoolCounter count={view.poolCount} passes={view.consecutivePasses} />
+      {turnButtons}
+      {/* The seats are the legend of the tile colors: keep them in sight. */}
       <SeatsList view={view} meId={me.id} players={players} />
+      <PoolCounter count={view.poolCount} passes={view.consecutivePasses} />
       <BigButton variant="ghost" block={false} className={cn(SMALL_BUTTON, "self-start")} onClick={() => setRulesOpen(true)}>
         <Icon name="question" /> Como jogar
       </BigButton>
@@ -177,7 +192,7 @@ export default function TijolinhosController({ view, me, players, sendInput, las
             <Icon name="eye" /> Você está assistindo esta partida.
           </p>
         ) : (
-          <RackArea ctx={ctx} sort={sort} onSort={setSort} className="shrink-0 landscape:max-h-[54%]" />
+          <RackArea ctx={ctx} actions={actions} sort={sort} onSort={setSort} className="shrink-0 landscape:max-h-[54%]" />
         )}
       </div>
       {aside}

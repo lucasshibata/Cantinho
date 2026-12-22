@@ -102,7 +102,7 @@ describe("validateTurn", () => {
       expect(validateTurn(s).ok).toBe(true);
     });
 
-    it("refuses to recover it without the substitute tile", () => {
+    it("accepts taking it without putting any tile in its place", () => {
       const s = playing({
         racks: { a: ["b7a", "k7a", "b9a"], b: [] },
         table: [meld("m1", "r3a", "r4a", "r5a", "j1")],
@@ -110,7 +110,26 @@ describe("validateTurn", () => {
       });
       s.turn!.rack = ["b9a"];
       s.turn!.table = [meld("m1", "r3a", "r4a", "r5a"), meld("m2", "j1", "b7a", "k7a")];
-      expect(reason(s)).toMatch(/peça que ele representava/);
+      expect(validateTurn(s).ok).toBe(true);
+    });
+
+    it("accepts taking it from a group of 4 to fill a run of the rack", () => {
+      // 8r 8y 8k J -> 8r 8y 8k + 9r 10r J 12r.
+      const s = playing({
+        racks: { a: ["r9a", "r10a", "r12a", "b9a"], b: [] },
+        table: [meld("m1", "r8a", "y8a", "k8a", "j1")],
+        opened: { a: true },
+      });
+      s.turn!.rack = ["b9a"];
+      s.turn!.table = [meld("m1", "r8a", "y8a", "k8a"), meld("m2", "r9a", "r10a", "j1", "r12a")];
+      expect(validateTurn(s).ok).toBe(true);
+    });
+
+    it("refuses to leave an invalid meld behind", () => {
+      const s = base();
+      s.turn!.rack = ["r5a", "b9a"];
+      s.turn!.table = [meld("m1", "r4a", "r6a"), meld("m2", "j1", "b7a", "k7a")];
+      expect(reason(s)).toMatch(/^Conjunto inválido:/);
     });
 
     it("accepts a substitute taken from another meld on the table", () => {
@@ -197,7 +216,7 @@ describe("draftSummary", () => {
       openingReady: true,
     });
     s.turn!.table = [meld("m1", "r1a", "r2a", "r3a"), meld("m2", "r4a")];
-    expect(draftSummary(s).movedTileIds.sort()).toEqual(["r1a", "r2a", "r3a", "r4a"]);
+    expect(draftSummary(s).movedTileIds).toEqual(["r4a"]); // the ones that stayed are not marked
   });
 
   it("has no opening flag after opening", () => {

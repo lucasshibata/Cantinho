@@ -1,6 +1,6 @@
 import { OPENING_MELD_SIZE } from "./constants";
 import { analyzeMeld, type JokerRole, type MeldAnalysis } from "./melds";
-import { isJoker, tileById } from "./tiles";
+import { isJoker } from "./tiles";
 import type { Meld, State } from "./types";
 
 /**
@@ -26,7 +26,6 @@ export const TURN_REASONS = {
   nothingPlaced: "Coloque pelo menos uma peça do seu suporte na mesa",
   noOpeningMeld: `Para abrir, baixe pelo menos um conjunto de ${OPENING_MELD_SIZE} peças só do seu suporte`,
   jokerNotOpened: "Você só pode pegar um curinga da mesa depois de abrir",
-  jokerNoSubstitute: "Para pegar um curinga da mesa, ponha no lugar dele a peça que ele representava",
 } as const;
 
 function flat(melds: readonly Meld[]): string[] {
@@ -74,16 +73,8 @@ function roleOf(analysis: MeldAnalysis, tileId: string): JokerRole | undefined {
   return analysis.jokers.find((j) => j.tileId === tileId);
 }
 
-/** A joker that moved to a different meaning (type, number, or color of a run). */
-interface RecoveredJoker {
-  tileId: string;
-  role: JokerRole;
-  origin: Meld;
-  final: Meld;
-}
-
-function recoveredJokers(d: Draft): RecoveredJoker[] {
-  const out: RecoveredJoker[] = [];
+/** Did a joker of the committed table change its meaning (type, number, or color of a run)? */
+function recoversJoker(d: Draft): boolean {
   for (const origin of d.committedTable) {
     const before = analyzeMeld(origin.tiles);
     for (const id of origin.tiles.filter(isJoker)) {
@@ -97,47 +88,18 @@ function recoveredJokers(d: Draft): RecoveredJoker[] {
         after.kind === before.kind &&
         now.value === role.value &&
         (before.kind !== "run" || now.colors[0] === role.colors[0]);
-      if (!samePlace) out.push({ tileId: id, role, origin, final });
+      if (!samePlace) return true;
     }
-  }
-  return out;
-}
-
-/**
- * Tiles that can stand in for the joker's old place: from the rack (placed this turn) or already on
- * the table (moved from another meld), as long as they were not in the joker's origin meld.
- */
-function substitutes(d: Draft, j: RecoveredJoker): string[] {
-  const others = new Set(j.origin.tiles.filter((id) => id !== j.tileId));
-  return flat(d.draftTable).filter((id) => {
-    if (j.origin.tiles.includes(id)) return false;
-    const tile = tileById(id);
-    if (tile.kind !== "number") return false;
-    if (tile.value !== j.role.value || !j.role.colors.includes(tile.color)) return false;
-    const meld = d.draftTable.find((m) => m.tiles.includes(id));
-    return meld !== undefined && meld.tiles.some((t) => others.has(t));
-  });
-}
-
-/** Every recovered joker needs its own substitute (small backtracking, at most 2 jokers). */
-function assignSubstitutes(options: string[][], index = 0, used: Set<string> = new Set()): boolean {
-  if (index >= options.length) return true;
-  for (const id of options[index] as string[]) {
-    if (used.has(id)) continue;
-    used.add(id);
-    if (assignSubstitutes(options, index + 1, used)) return true;
-    used.delete(id);
   }
   return false;
 }
 
+/**
+ * Taking a joker only requires having opened before. No tile has to replace it and it can go to any
+ * valid meld: every meld being valid and conservation (it never goes to the rack) are enough.
+ */
 function checkJokers(state: State, d: Draft): string | null {
-  const recovered = recoveredJokers(d);
-  if (recovered.length === 0) return null;
-  if (!state.opened[d.playerId]) return TURN_REASONS.jokerNotOpened;
-  if (!assignSubstitutes(recovered.map((j) => substitutes(d, j)))) return TURN_REASONS.jokerNoSubstitute;
-  // Where the joker goes is free: any valid meld (conservation already keeps it on the table).
-  return null;
+  return !state.opened[d.playerId] && recoversJoker(d) ? TURN_REASONS.jokerNotOpened : null;
 }
 
 /** The draft has a valid meld of OPENING_MELD_SIZE+ tiles, every one from the committed rack. */
@@ -170,16 +132,18 @@ export function validateTurn(state: State): TurnCheck {
   return { ok: true, placed: d.placed, opening: !opened };
 }
 
-/** Tiles on the draft table whose committed meld lost a piece or whose neighbours changed. */
+/**
+ * Table tiles that changed melds this turn. The tiles that stayed in their meld are not listed, even
+ * when it grew or lost a piece; nor are the ones of a meld rebuilt with exactly the same tiles.
+ */
 function movedTiles(d: Draft): string[] {
-  const originOf = new Map<string, Meld>();
-  for (const meld of d.committedTable) for (const id of meld.tiles) originOf.set(id, meld);
+  const originOf = new Map<string, string>();
+  for (const meld of d.committedTable) for (const id of meld.tiles) originOf.set(id, meld.id);
   const moved: string[] = [];
-  for (const meld of d.draftTable) {
-    const here = new Set(meld.tiles);
+  for (const meld of d.newMelds) {
     for (const id of meld.tiles) {
       const origin = originOf.get(id);
-      if (origin && !origin.tiles.every((t) => here.has(t))) moved.push(id);
+      if (origin !== undefined && origin !== meld.id) moved.push(id);
     }
   }
   return moved;

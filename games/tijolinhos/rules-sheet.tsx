@@ -71,8 +71,8 @@ export function RulesSheet({ tv = false, onClose }: { tv?: boolean; onClose: () 
       <b>Sequência:</b> {MIN_MELD_SIZE} ou mais peças da mesma cor, em números seguidos (o 13 não volta ao 1).
     </>,
     <>
-      <b>Curinga:</b> vale qualquer peça. Se pegar um curinga da mesa, use-o na mesma jogada em outro conjunto,
-      trocando-o pela peça que ele representava (do seu suporte ou de outro conjunto da mesa).
+      <b>Curinga:</b> vale qualquer peça. Se pegar um curinga da mesa, use-o na mesma jogada em outro conjunto.
+      Não precisa pôr outra peça no lugar dele, mas todos os conjuntos da mesa têm que continuar válidos.
     </>,
     <>
       <b>Abertura:</b> na primeira jogada da rodada, baixe pelo menos um conjunto de {OPENING_MELD_SIZE} peças só do seu
@@ -84,6 +84,15 @@ export function RulesSheet({ tv = false, onClose }: { tv?: boolean; onClose: () 
     <>
       <b>Depois de abrir</b> você pode mexer na mesa toda: separar, juntar e trocar peças, desde que no fim todos
       os conjuntos sejam válidos e você tenha colocado pelo menos uma peça sua.
+    </>,
+    <>
+      <b>No celular:</b> toque nas peças que quer levar (do suporte e de um conjunto da mesa) e depois no lugar.
+      “Dividir” corta o conjunto na linha amarela. Uma peça repetida no meio de uma sequência já divide sozinha: um 6
+      em 3 a 9 vira 3 a 6 e 6 a 9.
+    </>,
+    <>
+      <b>Cores nas peças:</b> mostram o que cada jogador mudou na última vez dele. Linha cheia: veio do suporte;
+      tracejada: mudou de conjunto.
     </>,
     <>
       <b>Tempo:</b> se acabar com a mesa inválida, tudo volta ao começo da vez e você compra {PENALTY_TILES} peças.

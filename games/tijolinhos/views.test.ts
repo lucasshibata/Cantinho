@@ -46,7 +46,7 @@ describe("views", () => {
     expect(v.turn).toMatchObject({ remainingMs: 80_000, totalMs: 90_000, openingReady: false, tableValid: true });
 
     const ctx = makeCtx();
-    applyInput(s, "a", { type: "move", tileId: "r10a", to: { kind: "new" } }, ctx);
+    applyInput(s, "a", { type: "move", tileIds: ["r10a"], to: { kind: "new" } }, ctx);
     v = buildPlayerView(s, viewer("a"), env);
     expect(v).toMatchObject({ canDraw: false, canUndo: true, canConfirm: false });
     expect(v.turn).toMatchObject({ tableValid: false, placedTileIds: ["r10a"] });
@@ -55,8 +55,8 @@ describe("views", () => {
     // the other phone sees the live draft table but keeps its own rack
     expect(buildPlayerView(s, viewer("b"), env).table).toHaveLength(2);
 
-    applyInput(s, "a", { type: "move", tileId: "r11a", to: { kind: "meld", meldId: s.turn!.table[1]!.id } }, ctx);
-    applyInput(s, "a", { type: "move", tileId: "r12a", to: { kind: "meld", meldId: s.turn!.table[1]!.id } }, ctx);
+    applyInput(s, "a", { type: "move", tileIds: ["r11a"], to: { kind: "meld", meldId: s.turn!.table[1]!.id } }, ctx);
+    applyInput(s, "a", { type: "move", tileIds: ["r12a"], to: { kind: "meld", meldId: s.turn!.table[1]!.id } }, ctx);
     v = buildPlayerView(s, viewer("a"), env);
     expect(v).toMatchObject({ canConfirm: true, confirmBlockReason: null });
     expect(v.turn?.openingReady).toBe(true);

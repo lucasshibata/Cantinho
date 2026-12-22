@@ -114,6 +114,16 @@ export interface RoundResult {
   lines: RoundLine[];
 }
 
+/** "placed": came from the rack; "moved": was already on the table and changed melds. */
+export type MarkKind = "placed" | "moved";
+
+/** A tile changed by `playerId` in their last turn (colored per player on the TV and phones). */
+export interface TileMark {
+  tileId: string;
+  playerId: string;
+  kind: MarkKind;
+}
+
 /** The last thing that happened, for the TV caption and phone toasts. */
 export type LastAction =
   | { type: "played"; playerId: string; tiles: number; opened: boolean }
@@ -159,6 +169,11 @@ export interface State {
   roundResults: RoundResult[];
   /** Filled in `final` (shared win possible). */
   winnerIds: string[];
+  /**
+   * What each player changed in their last turn, by tile (`TileMark`). A player's marks go away when
+   * their next turn begins; a later player who touches the same tile takes the mark over.
+   */
+  marks: Record<string, { playerId: string; kind: MarkKind }>;
   /** Tiles each player drew in their last draw/penalty (highlighted on their own phone only). */
   lastDrawn: Record<string, string[]>;
   lastAction: LastAction | null;
@@ -174,9 +189,12 @@ export interface State {
 
 /** Where a moved tile goes. */
 export type Destination =
-  /** Into an existing draft meld, at `index` (clamped; default: the end). */
+  /**
+   * Into an existing draft meld, before the tile now at `index` (clamped; default: the end). With an
+   * `index`, a drop that does not fit but makes two valid melds splits it (6 into 3-9: 3-6 and 6-9).
+   */
   | { kind: "meld"; meldId: string; index?: number }
-  /** Starts a new meld at the end of the table. */
+  /** Starts a new meld (next to the meld they all come from, else at the end of the table). */
   | { kind: "new" }
   /** Back to the rack: only tiles that started this turn on the player's rack. */
   | { kind: "rack" };
@@ -186,8 +204,8 @@ export type Input =
   | { type: "set_options"; options: MatchOptions }
   /** VIP, `setup` only: deals the first round. */
   | { type: "start" }
-  /** Player on turn: moves one tile of the draft (from the draft rack or the draft table). */
-  | { type: "move"; tileId: string; to: Destination }
+  /** Player on turn: moves one or more tiles of the draft together (draft rack and/or draft table). */
+  | { type: "move"; tileIds: string[]; to: Destination }
   /** Player on turn: "Desfazer tudo", restores the draft to the start of the turn (no penalty). */
   | { type: "undo" }
   /** Player on turn: ends the turn with the draft. Rejected (draft kept) when invalid. */
@@ -234,7 +252,7 @@ export interface TurnView {
   tableValid: boolean;
   /** Tiles that went from the rack to the draft table this turn (subtle highlight). */
   placedTileIds: string[];
-  /** Tiles that were on the committed table and now sit in a different meld/position (highlight). */
+  /** Tiles that were on the committed table and now sit in a different meld (highlight). */
   movedTileIds: string[];
   /**
    * Player on turn has not opened: the draft already has a valid meld of `OPENING_MELD_SIZE`+ tiles
@@ -253,6 +271,8 @@ interface CommonView {
   /** The draft table during a turn (live), else the committed table. */
   table: MeldView[];
   turn: TurnView | null;
+  /** What the others changed in their last turn (the TV: everyone; a phone: never its own). */
+  marks: TileMark[];
   poolCount: number;
   /** Pool empty: drawing passes; this many passes in a row so far. */
   consecutivePasses: number;
@@ -302,8 +322,8 @@ export interface PlayerView extends CommonView {
 export type GameEvent =
   | { type: "round_start"; round: number }
   | { type: "turn"; playerId: string }
-  /** A tile moved in the draft (live manipulation; light sound). */
-  | { type: "moved"; playerId: string; tileId: string }
+  /** Tiles moved in the draft (live manipulation; light sound). */
+  | { type: "moved"; playerId: string; tileIds: string[] }
   | { type: "played"; playerId: string; tiles: number; opened: boolean }
   | { type: "drew"; playerId: string }
   | { type: "passed"; playerId: string }

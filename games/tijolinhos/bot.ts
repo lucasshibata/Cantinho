@@ -504,7 +504,7 @@ export function nextMove(
       } else if (first === null) {
         first = {
           type: "move",
-          tileId: id,
+          tileIds: [id],
           to: dest !== null ? { kind: "meld", meldId: dest } : { kind: "new" },
         };
       }

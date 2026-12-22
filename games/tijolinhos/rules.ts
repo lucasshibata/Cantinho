@@ -7,10 +7,10 @@ import {
   ROUND_CHOICES,
   TURN_CHOICES,
 } from "./constants";
-import { arrangeMeld } from "./melds";
+import { arrangeMeld, insertTiles } from "./melds";
 import { buildLines, activeSeatIds, matchWinners, scoreRound } from "./scoring";
-import { isTileId, newPool } from "./tiles";
-import { isDraftUntouched, validateTurn, type TurnCheck } from "./turn";
+import { ALL_TILES, isTileId, newPool } from "./tiles";
+import { draftSummary, isDraftUntouched, validateTurn, type TurnCheck } from "./turn";
 import type {
   BotLevel,
   Destination,
@@ -27,9 +27,11 @@ import type {
  *
  * 1. 106 peças; 14 por suporte; quem começa a rodada 1 é sorteado (`room.random`), depois o início
  *    gira um lugar por rodada; a vez segue a ordem de `seatIds`, pulando `removedIds`.
- * 2. O rascunho fica no servidor (`State.turn`). Cada `move` mexe uma peça: do suporte-rascunho ou
- *    da mesa-rascunho para um conjunto (com `index` opcional), para um conjunto novo ou de volta ao
- *    suporte. Depois de cada `move`: o conjunto de destino passa por `arrangeMeld`, conjuntos vazios
+ * 2. O rascunho fica no servidor (`State.turn`). Cada `move` mexe uma ou mais peças juntas: do
+ *    suporte-rascunho e/ou da mesa-rascunho para um conjunto (com `index` opcional), para um conjunto
+ *    novo ou de volta ao suporte. Dividir um conjunto é mover uma ponta dele para um conjunto novo. Com
+ *    `index`, se a peça não cabe no conjunto mas o divide em dois válidos, ele é dividido
+ *    (`insertTiles`: um 6 em 3-9 vira 3-6 e 6-9). Depois de cada `move`: o conjunto de destino passa por `arrangeMeld`, conjuntos vazios
  *    somem, ids novos saem de `nextMeldId` (`m<n>`). A mesa-rascunho pode ficar inválida.
  * 3. Voltar ao suporte (`to.kind === "rack"`) só vale para peças que estavam no suporte no começo da
  *    vez (`State.racks[playerId]`). Peça da mesa nunca volta.
@@ -45,12 +47,9 @@ import type {
  * 6. Curinga recuperado: para cada curinga que estava na mesa no começo da vez, compare o papel dele
  *    no começo (`JokerRole` no conjunto de origem) com o papel no fim. Fica "no lugar" se o tipo do
  *    conjunto é o mesmo e o valor é o mesmo (sequência: mesma cor também). Senão foi recuperado, e
- *    exige: o jogador já tinha aberto antes desta vez; existe uma peça (vinda do suporte nesta vez ou
- *    de outro conjunto da mesa, como na regra oficial) com
- *    o valor do papel antigo e cor dentro de `colors` do papel antigo, num conjunto que contém pelo
- *    menos uma das outras peças do conjunto de origem do curinga (cada curinga recuperado usa uma
- *    peça substituta diferente). Para onde o curinga vai é livre: qualquer conjunto válido (a regra
- *    das "2 peças do suporte" saiu em 2026-12-21, pedido do usuário).
+ *    só exige que o jogador já tivesse aberto antes desta vez. Não precisa pôr nenhuma peça no lugar
+ *    dele e ele pode ir para qualquer conjunto válido; basta que todos os conjuntos da mesa fiquem
+ *    válidos (item 5) (decisão do usuário, 2026-12-21).
  * 7. `draw { seq }`: só sem peça do suporte na mesa-rascunho; desfaz o rascunho e compra 1 do fim de
  *    `pool`. Monte vazio: vira "passar".
  * 8. `undo`: rascunho volta ao começo da vez, sem penalidade.
@@ -77,6 +76,8 @@ import type {
  * 15. Fases: `setup` (VIP: `set_options`, `start`) -> `playing` -> `round_end` (ROUND_RESULT_MS ou
  *     `next_round` do VIP ou da TV) -> próxima rodada ou `final` (FINAL_MS) -> placar.
  * 16. A TV só pode mandar `next_round` (`onHostInput`).
+ * 17. Marcas (`State.marks`): as peças que cada jogador pôs ou mudou de conjunto na última vez dele
+ *     ficam marcadas até a próxima vez dele começar (ou outro mexer nelas). Só informam; não são regra.
  */
 
 export { activeSeatIds };
@@ -108,6 +109,8 @@ export const RULE_ERRORS = {
   drawWithPlaced: "Devolva as peças ao suporte (ou desfaça tudo) antes de comprar",
 } as const;
 
+const TILE_COUNT = ALL_TILES.length;
+
 /** Turn counter of the current round (kept out of the contract state; `turnSeq` is global). */
 const roundBase = new WeakMap<State, number>();
 
@@ -133,6 +136,7 @@ export function createInitialState(players: readonly { id: string }[]): State {
     scores: zero(),
     roundResults: [],
     winnerIds: [],
+    marks: {},
     lastDrawn: {},
     lastAction: null,
     autopilotIds: [],
@@ -169,6 +173,14 @@ function parseDestination(raw: unknown): Destination | null {
   return { kind: "meld", meldId: raw.meldId, index };
 }
 
+/** 1 or more known tiles, no repeats. */
+function parseTileIds(raw: unknown): string[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > TILE_COUNT) return null;
+  const ids: unknown[] = raw;
+  if (!ids.every(isTileId) || new Set(ids).size !== ids.length) return null;
+  return ids;
+}
+
 function parseSeq(raw: unknown): number | null {
   return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : null;
 }
@@ -187,7 +199,8 @@ export function parseInput(raw: unknown): Input | null {
       return { type: raw.type };
     case "move": {
       const to = parseDestination(raw.to);
-      return to && isTileId(raw.tileId) ? { type: "move", tileId: raw.tileId, to } : null;
+      const tileIds = parseTileIds(raw.tileIds);
+      return to && tileIds ? { type: "move", tileIds, to } : null;
     }
     case "confirm":
     case "draw": {
@@ -217,7 +230,12 @@ function nextSeatId(state: State, from: string): string | null {
   return null;
 }
 
+function clearMarks(state: State, playerId: string): void {
+  state.marks = Object.fromEntries(Object.entries(state.marks).filter(([, m]) => m.playerId !== playerId));
+}
+
 export function beginTurn(state: State, playerId: string, ctx: Ctx): GameEvent[] {
+  clearMarks(state, playerId);
   state.turnSeq += 1;
   const seconds = state.options.turnSeconds;
   state.turn = {
@@ -284,6 +302,7 @@ export function startRound(state: State, ctx: Ctx): GameEvent[] {
   state.table = [];
   state.turn = null;
   state.consecutivePasses = 0;
+  state.marks = {};
   state.lastDrawn = {};
   state.lastAction = null;
   state.autopilotNoticeIds = [];
@@ -319,6 +338,7 @@ export function removeSeat(state: State, playerId: string, ctx: Ctx): GameEvent[
   if (!state.seatIds.includes(playerId) || state.removedIds.includes(playerId)) return [];
   state.removedIds.push(playerId);
   state.racks[playerId] = [];
+  clearMarks(state, playerId);
   state.autopilotIds = state.autopilotIds.filter((id) => id !== playerId);
   if (state.phase !== "playing") return [];
   state.lastAction = { type: "left", playerId };
@@ -334,6 +354,9 @@ export function removeSeat(state: State, playerId: string, ctx: Ctx): GameEvent[
 function finishPlay(state: State, playerId: string, check: Extract<TurnCheck, { ok: true }>, ctx: Ctx): GameEvent[] {
   const turn = state.turn;
   if (!turn) return [];
+  const { placedTileIds, movedTileIds } = draftSummary(state);
+  for (const id of movedTileIds) state.marks[id] = { playerId, kind: "moved" };
+  for (const id of placedTileIds) state.marks[id] = { playerId, kind: "placed" };
   state.table = cloneMelds(turn.table);
   state.racks[playerId] = [...turn.rack];
   if (check.opening) state.opened[playerId] = true;
@@ -391,54 +414,47 @@ export function handleTimeout(state: State, ctx: Ctx): GameEvent[] {
 /* ------------------------------------------------------------------ */
 
 /**
- * Removes the tile from the draft rack or table. The meld it leaves is re-arranged: what stays may
- * now fit in a valid order (e.g. a group turned into a run while the old tiles were still there).
+ * Moves the tiles together. The melds they leave are re-arranged: what stays may now fit in a valid
+ * order (e.g. a group turned into a run while the old tiles were still there).
  */
-function takeOut(rack: string[], table: Meld[], tileId: string): boolean {
-  const inRack = rack.indexOf(tileId);
-  if (inRack >= 0) {
-    rack.splice(inRack, 1);
-    return true;
-  }
-  for (const meld of table) {
-    const at = meld.tiles.indexOf(tileId);
-    if (at >= 0) {
-      meld.tiles.splice(at, 1);
-      meld.tiles = arrangeMeld(meld.tiles);
-      return true;
-    }
-  }
-  return false;
-}
-
-function moveTile(state: State, playerId: string, tileId: string, to: Destination): Result {
+function moveTiles(state: State, playerId: string, tileIds: readonly string[], to: Destination): Result {
   const turn = state.turn;
   if (!turn) return fail(RULE_ERRORS.notYourTurn);
   const committedRack = state.racks[playerId] ?? [];
-  const known = turn.rack.includes(tileId) || turn.table.some((m) => m.tiles.includes(tileId));
-  if (!known) return fail(RULE_ERRORS.unknownTile);
-  if (to.kind === "rack") {
-    if (turn.rack.includes(tileId)) return ok();
-    if (!committedRack.includes(tileId)) return fail(RULE_ERRORS.tableToRack);
-  }
-  if (to.kind === "meld") {
-    if (!turn.table.some((m) => m.id === to.meldId)) return fail(RULE_ERRORS.unknownMeld);
-  }
+  const known = new Set([...turn.rack, ...turn.table.flatMap((m) => m.tiles)]);
+  if (!tileIds.every((id) => known.has(id))) return fail(RULE_ERRORS.unknownTile);
+  if (to.kind === "rack" && !tileIds.every((id) => committedRack.includes(id))) return fail(RULE_ERRORS.tableToRack);
+  const target = to.kind === "meld" ? turn.table.find((m) => m.id === to.meldId) : undefined;
+  if (to.kind === "meld" && !target) return fail(RULE_ERRORS.unknownMeld);
 
-  takeOut(turn.rack, turn.table, tileId);
-  if (to.kind === "rack") {
-    turn.rack.push(tileId);
-  } else if (to.kind === "new") {
-    turn.table.push({ id: `m${state.nextMeldId}`, tiles: [tileId] });
+  const moving = new Set(tileIds);
+  const newMeld = (tiles: string[]): Meld => {
+    const meld = { id: `m${state.nextMeldId}`, tiles };
     state.nextMeldId += 1;
+    return meld;
+  };
+  // `index` counts the tiles on screen, moving ones included: keep only the ones that stay before it.
+  const index =
+    target && to.kind === "meld" && to.index !== undefined
+      ? target.tiles.slice(0, to.index).filter((id) => !moving.has(id)).length
+      : undefined;
+  const sources = turn.table.filter((m) => m.tiles.some((id) => moving.has(id)));
+  turn.rack = turn.rack.filter((id) => !moving.has(id));
+  for (const meld of sources) meld.tiles = arrangeMeld(meld.tiles.filter((id) => !moving.has(id)));
+
+  if (to.kind === "rack") {
+    turn.rack.push(...tileIds);
+  } else if (target) {
+    const [first = [], second] = insertTiles(target.tiles, tileIds, index);
+    target.tiles = first;
+    if (second) turn.table.splice(turn.table.indexOf(target) + 1, 0, newMeld(second));
   } else {
-    const meld = turn.table.find((m) => m.id === to.meldId) as Meld;
-    const at = Math.min(to.index ?? meld.tiles.length, meld.tiles.length);
-    meld.tiles.splice(at, 0, tileId);
-    meld.tiles = arrangeMeld(meld.tiles);
+    const fromTable = sources.length === 1 && tileIds.every((id) => !committedRack.includes(id));
+    const at = fromTable ? turn.table.indexOf(sources[0] as Meld) + 1 : turn.table.length;
+    turn.table.splice(at, 0, newMeld(arrangeMeld(tileIds)));
   }
   turn.table = turn.table.filter((m) => m.tiles.length > 0);
-  return ok([{ type: "moved", playerId, tileId }]);
+  return ok([{ type: "moved", playerId, tileIds: [...tileIds] }]);
 }
 
 function undoDraft(state: State, playerId: string): void {
@@ -476,7 +492,7 @@ function applyTurnInput(state: State, playerId: string, input: Input, ctx: Ctx):
   if (state.phase !== "playing" || !turn || turn.playerId !== playerId) return fail(RULE_ERRORS.notYourTurn);
   switch (input.type) {
     case "move":
-      return moveTile(state, playerId, input.tileId, input.to);
+      return moveTiles(state, playerId, input.tileIds, input.to);
     case "undo":
       undoDraft(state, playerId);
       return ok();

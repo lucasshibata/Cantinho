@@ -117,9 +117,9 @@ describe("executing a plan", () => {
     const draft: Meld[] = [];
     const target = [["r9a", "r10a", "r11a"]];
     const first = nextMove(target, [null], [], draft);
-    expect(first.input).toEqual({ type: "move", tileId: "r9a", to: { kind: "new" } });
+    expect(first.input).toEqual({ type: "move", tileIds: ["r9a"], to: { kind: "new" } });
     const next = nextMove(target, [null], [], [{ id: "m1", tiles: ["r9a"] }]);
-    expect(next.input).toEqual({ type: "move", tileId: "r10a", to: { kind: "meld", meldId: "m1" } });
+    expect(next.input).toEqual({ type: "move", tileIds: ["r10a"], to: { kind: "meld", meldId: "m1" } });
     expect(next.inPlace).toBe(1);
     const done = nextMove(target, [null], [], [{ id: "m1", tiles: ["r9a", "r10a", "r11a"] }]);
     expect(done.input).toBeNull();

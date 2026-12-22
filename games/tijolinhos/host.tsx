@@ -11,6 +11,7 @@ import { Final, RoundEnd } from "./host-result";
 import { SeatCard } from "./host-seats";
 import { TableView } from "./host-table";
 import { Art, Mascot, TijolinhosStyles, usePreloadArt } from "./look";
+import { seatColor } from "./marks";
 import { RulesSheet } from "./rules-sheet";
 import type { HostView, Input, LastAction } from "./types";
 import { isGameEvent } from "./types";
@@ -263,6 +264,7 @@ export default function TijolinhosHost({ view, players, sendInput, lastEvent }: 
             seat={seat}
             player={byId.get(seat.playerId)}
             onTurn={view.phase === "playing" && turnId === seat.playerId}
+            color={seatColor(view.seats, seat.playerId)}
             openingReady={turnId === seat.playerId ? opening : null}
           />
         ))}

@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { JOKER_ART, TILE_ART, TILE_BACK_ART } from "./art";
 import { tileById } from "./tiles";
+import type { MarkLook } from "./marks";
 import type { Color } from "./types";
 
 /**
@@ -40,6 +41,8 @@ export interface TileViewProps {
   placed?: boolean;
   /** Was on the table and moved this turn: subtle blue ring. */
   moved?: boolean;
+  /** Changed by another player: ring in their color, solid (from the rack) or dashed (moved). */
+  mark?: MarkLook;
   /** Just drawn: gentle glow. */
   fresh?: boolean;
   /** Faded (not usable now). */
@@ -59,6 +62,7 @@ export function TileView({
   selected = false,
   placed = false,
   moved = false,
+  mark,
   fresh = false,
   dim = false,
   className,
@@ -71,9 +75,12 @@ export function TileView({
       ? "0 0 0 0.07em #22c55e"
       : moved
         ? "0 0 0 0.07em #38bdf8"
-        : fresh
-          ? "0 0 0.25em 0.05em #fde047"
-          : "none";
+        : mark?.kind === "placed"
+          ? `0 0 0 0.09em ${mark.color}`
+          : fresh
+            ? "0 0 0.25em 0.05em #fde047"
+            : "none";
+  const dashed = mark?.kind === "moved" && !selected && !placed && !moved;
   return (
     <div
       role="img"
@@ -88,10 +95,11 @@ export function TileView({
         borderRadius: "0.1em",
         background: `url("${tile.kind === "joker" ? JOKER_ART : TILE_ART[tile.color]}") center / 100% 100% no-repeat`,
         boxShadow: ring,
+        outline: dashed ? `0.08em dashed ${mark.color}` : undefined,
         display: "flex",
         justifyContent: "center",
         opacity: dim ? 0.45 : 1,
-        transform: selected ? "translateY(-0.14em)" : undefined,
+        transform: selected ? "translateY(-0.08em)" : undefined,
         transition: "transform 120ms ease, opacity 120ms ease",
         userSelect: "none",
         ...style,

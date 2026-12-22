@@ -185,6 +185,30 @@ export function arrangeMeld(ids: readonly string[]): string[] {
   return analyzeMeld(run).valid ? run : [...ids];
 }
 
+/**
+ * Puts `moving` into a meld, before the tile at `index` (default: the end). One meld comes out,
+ * unless the drop asked for a place (`index`), does not fit as one meld and splits the old one in two
+ * valid melds: a 6 into 3-4-5-6-7-8-9 gives 3-4-5-6 and 6-7-8-9. The cut nearest to `index` wins.
+ */
+export function insertTiles(tiles: readonly string[], moving: readonly string[], index?: number): string[][] {
+  const at = Math.min(index ?? tiles.length, tiles.length);
+  const whole = arrangeMeld([...tiles.slice(0, at), ...moving, ...tiles.slice(at)]);
+  if (index === undefined || isValidMeld(whole)) return [whole];
+  const cuts = tiles.map((_, i) => i).sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
+  for (const cut of cuts) {
+    const left = tiles.slice(0, cut);
+    const right = tiles.slice(cut);
+    for (const pair of [
+      [[...left, ...moving], right],
+      [left, [...moving, ...right]],
+    ]) {
+      const halves = pair.map(arrangeMeld);
+      if (halves.every(isValidMeld)) return halves;
+    }
+  }
+  return [whole];
+}
+
 function colorOf(id: string): Color {
   const tile = tileById(id);
   return tile.kind === "joker" ? "black" : tile.color;

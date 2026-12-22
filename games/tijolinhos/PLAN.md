@@ -45,11 +45,9 @@ Leia antes: `CLAUDE.md` (raiz) e os arquivos do contrato abaixo. Os jogos `games
 6. Curinga recuperado: para cada curinga que estava na mesa no começo da vez, compare o papel dele no
    começo (`JokerRole` no conjunto de origem) com o papel no fim. Fica "no lugar" se o tipo do
    conjunto é o mesmo e o valor é o mesmo (sequência: mesma cor também). Senão foi **recuperado**, e
-   exige: o jogador já tinha aberto antes desta vez; existe uma peça (vinda do suporte nesta vez ou de outro
-   conjunto da mesa, desde 2026-12-21) com o valor do papel antigo e cor dentro de `colors` do papel antigo, num conjunto que contém pelo menos
-   uma das outras peças do conjunto de origem do curinga (cada curinga recuperado usa uma peça
-   substituta diferente). O curinga pode ir para qualquer conjunto válido (a exigência de 2 peças
-   do suporte no conjunto dele saiu em 2026-12-21). Motivos em pt-BR.
+   só exige que o jogador já tivesse aberto antes desta vez. Não precisa pôr nenhuma peça no lugar
+   dele e ele pode ir para qualquer conjunto válido; basta que todos os conjuntos da mesa fiquem
+   válidos (item 5) (decisão do usuário, 2026-12-21). Motivos em pt-BR.
 7. `draw { seq }`: só sem peça do suporte na mesa-rascunho; desfaz o rascunho e compra 1 do fim de
    `pool`. Monte vazio: vira "passar".
 8. `undo`: rascunho volta ao começo da vez, sem penalidade.
@@ -78,6 +76,8 @@ Leia antes: `CLAUDE.md` (raiz) e os arquivos do contrato abaixo. Os jogos `games
     `next_round` do VIP ou da TV) -> próxima rodada ou `final` (`FINAL_MS`, `room.announceEnd`) ->
     placar. VIP = `isVip` conectado; sem VIP conectado, o primeiro humano conectado (como a Dobradinha).
 16. A TV só pode mandar `next_round` (`onHostInput`); o resto responde `rejected`/ignora.
+17. Desde 2026-12-21, `move` leva uma lista (`tileIds`) e, com `index`, divide o conjunto quando a peça só
+    cabe assim (`insertTiles`); `State.marks` guarda o que cada jogador mudou na última vez dele.
 
 ## APIs entre os agentes (assinaturas combinadas)
 

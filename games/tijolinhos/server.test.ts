@@ -86,7 +86,7 @@ describe("tijolinhos server", () => {
       const r = started({ turnSeconds: 30, rounds: 1 });
       const id = r.state.turn!.playerId;
       const tile = r.state.racks[id]![0]!;
-      send(r, id, { type: "move", tileId: tile, to: { kind: "new" } });
+      send(r, id, { type: "move", tileIds: [tile], to: { kind: "new" } });
       r.advance(30_000);
       expect(events(r).find((e) => e.type === "penalty")).toEqual({ type: "penalty", playerId: id, drawn: 3 });
       expect(r.state.racks[id]).toHaveLength(17);
@@ -98,10 +98,10 @@ describe("tijolinhos server", () => {
       const other = id === "a" ? "b" : "a";
       r.state.racks[id] = ["r10a", "r11a", "r12a", "b1a"];
       r.state.turn!.rack = ["r10a", "r11a", "r12a", "b1a"];
-      send(r, id, { type: "move", tileId: "r10a", to: { kind: "new" } });
+      send(r, id, { type: "move", tileIds: ["r10a"], to: { kind: "new" } });
       const m = r.state.turn!.table[0]!.id;
-      send(r, id, { type: "move", tileId: "r11a", to: { kind: "meld", meldId: m } });
-      send(r, id, { type: "move", tileId: "r12a", to: { kind: "meld", meldId: m } });
+      send(r, id, { type: "move", tileIds: ["r11a"], to: { kind: "meld", meldId: m } });
+      send(r, id, { type: "move", tileIds: ["r12a"], to: { kind: "meld", meldId: m } });
       send(r, id, { type: "confirm", seq: r.state.turn!.seq });
       expect(r.state.turn!.playerId).toBe(other);
       r.advance(29_000);
@@ -127,10 +127,10 @@ describe("tijolinhos server", () => {
       r.state.racks[other] = ["k5a"];
       r.state.table = [];
       r.state.turn!.table = [];
-      send(r, id, { type: "move", tileId: "r10a", to: { kind: "new" } });
+      send(r, id, { type: "move", tileIds: ["r10a"], to: { kind: "new" } });
       const m = r.state.turn!.table[0]!.id;
-      send(r, id, { type: "move", tileId: "r11a", to: { kind: "meld", meldId: m } });
-      send(r, id, { type: "move", tileId: "r12a", to: { kind: "meld", meldId: m } });
+      send(r, id, { type: "move", tileIds: ["r11a"], to: { kind: "meld", meldId: m } });
+      send(r, id, { type: "move", tileIds: ["r12a"], to: { kind: "meld", meldId: m } });
       send(r, id, { type: "confirm", seq: r.state.turn!.seq });
       return { id, other };
     }

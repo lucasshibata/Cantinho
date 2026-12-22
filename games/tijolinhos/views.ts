@@ -81,6 +81,7 @@ export function buildHostView(state: State, env: ViewEnv): HostView {
     seats: state.seatIds.map((id) => seatView(state, id)),
     table,
     turn,
+    marks: Object.entries(state.marks).map(([tileId, mark]) => ({ tileId, ...mark })),
     poolCount: state.pool.length,
     consecutivePasses: state.consecutivePasses,
     lastRound: state.roundResults[state.roundResults.length - 1] ?? null,
@@ -106,6 +107,7 @@ export function buildPlayerView(
   const placed = myTurn ? draftSummary(state).placedTileIds : [];
   return {
     ...host,
+    marks: host.marks.filter((m) => m.playerId !== id),
     spectator: !seated,
     canConfigure: seated && env.configurerId === id && (state.phase === "setup" || state.phase === "round_end"),
     myTurn,

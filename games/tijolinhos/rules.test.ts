@@ -26,11 +26,11 @@ const sorted = (ids: string[]) => [...ids].sort();
 describe("parseInput", () => {
   it("accepts well-formed inputs and rejects the rest", () => {
     expect(parseInput({ type: "start" })).toEqual({ type: "start" });
-    expect(parseInput({ type: "move", tileId: "r7a", to: { kind: "new" } })).not.toBeNull();
-    expect(parseInput({ type: "move", tileId: "r7a", to: { kind: "meld", meldId: "m1", index: 2 } })).not.toBeNull();
-    expect(parseInput({ type: "move", tileId: "zz", to: { kind: "new" } })).toBeNull();
-    expect(parseInput({ type: "move", tileId: "r7a", to: { kind: "meld", meldId: "m1", index: -1 } })).toBeNull();
-    expect(parseInput({ type: "move", tileId: "r7a", to: { kind: "meld" } })).toBeNull();
+    expect(parseInput({ type: "move", tileIds: ["r7a"], to: { kind: "new" } })).not.toBeNull();
+    expect(parseInput({ type: "move", tileIds: ["r7a"], to: { kind: "meld", meldId: "m1", index: 2 } })).not.toBeNull();
+    expect(parseInput({ type: "move", tileIds: ["zz"], to: { kind: "new" } })).toBeNull();
+    expect(parseInput({ type: "move", tileIds: ["r7a"], to: { kind: "meld", meldId: "m1", index: -1 } })).toBeNull();
+    expect(parseInput({ type: "move", tileIds: ["r7a"], to: { kind: "meld" } })).toBeNull();
     expect(parseInput({ type: "confirm", seq: 1.5 })).toBeNull();
     expect(parseInput({ type: "draw", seq: 3 })).toEqual({ type: "draw", seq: 3 });
     expect(parseInput({ type: "set_options", options: { turnSeconds: 45, rounds: 1, botLevel: "easy" } })).toBeNull();
@@ -89,10 +89,10 @@ describe("move", () => {
 
   it("builds melds in the draft and arranges the destination", () => {
     const s = playing({ racks: { a: rack, b: [] } });
-    apply(s, "a", { type: "move", tileId: "k7a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["k7a"], to: { kind: "new" } });
     const id = s.turn!.table[0]!.id;
-    apply(s, "a", { type: "move", tileId: "r7a", to: { kind: "meld", meldId: id } });
-    apply(s, "a", { type: "move", tileId: "b7a", to: { kind: "meld", meldId: id, index: 0 } });
+    apply(s, "a", { type: "move", tileIds: ["r7a"], to: { kind: "meld", meldId: id } });
+    apply(s, "a", { type: "move", tileIds: ["b7a"], to: { kind: "meld", meldId: id, index: 0 } });
     expect(s.turn!.table[0]!.tiles).toEqual(["r7a", "b7a", "k7a"]); // group sorted by color
     expect(s.turn!.rack).not.toContain("r7a");
     expect(s.racks.a).toEqual(rack); // committed rack untouched
@@ -101,18 +101,18 @@ describe("move", () => {
 
   it("inserts a run tile at the requested index", () => {
     const s = playing({ racks: { a: rack, b: [] } });
-    apply(s, "a", { type: "move", tileId: "r1a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r1a"], to: { kind: "new" } });
     const id = s.turn!.table[0]!.id;
-    apply(s, "a", { type: "move", tileId: "r3a", to: { kind: "meld", meldId: id } });
-    apply(s, "a", { type: "move", tileId: "r2a", to: { kind: "meld", meldId: id, index: 1 } });
+    apply(s, "a", { type: "move", tileIds: ["r3a"], to: { kind: "meld", meldId: id } });
+    apply(s, "a", { type: "move", tileIds: ["r2a"], to: { kind: "meld", meldId: id, index: 1 } });
     expect(s.turn!.table[0]!.tiles).toEqual(["r1a", "r2a", "r3a"]);
   });
 
   it("removes empty melds and returns rack tiles to the rack", () => {
     const s = playing({ racks: { a: rack, b: [] } });
-    apply(s, "a", { type: "move", tileId: "r1a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r1a"], to: { kind: "new" } });
     expect(s.turn!.table).toHaveLength(1);
-    apply(s, "a", { type: "move", tileId: "r1a", to: { kind: "rack" } });
+    apply(s, "a", { type: "move", tileIds: ["r1a"], to: { kind: "rack" } });
     expect(s.turn!.table).toHaveLength(0);
     expect(s.turn!.rack).toContain("r1a");
   });
@@ -123,14 +123,14 @@ describe("move", () => {
       table: [meld("m1", "r1a", "r2a", "r3a")],
       opened: { a: true },
     });
-    expect(err(s, "a", { type: "move", tileId: "r3a", to: { kind: "rack" } })).toMatch(/não voltam/);
+    expect(err(s, "a", { type: "move", tileIds: ["r3a"], to: { kind: "rack" } })).toMatch(/não voltam/);
   });
 
   it("before opening may move table tiles in the draft (the confirm checks the opening meld)", () => {
     const s = playing({ racks: { a: ["r4a"], b: [] }, table: [meld("m1", "r1a", "r2a", "r3a")] });
-    expect(err(s, "a", { type: "move", tileId: "r4a", to: { kind: "meld", meldId: "m1" } })).toBeNull();
+    expect(err(s, "a", { type: "move", tileIds: ["r4a"], to: { kind: "meld", meldId: "m1" } })).toBeNull();
     expect(err(s, "a", { type: "confirm", seq: s.turn!.seq })).toMatch(/Para abrir/);
-    expect(err(s, "a", { type: "move", tileId: "r3a", to: { kind: "new" } })).toBeNull();
+    expect(err(s, "a", { type: "move", tileIds: ["r3a"], to: { kind: "new" } })).toBeNull();
   });
 
   it("after opening can split and rearrange the table", () => {
@@ -139,7 +139,7 @@ describe("move", () => {
       table: [meld("m1", "r1a", "r2a", "r3a", "r4a")],
       opened: { a: true },
     });
-    expect(apply(s, "a", { type: "move", tileId: "r4a", to: { kind: "new" } }).ok).toBe(true);
+    expect(apply(s, "a", { type: "move", tileIds: ["r4a"], to: { kind: "new" } }).ok).toBe(true);
     expect(s.turn!.table.map((m) => m.tiles)).toEqual([["r1a", "r2a", "r3a"], ["r4a"]]);
   });
 
@@ -149,23 +149,99 @@ describe("move", () => {
       table: [meld("m1", "r10a", "b10a", "k10a")],
       opened: { a: true },
     });
-    apply(s, "a", { type: "move", tileId: "r9a", to: { kind: "meld", meldId: "m1" } });
-    apply(s, "a", { type: "move", tileId: "r11a", to: { kind: "meld", meldId: "m1" } });
-    apply(s, "a", { type: "move", tileId: "b10a", to: { kind: "new" } });
-    apply(s, "a", { type: "move", tileId: "k10a", to: { kind: "meld", meldId: "m100" } });
+    apply(s, "a", { type: "move", tileIds: ["r9a"], to: { kind: "meld", meldId: "m1" } });
+    apply(s, "a", { type: "move", tileIds: ["r11a"], to: { kind: "meld", meldId: "m1" } });
+    apply(s, "a", { type: "move", tileIds: ["b10a"], to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["k10a"], to: { kind: "meld", meldId: "m100" } });
     expect(s.turn!.table.find((m) => m.id === "m1")!.tiles).toEqual(["r9a", "r10a", "r11a"]);
+  });
+
+  describe("several tiles at once", () => {
+    const run = () =>
+      playing({
+        racks: { a: ["r6b", "b7a", "k7a", "b1a"], b: [] },
+        table: [meld("m1", "r3a", "r4a", "r5a", "r6a", "r7a", "r8a", "r9a"), meld("m2", "y1a", "y2a", "y3a")],
+        opened: { a: true },
+      });
+    const tables = (s: ReturnType<typeof run>) => s.turn!.table.map((m) => m.tiles);
+
+    it("moves tiles of the table and the rack together to a new meld", () => {
+      const s = run();
+      apply(s, "a", { type: "move", tileIds: ["r9a", "r8a", "r7a"], to: { kind: "new" } });
+      expect(tables(s)).toEqual([["r3a", "r4a", "r5a", "r6a"], ["r7a", "r8a", "r9a"], ["y1a", "y2a", "y3a"]]);
+      apply(s, "a", { type: "move", tileIds: ["r6a", "r6b"], to: { kind: "new" } });
+      expect(tables(s).at(-1)).toEqual(["r6a", "r6b"]);
+      expect(s.turn!.rack).toEqual(["b7a", "k7a", "b1a"]);
+    });
+
+    it("moves several tiles into another meld", () => {
+      const s = playing({
+        racks: { a: ["r8b"], b: [] },
+        table: [meld("m1", "r6a", "r7a", "r8a"), meld("m2", "r3a", "r4a", "r5a")],
+        opened: { a: true },
+      });
+      apply(s, "a", { type: "move", tileIds: ["r6a", "r7a"], to: { kind: "meld", meldId: "m2", index: 0 } });
+      expect(tables(s)).toEqual([["r8a"], ["r3a", "r4a", "r5a", "r6a", "r7a"]]);
+    });
+
+    it("splits a run in two when the dropped tile only fits that way", () => {
+      const s = run();
+      apply(s, "a", { type: "move", tileIds: ["r6b"], to: { kind: "meld", meldId: "m1", index: 3 } });
+      expect(tables(s).slice(0, 2)).toEqual([["r3a", "r4a", "r5a", "r6b"], ["r6a", "r7a", "r8a", "r9a"]]);
+      expect(err(s, "a", { type: "confirm", seq: s.turn!.seq })).toBeNull();
+    });
+
+    it("does not split without a chosen place (bots)", () => {
+      const s = run();
+      apply(s, "a", { type: "move", tileIds: ["r6b"], to: { kind: "meld", meldId: "m1" } });
+      expect(tables(s)).toHaveLength(2);
+    });
+
+    it("refuses the whole group when one tile cannot go, changing nothing", () => {
+      const s = run();
+      expect(err(s, "a", { type: "move", tileIds: ["r6b", "r9a"], to: { kind: "rack" } })).toMatch(/não voltam/);
+      expect(err(s, "a", { type: "move", tileIds: ["r6b", "k13a"], to: { kind: "new" } })).toMatch(/não está/);
+      expect(tables(s)).toHaveLength(2);
+      expect(s.turn!.rack).toHaveLength(4);
+    });
+
+    it("rejects empty, repeated or unknown lists when parsing", () => {
+      for (const tileIds of [[], ["r7a", "r7a"], ["r7a", "zz"], "r7a", undefined]) {
+        expect(parseInput({ type: "move", tileIds, to: { kind: "new" } })).toBeNull();
+      }
+    });
+  });
+
+  it("marks what each player changed until their next turn", () => {
+    const s = playing({
+      racks: { a: ["r5a", "b1a"], b: ["r9a", "b2a"] },
+      table: [meld("m1", "r1a", "r2a", "r3a", "r4a"), meld("m2", "r6a", "r7a", "r8a")],
+      pool: ["k1a", "k2a", "k3a"],
+      opened: { a: true, b: true },
+    });
+    apply(s, "a", { type: "move", tileIds: ["r4a", "r5a"], to: { kind: "meld", meldId: "m2", index: 0 } });
+    expect(s.marks).toEqual({});
+    apply(s, "a", { type: "confirm", seq: s.turn!.seq });
+    expect(s.marks).toEqual({
+      r4a: { playerId: "a", kind: "moved" },
+      r5a: { playerId: "a", kind: "placed" },
+    });
+    apply(s, "b", { type: "move", tileIds: ["r9a"], to: { kind: "meld", meldId: "m2" } });
+    apply(s, "b", { type: "confirm", seq: s.turn!.seq });
+    // a's turn again: a's marks are gone, b's stay
+    expect(s.marks).toEqual({ r9a: { playerId: "b", kind: "placed" } });
   });
 
   it("refuses unknown tiles, unknown melds and players off turn", () => {
     const s = playing({ racks: { a: ["r1a"], b: ["r2a"] } });
-    expect(err(s, "a", { type: "move", tileId: "r2a", to: { kind: "new" } })).toMatch(/não está/);
-    expect(err(s, "a", { type: "move", tileId: "r1a", to: { kind: "meld", meldId: "zz" } })).toMatch(/não existe/);
-    expect(err(s, "b", { type: "move", tileId: "r2a", to: { kind: "new" } })).toMatch(/Não é a sua vez/);
+    expect(err(s, "a", { type: "move", tileIds: ["r2a"], to: { kind: "new" } })).toMatch(/não está/);
+    expect(err(s, "a", { type: "move", tileIds: ["r1a"], to: { kind: "meld", meldId: "zz" } })).toMatch(/não existe/);
+    expect(err(s, "b", { type: "move", tileIds: ["r2a"], to: { kind: "new" } })).toMatch(/Não é a sua vez/);
   });
 
   it("undo restores the committed table and rack without penalty", () => {
     const s = playing({ racks: { a: rack, b: [] } });
-    apply(s, "a", { type: "move", tileId: "r1a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r1a"], to: { kind: "new" } });
     expect(apply(s, "a", { type: "undo" }).ok).toBe(true);
     expect(s.turn!.table).toEqual([]);
     expect(sorted(s.turn!.rack)).toEqual(sorted(rack));
@@ -176,10 +252,10 @@ describe("confirm", () => {
   const make = () =>
     playing({ racks: { a: ["r10a", "r11a", "r12a", "b1a"], b: ["k5a", "k6a"] }, pool: ["y1a", "y2a", "y3a", "y4a"] });
   const place = (s: State) => {
-    apply(s, "a", { type: "move", tileId: "r10a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r10a"], to: { kind: "new" } });
     const id = s.turn!.table[0]!.id;
-    apply(s, "a", { type: "move", tileId: "r11a", to: { kind: "meld", meldId: id } });
-    apply(s, "a", { type: "move", tileId: "r12a", to: { kind: "meld", meldId: id } });
+    apply(s, "a", { type: "move", tileIds: ["r11a"], to: { kind: "meld", meldId: id } });
+    apply(s, "a", { type: "move", tileIds: ["r12a"], to: { kind: "meld", meldId: id } });
   };
 
   it("commits a valid draft, opens the player and passes the turn", () => {
@@ -197,7 +273,7 @@ describe("confirm", () => {
 
   it("refuses an invalid confirm with the reason and keeps the draft", () => {
     const s = make();
-    apply(s, "a", { type: "move", tileId: "r10a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r10a"], to: { kind: "new" } });
     const before = JSON.stringify(s.turn);
     expect(err(s, "a", { type: "confirm", seq: s.turn!.seq })).toMatch(/Conjunto inválido/);
     expect(JSON.stringify(s.turn)).toBe(before);
@@ -242,7 +318,7 @@ describe("confirm", () => {
 describe("draw and passing", () => {
   it("draws one tile from the end of the pool and passes the turn", () => {
     const s = playing({ racks: { a: ["r1a"], b: ["r2a"] }, pool: ["y1a", "y2a"] });
-    apply(s, "a", { type: "move", tileId: "r1a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r1a"], to: { kind: "new" } });
     expect(err(s, "a", { type: "draw", seq: s.turn!.seq })).toMatch(/Devolva/);
     apply(s, "a", { type: "undo" });
     const r = apply(s, "a", { type: "draw", seq: s.turn!.seq });
@@ -260,7 +336,7 @@ describe("draw and passing", () => {
       opened: { a: true },
       pool: ["y1a"],
     });
-    apply(s, "a", { type: "move", tileId: "b4a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["b4a"], to: { kind: "new" } });
     expect(apply(s, "a", { type: "draw", seq: s.turn!.seq }).ok).toBe(true);
     expect(s.table[0]!.tiles).toHaveLength(4);
   });
@@ -280,7 +356,7 @@ describe("draw and passing", () => {
   it("placing a tile resets the pass counter", () => {
     const s = playing({ racks: { a: ["r10a", "r11a", "r12a", "b1a"], b: ["k1a"] }, pool: [] });
     s.consecutivePasses = 1;
-    for (const t of ["r10a", "r11a", "r12a"]) apply(s, "a", { type: "move", tileId: t, to: { kind: s.turn!.table.length ? "meld" : "new", meldId: s.turn!.table[0]?.id } as never });
+    for (const t of ["r10a", "r11a", "r12a"]) apply(s, "a", { type: "move", tileIds: [t], to: { kind: s.turn!.table.length ? "meld" : "new", meldId: s.turn!.table[0]?.id } as never });
     apply(s, "a", { type: "confirm", seq: s.turn!.seq });
     expect(s.consecutivePasses).toBe(0);
   });
@@ -296,10 +372,10 @@ describe("timeout (rule 9)", () => {
 
   it("valid draft = confirms by itself", () => {
     const s = playing({ racks: { a: ["r10a", "r11a", "r12a", "b1a"], b: ["k1a"] }, pool: ["y1a"] });
-    apply(s, "a", { type: "move", tileId: "r10a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r10a"], to: { kind: "new" } });
     const id = s.turn!.table[0]!.id;
-    apply(s, "a", { type: "move", tileId: "r11a", to: { kind: "meld", meldId: id } });
-    apply(s, "a", { type: "move", tileId: "r12a", to: { kind: "meld", meldId: id } });
+    apply(s, "a", { type: "move", tileIds: ["r11a"], to: { kind: "meld", meldId: id } });
+    apply(s, "a", { type: "move", tileIds: ["r12a"], to: { kind: "meld", meldId: id } });
     expect(handleTimeout(s, ctx)[0]).toMatchObject({ type: "played", tiles: 3 });
     expect(s.table).toHaveLength(1);
   });
@@ -311,7 +387,7 @@ describe("timeout (rule 9)", () => {
       pool: ["y1a", "y2a", "y3a", "y4a", "y5a"],
       opened: { a: true },
     });
-    apply(s, "a", { type: "move", tileId: "r10a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r10a"], to: { kind: "new" } });
     const events = handleTimeout(s, ctx);
     expect(events[0]).toEqual({ type: "penalty", playerId: "a", drawn: PENALTY_TILES });
     expect(s.racks.a).toHaveLength(2 + PENALTY_TILES);
@@ -323,7 +399,7 @@ describe("timeout (rule 9)", () => {
 
   it("penalty draws only what is left in the pool", () => {
     const s = playing({ racks: { a: ["r10a"], b: ["k1a"] }, pool: ["y1a"] });
-    apply(s, "a", { type: "move", tileId: "r10a", to: { kind: "new" } });
+    apply(s, "a", { type: "move", tileIds: ["r10a"], to: { kind: "new" } });
     expect(handleTimeout(s, ctx)[0]).toEqual({ type: "penalty", playerId: "a", drawn: 1 });
     expect(s.pool).toEqual([]);
   });

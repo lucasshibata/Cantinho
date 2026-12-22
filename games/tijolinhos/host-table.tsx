@@ -2,7 +2,8 @@
 
 import { cn } from "@party-games/ui";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { fitTileSize } from "./host-layout";
+import { TILE_GAP, fitTileSize } from "./host-layout";
+import { tileMarks } from "./marks";
 import { TileView } from "./tile-view";
 import type { HostView } from "./types";
 
@@ -26,8 +27,7 @@ export function TableView({ view }: { view: HostView }) {
   );
   // Padding of the felt (the brick border) is outside the measured box.
   const tile = fitTileSize(shapes, box.w, box.h);
-  const placed = new Set(view.turn?.placedTileIds ?? []);
-  const moved = new Set(view.turn?.movedTileIds ?? []);
+  const marks = tileMarks(view);
   const live = view.phase === "playing" && view.turn !== null;
   const allValid = live && view.turn?.tableValid === true && view.table.length > 0;
 
@@ -57,10 +57,10 @@ export function TableView({ view }: { view: HostView }) {
                     : "bg-black/20 ring-transparent"
                   : "bg-red-900/40 ring-red-500",
               )}
-              style={{ gap: "0.05em", padding: "0.2em", minWidth: meld.valid ? undefined : "5em", justifyContent: "center" }}
+              style={{ gap: `${TILE_GAP}em`, padding: "0.2em", minWidth: meld.valid ? undefined : "5em", justifyContent: "center" }}
             >
               {meld.tiles.map((id) => (
-                <TileView key={id} tileId={id} placed={placed.has(id)} moved={moved.has(id)} />
+                <TileView key={id} tileId={id} mark={marks.get(id)} />
               ))}
             </div>
             {!meld.valid && meld.reason && (

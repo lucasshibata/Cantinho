@@ -7,10 +7,12 @@ export interface MeldShape {
 
 export const MAX_TILE_PX = 60;
 export const MIN_TILE_PX = 12;
+/** Space between the tiles of a meld (room for the colored rings), relative to the tile. */
+export const TILE_GAP = 0.12;
 
 /** Meld box geometry, all relative to the tile width `t`. */
 export function meldWidth(tiles: number, invalid: boolean, t: number): number {
-  const base = tiles * t + (tiles - 1) * 0.05 * t + 0.4 * t + 0.1 * t;
+  const base = tiles * t + (tiles - 1) * TILE_GAP * t + 0.4 * t + 0.1 * t;
   return invalid ? Math.max(base, 5 * t) : base;
 }
 
