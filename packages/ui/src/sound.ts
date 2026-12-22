@@ -33,16 +33,6 @@ export type SoundCue =
   | "roll"
   | "pins"
   | "strike"
-  | "splash"
-  | "sizzle"
-  | "frost"
-  | "flare"
-  | "bubbles"
-  | "crack"
-  | "charge"
-  | "eruption"
-  | "tsunami"
-  | "blizzard"
   | "globe"
   | "plim"
   | "suspense"
@@ -146,60 +136,6 @@ export const cues: Record<SoundCue, readonly Note[]> = {
       start: n.start + 0.25,
       volume: 0.12,
     })),
-  ],
-  /* Soft impacts of the Duelo Elemental attacks (games/elemental-cards/attacks.ts). */
-  splash: [
-    { freq: 1100, start: 0, duration: 0.45, noise: true, volume: 0.2 },
-    { freq: 520, start: 0, duration: 0.22, type: "sine", slideTo: 220, volume: 0.14 },
-  ],
-  sizzle: [
-    { freq: 4200, start: 0, duration: 0.7, noise: true, volume: 0.1 },
-    { freq: 6500, start: 0.15, duration: 0.6, noise: true, volume: 0.07 },
-  ],
-  frost: [
-    { freq: 1568, start: 0, duration: 0.25, type: "sine", volume: 0.09 },
-    { freq: 2093, start: 0.09, duration: 0.3, type: "sine", volume: 0.08 },
-    { freq: 2637, start: 0.18, duration: 0.45, type: "sine", volume: 0.07 },
-  ],
-  flare: [
-    { freq: 380, start: 0, duration: 0.55, noise: true, volume: 0.16 },
-    { freq: 180, start: 0, duration: 0.4, type: "triangle", slideTo: 320, volume: 0.12 },
-  ],
-  bubbles: [0, 0.11, 0.2, 0.33].map((start, i) => ({
-    freq: 380 + i * 90,
-    start,
-    duration: 0.07,
-    type: "sine" as const,
-    slideTo: 760 + i * 120,
-    volume: 0.12,
-  })),
-  crack: [
-    { freq: 2600, start: 0, duration: 0.05, noise: true, volume: 0.24 },
-    { freq: 1800, start: 0.08, duration: 0.06, noise: true, volume: 0.2 },
-    { freq: 320, start: 0, duration: 0.2, type: "triangle", slideTo: 130, volume: 0.14 },
-  ],
-  /** Power building up before a special attack. */
-  charge: [
-    { freq: 140, start: 0, duration: 1.1, type: "sawtooth", slideTo: 620, volume: 0.06 },
-    { freq: 280, start: 0.1, duration: 1, type: "sine", slideTo: 1240, volume: 0.07 },
-    { freq: 900, start: 0.3, duration: 0.8, noise: true, volume: 0.05 },
-  ],
-  eruption: [
-    { freq: 160, start: 0, duration: 0.9, noise: true, volume: 0.3 },
-    { freq: 110, start: 0, duration: 0.7, type: "triangle", slideTo: 38, volume: 0.22 },
-    { freq: 700, start: 0.05, duration: 0.6, noise: true, volume: 0.12 },
-  ],
-  tsunami: [
-    { freq: 300, start: 0, duration: 0.95, noise: true, volume: 0.26 },
-    { freq: 900, start: 0.1, duration: 0.8, noise: true, volume: 0.14 },
-    { freq: 90, start: 0, duration: 0.8, type: "sine", slideTo: 45, volume: 0.18 },
-  ],
-  blizzard: [
-    { freq: 3200, start: 0, duration: 0.9, noise: true, volume: 0.14 },
-    { freq: 2600, start: 0.05, duration: 0.06, noise: true, volume: 0.22 },
-    { freq: 1568, start: 0.15, duration: 0.35, type: "sine", volume: 0.08 },
-    { freq: 2349, start: 0.25, duration: 0.4, type: "sine", volume: 0.07 },
-    { freq: 3136, start: 0.35, duration: 0.5, type: "sine", volume: 0.06 },
   ],
   // Bingo: bolinhas batendo dentro do globo (cerca de 1,5 s) e o "plim" da bolinha revelada.
   globe: Array.from({ length: 14 }, (_, i) => ({

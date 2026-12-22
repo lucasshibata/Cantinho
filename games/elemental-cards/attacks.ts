@@ -1,4 +1,3 @@
-import type { SoundCue } from "@party-games/ui";
 import { HIGH_CARD_VALUE } from "./rules";
 import type { Element, RoundRecord } from "./types";
 
@@ -69,33 +68,28 @@ export const PLAIN_RESULT_AT = 300;
 export interface AttackInfo {
   /** One line telling what happened, shown under the cards (pt-BR). */
   caption: string;
-  /** Sound played at the impact. */
-  impactCue: SoundCue;
   /** Name of the move, shown big while it charges (specials only). */
   title?: string;
 }
 
 export const ATTACKS: Record<AttackKind, AttackInfo> = {
-  "water-fire": { caption: "A chuva apagou o fogo!", impactCue: "splash" },
-  "fire-ice": { caption: "O fogo derreteu o gelo!", impactCue: "sizzle" },
-  "ice-water": { caption: "O gelo congelou a água!", impactCue: "frost" },
-  "fire-fire": { caption: "Uma parede de fogo engoliu a chama menor!", impactCue: "flare" },
-  "water-water": { caption: "O redemoinho puxou a carta menor!", impactCue: "bubbles" },
-  "ice-ice": { caption: "O gelo mais duro rachou o outro!", impactCue: "crack" },
+  "water-fire": { caption: "A chuva apagou o fogo!" },
+  "fire-ice": { caption: "O fogo derreteu o gelo!" },
+  "ice-water": { caption: "O gelo congelou a água!" },
+  "fire-fire": { caption: "Uma parede de fogo engoliu a chama menor!" },
+  "water-water": { caption: "O redemoinho puxou a carta menor!" },
+  "ice-ice": { caption: "O gelo mais duro rachou o outro!" },
   "fire-special": {
     title: "Erupção!",
     caption: "Uma chuva de fogo arrasou a outra carta!",
-    impactCue: "eruption",
   },
   "water-special": {
     title: "Tsunami!",
     caption: "Uma onda gigante varreu a outra carta!",
-    impactCue: "tsunami",
   },
   "ice-special": {
     title: "Nevasca!",
     caption: "A nevasca prendeu a outra carta num bloco de gelo!",
-    impactCue: "blizzard",
   },
 };
 

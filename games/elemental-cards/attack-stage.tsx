@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type CSSProperties, type ReactNode } from "react";
-import { cn, playCue } from "@party-games/ui";
+import { cn, playClip } from "@party-games/ui";
 import { ATTACK_CSS, STYLE_HREF } from "./attack-styles";
 import {
   ATTACKS,
@@ -15,6 +15,7 @@ import {
 
 export type { AttackKind } from "./attacks";
 import { CardView } from "./card-view";
+import { CHARGE_SOUNDS, IMPACT_SOUNDS, SOUNDS } from "./sounds";
 import type { Card } from "./types";
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
@@ -1285,7 +1286,7 @@ export interface AttackStageProps {
   kind: AttackKind | null;
   /** Shown under the cards when the result comes in. */
   footer?: ReactNode;
-  /** Plays the impact and result sounds (default true). */
+  /** Plays the charge, impact and result sounds (default true). */
   sound?: boolean;
 }
 
@@ -1301,14 +1302,16 @@ export function AttackStage({ plays, winnerIndex, kind, footer, sound = true }: 
   useEffect(() => {
     if (!sound) return;
     const timers = [
-      window.setTimeout(() => playCue(winnerIndex === null ? "tap" : "match"), resultAt),
+      window.setTimeout(() => playClip(winnerIndex === null ? SOUNDS.draw : SOUNDS.roundWon), resultAt),
     ];
     if (kind) {
-      timers.push(window.setTimeout(() => playCue(ATTACKS[kind].impactCue), timing.impactAt));
+      timers.push(window.setTimeout(() => playClip(IMPACT_SOUNDS[kind]), timing.impactAt));
     }
-    if (special) timers.push(window.setTimeout(() => playCue("charge"), timing.readyAt));
+    if (kind && isSpecialAttack(kind)) {
+      timers.push(window.setTimeout(() => playClip(CHARGE_SOUNDS[kind]), timing.readyAt));
+    }
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [kind, special, winnerIndex, resultAt, timing, sound]);
+  }, [kind, winnerIndex, resultAt, timing, sound]);
 
   const layers = kind ? LAYERS[kind]() : {};
   const loserIndex = winnerIndex === null ? null : winnerIndex === 0 ? 1 : 0;

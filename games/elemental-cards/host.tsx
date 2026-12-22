@@ -1,12 +1,13 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { Icon, InlineAvatar, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
+import { Icon, InlineAvatar, PlayerAvatar, cn, useEventSound, usePreloadClips } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
 import { useEffect } from "react";
 import { AttackStage, preloadAttackArt } from "./attack-stage";
 import { ATTACKS, attackFor } from "./attacks";
 import { CardView, ELEMENT_LOOK } from "./card-view";
+import { SOUND_URLS, soundFor } from "./sounds";
 import { useCountdown } from "./use-countdown";
 import type { HostPlayerInfo, HostView, Reason } from "./types";
 import { isGameEvent } from "./types";
@@ -153,13 +154,8 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
 
 export default function ElementalCardsHost({ view, players, lastEvent }: HostViewProps<HostView>) {
   useEffect(preloadAttackArt, []);
-  useEventSound(lastEvent, (event) => {
-    if (!isGameEvent(event)) return null;
-    if (event.type === "card_played") return "card";
-    // The result sound plays from the reveal stage, timed with the attack animation.
-    if (event.type === "reveal") return "whoosh";
-    return "win";
-  });
+  usePreloadClips(SOUND_URLS);
+  useEventSound(lastEvent, (event) => (isGameEvent(event) ? soundFor(event) : null));
   const byId = new Map(players.map((p) => [p.id, p]));
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-[1.75rem]">
