@@ -57,7 +57,7 @@ describe("deck", () => {
       expect(new Set(card).size).toBe(SYMBOLS_PER_CARD);
     }
     expect(SYMBOLS).toHaveLength(31);
-    expect(new Set(SYMBOLS.map((s) => s.emoji)).size).toBe(31);
+    expect(new Set(SYMBOLS.map((s) => s.art)).size).toBe(31);
     expect(new Set(DECK.flat()).size).toBe(31);
   });
 

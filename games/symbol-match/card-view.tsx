@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@party-games/ui";
+import { CARD_ART, symbolArt } from "./art";
 import { SYMBOLS } from "./deck";
 import type { CardData } from "./types";
 
@@ -60,23 +61,16 @@ export interface CardViewProps {
  * A round card. Symbols are sized in `cqw` (relative to the card), so the same component
  * works from a phone thumbnail to the full TV. The parent only needs to give it a width.
  */
-export function CardView({
-  card,
-  onPick,
-  disabled,
-  className,
-  style,
-  label,
-}: CardViewProps) {
+export function CardView({ card, onPick, disabled, className, style, label }: CardViewProps) {
   return (
     <div
       role="group"
       aria-label={label}
       className={cn(
-        "relative aspect-square rounded-full bg-white shadow-[0_8px_0_0_rgb(0_0_0/0.35)] ring-[0.5cqw] ring-white/80 [container-type:inline-size]",
+        "relative aspect-square rounded-full bg-contain bg-center bg-no-repeat shadow-[0_8px_0_0_rgb(0_0_0/0.35)] [container-type:inline-size]",
         className,
       )}
-      style={style}
+      style={{ backgroundImage: `url("${CARD_ART}")`, ...style }}
     >
       {card &&
         layoutCard(card).map((slot) => {
@@ -87,15 +81,17 @@ export function CardView({
             top: `${slot.y - slot.size / 2}%`,
             width: `${slot.size}%`,
             height: `${slot.size}%`,
-            fontSize: `${slot.size * 0.72}cqw`,
             transform: `rotate(${slot.rotate}deg)`,
           };
           const content = (
-            <span aria-hidden className="leading-none">
-              {info.emoji}
-            </span>
+            <img
+              src={symbolArt(info.art)}
+              alt=""
+              draggable={false}
+              className="pointer-events-none h-[92%] w-[92%] select-none object-contain"
+            />
           );
-          const common = "absolute flex items-center justify-center rounded-full leading-none";
+          const common = "absolute flex items-center justify-center rounded-full";
           return onPick ? (
             <button
               key={slot.symbol}

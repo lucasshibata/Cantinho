@@ -4,7 +4,9 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
 import { InlineAvatar, cn, playCue, useEventSound } from "@party-games/ui";
+import { ART, CONTROLLER_ART, restingPose } from "./art";
 import { CardView } from "./card-view";
+import { Art, Mascot, SymbolMatchStyles, usePreloadArt } from "./look";
 import { PileStack } from "./pile-view";
 import { useCountdown } from "./use-countdown";
 import { isGameEvent } from "./types";
@@ -29,7 +31,7 @@ function Piles({
     <div className="flex items-end justify-between gap-3">
       <div className="flex items-end gap-2 pl-1 pt-2">
         <PileStack count={view.cardsLeft} color={me.color} size="sm" />
-        <span className="pb-0.5 text-sm font-black leading-tight" style={{ color: me.color }}>
+        <span className="pb-0.5 text-sm font-black leading-tight text-white/90">
           {view.cardsLeft === 0
             ? "Pilha vazia!"
             : `Faltam ${view.cardsLeft} ${view.cardsLeft === 1 ? "carta" : "cartas"}`}
@@ -60,6 +62,7 @@ export default function SymbolMatchController({
   sendInput,
   lastEvent,
 }: ControllerViewProps<PlayerView, Input>) {
+  usePreloadArt(CONTROLLER_ART);
   const lastKey = useRef<number | null>(null);
   const lockLeft = useCountdown(view.lockedMs > 0 ? view.lockedMs : null, view.seq);
   const readyLeft = useCountdown(view.remainingMs, view.phase);
@@ -86,11 +89,14 @@ export default function SymbolMatchController({
   const winner = view.winnerId ? byId.get(view.winnerId) : undefined;
   const matcher = view.lastMatch ? byId.get(view.lastMatch.playerId) : undefined;
 
+  // Sem carta própria para mostrar, as meias ocupam o lugar dela.
+  const restPose = restingPose(view.status);
+
   let banner: ReactNode = "Ache o desenho igual!";
   if (view.status === "spectator") banner = "Assistindo à partida";
   else if (view.status === "ready") {
     banner = `Prepare-se… ${readyLeft !== null ? Math.ceil(readyLeft / 1000) : ""}`;
-  } else if (view.status === "won") banner = "🏆 Você esvaziou a pilha!";
+  } else if (view.status === "won") banner = "Você esvaziou a pilha!";
   else if (view.status === "lost")
     banner = (
       <>
@@ -101,16 +107,19 @@ export default function SymbolMatchController({
   else if (matcher) {
     banner =
       matcher.id === me.id ? (
-        "Você achou! Sua carta desceu."
+        <>
+          <Art src={ART.right} className="h-[1.2em] align-[-0.2em]" /> Você achou!
+        </>
       ) : (
         <>
-          <InlineAvatar player={matcher} /> {matcher.name} achou! A carta dele desceu.
+          <InlineAvatar player={matcher} /> {matcher.name} achou!
         </>
       );
   }
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
+      <SymbolMatchStyles />
       <Piles view={view} me={me} byId={byId} />
 
       <p
@@ -123,8 +132,10 @@ export default function SymbolMatchController({
         {banner}
       </p>
 
-      <div className="flex min-h-0 flex-[2] flex-col items-center gap-1 rounded-3xl border-4 border-amber-800 bg-emerald-800 p-2 shadow-[inset_0_0_1.5rem_rgb(0_0_0/0.45)]">
-        <span className="text-[0.7rem] font-black uppercase tracking-[0.35em] text-emerald-200">Mesa</span>
+      <div className="flex min-h-0 flex-[2] relative flex-col sm-table-phone items-center gap-0.5">
+        <span className="absolute left-[1.9rem] top-[1.8rem] text-[0.7rem] font-black uppercase leading-none tracking-[0.25em] text-emerald-100">
+          Mesa
+        </span>
         <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
           <CardView
             key={view.seq}
@@ -141,24 +152,42 @@ export default function SymbolMatchController({
         </div>
       </div>
 
-      <p className="text-center text-[0.7rem] font-black uppercase tracking-[0.35em] text-white/80">Sua carta</p>
-      <div className="flex min-h-0 flex-[3] items-center justify-center [container-type:size]">
-        <CardView
-          card={view.myCard}
-          label="Sua carta"
-          disabled={!canPick}
-          onPick={(symbol) => {
-            if (!canPick) return;
-            playCue("tap");
-            sendInput({ type: "pick", symbol, seq: view.seq });
-          }}
-          className={cn("transition-opacity", !canPick && "opacity-60")}
-          style={{
-            width: "min(100cqw, 100cqh)",
-            ...(locked ? { backgroundColor: "#fecdd3", boxShadow: "0 0 0 1.5cqw #f43f5e" } : {}),
-          }}
-        />
-      </div>
+      {restPose ? (
+        <div className="flex min-h-0 flex-[3] items-center justify-center">
+          <Mascot
+            key={restPose}
+            pose={restPose}
+            className="animate-pop-in h-full max-h-64 max-w-full"
+          />
+        </div>
+      ) : (
+        <div className="relative flex min-h-0 flex-[3] items-center justify-center [container-type:size]">
+          <span className="absolute left-0 top-1 max-w-16 text-[0.7rem] font-black uppercase leading-tight tracking-[0.25em] text-white/85">
+            Sua carta
+          </span>
+          <CardView
+            card={view.myCard}
+            label="Sua carta"
+            disabled={!canPick}
+            onPick={(symbol) => {
+              if (!canPick) return;
+              playCue("tap");
+              sendInput({ type: "pick", symbol, seq: view.seq });
+            }}
+            className={cn("transition-opacity", !canPick && "opacity-60")}
+            style={{
+              width: "min(100cqw, 100cqh)",
+              ...(locked ? { boxShadow: "0 0 0 1.5cqw #f43f5e" } : {}),
+            }}
+          />
+          {locked && (
+            <Art
+              src={ART.wrong}
+              className="animate-pop-in pointer-events-none absolute h-[45cqmin] w-[45cqmin]"
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

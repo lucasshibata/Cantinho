@@ -1,9 +1,10 @@
 import { cn } from "@party-games/ui";
+import { CARD_BACK_ART } from "./art";
 
+/** `size` and `step` (how much each card sticks out) in rem. */
 const SIZES = {
-  sm: { box: "h-[2.75rem] w-[2rem]", text: "text-[0.95rem]", step: 1.6 },
-  md: { box: "h-[5rem] w-[3.75rem]", text: "text-[1.75rem]", step: 4 },
-  lg: { box: "h-[7rem] w-[5.25rem]", text: "text-[2.5rem]", step: 5 },
+  sm: { size: 2.75, text: "text-[1rem]", step: 0.13 },
+  md: { size: 5.5, text: "text-[2rem]", step: 0.3 },
 } as const;
 
 const MAX_LAYERS = 6;
@@ -11,7 +12,7 @@ const MAX_LAYERS = 6;
 export interface PileStackProps {
   /** Cards still in the pile. */
   count: number;
-  /** Border/accent color (the player's color). */
+  /** Ring color (the player's color). */
   color?: string;
   size?: keyof typeof SIZES;
   className?: string;
@@ -26,32 +27,33 @@ export function PileStack({ count, color = "#ffffff", size = "md", className }: 
     <div
       role="img"
       aria-label={label}
-      className={cn("relative shrink-0", look.box, className)}
-      style={{ marginTop: `${Math.max(0, layers - 1) * look.step * 0.25}rem` }}
+      className={cn("relative shrink-0", className)}
+      style={{
+        width: `${look.size}rem`,
+        height: `${look.size}rem`,
+        marginTop: `${Math.max(0, layers - 1) * look.step}rem`,
+      }}
     >
       {count === 0 ? (
-        <div className="absolute inset-0 rounded-lg border-2 border-dashed border-white/40" />
+        <div className="absolute inset-0 rounded-full border-2 border-dashed border-white/40" />
       ) : (
-        Array.from({ length: layers }, (_, i) => {
-          const top = i === layers - 1;
-          return (
-            <div
-              key={i}
-              className={cn(
-                "absolute inset-0 flex items-center justify-center rounded-lg border-2 font-black text-white",
-                "bg-indigo-600",
-                top ? "shadow-lg" : "opacity-95",
-                look.text,
-              )}
-              style={{
-                borderColor: color,
-                transform: `translate(${i * 0.05}rem, -${(layers - 1 - i) * look.step * 0.25}rem)`,
-              }}
-            >
-              {top && <span className="tabular-nums drop-shadow">{count}</span>}
-            </div>
-          );
-        })
+        Array.from({ length: layers }, (_, i) => (
+          <div
+            key={i}
+            className="absolute inset-0 flex items-center justify-center rounded-full bg-contain bg-center bg-no-repeat"
+            style={{
+              backgroundImage: `url("${CARD_BACK_ART}")`,
+              boxShadow: `0 0 0 ${size === "sm" ? 2 : 3}px ${color}`,
+              transform: `translateY(-${i * look.step}rem)`,
+            }}
+          >
+            {i === layers - 1 && (
+              <span className={cn("font-black tabular-nums leading-none text-white", look.text)}>
+                {count}
+              </span>
+            )}
+          </div>
+        ))
       )}
     </div>
   );
