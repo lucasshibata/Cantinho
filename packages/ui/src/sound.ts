@@ -8,7 +8,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * Shared by the web app (host/lobby sounds) and by the games (host.tsx / controller.tsx).
  */
 export type SoundCue =
-  | "join"
   | "start"
   | "scoreboard"
   | "tap"
@@ -60,10 +59,6 @@ const rise = (freqs: number[], step: number, type: OscillatorType, last = 0.3): 
   }));
 
 export const cues: Record<SoundCue, readonly Note[]> = {
-  join: [
-    { freq: 660, start: 0, duration: 0.09, type: "triangle" },
-    { freq: 990, start: 0.09, duration: 0.14, type: "triangle" },
-  ],
   start: rise([392, 523, 659, 784], 0.12, "square").map((note) => ({ ...note, volume: 0.07 })),
   scoreboard: rise([523, 659, 784, 1046], 0.14, "triangle", 0.4),
   tap: [{ freq: 700, start: 0, duration: 0.05, type: "triangle", volume: 0.12 }],
@@ -81,9 +76,9 @@ export const cues: Record<SoundCue, readonly Note[]> = {
     { freq: 165, start: 0.12, duration: 0.22, type: "sawtooth", slideTo: 110, volume: 0.14 },
   ],
   win: [
-    ...rise([523, 659, 784], 0.13, "square", 0.1),
-    { freq: 1046, start: 0.42, duration: 0.5, type: "square" },
-    { freq: 784, start: 0.42, duration: 0.5, type: "triangle" },
+    ...rise([523, 659, 784], 0.13, "square", 0.1).map((note) => ({ ...note, volume: 0.09 })),
+    { freq: 1046, start: 0.42, duration: 0.5, type: "square", volume: 0.09 },
+    { freq: 784, start: 0.42, duration: 0.5, type: "triangle", volume: 0.09 },
   ],
   lose: rise([392, 349, 311, 262], 0.2, "triangle", 0.5),
   dice: Array.from({ length: 6 }, (_, i) => ({

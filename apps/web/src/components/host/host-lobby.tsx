@@ -14,7 +14,7 @@ interface HostLobbyProps {
 
 export function HostLobby({ snapshot, send }: HostLobbyProps) {
   return (
-    <div className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-[2rem]">
+    <div className="mx-auto flex w-full max-w-[104rem] flex-1 flex-col gap-[2rem]">
       <div className="flex min-h-0 flex-col gap-[2rem]">
         <section aria-label={strings.host.players}>
           <h2 className="mb-[1rem] text-[1.9rem] font-black">

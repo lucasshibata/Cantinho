@@ -51,11 +51,11 @@ function GameCard({
           src={icon}
           alt=""
           draggable={false}
-          className={cn("shrink-0 drop-shadow-md", tv ? "size-28" : "size-20")}
+          className={cn("shrink-0 drop-shadow-md", tv ? "size-44" : "size-20")}
         />
       )}
       <span className="flex min-w-0 flex-col items-start">
-        <span className={cn("block font-pixel font-bold leading-tight", tv ? "text-3xl" : "text-xl")}>
+        <span className={cn("block font-hub font-normal leading-[0.9]", tv ? "text-5xl" : "text-3xl")}>
           {game.name}
         </span>
         <span className={cn("mt-1 block text-white/80", tv ? "text-xl" : "text-base")}>
@@ -115,7 +115,7 @@ export function GamePicker({
               </h3>
               <span className={cn("text-white/80", tv ? "text-lg" : "text-sm")}>{labels.hint}</span>
             </div>
-            <ul className={cn("grid gap-3", tv ? "grid-cols-2" : "grid-cols-1")}>
+            <ul className={cn("grid gap-3", tv ? "grid-cols-3" : "grid-cols-1")}>
               {inCategory.map((game) => (
                 <li key={game.id}>
                   <GameCard

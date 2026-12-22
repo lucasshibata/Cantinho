@@ -4,7 +4,8 @@ import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useFullscreen } from "@/lib/device/fullscreen";
-import { unlockAudio, useMuted } from "@/lib/sound";
+import { MENU_SOUNDS } from "@/lib/menu-sounds";
+import { playClip, unlockAudio, useMuted } from "@/lib/sound";
 import { strings } from "@/lib/strings";
 
 function ToolButton({
@@ -44,6 +45,8 @@ export function HostToolbar() {
         onClick={() => {
           unlockAudio();
           toggleMute();
+          // Only heard when the sound was just turned back on.
+          playClip(MENU_SOUNDS.tap);
         }}
       >
         <Icon name={muted ? "mute" : "sound"} />
@@ -59,7 +62,10 @@ export function HostToolbar() {
       {supported && (
         <ToolButton
           label={isFullscreen ? strings.host.exitFullscreen : strings.host.fullscreen}
-          onClick={toggle}
+          onClick={() => {
+            playClip(MENU_SOUNDS.tap);
+            toggle();
+          }}
         >
           <Icon name={isFullscreen ? "windowed" : "fullscreen"} />
         </ToolButton>

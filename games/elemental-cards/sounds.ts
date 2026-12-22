@@ -38,7 +38,7 @@ export const SOUNDS = {
   reveal: { src: url("revelar"), volume: 1, offset: 0.3 },
   roundWon: { src: url("rodada"), volume: 0.5 },
   draw: { src: url("empate"), volume: 1.4 },
-  gameOver: { src: url("vitoria"), volume: 0.8 },
+  gameOver: { src: url("vitoria"), volume: 0.36 },
 } as const satisfies Record<string, SoundClip>;
 
 export const SOUND_URLS: readonly string[] = [

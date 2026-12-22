@@ -21,9 +21,9 @@ export const SOUNDS = {
   penalty: { src: url("tempo-esgotado"), volume: 0.8 },
   turn: { src: url("vez"), volume: 0.35, channel: MAIN },
   hurry: { src: url("pressa"), volume: 1.8, channel: MAIN },
-  roundStart: { src: url("comeco-rodada"), volume: 0.9, offset: 0.18, channel: MAIN },
+  roundStart: { src: url("comeco-rodada"), volume: 0.4, channel: MAIN },
   roundEnd: { src: url("fim-rodada"), volume: 0.6, channel: MAIN },
-  gameOver: { src: url("vitoria"), volume: 0.9, channel: MAIN },
+  gameOver: { src: url("vitoria"), volume: 0.45, channel: MAIN },
 } as const satisfies Record<string, SoundClip>;
 
 export const SOUND_URLS: readonly string[] = Object.values(SOUNDS).map((clip) => clip.src);

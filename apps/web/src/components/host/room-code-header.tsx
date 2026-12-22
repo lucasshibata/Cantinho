@@ -5,11 +5,21 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import { useIsClient } from "@/lib/device/use-is-client";
 import { buildJoinUrl, displayUrl, isLocalOrigin, resolvePublicUrl } from "@/lib/realtime/urls";
+import { MENU_SOUNDS } from "@/lib/menu-sounds";
+import { playClip } from "@/lib/sound";
 import { strings } from "@/lib/strings";
 
 /** Room code (centered in the host header) with a button that opens the QR code in a dialog. */
 export function RoomCodeHeader({ code }: { code: string }) {
   const [open, setOpen] = useState(false);
+  const show = () => {
+    playClip(MENU_SOUNDS.open);
+    setOpen(true);
+  };
+  const close = () => {
+    playClip(MENU_SOUNDS.tap);
+    setOpen(false);
+  };
   const isClient = useIsClient();
   const openerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -25,7 +35,9 @@ export function RoomCodeHeader({ code }: { code: string }) {
     const opener = openerRef.current;
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      playClip(MENU_SOUNDS.tap);
+      setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -40,7 +52,7 @@ export function RoomCodeHeader({ code }: { code: string }) {
       <button
         ref={openerRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={show}
         aria-label={strings.host.showQr}
         aria-haspopup="dialog"
         title={strings.host.showQr}
@@ -52,7 +64,7 @@ export function RoomCodeHeader({ code }: { code: string }) {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-[1rem] backdrop-blur-sm"
-          onClick={() => setOpen(false)}
+          onClick={close}
         >
           <div
             role="dialog"
@@ -66,7 +78,7 @@ export function RoomCodeHeader({ code }: { code: string }) {
               <button
                 ref={closeRef}
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={close}
                 aria-label={strings.host.closeDialog}
                 className="flex h-[2.75rem] w-[2.75rem] items-center justify-center rounded-xl bg-ink-3 text-[1.5rem] ring-2 ring-white/30 hover:bg-ink focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300"
               >

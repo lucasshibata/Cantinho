@@ -4,7 +4,6 @@ import {
   ClientMessage,
   isValidRoomCode,
   type HostSnapshot,
-  type RoomPhase,
 } from "@party-games/protocol";
 import { BigButton, Icon, Toast } from "@party-games/ui";
 import Link from "next/link";
@@ -17,7 +16,8 @@ import { ScoreboardCountdown } from "@/components/shared/scoreboard-countdown";
 import { useWakeLock } from "@/lib/device/wake-lock";
 import { getGameComponents } from "@/games/registry";
 import { useHostRoom } from "@/lib/realtime/hooks";
-import { playCue, unlockAudio } from "@/lib/sound";
+import { MENU_SOUNDS, MENU_SOUND_URLS, menuSoundFor, type MenuState } from "@/lib/menu-sounds";
+import { playClip, unlockAudio, usePreloadClips } from "@/lib/sound";
 import { strings } from "@/lib/strings";
 import { HostLobby } from "./host-lobby";
 import { RoomCodeHeader } from "./room-code-header";
@@ -36,22 +36,26 @@ function useTvScale(): void {
   }, []);
 }
 
-/** Plays audio cues for room transitions (joins, game start, scoreboard). */
-function useHostSounds(snapshot: HostSnapshot | null): void {
-  const previous = useRef<{ players: number; phase: RoomPhase } | null>(null);
+/** Menu sounds: room transitions (joins, game picked, start, scoreboard...) and error messages. */
+function useHostSounds(snapshot: HostSnapshot | null, errorKey: number | null): void {
+  const previous = useRef<MenuState | null>(null);
+  usePreloadClips(MENU_SOUND_URLS);
 
   useEffect(() => {
     if (!snapshot) return;
-    const before = previous.current;
-    if (before) {
-      if (snapshot.players.length > before.players) playCue("join");
-      if (snapshot.phase !== before.phase) {
-        if (snapshot.phase === "playing") playCue("start");
-        else if (snapshot.phase === "scoreboard") playCue("scoreboard");
-      }
-    }
-    previous.current = { players: snapshot.players.length, phase: snapshot.phase };
+    const now: MenuState = {
+      phase: snapshot.phase,
+      players: snapshot.players.length,
+      selectedGameId: snapshot.selectedGameId,
+    };
+    const sound = previous.current && menuSoundFor(previous.current, now);
+    if (sound) playClip(sound);
+    previous.current = now;
   }, [snapshot]);
+
+  useEffect(() => {
+    if (errorKey !== null) playClip(MENU_SOUNDS.error);
+  }, [errorKey]);
 
   useEffect(() => {
     window.addEventListener("pointerdown", unlockAudio, { once: true });
@@ -89,7 +93,7 @@ export function HostRoom({ code }: { code: string }) {
 
   useTvScale();
   useWakeLock(connected);
-  useHostSounds(snapshot);
+  useHostSounds(snapshot, error?.key ?? null);
 
   if (!validCode || status === "closed") {
     return (

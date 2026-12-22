@@ -15,6 +15,7 @@
   --color-pop-violet: #8b5cf6;
   --font-display: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
   --font-pixel: var(--font-pixelify), var(--font-display);
+  --font-hub: var(--font-jersey), var(--font-display);
 }
 
 /*
