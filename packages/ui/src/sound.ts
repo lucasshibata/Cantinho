@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Tiny synthesizer (Web Audio, no asset files): every cue is a list of notes.
+ * Games with recorded sounds play audio files instead (`SoundClip`, `playClip`).
  * Shared by the web app (host/lobby sounds) and by the games (host.tsx / controller.tsx).
  */
 export type SoundCue =
@@ -73,7 +74,7 @@ export const cues: Record<SoundCue, readonly Note[]> = {
     { freq: 660, start: 0, duration: 0.09, type: "triangle" },
     { freq: 990, start: 0.09, duration: 0.14, type: "triangle" },
   ],
-  start: rise([392, 523, 659, 784], 0.12, "square"),
+  start: rise([392, 523, 659, 784], 0.12, "square").map((note) => ({ ...note, volume: 0.07 })),
   scoreboard: rise([523, 659, 784, 1046], 0.14, "triangle", 0.4),
   tap: [{ freq: 700, start: 0, duration: 0.05, type: "triangle", volume: 0.12 }],
   card: [
@@ -296,22 +297,117 @@ function playNote(ctx: AudioContext, note: Note, now: number): void {
   osc.stop(end + 0.05);
 }
 
+/** A sound that cannot start within this time is dropped: late is worse than none. */
+const MAX_LATE_MS = 500;
+
+/**
+ * Runs `play` once the context is running. Before the first tap on the page the browser keeps it
+ * suspended; without the time limit, every sound asked for until then would play at once on that tap.
+ */
+function whenRunning(ctx: AudioContext, askedAt: number, play: () => void): void {
+  if (ctx.state === "running") {
+    play();
+    return;
+  }
+  ctx
+    .resume()
+    .then(() => {
+      if (!muted && performance.now() - askedAt <= MAX_LATE_MS) play();
+    })
+    .catch(() => undefined);
+}
+
 export function playCue(cue: SoundCue): void {
   if (muted) return;
   const ctx = getContext();
   if (!ctx || ctx.state === "closed") return;
-  void ctx.resume().catch(() => undefined);
-  const now = ctx.currentTime;
-  for (const note of cues[cue]) playNote(ctx, note, now);
+  whenRunning(ctx, performance.now(), () => {
+    const now = ctx.currentTime;
+    for (const note of cues[cue]) playNote(ctx, note, now);
+  });
+}
+
+/** A recorded sound (audio file served by the web app). Times in seconds. */
+export interface SoundClip {
+  src: string;
+  /** Gain: 1 = as recorded; above 1 amplifies quiet files. */
+  volume?: number;
+  /** Skips this much of the file (leading silence). */
+  offset?: number;
+  /** Waits before playing. */
+  delay?: number;
+  /** A new clip stops the one still playing (or waiting) on the same channel. */
+  channel?: string;
+}
+
+const clipBuffers = new Map<string, Promise<AudioBuffer | null>>();
+const activeClips = new Map<AudioBufferSourceNode, string | undefined>();
+
+function loadClip(ctx: AudioContext, src: string): Promise<AudioBuffer | null> {
+  const cached = clipBuffers.get(src);
+  if (cached) return cached;
+  const loading = fetch(src)
+    .then((response) => {
+      if (!response.ok) throw new Error(`${src}: ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .then((data) => ctx.decodeAudioData(data))
+    .catch(() => {
+      // Forgotten so the next play tries again.
+      clipBuffers.delete(src);
+      return null;
+    });
+  clipBuffers.set(src, loading);
+  return loading;
+}
+
+function stopClips(channel?: string): void {
+  for (const [source, sourceChannel] of activeClips) {
+    if (channel !== undefined && sourceChannel !== channel) continue;
+    source.stop();
+    activeClips.delete(source);
+  }
+}
+
+/** Downloads and decodes the clips ahead of time, so the first play is not late. */
+export function usePreloadClips(urls: readonly string[]): void {
+  useEffect(() => {
+    const ctx = getContext();
+    if (!ctx) return;
+    for (const src of urls) void loadClip(ctx, src);
+  }, [urls]);
+}
+
+export function playClip(clip: SoundClip): void {
+  if (muted) return;
+  const ctx = getContext();
+  if (!ctx || ctx.state === "closed") return;
+  const askedAt = performance.now();
+  whenRunning(ctx, askedAt, () => {
+    void loadClip(ctx, clip.src).then((buffer) => {
+      const late = performance.now() - askedAt;
+      if (!buffer || muted || late > MAX_LATE_MS) return;
+      if (clip.channel !== undefined) stopClips(clip.channel);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = clip.volume ?? 1;
+      source.connect(gain).connect(ctx.destination);
+      source.onended = () => activeClips.delete(source);
+      activeClips.set(source, clip.channel);
+      const wait = Math.max(0, (clip.delay ?? 0) - late / 1000);
+      source.start(ctx.currentTime + wait, clip.offset ?? 0);
+    });
+  });
 }
 
 /**
- * Plays a cue for every new game event. `pick` maps an event to a cue (or null for silence).
+ * Plays a cue for every new game event. `pick` maps an event to a cue or a clip (or null for silence).
  * Events are deduplicated by `key`, so re-renders never replay a sound.
  */
 export function useEventSound(
   lastEvent: { key: number; event: unknown } | null,
-  pick: (event: unknown) => SoundCue | SoundCue[] | null,
+  pick: (event: unknown) => SoundCue | SoundCue[] | SoundClip | null,
 ): void {
   const seen = useRef<number | null>(null);
   const pickRef = useRef(pick);
@@ -321,6 +417,10 @@ export function useEventSound(
     seen.current = lastEvent.key;
     const result = pickRef.current(lastEvent.event);
     if (result === null) return;
+    if (typeof result === "object" && !Array.isArray(result)) {
+      playClip(result);
+      return;
+    }
     for (const cue of Array.isArray(result) ? result : [result]) playCue(cue);
   }, [lastEvent]);
 }
@@ -345,6 +445,7 @@ export function useMuted(): { muted: boolean; toggle: () => void } {
 
   const toggle = useCallback(() => {
     muted = !muted;
+    if (muted) stopClips();
     try {
       localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
     } catch {

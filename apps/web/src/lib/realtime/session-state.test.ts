@@ -49,6 +49,20 @@ describe("sessionReducer", () => {
   });
 });
 
+describe("last event of a match", () => {
+  it("is dropped when the match ends, not during it nor when it starts", () => {
+    const playing: HostSnapshot = { ...snapshot, phase: "playing" };
+    let s = initialSessionState<HostSnapshot>();
+    s = sessionReducer(s, { type: "snapshot", snapshot });
+    s = sessionReducer(s, { type: "event", event: "first" });
+    s = sessionReducer(s, { type: "snapshot", snapshot: playing });
+    s = sessionReducer(s, { type: "snapshot", snapshot: playing });
+    expect(s.lastEvent?.event).toBe("first");
+    s = sessionReducer(s, { type: "snapshot", snapshot: { ...snapshot, phase: "scoreboard" } });
+    expect(s.lastEvent).toBeNull();
+  });
+});
+
 describe("backoffDelay", () => {
   it("grows and is capped", () => {
     expect(backoffDelay(0)).toBe(500);

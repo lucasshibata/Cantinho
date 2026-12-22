@@ -51,8 +51,11 @@ export function sessionReducer<S extends HostSnapshot | PlayerSnapshot>(
       return { ...state, status: "connected", closedReason: null };
     case "reconnecting":
       return state.status === "closed" ? state : { ...state, status: "reconnecting" };
-    case "snapshot":
-      return { ...state, snapshot: action.snapshot };
+    case "snapshot": {
+      // The match ended: drop its last event, or the next game would replay it (sound) on opening.
+      const left = state.snapshot?.phase === "playing" && action.snapshot.phase !== "playing";
+      return { ...state, snapshot: action.snapshot, lastEvent: left ? null : state.lastEvent };
+    }
     case "event":
       return { ...state, lastEvent: { key: (state.lastEvent?.key ?? 0) + 1, event: action.event } };
     case "error":

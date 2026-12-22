@@ -2,7 +2,7 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn, useEventSound } from "@party-games/ui";
+import { Icon, InlineAvatar, cn, useEventSound, usePreloadClips } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import { BURST_ART, HOST_ART, HOURGLASS_ART, POOL_ART, POOL_EMPTY_ART, playingPose } from "./art";
 import { OPENING_MELD_SIZE, TIMER_WARNING_MS } from "./constants";
@@ -13,7 +13,8 @@ import { TableView } from "./host-table";
 import { Art, Mascot, TijolinhosStyles, usePreloadArt } from "./look";
 import { seatColor } from "./marks";
 import { RulesSheet } from "./rules-sheet";
-import type { HostView, Input, LastAction } from "./types";
+import { SOUND_URLS, soundFor } from "./sounds";
+import type { GameEvent, HostView, Input, LastAction } from "./types";
 import { isGameEvent } from "./types";
 import { useCountdown } from "./use-countdown";
 
@@ -137,33 +138,15 @@ function OpeningBurst({ view, byId }: { view: HostView; byId: Map<string, Public
 }
 
 export default function TijolinhosHost({ view, players, sendInput, lastEvent }: HostViewProps<HostView, Input>) {
+  const previousEvent = useRef<GameEvent | null>(null);
   useEventSound(lastEvent, (event) => {
     if (!isGameEvent(event)) return null;
-    switch (event.type) {
-      case "round_start":
-        return "start";
-      case "turn":
-        return "turn";
-      case "moved":
-        return "tap";
-      case "played":
-        return event.opened ? "coin" : "card";
-      case "drew":
-      case "passed":
-        return "whoosh";
-      case "penalty":
-        return "wrong";
-      case "hurry":
-        return "hit";
-      case "round_end":
-        return "scoreboard";
-      case "game_over":
-        return "win";
-      default:
-        return null;
-    }
+    const clip = soundFor(event, previousEvent.current);
+    previousEvent.current = event;
+    return clip;
   });
 
+  usePreloadClips(SOUND_URLS);
   usePreloadArt(HOST_ART);
   const [rulesOpen, setRulesOpen] = useState(false);
   const byId = new Map(players.map((p) => [p.id, p]));
