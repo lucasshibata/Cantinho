@@ -45,8 +45,8 @@ export function RackArea({
       <div
         onClick={canReturn ? () => ctx.onTarget({ kind: "rack" }) : undefined}
         className={cn(
-          "flex min-h-[calc(var(--tile)*1.36+0.75rem)] flex-wrap content-start gap-1 overflow-y-auto rounded-lg bg-black/30 p-1.5 ring-2",
-          canReturn ? "ring-amber-300" : "ring-white/15",
+          "tj-rack flex min-h-[calc(var(--tile)*1.36+2.05rem)] flex-wrap content-start gap-1 overflow-y-auto rounded-lg px-1 py-1",
+          canReturn && "ring-2 ring-amber-300",
         )}
       >
         {ordered.map((id) => (

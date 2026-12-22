@@ -24,7 +24,7 @@ export function TableView({ view }: { view: HostView }) {
     () => view.table.map((m) => ({ tiles: m.tiles.length, invalid: !m.valid })),
     [view.table],
   );
-  // Padding of the felt (1rem each side) is outside the measured box.
+  // Padding of the felt (the brick border) is outside the measured box.
   const tile = fitTileSize(shapes, box.w, box.h);
   const placed = new Set(view.turn?.placedTileIds ?? []);
   const moved = new Set(view.turn?.movedTileIds ?? []);
@@ -34,10 +34,9 @@ export function TableView({ view }: { view: HostView }) {
   return (
     <div
       className={cn(
-        "relative flex min-h-0 flex-1 rounded-3xl p-4 ring-4",
-        allValid ? "ring-emerald-400" : "ring-white/15",
+        "tj-table relative flex min-h-0 flex-1 rounded-[2.4rem]",
+        allValid && "ring-4 ring-emerald-400",
       )}
-      style={{ background: "#1f5a3a" }}
     >
       <div
         ref={ref}

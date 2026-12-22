@@ -2,6 +2,7 @@
 
 import { BigButton, cn } from "@party-games/ui";
 import { ROUND_CHOICES, TURN_CHOICES } from "./constants";
+import { Mascot } from "./look";
 import type { BotLevel, Input, MatchOptions, PlayerView, TurnSeconds } from "./types";
 
 type Send = (input: Input) => void;
@@ -49,7 +50,8 @@ export function SetupPanel({ view, send }: { view: PlayerView; send: Send }) {
   const change = (patch: Partial<MatchOptions>) => send({ type: "set_options", options: { ...options, ...patch } });
   return (
     <section className="flex flex-col gap-3 rounded-2xl bg-ink-2/85 p-3" aria-label="Opções da partida">
-      <h2 className="text-xl font-black text-amber-300">
+      <h2 className="flex items-center gap-2 text-xl font-black text-amber-300">
+        <Mascot pose="acena" className="-my-1.5 h-11" />
         {editable ? "Opções da partida" : "Aguardando o VIP começar"}
       </h2>
       <Row title="Tempo por vez">

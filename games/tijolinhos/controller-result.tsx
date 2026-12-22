@@ -3,6 +3,8 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { BigButton, Icon, InlineAvatar, cn } from "@party-games/ui";
 import { useEffect, useState } from "react";
+import { roundEndPose, type MascotPose } from "./art";
+import { Mascot } from "./look";
 import { rackPoints } from "./tiles";
 import { TileView } from "./tile-view";
 import type { Input, PlayerView, RoundEndReason, RoundLine } from "./types";
@@ -61,8 +63,13 @@ function Line({ line, players, meId, winner, showRack }: { line: RoundLine; play
   );
 }
 
-function Header({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-center text-2xl font-black text-amber-300">{children}</h2>;
+function Header({ pose, children }: { pose: MascotPose; children: React.ReactNode }) {
+  return (
+    <h2 className="flex items-center justify-center gap-2 text-2xl font-black text-amber-300">
+      <Mascot pose={pose} className="h-20" />
+      {children}
+    </h2>
+  );
 }
 
 /** Result of the round: racks revealed, points, total, countdown; the VIP can skip the wait. */
@@ -71,7 +78,7 @@ export function RoundEndPanel({ view, meId, players, send }: { view: PlayerView;
   const result = view.lastRound;
   return (
     <section className="flex flex-col gap-2 rounded-2xl bg-ink-2/85 p-3" aria-label="Resultado da rodada">
-      <Header>Fim da rodada {result?.round ?? view.round}</Header>
+      <Header pose={roundEndPose(result)}>Fim da rodada {result?.round ?? view.round}</Header>
       {result && <p className="text-center text-sm font-bold text-white/90">{REASON[result.reason]}</p>}
       <ul className="flex flex-col gap-1.5">
         {result?.lines.map((line) => (
@@ -95,7 +102,7 @@ export function FinalPanel({ view, meId, players }: { view: PlayerView; meId: st
   const won = view.winnerIds.includes(meId);
   return (
     <section className="flex flex-col gap-2 rounded-2xl bg-ink-2/85 p-3" aria-label="Classificação final">
-      <Header>{won ? "Você venceu!" : "Fim da partida!"}</Header>
+      <Header pose={won ? "campeao" : "acena"}>{won ? "Você venceu!" : "Fim da partida!"}</Header>
       <ul className="flex flex-col gap-1.5">
         {lines.map((line) => (
           <Line key={line.playerId} line={line} players={players} meId={meId} winner={view.winnerIds.includes(line.playerId)} showRack={false} />

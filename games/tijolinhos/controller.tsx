@@ -3,12 +3,14 @@
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CONTROLLER_ART } from "./art";
 import { FinalPanel, RoundEndPanel } from "./controller-result";
 import { RackArea } from "./controller-rack";
 import { canDropOn, canPickTile, toDestination, type DropTarget } from "./controller-select";
 import { SetupPanel } from "./controller-setup";
 import { OpeningBadge, PoolCounter, SeatsList, TurnClock } from "./controller-status";
 import { TableArea, type BoardCtx } from "./controller-table";
+import { TijolinhosStyles, usePreloadArt } from "./look";
 import { RulesSheet } from "./rules-sheet";
 import type { Input, PlayerView } from "./types";
 import { isGameEvent } from "./types";
@@ -42,6 +44,7 @@ interface LocalToast {
 }
 
 export default function TijolinhosController({ view, me, players, sendInput, lastEvent }: Props) {
+  usePreloadArt(CONTROLLER_ART);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useSortPref();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -174,7 +177,7 @@ export default function TijolinhosController({ view, me, players, sendInput, las
             <Icon name="eye" /> Você está assistindo esta partida.
           </p>
         ) : (
-          <RackArea ctx={ctx} sort={sort} onSort={setSort} className="shrink-0 landscape:max-h-[48%]" />
+          <RackArea ctx={ctx} sort={sort} onSort={setSort} className="shrink-0 landscape:max-h-[54%]" />
         )}
       </div>
       {aside}
@@ -195,6 +198,7 @@ export default function TijolinhosController({ view, me, players, sendInput, las
         playing && "landscape:overflow-hidden",
       )}
     >
+      <TijolinhosStyles />
       <style>{CSS}</style>
       {/* Flat full-screen backdrop above `body::before`, green on my turn. */}
       <div

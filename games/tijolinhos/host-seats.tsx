@@ -2,6 +2,8 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, PlayerAvatar, cn } from "@party-games/ui";
+import { OPENED_ART } from "./art";
+import { Art } from "./look";
 import { TileBack } from "./tile-view";
 import type { SeatView } from "./types";
 
@@ -32,6 +34,7 @@ export function SeatCard({
           {seat.autopilot && <Icon name="robot" label="Piloto automático" />}
         </span>
         <span className={cn("text-base font-bold", onTurn ? "text-ink/80" : "text-white/80")}>
+          {seat.opened && !seat.removed && <Art src={OPENED_ART} className="mr-1.5 h-[1.4em] align-middle" />}
           {seat.removed
             ? "Saiu"
             : seat.opened
@@ -43,7 +46,7 @@ export function SeatCard({
       </div>
       <div className="flex flex-col items-end gap-1">
         <span className="flex items-center gap-1.5 text-2xl font-black tabular-nums">
-          <TileBack size={14} /> {seat.rackCount}
+          <TileBack size={20} /> {seat.rackCount}
         </span>
         <span className={cn("text-base font-bold tabular-nums", onTurn ? "text-ink/80" : "text-white/80")}>
           {seat.score} pts

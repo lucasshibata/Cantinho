@@ -1,7 +1,9 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, cn } from "@party-games/ui";
+import { CROWN_ART, roundEndPose } from "./art";
+import { Art, Mascot } from "./look";
 import { TileView } from "./tile-view";
 import type { HostView, RoundResult } from "./types";
 
@@ -30,11 +32,14 @@ export function RoundEnd({
   const secs = view.nextInMs === null ? null : Math.ceil(view.nextInMs / 1000);
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-      <h2 className="text-5xl font-black text-amber-300">
-        {emptied ? "Tijolinhos!" : `Fim da rodada ${last.round}`}
-      </h2>
-      <p className="text-2xl font-bold text-white/90">{REASON[last.reason]}</p>
-      <div className="flex w-full max-w-6xl flex-col gap-2">
+      <div className="flex items-center gap-6">
+        <Mascot pose={roundEndPose(last)} className="h-[18vh] max-h-[13rem]" />
+        <div className="tj-sign text-center text-ink">
+          <h2 className="text-5xl font-black">{emptied ? "Tijolinhos!" : `Fim da rodada ${last.round}`}</h2>
+          <p className="text-2xl font-bold">{REASON[last.reason]}</p>
+        </div>
+      </div>
+      <div className="tj-board flex w-full max-w-6xl flex-col gap-2">
         {last.lines.map((line) => {
           const p = byId.get(line.playerId);
           const winner = last.winnerIds.includes(line.playerId);
@@ -48,7 +53,7 @@ export function RoundEnd({
             >
               <span className="w-56 shrink-0 truncate text-2xl font-black">
                 {p && <InlineAvatar player={p} />} {p?.name ?? "Jogador"}
-                {winner && <Icon name="crown" className="ml-2 inline" />}
+                {winner && <Art src={CROWN_ART} className="ml-2 h-[1.1em] align-middle" />}
               </span>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1" style={{ ["--tile" as string]: "28px" }}>
                 {line.rack.length === 0 ? (
@@ -85,11 +90,12 @@ export function RoundEnd({
 export function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
   const ranking = [...view.seats].sort((a, b) => b.score - a.score);
   return (
-    <div className="flex w-full max-w-4xl flex-col items-center gap-4">
-      <h2 className="text-6xl font-black text-amber-300">
-        <Icon name="trophy" /> Fim de jogo!
-      </h2>
-      <div className="flex w-full flex-col gap-2">
+    <div className="flex w-full max-w-7xl items-center justify-center gap-8">
+      <div className="flex shrink-0 flex-col items-center gap-4">
+        <Mascot pose="campeao" className="h-[36vh] max-h-[24rem]" />
+        <h2 className="tj-sign text-5xl font-black text-ink">Fim de jogo!</h2>
+      </div>
+      <div className="tj-board flex min-w-0 flex-1 flex-col gap-2">
         {ranking.map((seat, i) => {
           const p = byId.get(seat.playerId);
           const winner = view.winnerIds.includes(seat.playerId);
@@ -105,7 +111,7 @@ export function Final({ view, byId }: { view: HostView; byId: Map<string, Public
               <span className="w-14 tabular-nums">{i + 1}º</span>
               <span className="flex-1 truncate">
                 {p && <InlineAvatar player={p} />} {p?.name ?? "Jogador"}
-                {winner && <Icon name="crown" className="ml-2 inline" />}
+                {winner && <Art src={CROWN_ART} className="ml-2 h-[1.1em] align-middle" />}
               </span>
               <span className="text-5xl tabular-nums">{seat.score}</span>
             </div>

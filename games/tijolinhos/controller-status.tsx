@@ -3,8 +3,9 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import { useEffect, useState } from "react";
+import { OPENED_ART, POOL_ART, POOL_EMPTY_ART } from "./art";
 import { OPENING_MELD_SIZE, TIMER_WARNING_MS } from "./constants";
-import { TileBack } from "./tile-view";
+import { Art } from "./look";
 import type { PlayerView } from "./types";
 
 /** Milliseconds left, ticking locally between server updates (restarts on every new value/turn). */
@@ -96,7 +97,7 @@ export function SeatsList({
             {player && <InlineAvatar player={player} />}
             <span className="min-w-0 flex-1 truncate">{player?.name ?? "Jogador"}</span>
             {seat.autopilot && <Icon name="robot" label="Piloto automático" />}
-            {seat.opened && <Icon name="check" label="Já abriu" className="text-emerald-500" />}
+            {seat.opened && <img src={OPENED_ART} alt="Já abriu" className="size-4" />}
             <span className="tabular-nums">{seat.rackCount}</span>
           </li>
         );
@@ -108,7 +109,7 @@ export function SeatsList({
 export function PoolCounter({ count, passes }: { count: number; passes: number }) {
   return (
     <div className="flex items-center gap-2 rounded-lg bg-ink-2/85 px-2 py-1 text-xs font-bold ring-1 ring-white/20">
-      <TileBack size="0.9rem" />
+      <Art src={count === 0 ? POOL_EMPTY_ART : POOL_ART} className="h-6" />
       <span>
         Monte: <span className="tabular-nums">{count}</span>
         {count === 0 && passes > 0 ? ` · passes ${passes}` : ""}
