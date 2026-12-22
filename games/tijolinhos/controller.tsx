@@ -5,15 +5,13 @@ import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FinalPanel, RoundEndPanel } from "./controller-result";
 import { RackArea } from "./controller-rack";
-import { canDropOn, canPickTile, parseDropAttr, toDestination, type DropTarget } from "./controller-select";
+import { canDropOn, canPickTile, toDestination, type DropTarget } from "./controller-select";
 import { SetupPanel } from "./controller-setup";
 import { OpeningBadge, PoolCounter, SeatsList, TurnClock } from "./controller-status";
 import { TableArea, type BoardCtx } from "./controller-table";
 import { RulesSheet } from "./rules-sheet";
-import { TileView } from "./tile-view";
 import type { Input, PlayerView } from "./types";
 import { isGameEvent } from "./types";
-import { useTileDrag } from "./use-drag";
 import { useSortPref } from "./use-sort";
 
 type Props = ControllerViewProps<PlayerView, Input>;
@@ -61,25 +59,13 @@ export default function TijolinhosController({ view, me, players, sendInput, las
     setSelectedId(null);
   };
 
-  const drag = useTileDrag({
-    onTap: (tileId) => {
-      if (!canPickTile(view, tileId)) return;
-      setSelectedId((prev) => (prev === tileId ? null : tileId));
-    },
-    onDragStart: (tileId) => setSelectedId(tileId),
-    onDrop: (tileId, drop) => {
-      const target = parseDropAttr(drop);
-      if (!target) return;
-      if (canDropOn(view, tileId, target)) moveTile(tileId, target);
-    },
-  });
-
   const ctx: BoardCtx = {
     view,
     selectedId: selected,
-    hover: drag.hover,
-    draggingId: drag.draggingId,
-    bind: drag.bind,
+    onPick: (tileId) => {
+      if (!canPickTile(view, tileId)) return;
+      setSelectedId((prev) => (prev === tileId ? null : tileId));
+    },
     onTarget: (target) => {
       if (selected) moveTile(selected, target);
     },
@@ -220,17 +206,6 @@ export default function TijolinhosController({ view, me, players, sendInput, las
         style={{ zIndex: -1 }}
       />
       {body}
-      {drag.ghost && (
-        <div
-          aria-hidden
-          className="pointer-events-none fixed z-[60]"
-          style={{ left: drag.ghost.x, top: drag.ghost.y, transform: "translate(-50%, -70%)", fontSize: "var(--tile)" }}
-        >
-          <div className="rotate-6 opacity-90">
-            <TileView tileId={drag.ghost.tileId} size="1em" selected />
-          </div>
-        </div>
-      )}
       {rulesOpen && <RulesSheet onClose={() => setRulesOpen(false)} />}
       <Toast toastKey={toast?.key ?? 0} message={toast?.message ?? null} onDismiss={dismissToast} />
     </div>

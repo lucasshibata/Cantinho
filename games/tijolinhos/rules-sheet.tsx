@@ -71,8 +71,8 @@ export function RulesSheet({ tv = false, onClose }: { tv?: boolean; onClose: () 
       <b>Sequência:</b> {MIN_MELD_SIZE} ou mais peças da mesma cor, em números seguidos (o 13 não volta ao 1).
     </>,
     <>
-      <b>Curinga:</b> vale qualquer peça. Se pegar um curinga da mesa, use-o na mesma jogada em outro conjunto (e
-      ponha pelo menos duas peças do seu suporte nesse conjunto), trocando-o por uma peça igual do suporte.
+      <b>Curinga:</b> vale qualquer peça. Se pegar um curinga da mesa, use-o na mesma jogada em outro conjunto,
+      trocando-o pela peça que ele representava (do seu suporte ou de outro conjunto da mesa).
     </>,
     <>
       <b>Abertura:</b> na primeira jogada da rodada, baixe pelo menos um conjunto de {OPENING_MELD_SIZE} peças só do seu

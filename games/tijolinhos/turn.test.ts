@@ -110,10 +110,26 @@ describe("validateTurn", () => {
       });
       s.turn!.rack = ["b9a"];
       s.turn!.table = [meld("m1", "r3a", "r4a", "r5a"), meld("m2", "j1", "b7a", "k7a")];
-      expect(reason(s)).toMatch(/substitua/);
+      expect(reason(s)).toMatch(/peça que ele representava/);
     });
 
-    it("refuses when the joker goes to a meld with fewer than 2 own tiles", () => {
+    it("accepts a substitute taken from another meld on the table", () => {
+      // 11k J 13k + 12r 12b 12y 12k: 12k replaces the joker, which goes to 9b J 11b.
+      const s = playing({
+        racks: { a: ["b9a", "b11a", "r1a"], b: [] },
+        table: [meld("m1", "k11a", "j1", "k13a"), meld("m2", "r12a", "b12a", "y12a", "k12a")],
+        opened: { a: true },
+      });
+      s.turn!.rack = ["r1a"];
+      s.turn!.table = [
+        meld("m1", "k11a", "k12a", "k13a"),
+        meld("m2", "r12a", "b12a", "y12a"),
+        meld("m3", "b9a", "j1", "b11a"),
+      ];
+      expect(validateTurn(s).ok).toBe(true);
+    });
+
+    it("lets the joker go to any valid meld, even with no tile of the rack", () => {
       const s = playing({
         racks: { a: ["r5a", "b9a"], b: [] },
         table: [meld("m1", "r4a", "j1", "r6a"), meld("m2", "k7a", "y7a", "r7a")],
@@ -121,7 +137,26 @@ describe("validateTurn", () => {
       });
       s.turn!.rack = ["b9a"];
       s.turn!.table = [meld("m1", "r4a", "r5a", "r6a"), meld("m2", "k7a", "y7a", "r7a", "j1")];
-      expect(reason(s)).toMatch(/pelo menos 2 peças do seu suporte/);
+      expect(validateTurn(s).ok).toBe(true);
+    });
+
+    it("accepts a joker freed by a rack tile and reused with a tile moved from the table", () => {
+      // 5b 6b J 8b 9b + 6r..12r: 7b (rack) frees the joker, which goes to 12r (table) 12b (rack) J.
+      const s = playing({
+        racks: { a: ["b7a", "b12a", "k1a"], b: [] },
+        table: [
+          meld("m1", "b5a", "b6a", "j1", "b8a", "b9a"),
+          meld("m2", "r6a", "r7a", "r8a", "r9a", "r10a", "r11a", "r12a"),
+        ],
+        opened: { a: true },
+      });
+      s.turn!.rack = ["k1a"];
+      s.turn!.table = [
+        meld("m1", "b5a", "b6a", "b7a", "b8a", "b9a"),
+        meld("m2", "r6a", "r7a", "r8a", "r9a", "r10a", "r11a"),
+        meld("m3", "r12a", "b12a", "j1"),
+      ];
+      expect(validateTurn(s).ok).toBe(true);
     });
 
     it("refuses to recover it before opening", () => {

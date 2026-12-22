@@ -45,11 +45,11 @@ Leia antes: `CLAUDE.md` (raiz) e os arquivos do contrato abaixo. Os jogos `games
 6. Curinga recuperado: para cada curinga que estava na mesa no começo da vez, compare o papel dele no
    começo (`JokerRole` no conjunto de origem) com o papel no fim. Fica "no lugar" se o tipo do
    conjunto é o mesmo e o valor é o mesmo (sequência: mesma cor também). Senão foi **recuperado**, e
-   exige: o jogador já tinha aberto antes desta vez; existe uma peça vinda do suporte nesta vez com o
-   valor do papel antigo e cor dentro de `colors` do papel antigo, num conjunto que contém pelo menos
+   exige: o jogador já tinha aberto antes desta vez; existe uma peça (vinda do suporte nesta vez ou de outro
+   conjunto da mesa, desde 2026-12-21) com o valor do papel antigo e cor dentro de `colors` do papel antigo, num conjunto que contém pelo menos
    uma das outras peças do conjunto de origem do curinga (cada curinga recuperado usa uma peça
-   substituta diferente); e o conjunto final do curinga tem pelo menos 2 peças vindas do suporte nesta
-   vez. Motivos em pt-BR.
+   substituta diferente). O curinga pode ir para qualquer conjunto válido (a exigência de 2 peças
+   do suporte no conjunto dele saiu em 2026-12-21). Motivos em pt-BR.
 7. `draw { seq }`: só sem peça do suporte na mesa-rascunho; desfaz o rascunho e compra 1 do fim de
    `pool`. Monte vazio: vira "passar".
 8. `undo`: rascunho volta ao começo da vez, sem penalidade.
@@ -167,10 +167,9 @@ da abertura, legenda da última ação. `setup` (aguardando o VIP, mostra as op�
 alvo; "Novo conjunto" como alvo; tocar entre peças escolhe o `index`), suporte embaixo com
 "Ordenar por cor"/"Ordenar por número" (ordem só no celular, guardada em `localStorage`), botões
 Confirmar (`canConfirm`, senão mostra `confirmBlockReason`), Desfazer tudo (`canUndo`), Comprar/
-Passar (`canDraw`, `drawIsPass`). Interação: **tocar para selecionar e tocar no destino** (caminho
-principal) e também arrastar e soltar com Pointer Events (fantasma seguindo o dedo, alvo por
-`elementFromPoint` + `data-*`). `touch-action: none` só nas próprias peças, nunca nos contêineres que
-rolam (regra do CLAUDE.md). Conjuntos inválidos em vermelho com o motivo, mesa válida em verde,
+Passar (`canDraw`, `drawIsPass`). Interação: **só tocar para selecionar e tocar no destino**
+(o arrastar e soltar saiu em 2026-12-21 porque brigava com a rolagem; arrastar o dedo só rola).
+Nenhum `touch-action: none` no controle. Conjuntos inválidos em vermelho com o motivo, mesa válida em verde,
 peças colocadas/mexidas/compradas destacadas, contador da abertura, tempo (vermelho e vibração nos
 últimos 10 s), adversários (nome, peças, abriu, vez), monte. Fora da vez: suporte e mesa só leitura.
 `setup` do VIP (tempo 30/60/90/120/sem limite, rodadas 1/2/3/5, dificuldade dos bots) e "Começar";

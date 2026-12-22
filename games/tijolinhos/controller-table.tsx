@@ -2,69 +2,78 @@
 
 import { Icon, cn } from "@party-games/ui";
 import { Fragment } from "react";
-import { canDropOn, canPickTile, dropAttr, type DropTarget } from "./controller-select";
-import { TileView } from "./tile-view";
+import { canDropOn, canPickTile, type DropTarget } from "./controller-select";
+import { TileView, tileLabel } from "./tile-view";
 import type { MeldView, PlayerView } from "./types";
-import type { TileHandlers } from "./use-drag";
 
 /** Everything the tile cells and slots need from the controller. */
 export interface BoardCtx {
   view: PlayerView;
   selectedId: string | null;
-  /** The `data-drop` value under the finger while dragging. */
-  hover: string | null;
-  draggingId: string | null;
-  bind(tileId: string): TileHandlers;
-  /** A tap on a destination (slot, meld, "Novo conjunto", rack). */
+  /** A tap on a tile I can pick (selects it, or unselects it when it already is). */
+  onPick(tileId: string): void;
+  /** A tap on a destination (slot, meld, "Novo conjunto", rack) while a tile is selected. */
   onTarget(target: DropTarget): void;
 }
 
-/** A tile on the table or rack. `drop` makes it a "insert before me" target. */
-export function TileCell({ tileId, ctx, drop, fresh = false }: { tileId: string; ctx: BoardCtx; drop?: DropTarget; fresh?: boolean }) {
+/**
+ * A tile on the table or rack. Moving is only "tap the tile, then tap the destination": dragging a
+ * finger over the tiles always scrolls (no `touch-action: none` here). The selection happens on the
+ * `click` itself and the click stops here, so the slots that show up after it (and shift the layout)
+ * can never receive this same tap.
+ */
+export function TileCell({ tileId, ctx, fresh = false }: { tileId: string; ctx: BoardCtx; fresh?: boolean }) {
   const { view } = ctx;
   const pickable = canPickTile(view, tileId);
   const turn = view.turn;
+  const selected = ctx.selectedId === tileId;
+  const tile = (
+    <TileView
+      tileId={tileId}
+      size="1em"
+      selected={selected}
+      placed={turn?.placedTileIds.includes(tileId) ?? false}
+      moved={turn?.movedTileIds.includes(tileId) ?? false}
+      fresh={fresh}
+    />
+  );
+  if (!pickable) {
+    return (
+      <div className="rounded-[0.14em]" style={{ fontSize: "var(--tile)" }}>
+        {tile}
+      </div>
+    );
+  }
   return (
-    <div
-      data-drop={drop ? dropAttr(drop) : undefined}
-      {...(pickable ? ctx.bind(tileId) : {})}
-      onClick={pickable ? ctx.bind(tileId).onClick : undefined}
-      className={cn("rounded-[0.14em]", pickable && "cursor-pointer")}
-      // The only place with touch-action: none (a tile follows the finger; containers still scroll).
-      style={{ fontSize: "var(--tile)", touchAction: pickable ? "none" : undefined }}
+    <button
+      type="button"
+      aria-label={tileLabel(tileId)}
+      aria-pressed={selected}
+      onClick={(e) => {
+        e.stopPropagation();
+        ctx.onPick(tileId);
+      }}
+      className="block cursor-pointer touch-manipulation rounded-[0.14em]"
+      style={{ fontSize: "var(--tile)" }}
     >
-      <TileView
-        tileId={tileId}
-        size="1em"
-        selected={ctx.selectedId === tileId}
-        placed={turn?.placedTileIds.includes(tileId) ?? false}
-        moved={turn?.movedTileIds.includes(tileId) ?? false}
-        fresh={fresh}
-        dim={ctx.draggingId === tileId}
-      />
-    </div>
+      {tile}
+    </button>
   );
 }
 
 /** The gap before tile `index` (or the end): tappable while a tile is selected. */
 function Slot({ meld, index, ctx, active, end }: { meld: MeldView; index?: number; ctx: BoardCtx; active: boolean; end: boolean }) {
   const target: DropTarget = { kind: "meld", meldId: meld.id, ...(index === undefined ? {} : { index }) };
-  const attr = dropAttr(target);
-  const hovered = ctx.hover === attr;
   if (!active) return <span aria-hidden className="shrink-0" style={{ width: "calc(var(--tile) * 0.08)" }} />;
   return (
     <button
       type="button"
-      data-drop={attr}
       aria-label={end ? "Pôr no fim do conjunto" : "Pôr aqui"}
       onClick={(e) => {
         e.stopPropagation();
         ctx.onTarget(target);
       }}
-      className={cn(
-        "shrink-0 touch-manipulation rounded-md border-2 border-dashed border-amber-300/80",
-        hovered ? "bg-amber-300/70" : "bg-amber-300/15",
-      )}
+      className="shrink-0 touch-manipulation rounded-md border-2 border-dashed border-amber-300/80 bg-amber-300/15 active:bg-amber-300/70"
       style={{ width: end ? "calc(var(--tile) * 0.8)" : "calc(var(--tile) * 0.5)", height: "calc(var(--tile) * 1.36)" }}
     />
   );
@@ -79,27 +88,19 @@ function meldRing(meld: MeldView, view: PlayerView): string {
 function MeldBox({ meld, ctx }: { meld: MeldView; ctx: BoardCtx }) {
   const { view, selectedId } = ctx;
   const active = selectedId !== null && canDropOn(view, selectedId, { kind: "meld", meldId: meld.id });
-  const appendAttr = dropAttr({ kind: "meld", meldId: meld.id });
   return (
     <div className="flex max-w-full flex-col gap-0.5">
       <div
-        data-drop={appendAttr}
         onClick={active ? () => ctx.onTarget({ kind: "meld", meldId: meld.id }) : undefined}
         className={cn(
           "flex flex-wrap items-center gap-y-1 rounded-lg p-1 ring-2",
           meldRing(meld, view),
-          ctx.hover === appendAttr && "ring-amber-300",
         )}
       >
         {meld.tiles.map((id, i) => (
           <Fragment key={id}>
             <Slot meld={meld} index={i} ctx={ctx} active={active} end={false} />
-            <TileCell
-              tileId={id}
-              ctx={ctx}
-              drop={{ kind: "meld", meldId: meld.id, index: i }}
-              fresh={view.newTileIds.includes(id)}
-            />
+            <TileCell tileId={id} ctx={ctx} fresh={view.newTileIds.includes(id)} />
           </Fragment>
         ))}
         <Slot meld={meld} ctx={ctx} active={active} end />
@@ -117,11 +118,9 @@ function NewMeldTarget({ ctx }: { ctx: BoardCtx }) {
   return (
     <button
       type="button"
-      data-drop="new"
       onClick={() => ctx.onTarget({ kind: "new" })}
       className={cn(
-        "flex shrink-0 touch-manipulation flex-col items-center justify-center rounded-lg border-2 border-dashed border-amber-300 px-3 text-xs font-black uppercase text-amber-200",
-        ctx.hover === "new" ? "bg-amber-300/40" : "bg-amber-300/10",
+        "flex shrink-0 touch-manipulation flex-col items-center justify-center rounded-lg border-2 border-dashed border-amber-300 bg-amber-300/10 px-3 text-xs font-black uppercase text-amber-200 active:bg-amber-300/40",
       )}
       style={{ minWidth: "calc(var(--tile) * 2.4)", height: "calc(var(--tile) * 1.36 + 0.75rem)" }}
     >

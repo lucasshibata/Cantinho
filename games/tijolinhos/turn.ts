@@ -26,8 +26,7 @@ export const TURN_REASONS = {
   nothingPlaced: "Coloque pelo menos uma peça do seu suporte na mesa",
   noOpeningMeld: `Para abrir, baixe pelo menos um conjunto de ${OPENING_MELD_SIZE} peças só do seu suporte`,
   jokerNotOpened: "Você só pode pegar um curinga da mesa depois de abrir",
-  jokerNoSubstitute: "Para pegar um curinga da mesa, ponha no lugar dele uma peça sua que o substitua",
-  jokerNeedsTwo: "O curinga que você pegou precisa entrar num conjunto com pelo menos 2 peças do seu suporte",
+  jokerNoSubstitute: "Para pegar um curinga da mesa, ponha no lugar dele a peça que ele representava",
 } as const;
 
 function flat(melds: readonly Meld[]): string[] {
@@ -104,10 +103,14 @@ function recoveredJokers(d: Draft): RecoveredJoker[] {
   return out;
 }
 
-/** Tiles of the rack, placed this turn, that can stand in for the joker's old place. */
+/**
+ * Tiles that can stand in for the joker's old place: from the rack (placed this turn) or already on
+ * the table (moved from another meld), as long as they were not in the joker's origin meld.
+ */
 function substitutes(d: Draft, j: RecoveredJoker): string[] {
   const others = new Set(j.origin.tiles.filter((id) => id !== j.tileId));
-  return d.placed.filter((id) => {
+  return flat(d.draftTable).filter((id) => {
+    if (j.origin.tiles.includes(id)) return false;
     const tile = tileById(id);
     if (tile.kind !== "number") return false;
     if (tile.value !== j.role.value || !j.role.colors.includes(tile.color)) return false;
@@ -133,10 +136,7 @@ function checkJokers(state: State, d: Draft): string | null {
   if (recovered.length === 0) return null;
   if (!state.opened[d.playerId]) return TURN_REASONS.jokerNotOpened;
   if (!assignSubstitutes(recovered.map((j) => substitutes(d, j)))) return TURN_REASONS.jokerNoSubstitute;
-  const placed = new Set(d.placed);
-  for (const j of recovered) {
-    if (j.final.tiles.filter((id) => placed.has(id)).length < 2) return TURN_REASONS.jokerNeedsTwo;
-  }
+  // Where the joker goes is free: any valid meld (conservation already keeps it on the table).
   return null;
 }
 

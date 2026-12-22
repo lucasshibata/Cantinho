@@ -43,12 +43,10 @@ export function RackArea({
         </span>
       </div>
       <div
-        data-drop="rack"
         onClick={canReturn ? () => ctx.onTarget({ kind: "rack" }) : undefined}
         className={cn(
           "flex min-h-[calc(var(--tile)*1.36+0.75rem)] flex-wrap content-start gap-1 overflow-y-auto rounded-lg bg-black/30 p-1.5 ring-2",
           canReturn ? "ring-amber-300" : "ring-white/15",
-          ctx.hover === "rack" && "bg-amber-300/30",
         )}
       >
         {ordered.map((id) => (

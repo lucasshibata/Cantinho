@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canDropOn,
   canPickTile,
-  dropAttr,
   orderRack,
-  parseDropAttr,
   parseSortMode,
   toDestination,
   type DraftView,
@@ -59,20 +57,6 @@ describe("controller-select", () => {
     const v = view({ table: [meld("m1", ["r2a"], false)] });
     expect(canDropOn(v, "r2a", { kind: "new" })).toBe(false);
     expect(canDropOn(v, "r1a", { kind: "new" })).toBe(true);
-  });
-
-  it("round-trips drop attributes", () => {
-    for (const t of [
-      { kind: "rack" },
-      { kind: "new" },
-      { kind: "meld", meldId: "m3" },
-      { kind: "meld", meldId: "m3", index: 2 },
-    ] as const) {
-      expect(parseDropAttr(dropAttr(t))).toEqual(t);
-    }
-    expect(parseDropAttr("meld:")).toBeNull();
-    expect(parseDropAttr("meld:m1:x")).toBeNull();
-    expect(parseDropAttr(null)).toBeNull();
   });
 
   it("builds the destination", () => {
