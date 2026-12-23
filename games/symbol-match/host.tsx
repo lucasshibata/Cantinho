@@ -2,13 +2,13 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
-import { InlineAvatar, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { InlineAvatar, PlayerAvatar, cn, playClip, usePreloadClips } from "@party-games/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ART, HOST_ART, hostPose, leaderId } from "./art";
 import { CardView } from "./card-view";
 import { Art, Mascot, SymbolMatchStyles, usePreloadArt } from "./look";
 import { PileStack } from "./pile-view";
-import { isGameEvent } from "./types";
+import { SOUND_URLS, soundsFor } from "./sounds";
 import type { HostView } from "./types";
 import { useCountdown } from "./use-countdown";
 
@@ -24,6 +24,16 @@ function useJustMatched(seq: number | null): boolean {
     return () => clearTimeout(id);
   }, [seq]);
   return seq !== null && doneSeq !== seq;
+}
+
+/** Plays the sounds of each view change (nothing on the first view, so a reloaded TV stays quiet). */
+function useViewSounds(view: HostView): void {
+  usePreloadClips(SOUND_URLS);
+  const previous = useRef(view);
+  useEffect(() => {
+    for (const clip of soundsFor(previous.current, view)) playClip(clip);
+    previous.current = view;
+  }, [view]);
 }
 
 function Standings({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
@@ -105,8 +115,9 @@ function Burst({
   );
 }
 
-export default function SymbolMatchHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+export default function SymbolMatchHost({ view, players }: HostViewProps<HostView>) {
   usePreloadArt(HOST_ART);
+  useViewSounds(view);
   const byId = new Map(players.map((p) => [p.id, p]));
   const left = useCountdown(view.remainingMs, view.phase);
   const justMatched = useJustMatched(view.lastMatch?.seq ?? null);
@@ -115,13 +126,6 @@ export default function SymbolMatchHost({ view, players, lastEvent }: HostViewPr
   const wrongId = view.players.find((p) => p.lockedOut)?.playerId;
   const wrong = wrongId ? byId.get(wrongId) : undefined;
   const playing = view.phase === "playing";
-
-  useEventSound(lastEvent, (event) => {
-    if (!isGameEvent(event)) return null;
-    if (event.type === "match") return "card";
-    if (event.type === "wrong") return "wrong";
-    return "win";
-  });
 
   let icon: string = ART.magnifier;
   let headline: ReactNode = "Ache o desenho igual na carta do meio!";
