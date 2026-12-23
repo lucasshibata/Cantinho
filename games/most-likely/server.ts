@@ -2,17 +2,25 @@ import { defineGame } from "@party-games/game-sdk";
 import type { Cancel, GamePlayer, Room } from "@party-games/game-sdk";
 import { decideBot } from "./bot";
 import { CONFIG } from "./config";
-import { PROMPTS } from "./prompts";
+import { isDeckId } from "./decks";
+import type { DeckId } from "./decks";
+import { ADULT_PROMPTS, PROMPTS } from "./prompts";
 import { buildRanking, buildTitles, pickPrompts, scoreRound } from "./rules";
 import type { RoundResult } from "./rules";
 import type { FinalEntry, GameTitle, HostView, Input, PlayerView } from "./types";
 
 export type { FinalEntry, GameTitle, HostView, Input, PlayerView, RevealEntry } from "./types";
-export type { VoteInput, VoterStatus } from "./types";
+export type { StartInput, VoteInput, VoterStatus } from "./types";
 
-type Phase = "voting" | "reveal" | "final";
+type Phase = "setup" | "voting" | "reveal" | "final";
+
+const DECK_PROMPTS: Readonly<Record<DeckId, readonly string[]>> = {
+  classic: PROMPTS,
+  adult: ADULT_PROMPTS,
+};
 
 export interface State {
+  /** Empty until a phrase pack is chosen. */
   prompts: string[];
   /** 1-based. */
   round: number;
@@ -51,6 +59,20 @@ function startRound(room: MLRoom): void {
   s.result = null;
   startPhase(room, "voting", CONFIG.votingMs, () => endVoting(room));
   room.emit({ type: "round_start", round: s.round });
+}
+
+/** The VIP chooses; without a connected VIP, the first connected human. */
+function chooserId(room: MLRoom): string | null {
+  const humans = room.players.filter((p) => !p.isBot && p.connected);
+  return (humans.find((p) => p.isVip) ?? humans[0])?.id ?? null;
+}
+
+/** Leaves the setup with the chosen phrase pack. Ignored once the match is running. */
+function begin(room: MLRoom, deck: DeckId): void {
+  const s = room.state;
+  if (s.ended || s.phase !== "setup") return;
+  s.prompts = pickPrompts(DECK_PROMPTS[deck], CONFIG.rounds, () => room.random());
+  startRound(room);
 }
 
 function endVoting(room: MLRoom): void {
@@ -116,11 +138,11 @@ export default defineGame<State, Input, HostView, PlayerView>({
   maxPlayers: 12,
   soloPlayers: 4,
 
-  createState(_players, random) {
+  createState() {
     return {
-      prompts: pickPrompts(PROMPTS, CONFIG.rounds, random),
+      prompts: [],
       round: 1,
-      phase: "voting",
+      phase: "setup",
       votes: {},
       deadline: 0,
       phaseDuration: CONFIG.votingMs,
@@ -136,7 +158,8 @@ export default defineGame<State, Input, HostView, PlayerView>({
 
   parseInput(input) {
     if (typeof input !== "object" || input === null) return null;
-    const { type, targetId } = input as Record<string, unknown>;
+    const { type, targetId, deck } = input as Record<string, unknown>;
+    if (type === "start") return isDeckId(deck) ? { type: "start", deck } : null;
     if (type !== "vote") return null;
     if (
       typeof targetId !== "string" ||
@@ -151,8 +174,8 @@ export default defineGame<State, Input, HostView, PlayerView>({
   decideBot: (room, bot) =>
     decideBot(room.state, bot.id, ids(room), () => room.random()),
 
-  onStart(room) {
-    startRound(room);
+  onStart() {
+    // Waits in `setup` until the TV or the VIP picks a phrase pack.
   },
 
   onPlayerJoin() {
@@ -180,8 +203,17 @@ export default defineGame<State, Input, HostView, PlayerView>({
     maybeEndVotingEarly(room);
   },
 
+  /** The TV may only pick the phrase pack. */
+  onHostInput(room, input) {
+    if (input.type === "start") begin(room, input.deck);
+  },
+
   onInput(room, player, input) {
     const s = room.state;
+    if (input.type === "start") {
+      if (player.id === chooserId(room)) begin(room, input.deck);
+      return;
+    }
     if (s.ended || s.phase !== "voting") return;
     if (!isParticipant(room, player.id)) return;
     if (!isParticipant(room, input.targetId)) return;
@@ -193,6 +225,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
 
   getHostView(room): HostView {
     const s = room.state;
+    if (s.phase === "setup") return { phase: "setup" };
     const timing = { remainingMs: remainingMs(room), durationMs: s.phaseDuration };
     const round = {
       round: s.round,
@@ -230,6 +263,13 @@ export default defineGame<State, Input, HostView, PlayerView>({
   getPlayerView(room, player: GamePlayer): PlayerView {
     const s = room.state;
     const participant = isParticipant(room, player.id);
+    if (s.phase === "setup") {
+      return {
+        phase: "setup",
+        isParticipant: participant,
+        canChoose: player.id === chooserId(room),
+      };
+    }
     const timing = { remainingMs: remainingMs(room), durationMs: s.phaseDuration };
     const round = {
       round: s.round,

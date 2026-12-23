@@ -5,7 +5,7 @@ import type { GamePlayer } from "@party-games/game-sdk";
 import game from "./server";
 import type { State } from "./server";
 import { CONFIG } from "./config";
-import { PROMPTS } from "./prompts";
+import { ADULT_PROMPTS, PROMPTS } from "./prompts";
 
 const names = ["a", "b", "c", "d"];
 
@@ -13,6 +13,7 @@ function setup(count = 4, seed = 1) {
   const players = names.slice(0, count).map((id) => makePlayer(id));
   const room = createTestRoom(game, players, { seed });
   game.onStart(room);
+  game.onHostInput?.(room, { type: "start", deck: "classic" });
   return { room, players };
 }
 
@@ -58,10 +59,73 @@ describe("parseInput", () => {
   });
 });
 
+describe("setup", () => {
+  function waiting() {
+    const players = [
+      makePlayer("bot", { isBot: true }),
+      makePlayer("a"),
+      makePlayer("vip", { isVip: true }),
+    ];
+    const room = createTestRoom(game, players);
+    game.onStart(room);
+    return { room, players };
+  }
+  const start = (room: R, id: string, deck: "classic" | "adult") =>
+    game.onInput(room, makePlayer(id), { type: "start", deck });
+
+  it("validates the start input", () => {
+    expect(game.parseInput({ type: "start", deck: "adult" })).toEqual({
+      type: "start",
+      deck: "adult",
+    });
+    expect(game.parseInput({ type: "start", deck: "other" })).toBeNull();
+    expect(game.parseInput({ type: "start" })).toBeNull();
+  });
+  it("waits for the choice, without a timer", () => {
+    const { room } = waiting();
+    room.advance(10 * 60_000);
+    expect(hostView(room)).toEqual({ phase: "setup" });
+    vote(room, "a", "vip");
+    expect(room.state.votes).toEqual({});
+  });
+  it("only the VIP chooses on the phone, and only once", () => {
+    const { room } = waiting();
+    expect(playerView(room, "a")).toMatchObject({ phase: "setup", canChoose: false });
+    expect(playerView(room, "vip")).toMatchObject({ phase: "setup", canChoose: true });
+    start(room, "a", "adult");
+    expect(room.state.phase).toBe("setup");
+    start(room, "vip", "adult");
+    expect(room.state.phase).toBe("voting");
+    const chosen = [...room.state.prompts];
+    expect(chosen).toHaveLength(CONFIG.rounds);
+    expect(chosen.every((p) => ADULT_PROMPTS.includes(p))).toBe(true);
+    start(room, "vip", "classic");
+    expect(room.state.prompts).toEqual(chosen);
+  });
+  it("the classic pack never brings adult prompts", () => {
+    const { room } = waiting();
+    game.onHostInput?.(room, { type: "start", deck: "classic" });
+    expect(room.state.prompts.every((p) => PROMPTS.includes(p))).toBe(true);
+  });
+  it("another connected human chooses when the VIP drops", () => {
+    const { room, players } = waiting();
+    room.setPlayers(players.map((p) => (p.id === "vip" ? { ...p, connected: false } : p)));
+    start(room, "a", "classic");
+    expect(room.state.phase).toBe("voting");
+  });
+  it("the TV cannot vote", () => {
+    const { room } = setup();
+    game.onHostInput?.(room, { type: "vote", targetId: "a" });
+    expect(room.state.votes).toEqual({});
+  });
+});
+
 describe("prompts", () => {
   it("has enough distinct prompts", () => {
     expect(PROMPTS.length).toBeGreaterThanOrEqual(50);
-    expect(new Set(PROMPTS).size).toBe(PROMPTS.length);
+    expect(ADULT_PROMPTS.length).toBeGreaterThanOrEqual(50);
+    const all = [...PROMPTS, ...ADULT_PROMPTS];
+    expect(new Set(all).size).toBe(all.length);
   });
   it("picks 6 distinct prompts per game", () => {
     const { room } = setup();

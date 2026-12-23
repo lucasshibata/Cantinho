@@ -3,7 +3,9 @@
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, PlayerAvatar, cn, useEventSound } from "@party-games/ui";
-import type { HostView, RevealEntry } from "./types";
+import { DECKS, DECK_IDS } from "./decks";
+import type { DeckId } from "./decks";
+import type { HostView, Input, RevealEntry } from "./types";
 import { useCountdown, useGrown } from "./use-countdown";
 
 type Players = readonly PublicPlayer[];
@@ -56,6 +58,41 @@ function TimeBar({
       <span className="w-24 text-right text-5xl font-black tabular-nums text-white">
         {Math.ceil(left / 1000)}
       </span>
+    </div>
+  );
+}
+
+function Setup({ onChoose }: { onChoose(deck: DeckId): void }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-12">
+      <h1 className="text-balance text-center text-7xl font-black text-white">
+        Qual versão vamos jogar?
+      </h1>
+      <div className="grid w-full max-w-6xl grid-cols-2 gap-8">
+        {DECK_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onChoose(id)}
+            className={cn(
+              "flex flex-col items-center gap-4 rounded-3xl bg-ink-2/85 p-10 text-center text-white ring-4 transition-transform hover:scale-105",
+              "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-amber-300",
+              id === "adult" ? "ring-rose-400" : "ring-violet-400",
+            )}
+          >
+            <span className={cn("text-8xl", id === "adult" ? "text-rose-400" : "text-violet-300")}>
+              <Icon name={id === "adult" ? "fire" : "smile"} />
+            </span>
+            <span className="text-5xl font-black">{DECKS[id].label}</span>
+            <span className="text-balance text-2xl font-bold text-white/85">
+              {DECKS[id].description}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="text-center text-2xl font-bold text-white/85">
+        Escolha aqui na TV ou no celular do VIP
+      </p>
     </div>
   );
 }
@@ -228,7 +265,12 @@ function eventType(event: unknown): string | null {
   return typeof type === "string" ? type : null;
 }
 
-export default function MostLikelyHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+export default function MostLikelyHost({
+  view,
+  players,
+  sendInput,
+  lastEvent,
+}: HostViewProps<HostView, Input>) {
   useEventSound(lastEvent, (event) => {
     const type = eventType(event);
     if (type === "round_start") return "turn";
@@ -238,6 +280,9 @@ export default function MostLikelyHost({ view, players, lastEvent }: HostViewPro
   });
   return (
     <div className="flex w-full flex-1 flex-col gap-6">
+      {view.phase === "setup" && (
+        <Setup onChoose={(deck) => sendInput({ type: "start", deck })} />
+      )}
       {view.phase === "voting" && <Voting view={view} players={players} />}
       {view.phase === "reveal" && <Reveal key={view.round} view={view} players={players} />}
       {view.phase === "final" && <Final view={view} players={players} />}

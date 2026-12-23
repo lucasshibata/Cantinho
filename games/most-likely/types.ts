@@ -1,9 +1,17 @@
+import type { DeckId } from "./decks";
+
+/** Picks the phrase pack and starts the first round (the TV or the VIP's phone). */
+export interface StartInput {
+  type: "start";
+  deck: DeckId;
+}
+
 /** Input sent by a phone: a vote for another participant. */
 export interface VoteInput {
   type: "vote";
   targetId: string;
 }
-export type Input = VoteInput;
+export type Input = StartInput | VoteInput;
 
 /** Fun title handed out on the final screen. */
 export interface GameTitle {
@@ -48,6 +56,7 @@ interface Timing {
 }
 
 export type HostView =
+  | { phase: "setup" }
   | ({ phase: "voting"; voters: VoterStatus[] } & RoundInfo & Timing)
   | ({
       phase: "reveal";
@@ -59,6 +68,12 @@ export type HostView =
   | ({ phase: "final"; totalRounds: number; ranking: FinalEntry[]; titles: GameTitle[] } & Timing);
 
 export type PlayerView =
+  | {
+      phase: "setup";
+      isParticipant: boolean;
+      /** This phone may pick the phrase pack. */
+      canChoose: boolean;
+    }
   | ({
       phase: "voting";
       isParticipant: boolean;

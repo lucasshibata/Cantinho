@@ -188,7 +188,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | Pasta | Jogo | Jogadores | Como funciona |
 | --- | --- | --- | --- |
 | `elemental-cards` | Duelo Elemental | 2 | Cartas de fogo, água e gelo (1 a 12), por turnos, com moldura ilustrada por elemento (`card-view.tsx`) e animações de ataque na TV. Veja abaixo. Aceita bots. |
-| `most-likely` | Quem é mais provável… | vários | Votação em frases (`prompts.ts`). Aceita bots (sozinho: mesa de 4). |
+| `most-likely` | Quem é mais provável… | vários | Votação em frases (`prompts.ts`), em duas versões: Clássica (`PROMPTS`) e Adulta +18 (`ADULT_PROMPTS`). Começa na fase `setup`, sem tempo: a TV (`onHostInput`) ou o celular do VIP escolhe a versão (`start {deck}`, textos em `decks.ts`) e a partida começa. Aceita bots (sozinho: mesa de 4). |
 | `symbol-match` | Par Perfeito | 2 a 8 | Estilo Dobble; baralho em `deck.ts`. Cada um tem uma pilha; a carta do centro é a mesma na TV e nos celulares; quem acha o símbolo em comum joga a própria carta no centro (ela "desce" com animação e o aviso de quem achou, sem circular o símbolo). `pile-view.tsx` desenha a pilha de cartas (quantas faltam) de cada jogador. Arte: veja abaixo. |
 | `table-tennis` | Ping Pong | 2 | Movimento, 3D. Veja abaixo. Aceita bots. |
 | `bowling` | Boliche | 1 a 6 | Movimento, 3D. Veja abaixo. Aceita bots. |
@@ -348,6 +348,8 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-22, Quem é mais provável: versão adulta.** Novo conjunto de 62 frases +18 (`ADULT_PROMPTS`: paquera, bebedeira e duplo sentido, sem nada explícito demais) e uma tela antes da primeira rodada para escolher entre Clássica e Adulta, na TV ou no celular do VIP (sem VIP conectado, o primeiro humano conectado). Fase `setup`, input `start {deck}`, `decks.ts` e testes novos. "Jogar de novo" pergunta outra vez. Pedido do usuário. **Falta ver na TV e no celular real.**
 
 - **2026-12-22, Quem é mais provável: frases renovadas.** O usuário reescreveu e trocou frases de `games/most-likely/prompts.ts`, com situações mais do dia a dia (celular, atrasos, gafes). Regras não mudaram.
 

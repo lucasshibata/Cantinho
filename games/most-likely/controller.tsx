@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { Icon, PlayerAvatar, cn, type IconName } from "@party-games/ui";
+import { DECKS, DECK_IDS } from "./decks";
+import type { DeckId } from "./decks";
 import type { Input, PlayerView } from "./types";
 import { useCountdown } from "./use-countdown";
 
@@ -59,6 +61,45 @@ function PromptCard({ prompt }: { prompt: string }) {
   );
 }
 
+function Setup({ canChoose, onChoose }: { canChoose: boolean; onChoose(deck: DeckId): void }) {
+  if (!canChoose) {
+    return (
+      <div className="flex min-h-0 w-full flex-1 flex-col">
+        <Message icon="hourglass" title="Aguardando a escolha da versão">
+          O VIP ou a TV escolhe as frases.
+        </Message>
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-h-0 w-full flex-1 touch-manipulation flex-col justify-center gap-4">
+      <h2 className="text-balance text-center text-3xl font-black text-white">
+        Qual versão vamos jogar?
+      </h2>
+      {DECK_IDS.map((id) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onChoose(id)}
+          className={cn(
+            "flex min-h-24 select-none items-center gap-4 rounded-2xl bg-ink-2/85 p-4 text-left text-white ring-2 transition-transform active:scale-95",
+            "focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300",
+            id === "adult" ? "ring-rose-400" : "ring-violet-400",
+          )}
+        >
+          <span className={cn("text-5xl", id === "adult" ? "text-rose-400" : "text-violet-300")}>
+            <Icon name={id === "adult" ? "fire" : "smile"} />
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="text-2xl font-black">{DECKS[id].label}</span>
+            <span className="text-base font-bold text-white/85">{DECKS[id].description}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function MostLikelyController({
   view,
   players,
@@ -74,6 +115,15 @@ export default function MostLikelyController({
           Você entra no próximo jogo.
         </Message>
       </div>
+    );
+  }
+
+  if (view.phase === "setup") {
+    return (
+      <Setup
+        canChoose={view.canChoose}
+        onChoose={(deck) => sendInput({ type: "start", deck })}
+      />
     );
   }
 
