@@ -37,10 +37,10 @@ export function HostTutorial({ tutorial, games, players, onSkip }: HostTutorialP
         <p className="grid place-items-center text-[1.6rem] font-bold">{strings.tutorial.loading}</p>
       )}
       <aside className="flex min-h-0 flex-col gap-[1rem] rounded-[1.5rem] bg-ink-2/85 p-[1.25rem]">
-        <div className="flex items-center gap-[1rem]">
+        <div className="flex flex-col items-center gap-[0.5rem] text-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- small static .webp */}
           {icon && <img src={icon} alt="" className="size-[5.5rem] shrink-0" draggable={false} />}
-          <h1 className="font-hub text-balance text-[2.6rem] font-normal leading-[0.9] text-pop-yellow">
+          <h1 className="title-pop text-balance text-[1.6rem]">
             {name}
           </h1>
         </div>

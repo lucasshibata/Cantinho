@@ -67,7 +67,7 @@ export function ControllerTutorial({
       </div>
 
       <div className="rounded-3xl bg-ink-2/85 p-4 text-center">
-        <h1 className="font-hub text-4xl font-normal leading-none text-pop-yellow">{name}</h1>
+        <h1 className="title-pop text-balance text-xl">{name}</h1>
         {script && <p className="mt-2 text-balance text-lg font-bold leading-snug">{script.goal}</p>}
       </div>
 

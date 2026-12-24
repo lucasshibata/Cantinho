@@ -89,7 +89,7 @@ export function DoubleStage({ beat }: TutorialStageProps) {
       <Actor x={27} y={74} show={beat >= 2} ease="pop" z={4}>
         <div className="relative grid place-items-center" style={{ width: "30cqw", aspectRatio: "241 / 224" }}>
           <img src={`${ART}/explosao.webp`} alt="" className="absolute inset-0 size-full" />
-          <span className="relative -rotate-6 font-pixel text-[2em] font-bold uppercase leading-none text-violet-950">
+          <span className="relative -rotate-6 font-pixel text-[1.15em] font-normal uppercase leading-none text-violet-950">
             Dobrou!
           </span>
         </div>

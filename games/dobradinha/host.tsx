@@ -101,7 +101,7 @@ function FlashOverlay({ flash, byId }: { flash: Flash; byId: Map<string, PublicP
             art): dark violet on cream reads at a distance; red on the red spikes did not. */}
         <div className="relative flex aspect-[241/224] w-[32rem] items-center justify-center">
           <img src={`${ART}/explosao.webp`} alt="" className="absolute inset-0 h-full w-full" />
-          <span className="relative -rotate-6 font-pixel text-6xl font-bold uppercase text-violet-950">
+          <span className="relative -rotate-6 font-pixel text-[2rem] font-normal uppercase text-violet-950">
             Dobrou!
           </span>
         </div>

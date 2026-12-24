@@ -1,22 +1,28 @@
 import type { Metadata, Viewport } from "next";
-import { Jersey_10, Pixelify_Sans } from "next/font/google";
+import { Jersey_15 } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 import "./globals.css";
 
-/** Pixel font for big decorative titles in the games (`font-pixel`); hard to read in small text; self-hosted by Next at build time. */
-const pixelify = Pixelify_Sans({
-  subsets: ["latin", "latin-ext"],
+/**
+ * Chunky arcade font for titles (`title-pop`, `font-pixel`). Very wide (1em per letter) and only
+ * has weight 400: short texts only. It is Press Start 2P with the accented capitals redrawn (the
+ * original squeezes them until they look like lowercase), under the OFL license in `fonts/`.
+ */
+const arcade = localFont({
+  src: "./fonts/cantinho-arcade.woff2",
+  weight: "400",
   display: "swap",
-  variable: "--font-pixelify",
+  variable: "--font-arcade",
 });
 
-/** Readable pixel font for the game names in the lobby (`font-hub`). Only has weight 400. */
-const jersey = Jersey_10({
+/** Pixel font of all the regular text (`font-display`, the body font). Only has weight 400. */
+const jerseyText = Jersey_15({
   weight: "400",
   subsets: ["latin", "latin-ext"],
   display: "swap",
-  variable: "--font-jersey",
+  variable: "--font-jersey-text",
 });
 
 export const metadata: Metadata = {
@@ -39,7 +45,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${pixelify.variable} ${jersey.variable}`}>
+    <html lang="pt-BR" className={`${arcade.variable} ${jerseyText.variable}`}>
       <body className="antialiased">{children}</body>
     </html>
   );

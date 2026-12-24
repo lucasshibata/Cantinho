@@ -25,7 +25,7 @@ export function Setup({
       <div className="flex items-center justify-center gap-8">
         <img src={GLOBE_FRAMES[0]} alt="" className="h-40 w-auto" draggable={false} />
         <div className="text-center">
-          <h1 className="font-pixel text-[7rem] font-black leading-none text-white">BINGO</h1>
+          <h1 className="title-pop text-[5rem]">BINGO</h1>
           <p className="mt-2 text-2xl text-white/85">
             75 bolinhas. A TV sorteia, fala e confere; cada celular já tem a sua cartela.
           </p>

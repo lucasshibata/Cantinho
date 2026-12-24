@@ -16,7 +16,7 @@ export function HostScoreboard({ snapshot, send }: HostScoreboardProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-[60rem] flex-1 flex-col items-center gap-[2rem]">
-      <h2 className="title-pop text-[4rem] text-pop-yellow">{strings.host.scoreboard}</h2>
+      <h2 className="title-pop text-[3.25rem]">{strings.host.scoreboard}</h2>
       <Scoreboard
         key={snapshot.selectedGameId ?? "none"}
         players={snapshot.players}

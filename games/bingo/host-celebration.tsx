@@ -43,7 +43,7 @@ function BurstTitle({ text }: { text: string }) {
     <div className="bingo-burst-in relative -mb-[5vh] flex w-[min(30rem,28vh)] items-center justify-center">
       <img src={ART.burst} alt="" draggable={false} className="aspect-[242/239] w-full select-none" />
       <div className="absolute inset-0 flex items-center justify-center px-[22%] text-center">
-        <span className="font-pixel text-[3.2vh] font-black leading-tight break-words text-violet-900">{text}</span>
+        <span className="text-[3.6vh] leading-[0.9] break-words text-violet-900">{text}</span>
       </div>
     </div>
   );

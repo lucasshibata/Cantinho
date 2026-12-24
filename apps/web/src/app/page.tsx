@@ -6,7 +6,7 @@ export default function LandingPage() {
   return (
     <main className="mx-auto flex flex-1 w-full max-w-5xl flex-col items-center justify-center gap-10 px-6 py-10">
       <header className="text-center">
-        <h1 className="title-pop text-6xl text-pop-yellow sm:text-8xl">{strings.app.name}</h1>
+        <h1 className="title-pop text-[2rem] sm:text-7xl">{strings.app.name}</h1>
         <p className="mt-4 text-xl font-bold text-white/80 sm:text-2xl">{strings.app.tagline}</p>
       </header>
 

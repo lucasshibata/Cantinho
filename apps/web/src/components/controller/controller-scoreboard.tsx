@@ -28,7 +28,7 @@ export function ControllerScoreboard({ snapshot, me, send, onLeave }: Controller
         <p className="text-sm font-bold uppercase tracking-widest text-white/85">
           {strings.controller.yourRank}
         </p>
-        <p className="title-pop text-5xl text-pop-yellow">
+        <p className="title-pop text-4xl">
           {mine ? strings.controller.rank(mine.rank) : "—"}
         </p>
         {mine && (

@@ -13,9 +13,8 @@
   --color-pop-cyan: #00e5ff;
   --color-pop-lime: #b6ff3b;
   --color-pop-violet: #8b5cf6;
-  --font-display: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
-  --font-pixel: var(--font-pixelify), var(--font-display);
-  --font-hub: var(--font-jersey), var(--font-display);
+  --font-display: var(--font-jersey-text), ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --font-pixel: var(--font-arcade), var(--font-display);
 }
 
 /*
@@ -46,6 +45,12 @@
     display: flex;
     flex-direction: column;
     font-family: var(--font-display);
+    /* Jersey draws small letters: scale it up to the x-height of a regular font, so every text
+       size in the app keeps the visual size it was designed with. */
+    font-size-adjust: 0.47;
+    /* The pixel fonts only have one weight, already heavy: the fake bold of the browser closes
+       the holes of letters like a and e. */
+    font-synthesis-weight: none;
     /* No body background: the html color is the fallback and body::before paints the image. */
     overscroll-behavior: none;
   }
@@ -75,6 +80,11 @@
       display: none;
     }
   }
+  /* Title fonts are sized by hand where they are used. */
+  .font-pixel,
+  .title-pop {
+    font-size-adjust: none;
+  }
   /* Tailwind v4 resets buttons to the default cursor; clickable things should show the hand. */
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
@@ -101,10 +111,26 @@
   padding-left: env(safe-area-inset-left);
 }
 
+/*
+ * Arcade title: yellow letters with a red base and a dark outline, in steps of one font pixel
+ * (1/8 em). Made of flat shadows (no gradient), so it also works when the title wraps.
+ */
 @utility title-pop {
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  text-shadow: 0.06em 0.06em 0 var(--color-pop-pink);
+  --px: 0.125em;
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  /* Room for the accents, which are drawn above the capitals. */
+  line-height: 1.625;
+  text-transform: uppercase;
+  color: #ffd93b;
+  text-shadow:
+    0 var(--px) 0 #e02b1b,
+    var(--px) 0 0 var(--color-ink),
+    calc(-1 * var(--px)) 0 0 var(--color-ink),
+    0 calc(-1 * var(--px)) 0 var(--color-ink),
+    var(--px) var(--px) 0 var(--color-ink),
+    calc(-1 * var(--px)) var(--px) 0 var(--color-ink),
+    0 calc(2 * var(--px)) 0 var(--color-ink);
 }
 
 @keyframes pop-in {

@@ -132,7 +132,7 @@ export function HostRoom({ code }: { code: string }) {
               <Icon name="back" /> {strings.host.backToLobby}
             </BigButton>
           )}
-          <p className="title-pop text-[2.25rem] text-pop-yellow">{strings.app.name}</p>
+          <p className="title-pop text-[1.75rem]">{strings.app.name}</p>
         </div>
         <RoomCodeHeader code={snapshot.code} />
         <div className="flex justify-end">

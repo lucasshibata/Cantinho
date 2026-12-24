@@ -55,7 +55,7 @@ function GameCard({
         />
       )}
       <span className="flex min-w-0 flex-col items-start">
-        <span className={cn("block font-hub font-normal leading-[0.9]", tv ? "text-5xl" : "text-3xl")}>
+        <span className={cn("title-pop block", tv ? "text-[1.45rem]" : "text-[min(1rem,calc((100vw-11.5rem)/13))]")}>
           {game.name}
         </span>
         <span className={cn("mt-1 block text-white/80", tv ? "text-xl" : "text-base")}>

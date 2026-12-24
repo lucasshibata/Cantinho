@@ -48,7 +48,7 @@ export function RoomCodeHeader({ code }: { code: string }) {
 
   return (
     <div className="flex items-center gap-[0.75rem]">
-      <RoomCodeBadge code={code} className="gap-[0.4rem] [&>span]:h-[3.25rem] [&>span]:w-[2.75rem] [&>span]:text-[2.25rem]" />
+      <RoomCodeBadge code={code} className="mr-[0.5rem] gap-[0.4rem] [&>span]:h-[3.5rem] [&>span]:w-[3.25rem] [&>span]:text-[2.25rem]" />
       <button
         ref={openerRef}
         type="button"
