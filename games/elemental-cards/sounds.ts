@@ -52,6 +52,7 @@ export function soundFor(event: GameEvent): SoundClip {
   switch (event.type) {
     case "card_played":
       return SOUNDS.cardPlayed;
+    case "bracket":
     case "reveal":
       return SOUNDS.reveal;
     case "game_over":

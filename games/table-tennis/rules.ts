@@ -326,7 +326,8 @@ export function finalScores(state: State, playerIds: readonly string[]): Record<
     playerIds.map((id) => {
       const side = sideOf(state, id);
       if (side === null) return [id, 0];
-      return [id, state.scores[side] * POINT_SCORE + (state.winnerSide === side ? WIN_BONUS : 0)];
+      // + 1: losing without a point is still 2nd place (the room gives nothing for 0).
+      return [id, 1 + state.scores[side] * POINT_SCORE + (state.winnerSide === side ? WIN_BONUS : 0)];
     }),
   );
 }

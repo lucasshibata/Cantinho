@@ -67,7 +67,7 @@ import type {
  *     `abandoned`: todos 0, sem vencedor da rodada.
  * 12. Partida de `options.rounds` rodadas (1, 2, 3 ou 5; padrão 1), placar somado em `State.scores`
  *     (pode ser negativo). Fim: vence o maior total (empate compartilhado). Placar da sala:
- *     max(0, total) por participante. A última rodada vai direto para `final`.
+ *     os totais deslocados para ficar acima de 0 (a sala só usa a ordem). A última rodada vai direto para `final`.
  * 13. Saiu de vez (`left`): lugar em `removedIds`, as peças do suporte saem do jogo; se era a vez
  *     dele, a vez passa (rascunho descartado). Menos de 2 lugares ativos: rodada `abandoned` e vai
  *     para `final`. Sem humanos: `room.endGame` na hora (server.ts).
@@ -535,5 +535,10 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
 
 /** Room scoreboard: the match total, never below zero, for every participant. */
 export function finalScores(state: State, participantIds: readonly string[]): Record<string, number> {
-  return Object.fromEntries(participantIds.map((id) => [id, Math.max(0, state.scores[id] ?? 0)]));
+  // Totals can be negative; the room only ranks scores above 0, so everybody is shifted up.
+  const totals = participantIds.flatMap((id) => state.scores[id] ?? []);
+  const shift = 1 - Math.min(1, ...totals);
+  return Object.fromEntries(
+    participantIds.map((id) => [id, id in state.scores ? (state.scores[id] ?? 0) + shift : 0]),
+  );
 }

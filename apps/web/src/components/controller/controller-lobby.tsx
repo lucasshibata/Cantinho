@@ -10,6 +10,7 @@ import { BigButton, PlayerAvatar } from "@party-games/ui";
 import { useState } from "react";
 import { BotControls } from "@/components/shared/bot-controls";
 import { GamePicker } from "@/components/shared/game-picker";
+import { Standings } from "@/components/shared/standings";
 import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
 import { FullscreenButton } from "./fullscreen-button";
@@ -53,6 +54,8 @@ export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobby
         <p className="text-2xl font-black">{me.name}</p>
         <p className="text-white/85">{strings.controller.lookAtTv}</p>
       </section>
+
+      <Standings players={snapshot.players} highlightId={me.id} />
 
       {editing ? (
         <section className="flex flex-col gap-4 rounded-3xl bg-ink-2/75 p-5">

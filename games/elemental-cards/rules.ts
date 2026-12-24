@@ -1,14 +1,43 @@
 import type { GamePlayer } from "@party-games/game-sdk";
+import {
+  championOf,
+  drawBracket,
+  lostInRound,
+  matchAt,
+  nextMatch,
+  setWinner,
+  stageName,
+} from "./bracket";
+import {
+  DEFAULT_SETTINGS,
+  FINAL_EXTRA_ROUNDS,
+  MIN_TOURNAMENT_PLAYERS,
+  parseSettingsPatch,
+  winsNeeded,
+} from "./settings";
+import type { Settings } from "./settings";
+import { shuffle } from "./shuffle";
 import type { Card, Element, Input, Outcome, Reason, RoundRecord, State } from "./types";
 
-/** All tunable numbers live here. */
-export const TOTAL_ROUNDS = 5;
-export const HAND_SIZE = TOTAL_ROUNDS;
+/*
+ * Rules decided for the two modes:
+ * 1. A fight is a "best of N": it ends as soon as someone wins more than half. Draws count for
+ *    nobody and the fight goes on, so it can take more than N rounds.
+ * 2. If the cards run out first (36 rounds full of draws), most rounds won takes it; tied, a coin.
+ * 3. Tournament: single elimination with a random bracket, one fight at a time on the TV. Whoever
+ *    leaves for good loses by walkover.
+ * 4. Ranking of a tournament: how far each one got; right guesses untie those who fell together.
+ */
+
+/** All tunable numbers live here (the match settings are in settings.ts). */
+export const HAND_SIZE = DEFAULT_SETTINGS.handSize;
 export const MIN_VALUE = 1;
 export const MAX_VALUE = 12;
 /** Cards from this value up are "strong": they glow (and will get their own attacks later). */
 export const HIGH_CARD_VALUE = 10;
-export const CHOOSE_MS = 25_000;
+export const CHOOSE_MS = DEFAULT_SETTINGS.chooseSeconds * 1000;
+/** Bracket on the TV before each fight (time to guess); the first one also shows the draw. */
+export const BRACKET_MS = 10_000;
 /** Long enough for the attack animation (~3.4 s, attacks.ts) plus reading the result. */
 export const REVEAL_MS = 6_500;
 export const FINAL_MS = 8_000;
@@ -39,9 +68,24 @@ export function parseCardId(id: unknown): Card | null {
 
 export function parseInput(input: unknown): Input | null {
   if (typeof input !== "object" || input === null) return null;
-  const { type, cardId } = input as { type?: unknown; cardId?: unknown };
-  if (type !== "play" || !parseCardId(cardId)) return null;
-  return { type: "play", cardId: cardId as string };
+  const { type, cardId, playerId, settings } = input as Record<string, unknown>;
+  switch (type) {
+    case "play":
+      return parseCardId(cardId) ? { type, cardId: cardId as string } : null;
+    case "guess":
+      return typeof playerId === "string" && playerId.length > 0 && playerId.length <= 64
+        ? { type, playerId }
+        : null;
+    case "configure": {
+      const patch = parseSettingsPatch(settings);
+      return patch ? { type, settings: patch } : null;
+    }
+    case "start":
+    case "next_fight":
+      return { type };
+    default:
+      return null;
+  }
 }
 
 /** Result of `a` against `b`: "win" if `a` beats `b`. */
@@ -51,18 +95,6 @@ export function compareCards(a: Card, b: Card): { outcome: Outcome; reason: Reas
   }
   if (a.value === b.value) return { outcome: "draw", reason: "draw" };
   return { outcome: a.value > b.value ? "win" : "lose", reason: "value" };
-}
-
-/** Fisher-Yates with an injected random so tests are reproducible. */
-export function shuffle<T>(items: readonly T[], random: () => number): T[] {
-  const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    const a = result[i] as T;
-    result[i] = result[j] as T;
-    result[j] = a;
-  }
-  return result;
 }
 
 /** Every card of the game, once (each player shuffles their own copy). */
@@ -79,38 +111,161 @@ export function dealHand(random: () => number, size = HAND_SIZE): Card[] {
   return shuffle(fullDeck(), random).slice(0, size);
 }
 
-export function createInitialState(players: readonly GamePlayer[], random: () => number): State {
-  const hands: Record<string, Card[]> = {};
-  const decks: Record<string, Card[]> = {};
-  const wins: Record<string, number> = {};
-  for (const p of players) {
-    const deck = shuffle(fullDeck(), random);
-    hands[p.id] = deck.splice(0, HAND_SIZE);
-    decks[p.id] = deck;
-    wins[p.id] = 0;
-  }
+export function createInitialState(players: readonly GamePlayer[]): State {
+  const humans = players.filter((p) => !p.isBot).length;
   return {
-    phase: "choosing",
+    phase: "setup",
+    settings: {
+      ...DEFAULT_SETTINGS,
+      mode: humans >= MIN_TOURNAMENT_PLAYERS ? "tournament" : "duel",
+    },
+    participantIds: players.map((p) => p.id),
+    removedIds: [],
+    bracket: null,
+    current: null,
+    fight: 0,
+    lastFight: null,
+    championId: null,
+    guesses: {},
+    guessHits: {},
+    bestOf: DEFAULT_SETTINGS.bestOf,
     round: 0,
-    totalRounds: TOTAL_ROUNDS,
-    playerIds: players.map((p) => p.id),
-    hands,
-    decks,
+    playerIds: [],
+    hands: {},
+    decks: {},
     chosen: {},
     deadline: null,
     history: [],
-    wins,
+    wins: {},
   };
 }
 
 /* The functions below mutate the given state in place (room.state is mutable) but
  * know nothing about the room, clock or timers, so they are trivial to test. */
 
+/** Participants still in the room. */
+export function presentIds(state: State): string[] {
+  return state.participantIds.filter((id) => !state.removedIds.includes(id));
+}
+
+export function configure(state: State, patch: Partial<Settings>): void {
+  if (state.phase !== "setup") return;
+  if (patch.duelIds && !patch.duelIds.every((id) => presentIds(state).includes(id))) return;
+  state.settings = { ...state.settings, ...patch };
+}
+
+export function canStart(state: State): boolean {
+  const min = state.settings.mode === "tournament" ? MIN_TOURNAMENT_PLAYERS : 2;
+  return state.phase === "setup" && presentIds(state).length >= min;
+}
+
+/** The chosen duelists; empty seats are drawn, people before bots. */
+export function pickDuelists(
+  state: State,
+  isBot: (id: string) => boolean,
+  random: () => number,
+): string[] {
+  const chosen = state.settings.duelIds;
+  const rest = shuffle(
+    presentIds(state).filter((id) => !chosen.includes(id)),
+    random,
+  ).sort((a, b) => Number(isBot(a)) - Number(isBot(b)));
+  return [...chosen, ...rest].slice(0, 2);
+}
+
+export function startTournament(state: State, random: () => number): void {
+  state.bracket = drawBracket(presentIds(state), random);
+}
+
+/** Puts two fighters on the stage: new hands and decks, nothing won yet. */
+export function setFighters(state: State, ids: readonly string[], random: () => number): void {
+  state.fight += 1;
+  state.playerIds = [...ids];
+  state.round = 0;
+  state.history = [];
+  state.chosen = {};
+  state.guesses = {};
+  state.hands = {};
+  state.decks = {};
+  state.wins = {};
+  const isFinal = state.bracket !== null && state.current?.round === state.bracket.length - 1;
+  state.bestOf =
+    state.settings.bestOf + (isFinal && state.settings.bigFinal ? FINAL_EXTRA_ROUNDS : 0);
+  for (const id of ids) {
+    const deck = shuffle(fullDeck(), random);
+    state.hands[id] = deck.splice(0, state.settings.handSize);
+    state.decks[id] = deck;
+    state.wins[id] = 0;
+  }
+}
+
+/** Calls the next fight of the bracket, settling walkovers on the way. False = it is over. */
+export function callNextFight(state: State, random: () => number): boolean {
+  const { bracket } = state;
+  if (!bracket) return false;
+  for (let ref = nextMatch(bracket); ref; ref = nextMatch(bracket)) {
+    const { a, b } = matchAt(bracket, ref) ?? {};
+    if (!a || !b) return false;
+    const gone = [a, b].filter((id) => state.removedIds.includes(id));
+    if (gone.length === 0) {
+      state.current = ref;
+      setFighters(state, [a, b], random);
+      state.phase = "bracket";
+      return true;
+    }
+    const winnerId = gone.includes(a) ? b : a;
+    setWinner(bracket, ref, winnerId, null);
+    state.lastFight = { winnerId, loserId: winnerId === a ? b : a, score: null };
+  }
+  state.championId = championOf(bracket);
+  return false;
+}
+
+/** Closes the current fight: the winner advances, right guesses count. */
+export function closeFight(state: State, winnerId: string, walkover: boolean): void {
+  const [a, b] = state.playerIds;
+  if (!a || !b) return;
+  const loserId = winnerId === a ? b : a;
+  const winsOf = (id: string) => state.wins[id] ?? 0;
+  state.lastFight = {
+    winnerId,
+    loserId,
+    score: walkover ? null : [winsOf(winnerId), winsOf(loserId)],
+  };
+  if (state.bracket && state.current) {
+    setWinner(state.bracket, state.current, winnerId, walkover ? null : [winsOf(a), winsOf(b)]);
+  }
+  if (!walkover) {
+    for (const [id, target] of Object.entries(state.guesses)) {
+      if (target === winnerId) state.guessHits[id] = (state.guessHits[id] ?? 0) + 1;
+    }
+  }
+  state.guesses = {};
+  state.current = null;
+}
+
+/** Spectators guess while the bracket shows and during the first round. */
+export function canGuess(state: State, playerId: string): boolean {
+  return (
+    state.settings.mode === "tournament" &&
+    state.settings.guesses &&
+    (state.phase === "bracket" || (state.phase === "choosing" && state.round === 1)) &&
+    presentIds(state).includes(playerId) &&
+    !state.playerIds.includes(playerId)
+  );
+}
+
+export function guess(state: State, playerId: string, targetId: string): PlayOutcome {
+  if (!canGuess(state, playerId) || !state.playerIds.includes(targetId)) return "ignored";
+  state.guesses[playerId] = targetId;
+  return "accepted";
+}
+
 export function startRound(state: State, round: number, now: number): void {
   state.phase = "choosing";
   state.round = round;
   state.chosen = {};
-  state.deadline = now + CHOOSE_MS;
+  state.deadline = now + state.settings.chooseSeconds * 1000;
 }
 
 export type PlayOutcome = "accepted" | "ignored";
@@ -146,13 +301,13 @@ export function autoPlayMissing(state: State, random: () => number): string[] {
 
 /**
  * Takes the played card out of the hand and puts the top card of the player's own deck in the
- * same slot (no refill after the last round, or when the deck is empty).
+ * same slot (the hand shrinks when the deck is empty).
  */
-export function replaceCard(state: State, playerId: string, cardId: string, refill: boolean): void {
+export function replaceCard(state: State, playerId: string, cardId: string): void {
   const hand = [...(state.hands[playerId] ?? [])];
   const index = hand.findIndex((c) => c.id === cardId);
   if (index < 0) return;
-  const drawn = refill ? state.decks[playerId]?.shift() : undefined;
+  const drawn = state.decks[playerId]?.shift();
   if (drawn) hand[index] = drawn;
   else hand.splice(index, 1);
   state.hands[playerId] = hand;
@@ -164,8 +319,7 @@ export function resolveRound(state: State, autoIds: readonly string[]): RoundRec
     const card = (state.hands[playerId] ?? []).find((c) => c.id === state.chosen[playerId]);
     return card ? [{ playerId, card, auto: autoIds.includes(playerId) }] : [];
   });
-  const refill = !isLastRound(state);
-  for (const play of plays) replaceCard(state, play.playerId, play.card.id, refill);
+  for (const play of plays) replaceCard(state, play.playerId, play.card.id);
   const [first, second] = plays;
   let winnerId: string | null = null;
   let reason: Reason = "draw";
@@ -184,23 +338,53 @@ export function resolveRound(state: State, autoIds: readonly string[]): RoundRec
   return record;
 }
 
-export function isLastRound(state: State): boolean {
-  return state.round >= state.totalRounds;
+/** Who took the fight, or null while it goes on. */
+export function fightWinner(state: State, random: () => number): string | null {
+  const [a, b] = state.playerIds;
+  if (!a || !b) return null;
+  const winsOf = (id: string) => state.wins[id] ?? 0;
+  const needed = winsNeeded(state.bestOf);
+  if (winsOf(a) >= needed) return a;
+  if (winsOf(b) >= needed) return b;
+  if (state.playerIds.every((id) => (state.hands[id] ?? []).length > 0)) return null;
+  if (winsOf(a) !== winsOf(b)) return winsOf(a) > winsOf(b) ? a : b;
+  return random() < 0.5 ? a : b;
 }
 
-/** Players with the most round wins (more than one on a tie). */
-export function matchWinners(state: State): string[] {
-  const best = Math.max(0, ...state.playerIds.map((id) => state.wins[id] ?? 0));
-  const winners = state.playerIds.filter((id) => (state.wins[id] ?? 0) === best);
-  return winners.length === 1 ? winners : [];
-}
-
-/** Points handed to the room: one per round won. */
+/**
+ * Ranking handed to the room (it only looks at the order). Duel: winner over loser; whoever only
+ * watched is left out. Tournament: how far each one got, then right guesses.
+ */
 export function finalScores(state: State, playerIds: readonly string[]): Record<string, number> {
-  return Object.fromEntries(playerIds.map((id) => [id, state.wins[id] ?? 0]));
+  const { bracket, championId } = state;
+  if (!bracket) {
+    const duelists = playerIds.filter((id) => state.playerIds.includes(id));
+    return Object.fromEntries(duelists.map((id) => [id, id === championId ? 2 : 1]));
+  }
+  const scoreOf = (id: string): number => {
+    if (!state.participantIds.includes(id)) return 0;
+    const reached = id === championId ? bracket.length : (lostInRound(bracket, id) ?? 0);
+    return (reached + 1) * 100 + (state.guessHits[id] ?? 0);
+  };
+  return Object.fromEntries(playerIds.map((id) => [id, scoreOf(id)]));
 }
 
-/** True when a participant listed in the state is no longer in the room. */
-export function hasDeparted(state: State, present: readonly GamePlayer[]): boolean {
-  return state.playerIds.some((id) => !present.some((p) => p.id === id));
+/** "Campeão", "Vice-campeão", "Caiu na semifinal"...; null while still in. */
+export function placementOf(state: State, playerId: string): string | null {
+  const { bracket } = state;
+  if (!bracket) return null;
+  if (playerId === state.championId) return "Campeão do torneio!";
+  const round = lostInRound(bracket, playerId);
+  if (round === null) return null;
+  if (round === bracket.length - 1) return "Vice-campeão!";
+  const stage = stageName(round, bracket.length).toLowerCase();
+  return `Caiu ${stage.includes("de final") ? "nas" : "na"} ${stage}`;
+}
+
+/** Elements of a hand in a fixed order, so it never tells which card sits where. */
+export function handElements(state: State, playerId: string): Element[] {
+  const hand = state.hands[playerId] ?? [];
+  return ELEMENTS.flatMap((element) =>
+    hand.filter((c) => c.element === element).map(() => element),
+  );
 }

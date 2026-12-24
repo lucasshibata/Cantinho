@@ -195,7 +195,7 @@ describe("table-tennis server", () => {
     expect(room.state.lastPointReason).toBe("walkover");
     expect(events(room)).toContainEqual({ type: "game_over", winnerSide: 1 });
     room.advance(FINAL_MS);
-    expect(room.endedWith).toEqual({ b: WIN_BONUS });
+    expect(room.endedWith).toEqual({ b: 1 + WIN_BONUS });
   });
 
   it("a finished match goes to the scoreboard after FINAL_MS", () => {
@@ -208,7 +208,7 @@ describe("table-tennis server", () => {
     expect(events(room)).toContainEqual({ type: "game_over", winnerSide: 1 });
     expect(room.endedWith).toBeNull();
     room.advance(FINAL_MS);
-    expect(room.endedWith).toEqual({ a: 0, b: 11 * POINT_SCORE + WIN_BONUS });
+    expect(room.endedWith).toEqual({ a: 1, b: 1 + 11 * POINT_SCORE + WIN_BONUS });
   });
 
   it("player views report status and winner", () => {

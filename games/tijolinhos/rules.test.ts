@@ -298,7 +298,7 @@ describe("confirm", () => {
     expect(s.scores).toEqual({ a: 35, b: -35 });
     expect(s.winnerIds).toEqual(["a"]);
     expect(s.roundResults[0]).toMatchObject({ reason: "emptied", winnerIds: ["a"] });
-    expect(finalScores(s, ["a", "b", "x"])).toEqual({ a: 35, b: 0, x: 0 });
+    expect(finalScores(s, ["a", "b", "x"])).toEqual({ a: 71, b: 1, x: 0 });
   });
 
   it("with more rounds goes to round_end and the next round starts on request", () => {

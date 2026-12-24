@@ -108,7 +108,11 @@ export function RoundEnd({ view, byId }: { view: HostView; byId: ById }) {
 }
 
 export function Final({ view, byId }: { view: HostView; byId: ById }) {
-  const ranking = [...view.seats].sort((a, b) => b.points - a.points);
+  // Winners first: with equal points the tie-break (fewer cards) decides who is on top.
+  const won = (id: string) => Number(view.winnerIds.includes(id));
+  const ranking = [...view.seats].sort(
+    (a, b) => won(b.playerId) - won(a.playerId) || b.points - a.points,
+  );
   const winners = view.winnerIds
     .map((id) => byId.get(id)?.name)
     .filter((n): n is string => Boolean(n));
@@ -125,13 +129,12 @@ export function Final({ view, byId }: { view: HostView; byId: ById }) {
       </div>
       <ol className="flex w-full flex-col gap-2">
         {ranking.map((seat, i) => {
-          const won = view.winnerIds.includes(seat.playerId);
           return (
             <li
               key={seat.playerId}
               className={cn(
                 "flex items-center justify-between rounded-2xl px-6 py-3 text-3xl font-black",
-                won ? "bg-amber-300 text-ink" : "bg-ink-2/85 text-white",
+                won(seat.playerId) ? "bg-amber-300 text-ink" : "bg-ink-2/85 text-white",
               )}
             >
               <span className="inline-flex items-center gap-3">

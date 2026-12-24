@@ -366,7 +366,9 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
 
 /** Points of every participant for the room scoreboard (never below 0). */
 export function finalScores(state: State, ids: readonly string[]): Record<string, number> {
-  return Object.fromEntries(ids.map((id) => [id, Math.max(0, state.points[id] ?? 0)]));
+  // Half a point puts whoever won the tie-break ahead in the room ranking.
+  const edge = (id: string) => (state.winnerIds.includes(id) ? 0.5 : 0);
+  return Object.fromEntries(ids.map((id) => [id, Math.max(0, state.points[id] ?? 0) + edge(id)]));
 }
 
 /* ------------------------------------------------------------------ */

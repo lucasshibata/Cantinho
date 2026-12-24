@@ -48,7 +48,7 @@ import {
 } from "./permissions";
 import { isNameTaken, pickAvatar, pickBotName, pickColor, pickVipId } from "./player-slots";
 import { releaseRoomCode, reserveRoomCode } from "./room-codes";
-import { buildScoreEntries } from "./scoring";
+import { buildScoreEntries, roomPoints } from "./scoring";
 import { buildHostSnapshot, buildPlayerSnapshot, toGameInfo } from "./snapshots";
 import { createNodeTimers, type Timers } from "./timers";
 
@@ -721,7 +721,7 @@ export class PartyRoom extends Room {
     if (this.phase !== "playing") return;
     // Bots that sat this game out (not in `scores`) stay off the scoreboard.
     const ranked = this.players.filter((p) => !p.isBot || Object.hasOwn(scores, p.id));
-    const entries = buildScoreEntries(ranked, scores);
+    const entries = buildScoreEntries(ranked, roomPoints(scores));
     for (const entry of entries) {
       const player = this.findPlayer(entry.playerId);
       if (player) player.score = entry.total;

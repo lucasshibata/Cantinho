@@ -247,8 +247,8 @@ describe("scoring", () => {
     s.scores = [11, 7];
     s.winnerSide = 0;
     expect(finalScores(s, ["a", "b", "x"])).toEqual({
-      a: 11 * POINT_SCORE + WIN_BONUS,
-      b: 7 * POINT_SCORE,
+      a: 1 + 11 * POINT_SCORE + WIN_BONUS,
+      b: 1 + 7 * POINT_SCORE,
       x: 0,
     });
   });

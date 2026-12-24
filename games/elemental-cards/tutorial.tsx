@@ -14,7 +14,8 @@ import {
   type TutorialStageProps,
 } from "@party-games/ui";
 import { CardView } from "./card-view";
-import { CHOOSE_MS, HIGH_CARD_VALUE, TOTAL_ROUNDS, makeCard } from "./rules";
+import { HIGH_CARD_VALUE, makeCard } from "./rules";
+import { DEFAULT_SETTINGS, winsNeeded } from "./settings";
 import { SOUNDS } from "./sounds";
 import { CHARGE_BEATS, ChargeStage, ROUNDS_BEATS, RoundsStage } from "./tutorial-finale";
 import { TutorialCard } from "./tutorial-card";
@@ -268,7 +269,7 @@ function ValueStage({ beat }: TutorialStageProps) {
 }
 
 const tutorial: GameTutorial = {
-  goal: `Vença mais rodadas que o adversário: são ${TOTAL_ROUNDS} rodadas, uma carta de cada vez.`,
+  goal: "Vença a maioria das rodadas, uma carta de cada vez. Dá para jogar em Duelo ou em Torneio.",
   scenes: [
     {
       id: "triangle",
@@ -318,8 +319,8 @@ const tutorial: GameTutorial = {
     },
     {
       id: "rounds",
-      title: `São ${TOTAL_ROUNDS} rodadas`,
-      caption: "Quem vencer mais rodadas ganha o duelo. Pode terminar empatado.",
+      title: `Melhor de ${DEFAULT_SETTINGS.bestOf}`,
+      caption: `Quem vencer ${winsNeeded(DEFAULT_SETTINGS.bestOf)} rodadas primeiro ganha a luta. Empate não conta.`,
       beats: ROUNDS_BEATS,
       durationMs: 7000,
       Stage: RoundsStage,
@@ -335,7 +336,7 @@ const tutorial: GameTutorial = {
     {
       icon: <Icon name="timer" />,
       label: "Fique de olho no tempo",
-      detail: `Depois de ${CHOOSE_MS / 1000} segundos, uma carta da sua mão é sorteada.`,
+      detail: "Se ele acabar, uma carta da sua mão é sorteada.",
     },
     {
       icon: <Icon name="cards" />,

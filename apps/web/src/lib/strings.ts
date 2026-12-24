@@ -62,6 +62,11 @@ export const strings = {
     scoreboardCountdown: "Placar geral em",
     gained: (points: number) => `+${points}`,
     points: "pts",
+    standings: "Classificação",
+    standingsEmpty: "Joguem a primeira partida para a classificação começar.",
+    standingsHint: "Todo jogo vale igual: 1º lugar 100 pontos, 2º 60, 3º 40, 4º 30, 5º 20 e os outros 10. Quem empata divide os pontos.",
+    leader: (name: string, points: number) => `${name} na frente, com ${points} pts`,
+    tiedLeaders: (points: number) => `Empate na frente, com ${points} pts`,
     noGameSelected: "Escolha um jogo para começar.",
     needMorePlayers: (missing: number, min: number) =>
       missing === 1

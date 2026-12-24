@@ -269,7 +269,11 @@ export function removeSeat(state: State, playerId: string): GameEvent[] {
 
 /** Final points per participant (0 for those without a board). */
 export function finalScores(state: State, ids: readonly string[]): Record<string, number> {
-  return Object.fromEntries(ids.map((id) => [id, Math.max(0, state.boards[id]?.score ?? 0)]));
+  // Half a point puts whoever won the tie-break ahead in the room ranking.
+  const edge = (id: string) => (state.winnerIds.includes(id) ? 0.5 : 0);
+  return Object.fromEntries(
+    ids.map((id) => [id, Math.max(0, state.boards[id]?.score ?? 0) + edge(id)]),
+  );
 }
 
 /* ------------------------------------------------------------------ */

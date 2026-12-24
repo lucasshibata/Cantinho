@@ -13,7 +13,11 @@ export type Cancel = () => void;
 /** Why a participant stopped being active: dropped (may come back) or gone for good. */
 export type LeaveReason = "disconnected" | "left";
 
-/** Points earned by each player in one game, keyed by player id. */
+/**
+ * Final score of each player in one game, keyed by player id, in the game's own scale. The room
+ * only uses it to rank them (higher is better; 0 or less = no place) and gives the same points
+ * per place in every game (`PLACE_POINTS` in `apps/realtime/src/scoring.ts`).
+ */
 export type GameScores = Readonly<Record<string, number>>;
 
 /**
@@ -47,7 +51,7 @@ export interface Room<S> {
   /** Sends a one-off event (sound/animation cue) to the host and all controllers. */
   emit(event: unknown): void;
   /**
-   * Finishes the game: the room adds `scores` to the totals and shows the scoreboard.
+   * Finishes the game: the room ranks `scores`, adds the points of each place to the totals and shows the scoreboard.
    * Include every current participant (0 allowed); ids of players who left are ignored.
    */
   endGame(scores: GameScores): void;

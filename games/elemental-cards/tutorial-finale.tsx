@@ -2,7 +2,7 @@
 
 import { Actor, CAST, CastFace, Icon, Tag, cn, type TutorialStageProps } from "@party-games/ui";
 import { ATTACK_ART } from "./attack-stage";
-import { HIGH_CARD_VALUE, TOTAL_ROUNDS, makeCard } from "./rules";
+import { HIGH_CARD_VALUE, makeCard } from "./rules";
 import { TutorialCard } from "./tutorial-card";
 
 /* Scenes 4 (special attacks) and 5 (rounds) of the tutorial. */
@@ -77,7 +77,7 @@ export function ChargeStage({ beat }: TutorialStageProps) {
 }
 
 /** Winner of each pretend round. */
-const ROUND_WINNERS = (["ana", "beto", "ana", "beto", "ana"] as const).slice(0, TOTAL_ROUNDS);
+const ROUND_WINNERS = ["ana", "beto", "ana", "beto", "ana"] as const;
 const slotX = (i: number) => 50 + (i - (ROUND_WINNERS.length - 1) / 2) * 13;
 
 export const ROUNDS_BEATS = [0, ...ROUND_WINNERS.map((_, i) => 700 + i * 650), 4400];

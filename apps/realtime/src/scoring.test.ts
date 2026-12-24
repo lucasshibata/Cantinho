@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { buildScoreEntries, sanitizePoints } from "./scoring";
+import { buildScoreEntries, roomPoints, sanitizePoints } from "./scoring";
+
+describe("roomPoints", () => {
+  it("gives the same points for the same place, whatever the scale of the game", () => {
+    expect(roomPoints({ a: 300, b: 120, c: 90 })).toEqual({ a: 100, b: 60, c: 40 });
+    expect(roomPoints({ a: 3, b: 2, c: 1 })).toEqual({ a: 100, b: 60, c: 40 });
+  });
+
+  it("splits the places between tied players", () => {
+    expect(roomPoints({ a: 5, b: 5, c: 1 })).toEqual({ a: 80, b: 80, c: 40 });
+  });
+
+  it("gives nothing for no score, and the last value to every place past the list", () => {
+    expect(roomPoints({ a: 3, b: 0, c: -2, d: Number.NaN })).toEqual({ a: 100, b: 0, c: 0, d: 0 });
+    const many = roomPoints(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`p${i}`, 12 - i])));
+    expect([many["p5"], many["p6"], many["p11"]]).toEqual([10, 10, 10]);
+  });
+});
 
 describe("buildScoreEntries", () => {
   const players = [

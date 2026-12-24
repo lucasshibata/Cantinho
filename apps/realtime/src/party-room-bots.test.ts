@@ -85,7 +85,7 @@ describe("playing with bots", () => {
     await host.untilState((s) => s.phase === "scoreboard");
     const results = host.state.lastResults ?? [];
     expect(results).toHaveLength(3);
-    expect(results.filter((r) => r.gained === 3).length).toBeGreaterThanOrEqual(1);
+    expect(results.some((r) => r.gained > 0)).toBe(true);
   });
 
   it("bots do not play while no human is connected", async () => {

@@ -207,7 +207,7 @@ describe("caleidoscopio round end", () => {
     expect(s.phase).toBe("final");
     expect(s.endBonuses[0]).toMatchObject({ playerId: "a", rows: 1, bonus: 2, finalScore: 10, position: 1 });
     expect(s.endBonuses[1]).toMatchObject({ playerId: "b", finalScore: 4, position: 2 });
-    expect(finalScores(s, ["a", "b", "x"])).toEqual({ a: 10, b: 4, x: 0 });
+    expect(finalScores(s, ["a", "b", "x"])).toEqual({ a: 10.5, b: 4, x: 0 });
   });
 
   it("the match also ends at MAX_ROUNDS, and when no stones are left to deal", () => {

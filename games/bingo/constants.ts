@@ -31,7 +31,7 @@ export const FALSE_CLAIM_COOLDOWN_MS = 8_000;
 /** Mais conferências na tela ao mesmo tempo (as mais antigas saem). */
 export const MAX_CHECKS_SHOWN = 3;
 
-/** Pontos no placar da sala por colocação (1º, 2º, 3º...); depois disso vale o último. */
+/** Pontuação do jogo (a sala só usa a ordem) por colocação (1º, 2º, 3º...); depois disso vale o último. */
 export const PLACE_POINTS: readonly number[] = [3, 2, 1];
 
 /** Tela final antes do placar geral. */

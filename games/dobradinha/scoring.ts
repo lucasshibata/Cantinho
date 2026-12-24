@@ -11,9 +11,9 @@ export function sumValues(cards: readonly Card[]): number {
 }
 
 /**
- * Round scoring: the MOST cards in the score pile is position 1 (1 point) ... the fewest gets the
- * highest position (N points). Ties share the position and the next positions are skipped
- * (1, 2, 2, 4). Holding the Forgotten card at the end costs `FORGOTTEN_PENALTY`.
+ * Round scoring: the FEWEST cards in the score pile is position 1 (the winner of the round, listed
+ * first). Points go the other way: most cards = 1 point ... fewest = N. Ties share the position and
+ * the points, and the next ones are skipped (points 1, 2, 2, 4 from the biggest pile). Holding the Forgotten card at the end costs `FORGOTTEN_PENALTY`.
  */
 export function scoreRound(
   state: Pick<State, "seatIds" | "removedIds" | "scorePiles" | "forgottenId">,
@@ -22,7 +22,8 @@ export function scoreRound(
   const counts = new Map(ids.map((id) => [id, state.scorePiles[id]?.length ?? 0]));
   const lines = ids.map((playerId): RoundScoreLine => {
     const count = counts.get(playerId) ?? 0;
-    const position = 1 + ids.filter((id) => (counts.get(id) ?? 0) > count).length;
+    const position = 1 + ids.filter((id) => (counts.get(id) ?? 0) < count).length;
+    const positionPoints = 1 + ids.filter((id) => (counts.get(id) ?? 0) > count).length;
     const tied = ids.some((id) => id !== playerId && counts.get(id) === count);
     const forgottenPenalty = state.forgottenId === playerId ? -FORGOTTEN_PENALTY : 0;
     return {
@@ -31,9 +32,9 @@ export function scoreRound(
       pileValueSum: sumValues(state.scorePiles[playerId] ?? []),
       position,
       tied,
-      positionPoints: position,
+      positionPoints,
       forgottenPenalty,
-      total: position + forgottenPenalty,
+      total: positionPoints + forgottenPenalty,
     };
   });
   return lines.sort((a, b) => a.position - b.position);

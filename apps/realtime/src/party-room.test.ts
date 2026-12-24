@@ -190,15 +190,15 @@ describe("game cycle", () => {
     await host.untilState((s) => s.phase === "scoreboard");
     expect(host.state.game).toBeNull();
     expect(host.state.lastResults).toEqual([
-      { playerId: ana.id, gained: 2, total: 2, rank: 1 },
-      { playerId: bia.id, gained: 1, total: 1, rank: 2 },
+      { playerId: ana.id, gained: 100, total: 100, rank: 1 },
+      { playerId: bia.id, gained: 60, total: 60, rank: 2 },
     ]);
-    expect(host.state.players.map((p) => p.score)).toEqual([2, 1]);
+    expect(host.state.players.map((p) => p.score)).toEqual([100, 60]);
 
     host.send(ClientMessage.ReturnToLobby, {});
     await host.untilState((s) => s.phase === "lobby");
     expect(host.state.lastResults).toBeNull();
-    expect(host.state.players.map((p) => p.score)).toEqual([2, 1]);
+    expect(host.state.players.map((p) => p.score)).toEqual([100, 60]);
 
     // Second game accumulates on top of the first.
     host.send(ClientMessage.StartGame, {});
@@ -206,8 +206,8 @@ describe("game cycle", () => {
     bia.input({ type: "press" });
     bia.input({ type: "finish" });
     await host.untilState((s) => s.phase === "scoreboard");
-    expect(host.state.players.map((p) => p.score)).toEqual([2, 2]);
-    expect(host.state.lastResults?.map((r) => r.rank)).toEqual([1, 1]);
+    expect(host.state.players.map((p) => p.score)).toEqual([100, 160]);
+    expect(host.state.lastResults?.map((r) => r.rank)).toEqual([1, 2]);
   });
 
   it("plays again straight from the scoreboard, keeping the accumulated scores", async () => {
@@ -215,7 +215,7 @@ describe("game cycle", () => {
     ana.input({ type: "press" });
     ana.input({ type: "finish" });
     await host.untilState((s) => s.phase === "scoreboard");
-    expect(host.state.players.map((p) => p.score)).toEqual([1, 0]);
+    expect(host.state.players.map((p) => p.score)).toEqual([100, 0]);
 
     // "Jogar de novo" on the TV.
     host.send(ClientMessage.StartGame, {});
@@ -224,7 +224,7 @@ describe("game cycle", () => {
     bia.input({ type: "press" });
     bia.input({ type: "finish" });
     await host.untilState((s) => s.phase === "scoreboard");
-    expect(host.state.players.map((p) => p.score)).toEqual([1, 1]);
+    expect(host.state.players.map((p) => p.score)).toEqual([100, 100]);
 
     // "Jogar de novo" on the VIP's phone works too.
     ana.send(ClientMessage.StartGame, {});
@@ -329,7 +329,7 @@ describe("reconnection, leaving and kicking", () => {
     ana.room.reconnection.maxRetries = 0;
     await ana.room.leave(false);
     await host.untilState((s) => s.players.find((p) => p.id === id)?.connected === false);
-    expect(host.state.players.find((p) => p.id === id)?.score).toBe(1);
+    expect(host.state.players.find((p) => p.id === id)?.score).toBe(100);
 
     const back = await h.sdk.reconnect(token);
     ana.bind(back);
@@ -337,7 +337,7 @@ describe("reconnection, leaving and kicking", () => {
     await host.untilState((s) => s.players.find((p) => p.id === id)?.connected === true);
     await ana.untilState((s) => s.phase === "scoreboard");
     expect(ana.state).toMatchObject({ you: id });
-    expect(ana.state.players.find((p) => p.id === id)?.score).toBe(1);
+    expect(ana.state.players.find((p) => p.id === id)?.score).toBe(100);
     expect(bia.state.players).toHaveLength(2);
   });
 

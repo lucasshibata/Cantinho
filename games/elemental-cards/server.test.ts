@@ -9,7 +9,6 @@ import {
   compareCards,
   dealHand,
   makeCard,
-  matchWinners,
   parseInput,
 } from "./rules";
 import { seededRandom } from "@party-games/game-sdk/testing";
@@ -18,6 +17,8 @@ import type { Card, Element, State } from "./types";
 function setup(seed = 1): TestRoom<State> {
   const room = createTestRoom(game, [makePlayer("a"), makePlayer("b")], { seed });
   game.onStart(room);
+  game.onHostInput?.(room, { type: "configure", settings: { duelIds: ["a", "b"] } });
+  game.onHostInput?.(room, { type: "start" });
   return room;
 }
 
@@ -121,9 +122,9 @@ describe("deck and refill", () => {
     expect(room.state.decks["a"]).toHaveLength(30);
   });
 
-  it("keeps 5 distinct cards in hand every round and doesn't refill after the last", () => {
+  it("keeps 5 distinct cards in hand every round", () => {
     const room = setup(5);
-    for (let round = 1; round <= 5; round++) {
+    while (room.state.phase !== "final") {
       for (const id of ["a", "b"]) {
         const hand = room.state.hands[id] ?? [];
         expect(hand).toHaveLength(5);
@@ -133,17 +134,10 @@ describe("deck and refill", () => {
       play(room, "b", room.state.hands["b"]?.[0]?.id ?? "");
       room.advance(REVEAL_MS);
     }
-    expect(room.state.phase).toBe("final");
-    expect(room.state.hands["a"]).toHaveLength(4);
   });
 });
 
 describe("duel flow", () => {
-  it("is a two-player game", () => {
-    expect(game.minPlayers).toBe(2);
-    expect(game.maxPlayers).toBe(2);
-  });
-
   it("starts round 1 with a hand of 5 each", () => {
     const room = setup();
     expect(room.state.phase).toBe("choosing");
@@ -221,7 +215,7 @@ describe("duel flow", () => {
     expect(room.state.wins).toEqual({ a: 0, b: 0 });
   });
 
-  it("plays 5 rounds, then shows the final and scores wins", () => {
+  it("ends at 3 wins in a best of 5, shows the final and scores the duel", () => {
     const room = setup();
     // a always wins by element: water vs fire.
     rig(
@@ -229,7 +223,7 @@ describe("duel flow", () => {
       [1, 2, 3, 4, 5].map((v) => c("water", v)),
       [1, 2, 3, 4, 5].map((v) => c("fire", v)),
     );
-    for (let v = 1; v <= 5; v++) {
+    for (let v = 1; v <= 3; v++) {
       expect(room.state.round).toBe(v);
       play(room, "a", `water-${v}`);
       play(room, "b", `fire-${v}`);
@@ -237,13 +231,13 @@ describe("duel flow", () => {
       room.advance(REVEAL_MS);
     }
     expect(room.state.phase).toBe("final");
-    expect(matchWinners(room.state)).toEqual(["a"]);
+    expect(room.state.championId).toBe("a");
     expect(room.endedWith).toBeNull();
     room.advance(FINAL_MS);
-    expect(room.endedWith).toEqual({ a: 5, b: 0 });
+    expect(room.endedWith).toEqual({ a: 2, b: 1 });
   });
 
-  it("a tied match has no winner", () => {
+  it("draws every round until the cards run out: a coin picks the winner", () => {
     const room = setup();
     const mirror = () => [1, 2, 3, 4, 5].map((v) => c("fire", v));
     rig(room, mirror(), mirror());
@@ -253,19 +247,19 @@ describe("duel flow", () => {
       room.advance(REVEAL_MS);
     }
     expect(room.state.phase).toBe("final");
-    expect(game.getHostView(room).winnerIds).toEqual([]);
-    room.advance(FINAL_MS);
-    expect(room.endedWith).toEqual({ a: 0, b: 0 });
+    expect(["a", "b"]).toContain(game.getHostView(room).championId);
   });
 
-  it("ends the game early when a player leaves for good", () => {
+  it("gives the duel to whoever stays when the other leaves for good", () => {
     const room = setup();
     const pa = room.getPlayer("a");
     const remaining = room.players.filter((p) => p.id !== "b");
     room.setPlayers(remaining);
     if (!pa) throw new Error("no player");
     game.onPlayerLeave(room, makePlayer("b"), "left");
-    expect(room.endedWith).toEqual({ a: 0 });
+    expect(room.state.championId).toBe("a");
+    room.advance(FINAL_MS);
+    expect(room.endedWith).toEqual({ a: 2 });
   });
 
   it("keeps going when a player only disconnects", () => {

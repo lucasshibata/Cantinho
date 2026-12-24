@@ -13,14 +13,15 @@ function scored(piles: Record<string, number>, forgotten: string | null = null):
 }
 
 describe("scoreRound", () => {
-  it("most cards = 1 point, fewest = N", () => {
+  it("fewest cards = 1st place and N points, most = last and 1 point", () => {
     const lines = scoreRound(scored({ a: 5, b: 2, c: 0 }));
-    expect(lines.map((l) => [l.playerId, l.position, l.total])).toEqual([["a", 1, 1], ["b", 2, 2], ["c", 3, 3]]);
+    expect(lines.map((l) => [l.playerId, l.position, l.total])).toEqual([["c", 1, 3], ["b", 2, 2], ["a", 3, 1]]);
   });
 
   it("ties share the position and skip the next (1,2,2,4)", () => {
     const lines = scoreRound(scored({ a: 9, b: 4, c: 4, d: 1 }));
     expect(lines.map((l) => l.position)).toEqual([1, 2, 2, 4]);
+    expect(lines.map((l) => l.positionPoints)).toEqual([4, 2, 2, 1]);
     expect(lines.find((l) => l.playerId === "b")?.tied).toBe(true);
     expect(lines.find((l) => l.playerId === "a")?.tied).toBe(false);
     expect(lines.find((l) => l.playerId === "d")?.positionPoints).toBe(4);
@@ -35,7 +36,7 @@ describe("scoreRound", () => {
     const s = scored({ a: 3, b: 1, c: 0 });
     s.removedIds = ["a"];
     expect(scoreRound(s).map((l) => l.playerId).sort()).toEqual(["b", "c"]);
-    expect(scoreRound(s).find((l) => l.playerId === "c")?.position).toBe(2);
+    expect(scoreRound(s).find((l) => l.playerId === "c")).toMatchObject({ position: 1, positionPoints: 2 });
   });
 });
 

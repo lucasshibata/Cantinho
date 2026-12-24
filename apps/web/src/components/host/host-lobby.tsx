@@ -4,6 +4,7 @@ import { ClientMessage, type HostSnapshot } from "@party-games/protocol";
 import { Icon, PlayerAvatar } from "@party-games/ui";
 import { BotControls } from "@/components/shared/bot-controls";
 import { GamePicker } from "@/components/shared/game-picker";
+import { Standings } from "@/components/shared/standings";
 import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
 
@@ -64,6 +65,8 @@ export function HostLobby({ snapshot, send }: HostLobbyProps) {
             </ul>
           )}
         </section>
+
+        <Standings tv players={snapshot.players} />
 
         <BotControls
           tv

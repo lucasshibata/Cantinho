@@ -6,16 +6,57 @@ import type { PublicPlayer } from "@party-games/protocol";
 import { useEffect } from "react";
 import { AttackStage, preloadAttackArt } from "./attack-stage";
 import { ATTACKS, attackFor } from "./attacks";
+import { stageName } from "./bracket";
 import { CardView, ELEMENT_LOOK } from "./card-view";
+import { Backers, BracketBoard, BracketScreen } from "./host-bracket";
+import { winsNeeded } from "./settings";
+import { SetupPanel } from "./setup-panel";
 import { SOUND_URLS, soundFor } from "./sounds";
 import { useCountdown } from "./use-countdown";
-import type { HostPlayerInfo, HostView, Reason } from "./types";
+import type { Element, HostPlayerInfo, HostView, Input, Reason } from "./types";
 import { isGameEvent } from "./types";
 
 const REASON_TEXT: Record<Reason, (winnerElement: string, loserElement: string) => string> = {
   element: (w, l) => `${w} vence ${l}!`,
   value: () => "Mesmo elemento: o maior número vence!",
   draw: () => "Mesmo elemento e mesmo número: empate!",
+};
+
+/** Rounds won, out of the ones needed. */
+function WinPips({ wins, needed }: { wins: number; needed: number }) {
+  return (
+    <div className="flex gap-1.5" role="img" aria-label={`${wins} de ${needed} vitórias`}>
+      {Array.from({ length: needed }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "size-5 rounded-full ring-2",
+            i < wins ? "bg-amber-300 ring-amber-300" : "bg-ink-2 ring-white/50",
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+function HandElements({ elements }: { elements: Element[] }) {
+  return (
+    <div
+      className="flex gap-2 rounded-full bg-ink-2/85 px-4 py-1.5 text-3xl"
+      role="img"
+      aria-label={`Na mão: ${elements.map((e) => ELEMENT_LOOK[e].label).join(", ")}`}
+    >
+      {elements.map((element, i) => (
+        <Icon key={i} name={element} className={ELEMENT_COLOR[element]} />
+      ))}
+    </div>
+  );
+}
+
+const ELEMENT_COLOR: Record<Element, string> = {
+  fire: "text-orange-400",
+  water: "text-sky-400",
+  ice: "text-cyan-200",
 };
 
 function Scoreboard({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
@@ -30,9 +71,8 @@ function Scoreboard({ view, byId }: { view: HostView; byId: Map<string, PublicPl
             <PlayerAvatar player={player} size="md" />
             <div>
               <div className="text-2xl font-black text-white">{player.name}</div>
-              <div className="text-xl font-bold text-amber-300">
-                {info.wins} {info.wins === 1 ? "vitória" : "vitórias"}
-              </div>
+              <WinPips wins={info.wins} needed={winsNeeded(view.bestOf)} />
+              <Backers view={view} targetId={info.playerId} byId={byId} />
             </div>
           </div>
         );
@@ -42,7 +82,7 @@ function Scoreboard({ view, byId }: { view: HostView; byId: Map<string, PublicPl
 }
 
 function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
-  const left = useCountdown(view.remainingMs, view.round);
+  const left = useCountdown(view.remainingMs, `${view.fight}:${view.round}`);
   return (
     <>
       <div className="flex items-end justify-center gap-16">
@@ -61,6 +101,7 @@ function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlay
               <div className="text-lg font-bold text-white/80">
                 {player?.name} · {info.cardsLeft} cartas na mão
               </div>
+              {info.elements && <HandElements elements={info.elements} />}
             </div>
           );
         })}
@@ -102,7 +143,7 @@ function Reveal({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer
   const winnerIndex = record.winnerId === null ? null : record.winnerId === first.playerId ? 0 : 1;
   return (
     <AttackStage
-      key={record.round}
+      key={`${view.fight}:${record.round}`}
       kind={kind}
       winnerIndex={winnerIndex}
       plays={[
@@ -122,11 +163,41 @@ function Reveal({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer
 }
 
 function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
-  const winner = view.winnerIds[0] ? byId.get(view.winnerIds[0]) : undefined;
+  const winner = view.championId ? byId.get(view.championId) : undefined;
+  if (view.bracket) {
+    return (
+      <>
+        <div className="flex items-center gap-6 text-6xl font-black text-amber-300">
+          {winner && <PlayerAvatar player={winner} size="lg" />}
+          <span>
+            <Icon name="crown" /> {winner?.name ?? "Ninguém"} é o campeão!
+          </span>
+        </div>
+        <BracketBoard view={view} byId={byId} />
+        {view.topGuessers.length > 0 && (
+          <p className="flex flex-wrap items-center justify-center gap-4 text-2xl font-bold text-white">
+            <span>
+              <Icon name="target" /> Melhores palpites:
+            </span>
+            {view.topGuessers.map(({ playerId, hits }) => {
+              const player = byId.get(playerId);
+              return (
+                player && (
+                  <span key={playerId} className="inline-flex items-center gap-2">
+                    <InlineAvatar player={player} /> {player.name} ({hits})
+                  </span>
+                )
+              );
+            })}
+          </p>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <div className="text-6xl font-black text-amber-300">
-        {winner ? <><Icon name="trophy" /> {winner.name} venceu o duelo!</> : <><Icon name="handshake" /> Empate!</>}
+        <Icon name="trophy" /> {winner?.name ?? "Ninguém"} venceu o duelo!
       </div>
       <ul className="flex flex-wrap justify-center gap-4">
         {view.history.map((r) => {
@@ -152,22 +223,48 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
   );
 }
 
-export default function ElementalCardsHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+export default function ElementalCardsHost({
+  view,
+  players,
+  lastEvent,
+  sendInput,
+}: HostViewProps<HostView, Input>) {
   useEffect(preloadAttackArt, []);
   usePreloadClips(SOUND_URLS);
   useEventSound(lastEvent, (event) => (isGameEvent(event) ? soundFor(event) : null));
   const byId = new Map(players.map((p) => [p.id, p]));
+  const fighting = view.phase === "choosing" || view.phase === "reveal";
+  const stage =
+    view.bracket && view.current ? `${stageName(view.current.round, view.bracket.length)} · ` : "";
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-[1.75rem]">
-      {view.phase !== "final" && (
+      {view.phase === "setup" && (
+        <>
+          <h1 className="text-5xl font-black text-white">Como vai ser a luta?</h1>
+          <SetupPanel
+            tv
+            settings={view.settings}
+            participantIds={view.participantIds}
+            players={players}
+            onConfigure={(settings) => sendInput({ type: "configure", settings })}
+            onStart={() => sendInput({ type: "start" })}
+          />
+        </>
+      )}
+      {view.phase === "bracket" && (
+        <BracketScreen view={view} byId={byId} onNext={() => sendInput({ type: "next_fight" })} />
+      )}
+      {fighting && (
         <div className="text-2xl font-black uppercase tracking-widest text-white/85">
-          Rodada {view.round} de {view.totalRounds}
+          {stage}Rodada {view.round} · Melhor de {view.bestOf}
         </div>
       )}
       {view.phase === "choosing" && <Choosing view={view} byId={byId} />}
       {view.phase === "reveal" && <Reveal view={view} byId={byId} />}
       {view.phase === "final" && <Final view={view} byId={byId} />}
-      <Scoreboard view={view} byId={byId} />
+      {(fighting || (view.phase === "final" && !view.bracket)) && (
+        <Scoreboard view={view} byId={byId} />
+      )}
     </div>
   );
 }

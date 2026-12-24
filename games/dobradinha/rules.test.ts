@@ -245,9 +245,9 @@ describe("round end", () => {
     expect(events.map((e) => e.type)).toEqual(["played", "round_end"]);
     expect(s.phase).toBe("round_end");
     const lines = s.results[0]?.lines ?? [];
-    expect(lines.find((l) => l.playerId === "b")).toMatchObject({ position: 1, total: 1, pileValueSum: 5 });
+    expect(lines.find((l) => l.playerId === "b")).toMatchObject({ position: 3, total: 1, pileValueSum: 5 });
     expect(lines.find((l) => l.playerId === "c")).toMatchObject({ position: 2, forgottenPenalty: -1, total: 1 });
-    expect(lines.find((l) => l.playerId === "a")).toMatchObject({ position: 3, total: 3 });
+    expect(lines.find((l) => l.playerId === "a")).toMatchObject({ position: 1, total: 3 });
     expect(s.points).toMatchObject({ a: 3, b: 1, c: 1 });
     // the leftover climb and hands do not score
     expect(s.scorePiles["a"]).toHaveLength(0);

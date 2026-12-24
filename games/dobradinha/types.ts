@@ -78,11 +78,11 @@ export interface RoundScoreLine {
   pileCount: number;
   /** Sum of the values of those cards (specials count 0); used for tie-breaks. */
   pileValueSum: number;
-  /** 1-based position by pile size, most cards = 1. Tied players share the position. */
+  /** 1-based position by pile size, fewest cards = 1 (best). Tied players share the position. */
   position: number;
   /** Shared the position with someone. */
   tied: boolean;
-  /** Points from the position (most cards = 1 ... fewest = N, with ties skipping). */
+  /** Points from the pile size (most cards = 1 ... fewest = N, with ties skipping). */
   positionPoints: number;
   /** -1 if holding the Forgotten card at the end of the round, else 0. */
   forgottenPenalty: number;

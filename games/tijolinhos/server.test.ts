@@ -170,7 +170,7 @@ describe("tijolinhos server", () => {
       expect(r.state.phase).toBe("playing");
     });
 
-    it("the last round goes to final, announces the scoreboard and closes with max(0, total)", () => {
+    it("the last round goes to final, announces the scoreboard and closes with the totals shifted above 0", () => {
       const r = started({ turnSeconds: 90, rounds: 1 });
       const { id, other } = finishRound(r);
       expect(r.state.phase).toBe("final");
@@ -179,7 +179,7 @@ describe("tijolinhos server", () => {
       expect(game.getHostView(r).winnerIds).toEqual([id]);
       expect(game.getHostView(r).nextInMs).toBe(FINAL_MS);
       r.advance(FINAL_MS);
-      expect(r.endedWith).toEqual({ [id]: 5, [other]: 0 });
+      expect(r.endedWith).toEqual({ [id]: 11, [other]: 1 });
     });
   });
 
