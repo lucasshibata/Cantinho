@@ -25,7 +25,8 @@ export interface Room<S> {
   state: S;
   /**
    * Participants: the players present when the game started (includes temporarily
-   * disconnected ones). Players who join mid-game are spectators until the next game.
+   * disconnected ones). Players who join mid-game are spectators until the next game,
+   * unless the game sets `acceptsLatePlayers`.
    */
   readonly players: readonly GamePlayer[];
   /** Looks up a participant by id. */
@@ -74,6 +75,12 @@ export interface Game<S, I, HV, PV> {
   maxPlayers: number;
   /** Lobby section. Defaults to "classic"; use "motion" when the phone's sensors are the controls. */
   category?: GameCategory;
+  /**
+   * Humans who enter the room while the game runs (or come back and weren't playing) become
+   * participants right away, up to `maxPlayers`. The game then gets `onPlayerJoin` with a
+   * player it has never seen, so it must not assume state for every id. Bots never join late.
+   */
+  acceptsLatePlayers?: boolean;
 
   /** Builds the initial state for a match with these players. Must be pure. */
   createState(players: readonly GamePlayer[], random: () => number): S;
@@ -85,7 +92,10 @@ export interface Game<S, I, HV, PV> {
   parseInput(input: unknown): I | null;
 
   onStart(room: Room<S>): void;
-  /** A participant reconnected while this game is running (`player.connected` is true). */
+  /**
+   * A participant reconnected while this game is running (`player.connected` is true), or,
+   * with `acceptsLatePlayers`, a new participant joined.
+   */
   onPlayerJoin(room: Room<S>, player: GamePlayer): void;
   /**
    * A participant dropped (`reason` "disconnected": `player.connected` is false, may come back)
@@ -101,6 +111,8 @@ export interface Game<S, I, HV, PV> {
    * the game checks which inputs the TV may send. Without it the runtime rejects TV inputs.
    */
   onHostInput?(room: Room<S>, input: I): void;
+  /** The TV dropped (`connected` false) or came back while this game is running. */
+  onHostConnection?(room: Room<S>, connected: boolean): void;
   /**
    * High-frequency inputs (e.g. phone orientation at 60 Hz) can be declared "quiet": after
    * them the runtime does NOT push views to the clients. The game must sync by itself

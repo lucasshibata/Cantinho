@@ -27,6 +27,7 @@ COPY games/rei-das-lendas/package.json games/rei-das-lendas/
 COPY games/table-tennis/package.json games/table-tennis/
 COPY games/bingo/package.json games/bingo/
 COPY games/tijolinhos/package.json games/tijolinhos/
+COPY games/trivia/package.json games/trivia/
 COPY games/elemental-cards/package.json games/elemental-cards/
 COPY games/most-likely/package.json games/most-likely/
 COPY games/symbol-match/package.json games/symbol-match/

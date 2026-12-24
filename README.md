@@ -76,11 +76,12 @@ O front e o servidor realtime são hospedados separadamente.
 | `games/table-tennis`    | Ping Pong 3D (movimento: o celular é a raquete, 2 jogadores)        |
 | `games/bingo`           | Bingo de 75 bolinhas (a TV é o globo e fala; cartelas no celular ou no papel; 1 a 12) |
 | `games/tijolinhos`      | Tijolinhos (peças numeradas: grupos e sequências, reorganize a mesa; 2 a 4) |
+| `games/trivia`          | Noite de Trívia (quiz ao vivo montado de um arquivo `.txt`; 1 a 12). [Como escrever um quiz](games/trivia/README.md) |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
 | `games/most-likely`     | Quem é mais provável…                                               |
 | `games/symbol-match`    | Par Perfeito (estilo Dobble, 2 a 8 jogadores)                       |
 
-**Jogar sozinho:** todos os jogos aceitam bots. No lobby, o host (ou o VIP) usa "Adicionar bot"; se faltar gente para o jogo escolhido, os bots completam a mesa sozinhos ao começar.
+**Jogar sozinho:** todos os jogos aceitam bots, menos a Noite de Trívia (que já começa com 1 pessoa). No lobby, o host (ou o VIP) usa "Adicionar bot"; se faltar gente para o jogo escolhido, os bots completam a mesa sozinhos ao começar.
 
 ## Comandos
 

@@ -44,6 +44,7 @@ party-games/
 │   ├── symbol-match/     # Par Perfeito
 │   ├── table-tennis/     # Ping Pong (movimento)
 │   ├── tijolinhos/       # Tijolinhos (peças numeradas: grupos e sequências, reorganizar a mesa)
+│   ├── trivia/           # Noite de Trívia (quiz ao vivo montado de um arquivo .txt)
 │   └── <nome-do-jogo>/
 │       ├── server.ts     # Regras e estado (roda no Colyseus)
 │       ├── host.tsx      # O que aparece na TV
@@ -113,6 +114,8 @@ interface Game {
 
 A interface acima é um resumo. A definição real está em `packages/game-sdk/src/game.ts` e também exige `description`, `createState`, `parseInput` (valida o input não confiável; devolve `null` para rejeitar), `getHostView`, `getPlayerView` e, nos jogos com `tick`, `tickRate`. Jogo que tem tela final antes do placar chama `room.announceEnd(FINAL_MS)` junto com o `room.schedule(FINAL_MS, () => room.endGame(...))` (só informa a contagem; não encerra nada). O estado vive em `room.state`; use `room.now()`, `room.random()` e `room.schedule()` (nunca `Date.now`, `Math.random` ou `setTimeout`) para os testes serem determinísticos. Testes usam `createTestRoom` e `makePlayer` de `@party-games/game-sdk/testing`. Jogos por turnos que jogam por um humano desconectado usam a tolerância comum `ABSENT_GRACE_MS` (20 s, `game-sdk/src/absent.ts`, com `AbsentTurn` e `graceRemainingMs`): antes dela ninguém joga pelo ausente, a view da TV traz `absent` (`{ playerId, name, inMs }`) e cada jogo mostra o aviso em `host-absent.tsx`.
 
+Duas opções para quem precisa: `acceptsLatePlayers: true` faz quem entra (ou volta) com a partida em andamento virar participante na hora, até `maxPlayers` (nunca bots), e o jogo recebe `onPlayerJoin` com um id que ainda não conhece; `onHostConnection(room, connected)` avisa que a TV caiu ou voltou. Sem elas, nada muda (quem entra no meio assiste). Só a Noite de Trívia usa as duas. O servidor aceita mensagens de até `MAX_MESSAGE_BYTES` (1 MB + 4 KB; o padrão do Colyseus é 4 KB e derrubaria a TV ao enviar um quiz).
+
 Cada jogo tem três partes: `server.ts` (regras), `host.tsx` (visão da TV) e `controller.tsx` (visão do celular). Jogos de turno, como quiz, votação e desenho, toleram 100 a 200 ms e funcionam por eventos. Jogos de ação usam `tick` no servidor (20 a 60 por segundo) e inputs enxutos.
 
 ## Convenções de código
@@ -176,7 +179,7 @@ Front e servidor realtime são separados (duas imagens no `Dockerfile`; o `docke
 ## Seletor de jogos (hub)
 
 - Cada jogo do lobby (`game-picker.tsx`, TV e celular do VIP) é um bloco em pixel art: a moldura `apps/web/public/hub/game-card.webp` (696x200, arte do usuário com o encaixe do ícone apagado, porque os ícones já têm moldura) é desenhada em 9-slice pela classe `.game-card-frame` de `globals.css` (`border-image`, cantos de 40 px, `--frame` define a espessura; na TV é maior). Selecionado: anel amarelo, `scale` e `brightness`.
-- Ícones quadrados de 256 px em `apps/web/public/hub/<id-do-jogo>.webp`, ligados em `apps/web/src/games/hub-art.ts` (`gameIconUrl`); jogo sem ícone mostra só o texto. Um jogo com pasta de arte própria pode guardar o ícone nela (o Caleidoscópio usa `caleidoscopio/hub-icon.webp`). Os jogos clássicos têm ícone (o Rei das Lendas usa `rei-das-lendas/hub-icon.webp`, o Bingo `bingo/hub-icon.webp` e o Tijolinhos `tijolinhos/hub-icon.webp`); faltam os de movimento (Ping Pong e Boliche, ainda sem prompt).
+- Ícones quadrados de 256 px em `apps/web/public/hub/<id-do-jogo>.webp`, ligados em `apps/web/src/games/hub-art.ts` (`gameIconUrl`); jogo sem ícone mostra só o texto. Um jogo com pasta de arte própria pode guardar o ícone nela (o Caleidoscópio usa `caleidoscopio/hub-icon.webp`). Os jogos clássicos têm ícone (o Rei das Lendas usa `rei-das-lendas/hub-icon.webp`, o Bingo `bingo/hub-icon.webp` e o Tijolinhos `tijolinhos/hub-icon.webp`); faltam os de movimento (Ping Pong e Boliche, ainda sem prompt) e o da Noite de Trívia.
 - Nome, descrição e etiquetas são texto do código, nunca desenhados na arte. O nome usa a fonte pixelada **Jersey 10** (`next/font/google` em `layout.tsx`, classe `font-hub`; só existe no peso 400, use `font-normal`), escolhida por ser legível de longe e parecida com os números das cartas da Dobradinha. A **Pixelify Sans** (`next/font/google` em `layout.tsx`, classe `font-pixel`) ficou só para títulos grandes dentro dos jogos (Bingo, "Dobrou!"): em texto pequeno várias letras não se leem.
 - Na TV são 3 jogos por linha, com ícones de `size-44` (~196 px em 1080p), e o lobby usa a largura toda (`max-w-[104rem]`), para ler do sofá. No celular, 1 por linha com ícone de `size-20`.
 - Arte nova: o usuário gera com fundo magenta; o Claude recorta (flood fill a partir das bordas, para não apagar rosa de dentro do desenho), corta justo e converte para `.webp`.
@@ -198,6 +201,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | `bingo` | Bingo | 1 a 12 | A TV é o globo: sorteia as 75 bolinhas, gira, fala em voz alta e mostra o painel; prêmios em sequência; até 4 cartelas por celular ou no papel (impressa por `/bingo/cartelas`, registrada na sala). Veja abaixo. Aceita bots. |
 | `tijolinhos` | Tijolinhos | 2 a 4 | Peças numeradas de 1 a 13 em 4 cores e 2 curingas: grupos e sequências; abre quem baixa um conjunto de 3 só do suporte e, com ele, já pode reorganizar a mesa; rascunho da vez no servidor (a TV vê ao vivo). Veja abaixo. Aceita bots. |
 | `rei-das-lendas` | Rei das Lendas | 2 a 6 | Dados com rerrolagem: criaturas mitológicas brigam pelo Olimpo (quem está dentro bate em todos, quem está fora bate em quem está dentro). Veja abaixo. Aceita bots. |
+| `trivia` | Noite de Trívia | 1 a 12 | Quiz ao vivo montado de um `.txt` enviado na TV; 4 opções no celular, pontos pela rapidez, rodadas, pódio. Veja abaixo. Não aceita bots. |
 
 ### Duelo Elemental (`games/elemental-cards`)
 
@@ -305,6 +309,18 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 - Outros detalhes do celular: Ordenar por cor/número só no celular (`pg:tijolinhos:sort`). `--tile` de 20 a 40 px pela altura e largura.
 - Testes: `melds/turn/rules/scoring/views/server/bot/controller-select.test.ts` e `simulate.test.ts` (60 partidas de bots por padrão, `SIM_GAMES=n` para mais; conservação das 106 peças, mesa válida em toda virada de vez, nenhum input recusado). Simulação de 200 partidas: o difícil esvazia o suporte em 100% das rodadas (~100 vezes por rodada com 2 lugares, ~50 com 4); fácil e médio quase nunca esvaziam (rodadas terminam por monte vazio, ~70 a 130 vezes). **Falta testar com humanos, na TV e no celular real** (tamanho das peças em 568x320, toque nas metades das peças, arrastar x rolar a mesa, encaixe da mesa cheia na TV).
 
+### Noite de Trívia (`games/trivia`)
+
+- Quiz de perguntas com 4 opções, 1 a 12 jogadores (o limite da sala; o pedido original falava em 50 e o usuário decidiu manter 12), categoria `classic`, sem bots, celular em pé (`orientation: "portrait"`). Decisões e fluxo em `PLAN.md`; guia do formato para quem escreve quizzes em `README.md` da pasta. Identidade própria: **não** copiar cor, forma, som ou layout do Kahoot.
+- **Arquivo** (`parser.ts`, puro, nunca lança): `parseQuiz(text)` devolve o quiz ou **todos** os erros com linha; `buildPreview` dá a prévia sem perguntas nem respostas. Escopo de `TEMPO`/`PONTOS`: pergunta > rodada > quiz > padrão. As mensagens não repetem o conteúdo de linhas erradas (a TV é visível a todos). O modelo para baixar é `template.ts`. O servidor faz o parse em `onHostInput` (`parseInput` só confere forma e tamanho); a TV confere 1 MB e UTF-8 antes de enviar.
+- Fases: `setup` (carregar, prévia ou erros) -> `round_intro` -> `reading` (`READING_MS`, só a pergunta) -> `answering` -> `reveal` -> `leaderboard` (5 primeiros) ou `round_ranking` (todos, fim de rodada) -> ... -> `final`. Só a TV controla (`advance`, `skip`, `pause`, `resume`, `finish`, `replay`, `new_quiz`, `close`); `step` sobe a cada tela e evita toque duplo e resposta atrasada. Espaço = Continuar (nada enquanto a pergunta corre).
+- **Segredo:** a opção certa e a explicação só saem em `reveal`, as opções só em `answering`, e os eventos não levam dados. `server.test.ts` compara tudo o que sai entre dois quizzes que só diferem na resposta.
+- Pontos (`rules.ts`): `Math.round(points * (1 - (t / T) / 2))`, com `t` do servidor sem contar pausas. Desempate por acertos e depois menor tempo nas certas; empate total divide a posição. Placar da sala por colocação (`PLACE_POINTS`: 10, 7, 5, 3, 2, 1; sem acertos, 0), somado entre os "Jogar de novo".
+- O pódio **não tem temporizador** (sem `announceEnd`): a TV escolhe "Jogar de novo", "Carregar outro quiz" ou "Placar da sala" (`endGame`). O quiz vive no estado do jogo: voltar ao lobby ou jogar de novo pelo placar da sala pede o arquivo outra vez.
+- TV que cai em `reading`/`answering` pausa a partida (`host_away`) até "Continuar". Quem entra no meio começa com 0 e joga a partir da próxima pergunta (`State.eligible`).
+- UI: `host-setup.tsx`, `host*.tsx`, `controller*.tsx`, `look.tsx` (cor + forma + letra por posição: A turquesa hexágono, B laranja estrela, C violeta lua, D creme gota), `text-size.ts` (fonte pelo comprimento do texto), `use-countdown.ts`. Sons sintetizados. **Sem ícone no seletor ainda.**
+- Conferido numa partida real no Chrome (1 TV e 4 celulares simulados: erros, arquivo de ~920 KB, recarregar TV e celular, entrada no meio, pausa, pódio). **Falta testar na TV e em celulares reais.**
+
 ### Masmorra do Rolê (`games/dungeon-brawl`)
 
 - Jogo de cartas por turnos, sátira de masmorra (mecânica estilo Munchkin, conteúdo todo original, 67 cartas de masmorra e 46 de tesouro em `cards.ts`; raças: Elfo, Draconato, Goblin e Humano). 3 a 6 lugares: os humanos (1 a 6) são completados por bots até 3. Vence quem chega ao nível 10 matando um monstro; se o baralho da masmorra secar de vez, vence o maior nível.
@@ -348,6 +364,8 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-24, Noite de Trívia.** Novo jogo `games/trivia` (1 a 12, `classic`, sem bots), a partir de uma especificação do usuário: quiz montado de um `.txt` enviado na TV. O coordenador escreveu o contrato (`types.ts`, `constants.ts`, `PLAN.md`) e o registro; três agentes Sonnet fizeram parser e tela de carregar, servidor, e telas da partida. Plataforma: `acceptsLatePlayers` e `onHostConnection` no `game-sdk`, `MAX_MESSAGE_BYTES` no protocolo e `maxPayload` no servidor (vale para todos os clientes). Decisões do usuário: manter 12 por sala, placar geral por colocação e o nome. Na validação o Claude corrigiu: pergunta longa cortada na tela de leitura, pódio com todos em 1º com 0 ponto e o contraste da prévia. **Falta testar na TV e em celulares reais.**
 
 - **2026-12-22, Quem é mais provável: versão adulta.** Novo conjunto de 62 frases +18 (`ADULT_PROMPTS`: paquera, bebedeira e duplo sentido, sem nada explícito demais) e uma tela antes da primeira rodada para escolher entre Clássica e Adulta, na TV ou no celular do VIP (sem VIP conectado, o primeiro humano conectado). Fase `setup`, input `start {deck}`, `decks.ts` e testes novos. "Jogar de novo" pergunta outra vez. Pedido do usuário. **Falta ver na TV e no celular real.**
 

@@ -10,6 +10,7 @@ import mostLikely from "@party-games/game-most-likely/server";
 import reiDasLendas from "@party-games/game-rei-das-lendas/server";
 import symbolMatch from "@party-games/game-symbol-match/server";
 import tableTennis from "@party-games/game-table-tennis/server";
+import trivia from "@party-games/game-trivia/server";
 
 /** Every game available in lobbies. Add new games here. */
-export const games: AnyGame[] = [elementalCards, mostLikely, symbolMatch, tableTennis, bowling, dungeonBrawl, dobradinha, caleidoscopio, reiDasLendas, bingo, tijolinhos];
+export const games: AnyGame[] = [elementalCards, mostLikely, symbolMatch, tableTennis, bowling, dungeonBrawl, dobradinha, caleidoscopio, reiDasLendas, bingo, tijolinhos, trivia];

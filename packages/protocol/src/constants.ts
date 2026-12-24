@@ -36,6 +36,12 @@ export const BOT_NAMES = [
 /** Messages per second above which a client is disconnected (flood protection). */
 export const MAX_CLIENT_MESSAGES_PER_SECOND = 120;
 
+/**
+ * Largest WebSocket message the server accepts (bytes): 1 MB of text a game may receive
+ * (the trivia quiz file) plus the message envelope.
+ */
+export const MAX_MESSAGE_BYTES = 1024 * 1024 + 4 * 1024;
+
 /** How long a player's seat is kept after a disconnection (seconds). */
 export const PLAYER_RECONNECT_TIMEOUT_S = 180;
 

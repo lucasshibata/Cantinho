@@ -8,7 +8,7 @@ import {
 } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import type { AnyGame } from "@party-games/game-sdk";
-import { ROOM_NAME, isValidRoomCode } from "@party-games/protocol";
+import { MAX_MESSAGE_BYTES, ROOM_NAME, isValidRoomCode } from "@party-games/protocol";
 import { createPartyRoom } from "./party-room";
 import type { Timers } from "./timers";
 
@@ -43,7 +43,12 @@ const roomExists = createEndpoint("/rooms/:code", { method: "GET" }, async (ctx)
  */
 export function createRealtimeServer({ games, timers }: RealtimeServerOptions): Server {
   return defineServer({
-    transport: new WebSocketTransport({ pingInterval: PING_INTERVAL_MS, pingMaxRetries: PING_MAX_RETRIES }),
+    transport: new WebSocketTransport({
+      pingInterval: PING_INTERVAL_MS,
+      pingMaxRetries: PING_MAX_RETRIES,
+      // The default (4 KB) would drop a TV sending a quiz file.
+      maxPayload: MAX_MESSAGE_BYTES,
+    }),
     greet: false,
     gracefullyShutdown: false,
     rooms: { [ROOM_NAME]: defineRoom(createPartyRoom(games, timers)) },

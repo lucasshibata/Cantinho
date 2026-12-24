@@ -134,7 +134,9 @@ export class PartyRoom extends Room {
       } else {
         const error = this.validatePlayerJoin(auth.name);
         if (error) throw reject(error);
-        this.addPlayer(client, auth.name, auth.avatar, auth.keyHash);
+        const added = this.addPlayer(client, auth.name, auth.avatar, auth.keyHash);
+        // Games with `acceptsLatePlayers` seat them in the running match.
+        this.session?.playerJoined(added);
       }
     }
     this.scheduleFlush();
@@ -145,6 +147,7 @@ export class PartyRoom extends Room {
       this.hostConnected = false;
       this.dropStartedAt.set("host", this.timers.now());
       logRoom(this.code, "host_drop");
+      this.session?.hostConnection(false);
       this.holdSeat(client, HOST_RECONNECT_TIMEOUT_S, null);
     } else {
       const player = this.playerOf(client);
@@ -162,6 +165,7 @@ export class PartyRoom extends Room {
     if (this.isHost(client)) {
       this.hostConnected = true;
       logRoom(this.code, "host_reconnect", { downSec: this.takeDropSeconds("host") });
+      this.session?.hostConnection(true);
     } else {
       const player = this.playerOf(client);
       if (!player) return;
@@ -273,7 +277,8 @@ export class PartyRoom extends Room {
     if (keyHash) this.seatKeys.set(player.id, keyHash);
     const wasConnected = player.connected;
     player.connected = true;
-    if (!wasConnected) this.session?.playerReconnected(player);
+    if (wasConnected) this.session?.playerJoined(player);
+    else this.session?.playerReconnected(player);
   }
 
   /** Seconds since the drop of `id` (and forgets it), or null when no drop was recorded. */
@@ -305,7 +310,7 @@ export class PartyRoom extends Room {
     name: string,
     requestedAvatar: unknown,
     keyHash: string | null,
-  ): void {
+  ): PublicPlayer {
     const avatar = pickAvatar(
       requestedAvatar,
       this.players.map((p) => p.avatar),
@@ -313,7 +318,7 @@ export class PartyRoom extends Room {
     const color = pickColor(this.players.map((p) => p.color));
     if (!avatar || !color) throw reject(ErrorCode.RoomFull);
     const id = `p-${++this.playerSeq}`;
-    this.players.push({
+    const player: PublicPlayer = {
       id,
       name,
       avatar,
@@ -322,10 +327,12 @@ export class PartyRoom extends Room {
       score: 0,
       isVip: !this.players.some((p) => !p.isBot),
       isBot: false,
-    });
+    };
+    this.players.push(player);
     this.bindSeat(id, client.sessionId);
     if (keyHash) this.seatKeys.set(id, keyHash);
     logRoom(this.code, "join", { player: id, players: this.players.length });
+    return player;
   }
 
   /** Adds a computer player to the roster. Null when the room (or its bot quota) is full. */

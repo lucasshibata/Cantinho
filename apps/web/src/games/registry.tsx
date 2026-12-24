@@ -104,6 +104,13 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-bingo/controller"), { ssr: false }),
     ),
   },
+  trivia: {
+    orientation: "portrait",
+    Host: widenHost(dynamic(() => import("@party-games/game-trivia/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-trivia/controller"), { ssr: false }),
+    ),
+  },
   "elemental-cards": {
     Host: widenHost(
       dynamic(() => import("@party-games/game-elemental-cards/host"), { ssr: false }),

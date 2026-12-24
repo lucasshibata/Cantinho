@@ -156,9 +156,26 @@ export class GameSession implements Room<unknown> {
     return true;
   }
 
-  playerReconnected(player: GamePlayer): void {
-    if (!this.isParticipant(player.id)) return;
+  /** Admits a human who arrived mid-game, when the game takes late players and has a seat. */
+  playerJoined(player: GamePlayer): void {
+    if (this.stopped || !this.game.acceptsLatePlayers || player.isBot || !player.connected) return;
+    if (this.isParticipant(player.id) || this.players.length >= this.game.maxPlayers) return;
+    this.participantIds.push(player.id);
     this.run("onPlayerJoin", () => this.game.onPlayerJoin(this, player));
+    this.afterCallback();
+  }
+
+  playerReconnected(player: GamePlayer): void {
+    if (!this.isParticipant(player.id)) return this.playerJoined(player);
+    this.run("onPlayerJoin", () => this.game.onPlayerJoin(this, player));
+    this.afterCallback();
+  }
+
+  /** The TV dropped or came back. */
+  hostConnection(connected: boolean): void {
+    const { onHostConnection } = this.game;
+    if (this.stopped || !onHostConnection) return;
+    this.run("onHostConnection", () => onHostConnection.call(this.game, this, connected));
     this.afterCallback();
   }
 

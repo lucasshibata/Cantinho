@@ -130,3 +130,29 @@ export const botGame = defineGame<
   getHostView: (room) => ({ presses: room.state.presses }),
   getPlayerView: () => ({}),
 });
+
+/** Takes late players (up to 3) and watches the TV connection. Logs what it is told. */
+export const lateGame = defineGame<{ log: string[] }, { type: "press" }, unknown, unknown>({
+  id: "late",
+  name: "Entra no meio",
+  description: "Para testes de entrada no meio",
+  minPlayers: 1,
+  maxPlayers: 3,
+  acceptsLatePlayers: true,
+  createState: () => ({ log: [] }),
+  parseInput: (input) =>
+    (input as { type?: unknown } | null)?.type === "press" ? { type: "press" } : null,
+  onStart: () => undefined,
+  onPlayerJoin(room, player) {
+    room.state.log.push(`join:${player.id}`);
+  },
+  onPlayerLeave: () => undefined,
+  onInput(room, player) {
+    room.state.log.push(`press:${player.id}`);
+  },
+  onHostConnection(room, connected) {
+    room.state.log.push(`tv:${connected}`);
+  },
+  getHostView: (room) => ({ log: room.state.log, players: room.players.map((p) => p.id) }),
+  getPlayerView: () => ({}),
+});
