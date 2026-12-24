@@ -24,6 +24,7 @@
     "@party-games/game-bingo": "workspace:*",
     "@party-games/game-tijolinhos": "workspace:*",
     "@party-games/game-trivia": "workspace:*",
+    "@party-games/game-ventania": "workspace:*",
     "@party-games/game-elemental-cards": "workspace:*",
     "@party-games/game-most-likely": "workspace:*",
     "@party-games/game-sdk": "workspace:*",

@@ -111,6 +111,13 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-trivia/controller"), { ssr: false }),
     ),
   },
+  ventania: {
+    orientation: "portrait",
+    Host: widenHost(dynamic(() => import("@party-games/game-ventania/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-ventania/controller"), { ssr: false }),
+    ),
+  },
   "elemental-cards": {
     Host: widenHost(
       dynamic(() => import("@party-games/game-elemental-cards/host"), { ssr: false }),

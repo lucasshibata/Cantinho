@@ -77,6 +77,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `games/bingo`           | Bingo de 75 bolinhas (a TV é o globo e fala; cartelas no celular ou no papel; 1 a 12) |
 | `games/tijolinhos`      | Tijolinhos (peças numeradas: grupos e sequências, reorganize a mesa; 2 a 4) |
 | `games/trivia`          | Noite de Trívia (quiz ao vivo montado de um arquivo `.txt`; 1 a 12). [Como escrever um quiz](games/trivia/README.md) |
+| `games/ventania`        | Ventania (ilhotas no céu: vento, trocas, pontes e encomendas; 3 a 6 jogadores) |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo, para 2 jogadores)     |
 | `games/most-likely`     | Quem é mais provável…                                               |
 | `games/symbol-match`    | Par Perfeito (estilo Dobble, 2 a 8 jogadores)                       |
