@@ -2,6 +2,7 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
+import { TV_ART } from "./tv-art";
 import type { PublicPlayerInfo } from "./types";
 
 /** Board art (apps/web/public): the parchment map with tiles 1..10, transparent background. */
@@ -77,8 +78,8 @@ export function LevelBoard({ players, byId, activeId, className }: LevelBoardPro
             {here.map((info) => (
               <span key={info.id} className="relative">
                 {info.level === topLevel && info.level > 1 && (
-                  <span aria-hidden className="absolute -top-[4.2cqw] left-1/2 -translate-x-1/2 text-[4.5cqw]">
-                    <Icon name="crown" className="text-yellow-300" />
+                  <span aria-hidden className="absolute -top-[4.6cqw] left-1/2 z-10 w-[7cqw] -translate-x-1/2">
+                    <img src={TV_ART.crown} alt="" draggable={false} className="w-full" />
                   </span>
                 )}
                 <Pawn info={info} human={byId.get(info.id)} active={info.id === activeId} />

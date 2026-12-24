@@ -2,6 +2,7 @@
 
 import { Icon, InlineAvatar } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
+import { Goblin } from "./tv-look";
 import type { HostView } from "./types";
 
 export function FinalPanel({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
@@ -10,7 +11,7 @@ export function FinalPanel({ view, byId }: { view: HostView; byId: Map<string, P
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-[1rem]">
       <div className="db-pop flex items-center gap-[1rem] text-[3.5rem] font-black text-pop-yellow">
-        <Icon name="trophy" /> {winnerHuman && <InlineAvatar player={winnerHuman} />}
+        <Goblin pose="cheering" className="h-[9rem]" /> {winnerHuman && <InlineAvatar player={winnerHuman} />}
         {winner ? `${winner.name} escapou da masmorra!` : "Fim de jogo"}
       </div>
       <table className="w-full max-w-[60rem] border-separate border-spacing-y-[0.35rem] text-[1.4rem]">

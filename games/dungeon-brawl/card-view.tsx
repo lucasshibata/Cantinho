@@ -16,6 +16,8 @@ const sizes = {
   xs: "w-[4.5rem]",
   sm: "w-24",
   md: "w-36",
+  pair: "w-[8.4rem]",
+  result: "w-[12rem]",
   lg: "w-56",
   xl: "w-[17rem]",
   fill: "w-full",
@@ -202,13 +204,14 @@ export function CardView({ card, size = "md", className, selected = false, compa
 }
 
 /** One-line chip for a card (used for class, race and equipped items). */
-export function CardChip({ card, className }: { card: Card; className?: string }) {
+export function CardChip({ card, className, truncate = false }: { card: Card; className?: string; truncate?: boolean }) {
   const style = KIND_STYLE[card.kind];
   const extra = card.kind === "item" ? ` ${signed(card.bonus)}` : "";
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-[0.6em] py-[0.15em] text-[1em] font-extrabold",
+        truncate && "min-w-0",
         style.bg,
         style.text,
         className,
@@ -216,8 +219,8 @@ export function CardChip({ card, className }: { card: Card; className?: string }
       title={card.text}
     >
       <Icon name={card.kind === "item" ? SLOT_ICON[card.slot] : KIND_ICON[card.kind]} />
-      {card.name}
-      {extra}
+      <span className={cn(truncate && "min-w-0 truncate")}>{card.name}</span>
+      {extra && <span>{extra.trim()}</span>}
     </span>
   );
 }

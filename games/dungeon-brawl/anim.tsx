@@ -13,13 +13,17 @@ export function DungeonStyles() {
 @keyframes db-pop { 0% { transform: scale(1) } 40% { transform: scale(1.35) } 100% { transform: scale(1) } }
 @keyframes db-death { 0% { filter: none } 30% { filter: grayscale(1) brightness(0.6); transform: translateX(-6px) } 60% { transform: translateX(6px) } 100% { filter: grayscale(1) brightness(0.7); transform: none } }
 @keyframes db-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(255,214,10,0.0) } 50% { box-shadow: 0 0 1.5rem 0.3rem rgba(255,214,10,0.7) } }
-@keyframes db-door { 0% { transform: none } 8% { transform: translateX(-14px) rotate(-5deg) } 16% { transform: translateX(14px) rotate(5deg) } 24% { transform: translateX(-10px) rotate(-3deg) } 34% { transform: scale(1.1) rotate(0) } 48% { transform: scale(1.1) rotate(0); opacity: 1 } 100% { transform: translate(150%, -70%) rotate(75deg) scale(0.4); opacity: 0 } }
-@keyframes db-boot { 0% { transform: translateX(-260%) rotate(-35deg); opacity: 0 } 15% { opacity: 1 } 30% { transform: translateX(-70%) rotate(15deg) } 40% { transform: translateX(-110%) rotate(-5deg) } 60% { opacity: 1 } 100% { transform: translateX(-160%) rotate(-20deg); opacity: 0 } }
-@keyframes db-burst { 0%,28% { transform: scale(0); opacity: 0 } 38% { transform: scale(1.35); opacity: 1 } 70% { opacity: 1 } 100% { transform: scale(1.7); opacity: 0 } }
+@keyframes db-door-shut { 0% { transform: none } 8% { transform: translateX(-6px) } 16% { transform: translateX(6px) } 24% { transform: translateX(-4px) } 32% { transform: none; opacity: 1 } 33%,100% { opacity: 0 } }
+@keyframes db-door { 0%,32% { transform: none; opacity: 0 } 33% { transform: scale(0.9); opacity: 1 } 60% { opacity: 1 } 100% { transform: translate(70%, -60%) rotate(75deg) scale(1.3); opacity: 0 } }
+@keyframes db-dust { 0%,32% { transform: scale(0.3); opacity: 0 } 45% { transform: scale(1); opacity: 1 } 100% { transform: scale(1.35); opacity: 0 } }
+@keyframes db-boot { 0% { transform: translateX(-110%) rotate(25deg); opacity: 0 } 15% { opacity: 1 } 32% { transform: translateX(0) rotate(-8deg) } 42% { transform: translateX(-20%) rotate(4deg) } 60% { opacity: 1 } 100% { transform: translateX(-80%) rotate(15deg); opacity: 0 } }
+@keyframes db-burst { 0%,28% { transform: scale(0); opacity: 0 } 38% { transform: scale(1.35); opacity: 1 } 60% { opacity: 1 } 80%,100% { transform: scale(1.5); opacity: 0 } }
 @keyframes db-fade-out { 0%,78% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes db-tumble { 0% { transform: rotate(0) translateY(0) } 25% { transform: rotate(95deg) translateY(-1.2em) } 50% { transform: rotate(185deg) translateY(0) } 75% { transform: rotate(275deg) translateY(-0.5em) } 100% { transform: rotate(360deg) translateY(0) } }
 .db-flip { animation: db-flip 0.6s ease-out both; animation-delay: var(--db-flip-delay, 0s) }
+.db-door-shut { animation: db-door-shut 1.2s linear both }
 .db-door { animation: db-door 1.2s ease-in both }
+.db-dust { animation: db-dust 1.2s ease-out both }
 .db-boot { animation: db-boot 1.2s ease-out both }
 .db-burst { animation: db-burst 1.2s ease-out both }
 .db-fade-out { animation: db-fade-out var(--db-fade-ms, 1400ms) linear both }

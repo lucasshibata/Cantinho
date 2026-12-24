@@ -4,6 +4,7 @@ import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import { eventKeyFor, type KeyedEvent } from "./anim";
 import { CardChip } from "./card-view";
+import { TV_ART, seatFrame, seatFrameStyle } from "./tv-art";
 import type { PublicPlayerInfo } from "./types";
 
 export interface SeatProps {
@@ -14,6 +15,8 @@ export interface SeatProps {
   helping: boolean;
   passed: boolean;
   event: KeyedEvent | null;
+  /** Full table: the items go in pairs, long names are cut and gaps shrink, so three rows fit the TV. */
+  compact?: boolean;
 }
 
 function Badge({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -25,23 +28,23 @@ function Badge({ children, className }: { children: React.ReactNode; className?:
 }
 
 /** One seat of the table: avatar, level, power, class/race, equipment and badges. */
-export function Seat({ info, human, active, fighting, helping, passed, event }: SeatProps) {
+export function Seat({ info, human, active, fighting, helping, passed, event, compact = false }: SeatProps) {
   const levelKey = eventKeyFor(event, "level_changed", info.id);
   const deathKey = eventKeyFor(event, "death", info.id);
   return (
     <div
       key={deathKey ?? "seat"}
       className={cn(
-        "relative flex min-w-0 flex-col gap-[0.35rem] rounded-[1.25rem] border-4 bg-slate-900/80 p-[0.75rem]",
-        active ? "db-glow border-pop-yellow" : "border-white/10",
-        fighting && "border-red-400",
-        helping && "border-emerald-400",
+        "relative flex min-w-0 flex-col",
+        compact ? "gap-[0.25rem] px-[1.1rem] py-[0.95rem]" : "gap-[0.35rem] p-[1.3rem]",
+        active && "db-glow",
         info.dead && "db-death opacity-70",
       )}
+      style={seatFrameStyle(seatFrame({ active, fighting, helping }))}
     >
       <div className="flex items-center gap-[0.6rem]">
         {human ? (
-          <InlineAvatar player={human} className="text-[2.5rem]" />
+          <InlineAvatar player={human} className={compact ? "text-[2rem]" : "text-[2.5rem]"} />
         ) : (
           <span aria-hidden className="text-[2.2rem] leading-none">
             <Icon name="bot" />
@@ -56,9 +59,11 @@ export function Seat({ info, human, active, fighting, helping, passed, event }: 
         <span
           key={levelKey ?? "lvl"}
           className={cn(
-            "rounded-[0.75rem] bg-pop-yellow px-[0.7rem] text-[2.25rem] font-black leading-[1.2] text-slate-950",
+            "flex shrink-0 items-center justify-center bg-contain bg-center bg-no-repeat font-black leading-none text-[#3b2410]",
+            compact ? "h-[2.9rem] w-[2.9rem] text-[1.9rem]" : "h-[3.5rem] w-[3.5rem] text-[2.3rem]",
             levelKey !== null && "db-pop",
           )}
+          style={{ backgroundImage: `url(${TV_ART.medal})` }}
           aria-label={`Nível ${info.level}`}
         >
           {info.level}
@@ -67,18 +72,18 @@ export function Seat({ info, human, active, fighting, helping, passed, event }: 
       <div className="flex flex-wrap items-center gap-[0.35rem] text-[1.1rem] font-bold">
         <span aria-label={`Poder ${info.power}`}><Icon name="swords" /> {info.power}</span>
         <span aria-label={`${info.handCount} cartas na mão`}><Icon name="cards" /> {info.handCount}</span>
-        {info.isBot && <Badge className="bg-slate-600 text-white"><Icon name="bot" /> Bot</Badge>}
-        {info.autopilot && !info.isBot && <Badge className="bg-amber-300 text-amber-950">Piloto automático</Badge>}
+        {info.isBot && !compact && <Badge className="bg-slate-600 text-white"><Icon name="bot" /> Bot</Badge>}
+        {info.autopilot && !info.isBot && <Badge className="bg-amber-300 text-amber-950">{compact ? "Piloto" : "Piloto automático"}</Badge>}
         {info.dead && <Badge className="bg-slate-300 text-slate-900"><Icon name="deadly" /> Morto</Badge>}
         {fighting && <Badge className="bg-red-300 text-red-950">Lutando</Badge>}
         {helping && <Badge className="bg-emerald-300 text-emerald-950">Ajudando</Badge>}
         {passed && <Badge className="bg-white/20 text-white">Passou</Badge>}
       </div>
-      <div className="flex flex-wrap gap-[0.3rem] text-[1rem]">
-        {info.classCard && <CardChip card={info.classCard} />}
-        {info.raceCard && <CardChip card={info.raceCard} />}
+      <div className={cn(compact ? "grid grid-cols-2 gap-[0.25rem] text-[0.95rem]" : "flex flex-wrap gap-[0.3rem] text-[1rem]")}>
+        {info.classCard && <CardChip card={info.classCard} truncate={compact} />}
+        {info.raceCard && <CardChip card={info.raceCard} truncate={compact} />}
         {info.equipped.map((card) => (
-          <CardChip key={card.id} card={card} />
+          <CardChip key={card.id} card={card} truncate={compact} />
         ))}
       </div>
     </div>
