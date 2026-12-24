@@ -3,7 +3,8 @@
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Hand, matchingOption } from "./controller-hand";
+import { Hand } from "./controller-hand";
+import { matchingOption, nextSelection } from "./controller-select";
 import { FORGOTTEN_CARD_URL } from "./card-view";
 import { AbsentBanner } from "./host-absent";
 import { RulesSheet } from "./rules-sheet";
@@ -193,8 +194,7 @@ export default function DobradinhaController({ view, me, players, sendInput, las
   const toggle = (id: string) => {
     setSel((prev) => {
       const ids = prev.ids.filter((x) => handIds.has(x));
-      if (ids.includes(id)) return { ...prev, ids: ids.filter((x) => x !== id) };
-      return { ...prev, ids: ids.length >= 2 ? [id] : [...ids, id] };
+      return { ...prev, ids: nextSelection(view.playOptions, ids, id) };
     });
   };
 

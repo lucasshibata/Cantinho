@@ -108,9 +108,13 @@ function range(min: number, max: number): number[] {
   return out;
 }
 
+function pairsOf(cards: readonly Card[]): string[][] {
+  return cards.flatMap((a, i) => cards.slice(i + 1).map((b) => [a.id, b.id]));
+}
+
 /**
- * Every distinct valid play of a player right now, deduped by card values (the card ids are
- * real ids from the hand). Plays with a wild list the allowed `wildValues` when a choice exists.
+ * Every valid play of a player right now, with each of the equal cards listed (three 7s = three
+ * singles and three pairs), so the phone lets the player pick any of them. Plays with a wild list the allowed `wildValues` when a choice exists.
  */
 export function validPlays(state: State, playerId: string): PlayOption[] {
   const hand = state.hands[playerId] ?? [];
@@ -140,24 +144,18 @@ export function validPlays(state: State, playerId: string): PlayOption[] {
 
   const values = [...numbers.keys()].sort((a, b) => a - b);
   for (const v of values) {
-    const first = numbers.get(v)?.[0];
-    if (first) add([first.id], null);
+    for (const card of numbers.get(v) ?? []) add([card.id], null);
   }
   for (const v of values) {
-    const [one, two] = numbers.get(v) ?? [];
-    if (one && two) add([one.id, two.id], null);
+    for (const pair of pairsOf(numbers.get(v) ?? [])) add(pair, null);
   }
-  const wild = wilds[0];
-  if (wild) {
+  for (const wild of wilds) {
     for (const v of values) {
-      const first = numbers.get(v)?.[0];
-      if (first) add([first.id, wild.id], null);
+      for (const card of numbers.get(v) ?? []) add([card.id, wild.id], null);
     }
     add([wild.id], range(MIN_WILD, MAX_WILD));
-    const wild2 = wilds[1];
-    if (wild2) add([wild.id, wild2.id], range(MIN_WILD, MAX_WILD));
   }
-  if (skips[0]) add([skips[0].id], null);
-  if (reverses[0]) add([reverses[0].id], null);
+  for (const pair of pairsOf(wilds)) add(pair, range(MIN_WILD, MAX_WILD));
+  for (const card of [...skips, ...reverses]) add([card.id], null);
   return options;
 }

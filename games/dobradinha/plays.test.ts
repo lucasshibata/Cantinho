@@ -72,17 +72,25 @@ describe("evaluatePlay", () => {
 });
 
 describe("validPlays", () => {
-  it("lists distinct plays with real ids and wild choices", () => {
+  it("lists every play with real ids and wild choices", () => {
     const s = playingState(["a", "b"], { a: hand });
     const opts = validPlays(s, "a");
     // opening: no skip/reverse
     expect(opts.some((o) => o.cardIds[0]?.startsWith("skip"))).toBe(false);
     const wildAlone = opts.find((o) => o.cardIds.length === 1 && o.cardIds[0] === "wild-0");
     expect(wildAlone?.wildValues).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(opts.filter((o) => o.cardIds.length === 1 && o.cardIds[0]?.startsWith("n5"))).toHaveLength(1);
+    expect(opts.filter((o) => o.cardIds.length === 1 && o.cardIds[0]?.startsWith("n5"))).toHaveLength(2);
     const ww = opts.find((o) => o.cardIds.length === 2 && o.cardIds.every((id) => id.startsWith("wild")));
     expect(ww?.wildValues).toHaveLength(11);
     for (const o of opts) for (const id of o.cardIds) expect(hand.some((c) => c.id === id)).toBe(true);
+  });
+
+  it("lists each of the equal cards, alone and in every pair", () => {
+    const s = playingState(["a", "b"], { a: cards("n7-0", "n7-1", "n7-2") });
+    expect(validPlays(s, "a").map((o) => o.cardIds)).toEqual([
+      ["n7-0"], ["n7-1"], ["n7-2"],
+      ["n7-0", "n7-1"], ["n7-0", "n7-2"], ["n7-1", "n7-2"],
+    ]);
   });
 
   it("filters wild values by the climb and drops impossible plays", () => {
