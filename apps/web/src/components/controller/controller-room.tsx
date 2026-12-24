@@ -16,6 +16,7 @@ import { usePlayerRoom } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
 import { ControllerLobby } from "./controller-lobby";
 import { ControllerScoreboard } from "./controller-scoreboard";
+import { ControllerTutorial } from "./controller-tutorial";
 import { FullscreenButton } from "./fullscreen-button";
 import { JoinForm } from "./join-form";
 import { LeaveButton } from "./leave-button";
@@ -132,6 +133,17 @@ export function ControllerRoom({ code }: { code: string }) {
     >
       {snapshot.phase === "lobby" && (
         <ControllerLobby snapshot={snapshot} me={me} send={send} onLeave={onLeave} />
+      )}
+      {snapshot.phase === "tutorial" && snapshot.tutorial && (
+        <ControllerTutorial
+          tutorial={snapshot.tutorial}
+          games={snapshot.availableGames}
+          players={snapshot.players}
+          me={me}
+          onReady={(ready) => send(ClientMessage.TutorialReady, { ready })}
+          onSkip={() => send(ClientMessage.SkipTutorial, {})}
+          onLeave={onLeave}
+        />
       )}
       {snapshot.phase === "playing" && (
         <PlayingView

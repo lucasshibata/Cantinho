@@ -267,6 +267,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Role os dados, brigue pelo Olimpo e vire a lenda mais famosa da mitologia. Compre cartas e cuidado com as pancadas!",
   minPlayers: MIN_SEATS,
   maxPlayers: MAX_SEATS,
+  hasTutorial: true,
   category: "classic",
   soloPlayers: SOLO_SEATS,
 

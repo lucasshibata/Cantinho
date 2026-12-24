@@ -26,8 +26,12 @@ export type JoinOptions = HostCreateOptions | PlayerJoinOptions;
 /* Shared state shapes                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Room lifecycle: lobby -> (game selected in lobby) -> playing -> scoreboard -> lobby. */
-export type RoomPhase = "lobby" | "playing" | "scoreboard";
+/**
+ * Room lifecycle: lobby -> (game selected in lobby) -> tutorial -> playing -> scoreboard -> lobby.
+ * `tutorial` only happens for games with `hasTutorial`, and only when started from the lobby
+ * ("Jogar de novo" on the scoreboard goes straight to `playing`).
+ */
+export type RoomPhase = "lobby" | "tutorial" | "playing" | "scoreboard";
 
 export interface PublicPlayer {
   /** Stable for the whole session (survives reconnection). */
@@ -73,6 +77,16 @@ export interface ScoreEntry {
   rank: number;
 }
 
+/** The "how to play" screen before a match: the match opens when every connected player is ready. */
+export interface TutorialInfo {
+  gameId: string;
+  /** Humans who will play (bots are not listed: they are always ready). */
+  playerIds: string[];
+  readyIds: string[];
+  /** Everybody is ready: ms until the match opens. Null while someone is missing. */
+  startsInMs: number | null;
+}
+
 interface BaseSnapshot {
   code: string;
   phase: RoomPhase;
@@ -87,6 +101,8 @@ interface BaseSnapshot {
    * countdown), or null when no end is announced. A duration, not a timestamp (clocks differ).
    */
   scoreboardInMs: number | null;
+  /** Filled while phase === "tutorial". */
+  tutorial: TutorialInfo | null;
 }
 
 /** Full room state sent to the host. `game.view` is the game's host view (opaque here). */
@@ -112,6 +128,10 @@ export const ClientMessage = {
   SelectGame: "select_game",
   /** Host (or VIP player) starts the selected game. */
   StartGame: "start_game",
+  /** A player says they understood the tutorial (or takes it back). */
+  TutorialReady: "tutorial_ready",
+  /** Host (or VIP player) opens the match without waiting for everybody. */
+  SkipTutorial: "skip_tutorial",
   /** Host (or VIP player) aborts a running game / leaves scoreboard, back to lobby. */
   ReturnToLobby: "return_to_lobby",
   /** Host removes a player. */
@@ -137,6 +157,8 @@ export type ClientMessageType = (typeof ClientMessage)[keyof typeof ClientMessag
 export interface ClientMessagePayloads {
   [ClientMessage.SelectGame]: { gameId: string };
   [ClientMessage.StartGame]: Record<string, never>;
+  [ClientMessage.TutorialReady]: { ready: boolean };
+  [ClientMessage.SkipTutorial]: Record<string, never>;
   [ClientMessage.ReturnToLobby]: Record<string, never>;
   [ClientMessage.KickPlayer]: { playerId: string };
   [ClientMessage.AddBot]: Record<string, never>;

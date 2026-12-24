@@ -273,6 +273,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Monte grupos e sequências de peças numeradas, reorganize a mesa e seja o primeiro a esvaziar o suporte.",
   minPlayers: MIN_SEATS,
   maxPlayers: MAX_SEATS,
+  hasTutorial: true,
   category: "classic",
   soloPlayers: SOLO_SEATS,
 

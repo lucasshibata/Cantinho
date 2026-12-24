@@ -5,15 +5,15 @@ import { Icon, cn } from "@party-games/ui";
 import type { PublicPlayerInfo } from "./types";
 
 /** Board art (apps/web/public): the parchment map with tiles 1..10, transparent background. */
-const MAP_IMAGE = "/dungeon-brawl/dungeon-map.webp";
-const MAP_WIDTH = 707;
-const MAP_HEIGHT = 1079;
+export const MAP_IMAGE = "/dungeon-brawl/dungeon-map.webp";
+export const MAP_WIDTH = 707;
+export const MAP_HEIGHT = 1079;
 
 /**
  * Where pawns stand on the art, in pixels of the 707x1079 image. The y is below the printed
  * number so the number stays readable.
  */
-const TILE_SPOT: Record<number, { x: number; y: number }> = {
+export const TILE_SPOT: Record<number, { x: number; y: number }> = {
   1: { x: 150, y: 985 },
   2: { x: 354, y: 985 },
   3: { x: 557, y: 985 },

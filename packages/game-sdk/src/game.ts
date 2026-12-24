@@ -81,6 +81,12 @@ export interface Game<S, I, HV, PV> {
    * player it has never seen, so it must not assume state for every id. Bots never join late.
    */
   acceptsLatePlayers?: boolean;
+  /**
+   * Shows the animated tutorial (`games/<id>/tutorial.tsx`, listed in the web app's
+   * `games/tutorials.ts`) before a match started from the lobby. The game itself only starts
+   * after it: nothing changes in the rules.
+   */
+  hasTutorial?: boolean;
 
   /** Builds the initial state for a match with these players. Must be pure. */
   createState(players: readonly GamePlayer[], random: () => number): S;

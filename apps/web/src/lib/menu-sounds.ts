@@ -38,13 +38,14 @@ export interface MenuState {
 /** Som da mudança entre dois estados da sala (no máximo um; a troca de fase vem primeiro). */
 export function menuSoundFor(before: MenuState, now: MenuState): SoundClip | null {
   if (now.phase !== before.phase) {
+    if (now.phase === "tutorial") return MENU_SOUNDS.open;
     if (now.phase === "playing") return MENU_SOUNDS.start;
     if (now.phase === "scoreboard") return MENU_SOUNDS.scoreboard;
     return MENU_SOUNDS.back;
   }
   if (now.players > before.players) return MENU_SOUNDS.join;
   // Durante a partida, quem sai não interrompe os sons do jogo.
-  if (now.players < before.players) return now.phase === "playing" ? null : MENU_SOUNDS.leave;
+  if (now.players < before.players) return now.phase === "playing" || now.phase === "tutorial" ? null : MENU_SOUNDS.leave;
   if (now.selectedGameId !== null && now.selectedGameId !== before.selectedGameId) {
     return MENU_SOUNDS.select;
   }

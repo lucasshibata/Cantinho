@@ -6,7 +6,9 @@ import {
   checkKick,
   checkReturnToLobby,
   checkSelectGame,
+  checkSkipTutorial,
   checkStartGame,
+  checkTutorialReady,
   checkUpdateProfile,
 } from "./permissions";
 
@@ -64,6 +66,18 @@ describe("permissions", () => {
     expect(checkHostGameInput(host, "playing")).toBeNull();
     expect(checkHostGameInput(host, "lobby")).toBe(ErrorCode.WrongPhase);
     expect(checkHostGameInput(vip, "playing")).toBe(ErrorCode.NotAllowed);
+  });
+
+  it("tutorial: host/VIP skip it, seated players get ready", () => {
+    expect(checkSkipTutorial(host, "tutorial")).toBeNull();
+    expect(checkSkipTutorial(vip, "tutorial")).toBeNull();
+    expect(checkSkipTutorial(guest, "tutorial")).toBe(ErrorCode.NotAllowed);
+    expect(checkSkipTutorial(host, "playing")).toBe(ErrorCode.WrongPhase);
+    expect(checkTutorialReady(true, "tutorial")).toBeNull();
+    expect(checkTutorialReady(false, "tutorial")).toBe(ErrorCode.NotAllowed);
+    expect(checkTutorialReady(true, "lobby")).toBe(ErrorCode.WrongPhase);
+    expect(checkStartGame(host, "tutorial", game, 3)).toBe(ErrorCode.WrongPhase);
+    expect(checkReturnToLobby(host, "tutorial")).toBeNull();
   });
 
   it("update profile: players in lobby", () => {

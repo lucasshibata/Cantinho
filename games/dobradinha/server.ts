@@ -226,6 +226,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Jogue igual ou maior; igualou, dobra! Quem pega a pilha leva cartas que contam contra.",
   minPlayers: 2,
   maxPlayers: 6,
+  hasTutorial: true,
   category: "classic",
   soloPlayers: 4,
 

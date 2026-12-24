@@ -1,0 +1,102 @@
+"use client";
+
+import { Icon, type GameTutorial } from "@party-games/ui";
+import { BASE_DICE, BASE_ROLLS, WIN_FAME } from "./constants";
+import { MarketStage, WinStage } from "./tutorial-cards";
+import { FacesStage, RollStage } from "./tutorial-dice";
+import { OlimpoStage, YieldStage } from "./tutorial-olimpo";
+
+/* Tutorial shown before the match (see packages/ui/src/tutorial). */
+
+const tutorial: GameTutorial = {
+  goal: `Chegue a ${WIN_FAME} de Fama ou seja a última lenda de pé.`,
+  scenes: [
+    {
+      id: "roll",
+      title: "Role os dados",
+      caption: `São ${BASE_DICE} dados e até ${BASE_ROLLS} rolagens. Toque nos que quer TROCAR: os outros ficam.`,
+      beats: [0, 600, 1900, 2600, 3300, 4300, 5000],
+      durationMs: 8000,
+      Stage: RollStage,
+      sounds: [
+        { beat: 1, sound: "dice" },
+        { beat: 5, sound: "tap" },
+        { beat: 6, sound: "dice" },
+      ],
+    },
+    {
+      id: "faces",
+      title: "O que cada dado faz",
+      caption: "Trinca de números dá Fama, pancada bate, coração cura e raio dá Energia.",
+      beats: [0, 500, 2200, 3700, 5200],
+      durationMs: 8500,
+      Stage: FacesStage,
+      sounds: [
+        { beat: 1, sound: "point" },
+        { beat: 2, sound: "hit" },
+        { beat: 3, sound: "levelUp" },
+        { beat: 4, sound: "coin" },
+      ],
+    },
+    {
+      id: "olimpo",
+      title: "Brigue pelo Olimpo",
+      caption: "Dentro você bate em todos e apanha de todos. Fora, só bate em quem está dentro.",
+      beats: [0, 900, 2400, 3900, 5600, 7400],
+      durationMs: 10000,
+      Stage: OlimpoStage,
+      sounds: [
+        { beat: 1, sound: "whoosh" },
+        { beat: 2, sound: "point" },
+        { beat: 3, sound: "hit" },
+        { beat: 4, sound: "hit" },
+      ],
+    },
+    {
+      id: "yield",
+      title: "Apanhou? Fuja ou fique",
+      caption: "Quem apanha lá dentro escolhe. Se o tempo acabar, você fica.",
+      beats: [0, 800, 2600, 3600, 5600],
+      durationMs: 8500,
+      Stage: YieldStage,
+      sounds: [
+        { beat: 1, sound: "hit" },
+        { beat: 2, sound: "tap" },
+        { beat: 3, sound: "whoosh" },
+      ],
+    },
+    {
+      id: "market",
+      title: "Compre cartas",
+      caption: "Depois dos dados, gaste Energia na vitrine.",
+      beats: [0, 800, 2200, 3200, 4700, 6200],
+      durationMs: 8500,
+      Stage: MarketStage,
+      sounds: [
+        { beat: 2, sound: "tap" },
+        { beat: 3, sound: "coin" },
+      ],
+    },
+    {
+      id: "win",
+      title: "Como vencer",
+      caption: `Junte ${WIN_FAME} de Fama ou derrube todo mundo. Vida zerada tira você da partida.`,
+      beats: [0, 800, 1800, 3100, 4300],
+      durationMs: 7000,
+      Stage: WinStage,
+      sounds: [
+        { beat: 2, sound: "win" },
+        { beat: 4, sound: "death" },
+      ],
+    },
+  ],
+  controls: [
+    { icon: <Icon name="dice" />, label: "Arraste o copo para cima", detail: "Rola os dados. O botão Rolar faz o mesmo." },
+    { icon: <Icon name="reroll" />, label: "Toque num dado", detail: "Marca para trocar na próxima rolagem." },
+    { icon: <Icon name="check" />, label: "Toque em Resolver", detail: "Para de rolar e usa os dados que estão na mesa." },
+    { icon: <Icon name="run" />, label: "Fugir ou Ficar", detail: "Aparece quando você apanha no Olimpo." },
+    { icon: <Icon name="cards" />, label: "Toque numa carta", detail: "Vê os detalhes e compra. Depois, toque em Terminar vez." },
+  ],
+};
+
+export default tutorial;

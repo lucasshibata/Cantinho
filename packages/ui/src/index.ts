@@ -6,3 +6,4 @@ export * from "./scoreboard";
 export * from "./toast";
 export * from "./sound";
 export * from "./icon";
+export * from "./tutorial";

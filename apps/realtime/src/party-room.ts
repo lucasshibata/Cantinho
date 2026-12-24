@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { CloseCode, Room, ServerError, type Client } from "@colyseus/core";
-import type { AnyGame, GameScores } from "@party-games/game-sdk";
+import type { AnyGame, Cancel, GameScores } from "@party-games/game-sdk";
 import {
   ClientMessage,
   ErrorCode,
@@ -10,12 +10,14 @@ import {
   MAX_PLAYERS_PER_ROOM,
   PLAYER_RECONNECT_TIMEOUT_S,
   ServerMessage,
+  TUTORIAL_START_DELAY_MS,
   errorMessages,
   type Avatar,
   type PublicPlayer,
   type RoomPhase,
   type ScoreEntry,
   type ServerMessagePayloads,
+  type TutorialInfo,
 } from "@party-games/protocol";
 import { logRoom } from "./log";
 import { GameSession, type SessionHost } from "./game-session";
@@ -26,6 +28,7 @@ import {
   parsePing,
   parseRemoveBot,
   parseSelectGame,
+  parseTutorialReady,
   parseUpdateProfile,
   type ParseResult,
 } from "./guards";
@@ -33,12 +36,12 @@ import {
   checkGameInput,
   checkHostGameInput,
   checkKick,
-  canControlRoom,
   checkManageBots,
   checkReturnToLobby,
   checkSelectGame,
-  canStartFrom,
+  checkSkipTutorial,
   checkStartGame,
+  checkTutorialReady,
   checkUpdateProfile,
   type Check,
   type Sender,
@@ -58,6 +61,16 @@ type Hold = ReturnType<Room["allowReconnection"]>;
 type AuthData =
   | { role: "host" }
   | { role: "player"; name: string; avatar: unknown; keyHash: string | null };
+
+/** The "how to play" screen that comes before a match. */
+interface TutorialState {
+  readonly game: AnyGame;
+  /** Humans who will play: the ones connected at the start plus late arrivals, up to the maximum. */
+  readonly seated: Set<string>;
+  readonly ready: Set<string>;
+  /** Pending start once everybody is ready. */
+  start: { at: number; cancel: Cancel } | null;
+}
 
 /** The resume secret is only ever kept hashed. */
 function hashKey(key: string | undefined): string | null {
@@ -89,6 +102,7 @@ export class PartyRoom extends Room {
   /** `timers.now()` when the running game announced it ends (`Room.announceEnd`), or null. */
   private scoreboardAt: number | null = null;
   private session: GameSession | null = null;
+  private tutorial: TutorialState | null = null;
   private flushHandle: NodeJS.Immediate | null = null;
   private disposed = false;
   private botSeq = 0;
@@ -137,6 +151,7 @@ export class PartyRoom extends Room {
         const added = this.addPlayer(client, auth.name, auth.avatar, auth.keyHash);
         // Games with `acceptsLatePlayers` seat them in the running match.
         this.session?.playerJoined(added);
+        this.seatInTutorial(added);
       }
     }
     this.scheduleFlush();
@@ -156,6 +171,7 @@ export class PartyRoom extends Room {
       this.dropStartedAt.set(player.id, this.timers.now());
       logRoom(this.code, "drop", { player: player.id });
       this.session?.playerLeft(player, "disconnected");
+      this.refreshTutorial();
       this.holdSeat(client, PLAYER_RECONNECT_TIMEOUT_S, player.id);
     }
     this.scheduleFlush();
@@ -176,6 +192,7 @@ export class PartyRoom extends Room {
       this.holds.delete(player.id);
       player.connected = true;
       this.session?.playerReconnected(player);
+      this.refreshTutorial();
     }
     this.sendSnapshot(client);
     this.scheduleFlush();
@@ -203,6 +220,7 @@ export class PartyRoom extends Room {
     this.flushHandle = null;
     this.session?.stop();
     this.session = null;
+    this.closeTutorial();
     if (this.code) releaseRoomCode(this.code);
   }
 
@@ -279,6 +297,7 @@ export class PartyRoom extends Room {
     player.connected = true;
     if (wasConnected) this.session?.playerJoined(player);
     else this.session?.playerReconnected(player);
+    this.refreshTutorial();
   }
 
   /** Seconds since the drop of `id` (and forgets it), or null when no drop was recorded. */
@@ -360,13 +379,12 @@ export class PartyRoom extends Room {
   }
 
   /**
-   * Who plays the game: connected humans plus, when the game supports bots, the roster's
+   * Who plays the game: `humans` plus, when the game supports bots, the roster's
    * bots up to the game's maximum, topped up with new bots until the minimum is met
    * (this is what lets one person play alone). Games without bots never see them.
    */
-  private pickParticipants(game: AnyGame): PublicPlayer[] {
-    const humans = this.players.filter((p) => !p.isBot && p.connected);
-    if (humans.length === 0 || typeof game.decideBot !== "function") return humans;
+  private pickParticipants(game: AnyGame, humans: readonly PublicPlayer[]): PublicPlayer[] {
+    if (humans.length === 0 || typeof game.decideBot !== "function") return [...humans];
     const bots = this.players.filter((p) => p.isBot);
     const room = Math.max(0, game.maxPlayers - humans.length);
     const chosen = bots.slice(0, room);
@@ -407,6 +425,7 @@ export class PartyRoom extends Room {
     if (removed.isVip) this.reassignVip();
     removed.connected = false;
     this.session?.playerLeft(removed, "left");
+    this.unseatFromTutorial(playerId);
     this.scheduleFlush();
   }
 
@@ -426,6 +445,8 @@ export class PartyRoom extends Room {
   private registerHandlers(): void {
     this.onMessage(ClientMessage.SelectGame, (c, p) => this.onSelectGame(c, p));
     this.onMessage(ClientMessage.StartGame, (c) => this.onStartGame(c));
+    this.onMessage(ClientMessage.TutorialReady, (c, p) => this.onTutorialReady(c, p));
+    this.onMessage(ClientMessage.SkipTutorial, (c) => this.onSkipTutorial(c));
     this.onMessage(ClientMessage.ReturnToLobby, (c) => this.onReturnToLobby(c));
     this.onMessage(ClientMessage.KickPlayer, (c, p) => this.onKickPlayer(c, p));
     this.onMessage(ClientMessage.AddBot, (c) => this.onAddBot(c));
@@ -452,32 +473,141 @@ export class PartyRoom extends Room {
     const sender = this.senderOf(client);
     if (!sender) return;
     const game = this.selectedGameId ? this.findGame(this.selectedGameId) : undefined;
-    // Bots are only topped up for someone who may actually start the game.
-    const mayStart = canControlRoom(sender) && canStartFrom(this.phase);
-    const participants = !game
-      ? []
-      : mayStart
-        ? this.pickParticipants(game)
-        : this.players.filter((p) => p.connected && !p.isBot);
-    const check = checkStartGame(
-      sender,
-      this.phase,
-      game ? toGameInfo(game) : null,
-      participants.length,
-    );
+    const humans = this.players.filter((p) => !p.isBot && p.connected);
+    // Bots fill the missing seats (they are only created when the match really opens).
+    const fillsWithBots = typeof game?.decideBot === "function" && humans.length > 0;
+    const seats = fillsWithBots ? Math.max(humans.length, game.minPlayers) : humans.length;
+    const check = checkStartGame(sender, this.phase, game ? toGameInfo(game) : null, seats);
     if (this.reportCheck(client, check) || !game) return;
 
+    if (game.hasTutorial && this.phase === "lobby") this.openTutorial(game, humans);
+    else if (!this.beginMatch(game, humans)) this.sendError(client, ErrorCode.GameError);
+  }
+
+  /** Opens the match. False when the game failed to start (the room stays where it was). */
+  private beginMatch(game: AnyGame, humans: readonly PublicPlayer[]): boolean {
+    const participants = this.pickParticipants(game, humans);
+    let session: GameSession;
     try {
-      this.session = new GameSession(game, participants, this.sessionHost, this.timers);
+      session = new GameSession(game, participants, this.sessionHost, this.timers);
     } catch (error) {
       this.logFault(error, "createState");
-      return this.sendError(client, ErrorCode.GameError);
+      return false;
     }
+    this.closeTutorial();
+    this.session = session;
     this.phase = "playing";
     this.lastResults = null;
     this.scoreboardAt = null;
-    this.session.start();
+    session.start();
+    // Whoever dropped during the tutorial keeps the seat; the game treats it as any other drop.
+    for (const player of humans) {
+      if (!player.connected) this.session?.playerLeft(player, "disconnected");
+    }
     this.scheduleFlush();
+    return true;
+  }
+
+  /* -------------------------------- Tutorial -------------------------------- */
+
+  private openTutorial(game: AnyGame, humans: readonly PublicPlayer[]): void {
+    this.tutorial = {
+      game,
+      seated: new Set(humans.map((p) => p.id)),
+      ready: new Set(),
+      start: null,
+    };
+    this.phase = "tutorial";
+    this.scheduleFlush();
+  }
+
+  private closeTutorial(): void {
+    this.tutorial?.start?.cancel();
+    this.tutorial = null;
+  }
+
+  /** Someone who enters the room during the tutorial still makes it into the match. */
+  private seatInTutorial(player: PublicPlayer): void {
+    const tutorial = this.tutorial;
+    if (!tutorial || tutorial.seated.size >= tutorial.game.maxPlayers) return;
+    tutorial.seated.add(player.id);
+    this.refreshTutorial();
+  }
+
+  private unseatFromTutorial(playerId: string): void {
+    const tutorial = this.tutorial;
+    if (!tutorial) return;
+    tutorial.seated.delete(playerId);
+    tutorial.ready.delete(playerId);
+    if (tutorial.seated.size === 0) this.backToLobby();
+    else this.refreshTutorial();
+  }
+
+  /** Arms (or calls off) the start: every connected player must be ready, and at least one. */
+  private refreshTutorial(): void {
+    const tutorial = this.tutorial;
+    if (!tutorial) return;
+    const present = this.tutorialHumans(tutorial).filter((p) => p.connected);
+    const allReady = present.length > 0 && present.every((p) => tutorial.ready.has(p.id));
+    if (!allReady) {
+      tutorial.start?.cancel();
+      tutorial.start = null;
+    } else if (!tutorial.start) {
+      tutorial.start = {
+        at: this.timers.now() + TUTORIAL_START_DELAY_MS,
+        cancel: this.timers.setTimeout(() => this.finishTutorial(), TUTORIAL_START_DELAY_MS),
+      };
+    }
+    this.scheduleFlush();
+  }
+
+  private tutorialHumans(tutorial: TutorialState): PublicPlayer[] {
+    return this.players.filter((p) => tutorial.seated.has(p.id));
+  }
+
+  private finishTutorial(): void {
+    const tutorial = this.tutorial;
+    if (!tutorial) return;
+    const humans = this.tutorialHumans(tutorial);
+    const enough =
+      typeof tutorial.game.decideBot === "function" || humans.length >= tutorial.game.minPlayers;
+    if (enough && this.beginMatch(tutorial.game, humans)) return;
+    this.backToLobby();
+    const code = enough ? ErrorCode.GameError : ErrorCode.NotEnoughPlayers;
+    this.broadcast(ServerMessage.Error, { code, message: errorMessages[code] });
+  }
+
+  private onTutorialReady(client: PartyClient, payload: unknown): void {
+    const parsed = this.parseOrReport(client, parseTutorialReady(payload));
+    if (!parsed) return;
+    const player = this.playerOf(client);
+    const tutorial = this.tutorial;
+    const isSeated = !!player && !!tutorial?.seated.has(player.id);
+    if (this.reportCheck(client, checkTutorialReady(isSeated, this.phase))) return;
+    if (!player || !tutorial) return;
+    if (parsed.ready) tutorial.ready.add(player.id);
+    else tutorial.ready.delete(player.id);
+    this.refreshTutorial();
+  }
+
+  private onSkipTutorial(client: PartyClient): void {
+    const sender = this.senderOf(client);
+    if (!sender) return;
+    if (this.reportCheck(client, checkSkipTutorial(sender, this.phase))) return;
+    this.finishTutorial();
+  }
+
+  private tutorialInfo(): TutorialInfo | null {
+    const tutorial = this.tutorial;
+    if (!tutorial) return null;
+    return {
+      gameId: tutorial.game.id,
+      playerIds: [...tutorial.seated],
+      readyIds: [...tutorial.ready],
+      startsInMs: tutorial.start
+        ? Math.max(0, Math.round(tutorial.start.at - this.timers.now()))
+        : null,
+    };
   }
 
   private onReturnToLobby(client: PartyClient): void {
@@ -604,6 +734,7 @@ export class PartyRoom extends Room {
 
   private backToLobby(): void {
     this.endSession();
+    this.closeTutorial();
     this.phase = "lobby";
     this.lastResults = null;
     this.scheduleFlush();
@@ -662,6 +793,7 @@ export class PartyRoom extends Room {
         this.phase === "playing" && this.scoreboardAt !== null
           ? Math.max(0, Math.round(this.scoreboardAt - this.timers.now()))
           : null,
+      tutorial: this.tutorialInfo(),
     };
     const session = this.session;
     const gameId = session?.game.id ?? "";

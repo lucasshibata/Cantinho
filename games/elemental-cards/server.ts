@@ -151,6 +151,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Duelo de cartas para dois: água vence fogo, fogo vence gelo, gelo vence água. No mesmo elemento, o maior número ganha. Cinco rodadas!",
   minPlayers: 2,
   maxPlayers: 2,
+  hasTutorial: true,
 
   createState: (players, random) => createInitialState(players, random),
   parseInput,

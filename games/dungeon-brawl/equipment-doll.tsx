@@ -5,7 +5,7 @@ import { SLOT_ICON, SLOT_LABEL, signed } from "./labels";
 import type { Card, ItemCard, Slot } from "./types";
 
 /** Character art (apps/web/public), transparent background, 794x912. */
-const DOLL_IMAGE = "/dungeon-brawl/dungeon-hero.webp";
+export const DOLL_IMAGE = "/dungeon-brawl/dungeon-hero.webp";
 const DOLL_WIDTH = 794;
 const DOLL_HEIGHT = 912;
 

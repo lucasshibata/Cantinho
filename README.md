@@ -102,3 +102,4 @@ pnpm format
 2. `server.ts`: `export default defineGame({...})` seguindo o contrato de `@party-games/game-sdk`. Mantenha as regras em funções puras e teste com `createTestRoom` (`@party-games/game-sdk/testing`).
 3. `host.tsx` e `controller.tsx`: componentes `"use client"` com default export, recebendo `HostViewProps` e `ControllerViewProps`.
 4. Registre o jogo em `apps/realtime/src/game-registry.ts` e em `apps/web/src/games/registry.tsx`, e adicione o pacote às dependências dos dois apps.
+5. Tutorial animado (antes da partida): `tutorial.tsx`, seguindo `packages/ui/src/tutorial/README.md`. Confira em `/dev/tutoriais`.

@@ -19,6 +19,11 @@ export function parseSelectGame(payload: unknown): ParseResult<{ gameId: string 
   return { ok: true, value: { gameId: payload.gameId } };
 }
 
+export function parseTutorialReady(payload: unknown): ParseResult<{ ready: boolean }> {
+  if (!isRecord(payload) || typeof payload.ready !== "boolean") return invalid();
+  return { ok: true, value: { ready: payload.ready } };
+}
+
 export function parseKickPlayer(payload: unknown): ParseResult<{ playerId: string }> {
   if (!isRecord(payload) || typeof payload.playerId !== "string" || payload.playerId.length > 64) {
     return invalid();

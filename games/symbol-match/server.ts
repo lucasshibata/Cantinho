@@ -76,6 +76,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Cada um tem uma pilha de cartas. Ache o desenho igual entre a sua carta e a do meio e jogue por cima. Quem esvaziar a pilha primeiro vence!",
   minPlayers: 2,
   maxPlayers: 8,
+  hasTutorial: true,
   soloPlayers: 3,
 
   createState: (players, random) => createInitialState(players, random),

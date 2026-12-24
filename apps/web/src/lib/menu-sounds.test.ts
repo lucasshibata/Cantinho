@@ -30,6 +30,13 @@ describe("sons do menu", () => {
     expect(menuSoundFor(playing, { ...playing, phase: "lobby" })).toBe(MENU_SOUNDS.back);
   });
 
+  it("tutorial: abre, começa a partida ou volta ao lobby", () => {
+    const tutorial: MenuState = { phase: "tutorial", players: 2, selectedGameId: "bingo" };
+    expect(menuSoundFor(lobby, tutorial)).toBe(MENU_SOUNDS.open);
+    expect(menuSoundFor(tutorial, { ...tutorial, phase: "playing" })).toBe(MENU_SOUNDS.start);
+    expect(menuSoundFor(tutorial, { ...tutorial, phase: "lobby" })).toBe(MENU_SOUNDS.back);
+  });
+
   it("quem sai durante a partida não faz som", () => {
     const playing: MenuState = { phase: "playing", players: 4, selectedGameId: "bingo" };
     expect(menuSoundFor(playing, { ...playing, players: 3 })).toBeNull();

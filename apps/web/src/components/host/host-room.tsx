@@ -23,9 +23,10 @@ import { HostLobby } from "./host-lobby";
 import { RoomCodeHeader } from "./room-code-header";
 import { HostScoreboard } from "./host-scoreboard";
 import { HostToolbar } from "./host-toolbar";
+import { HostTutorial } from "./host-tutorial";
 
 /** Scales all rem-based sizes with the screen so the TV layout stays readable from the couch. */
-function useTvScale(): void {
+export function useTvScale(): void {
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.style.fontSize;
@@ -121,7 +122,7 @@ export function HostRoom({ code }: { code: string }) {
     <main className="flex flex-1 flex-col gap-[1.5rem] p-[2rem]">
       <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-[1rem]">
         <div className="flex items-center gap-[1rem]">
-          {snapshot.phase === "playing" && (
+          {(snapshot.phase === "playing" || snapshot.phase === "tutorial") && (
             <BigButton
               variant="ghost"
               block={false}
@@ -140,6 +141,15 @@ export function HostRoom({ code }: { code: string }) {
       </header>
 
       {snapshot.phase === "lobby" && <HostLobby snapshot={snapshot} send={send} />}
+      {snapshot.phase === "tutorial" && snapshot.tutorial && (
+        <HostTutorial
+          key={snapshot.tutorial.gameId}
+          tutorial={snapshot.tutorial}
+          games={snapshot.availableGames}
+          players={snapshot.players}
+          onSkip={() => send(ClientMessage.SkipTutorial, {})}
+        />
+      )}
       {snapshot.phase === "playing" && (
         <HostGameView
           snapshot={snapshot}

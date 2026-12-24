@@ -7,6 +7,7 @@
     "./server": "./server.ts",
     "./host": "./host.tsx",
     "./controller": "./controller.tsx",
+    "./tutorial": "./tutorial.tsx",
     "./print": "./print-sheet.tsx"
   },
   "scripts": {

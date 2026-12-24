@@ -49,6 +49,7 @@ party-games/
 │   └── <nome-do-jogo>/
 │       ├── server.ts     # Regras e estado (roda no Colyseus)
 │       ├── host.tsx      # O que aparece na TV
+│       ├── tutorial.tsx  # Cenas animadas mostradas antes da partida (opcional)
 │       └── controller.tsx # O que aparece no celular
 ├── CLAUDE.md
 ├── package.json
@@ -77,12 +78,22 @@ Regras de ouro:
 - O host cria a sala e o servidor devolve um código de 6 letras maiúsculas (ex.: `KXQFMA`, `ROOM_CODE_LENGTH`). Evite letras ambíguas (`I`, `O`, `L`) e garanta unicidade.
 - O QR code aponta para `/j/<codigo>`.
 - O estado da sala vive em memória (Colyseus). Sem banco de dados no MVP.
-- Ciclo: lobby, jogo escolhido, partida, placar, volta ao lobby. Depois da tela final de cada jogo (`FINAL_MS` do jogo, 8 a 15 s) vem o placar geral; ao agendar esse fim o jogo chama `room.announceEnd(ms)`, o servidor manda `scoreboardInMs` no snapshot e a TV e os celulares mostram a contagem "Placar geral em N" (`ScoreboardCountdown`, `components/shared/scoreboard-countdown.tsx`) até 0. Do placar também dá para começar direto o mesmo jogo ("Jogar de novo", host ou VIP): `checkStartGame` aceita as fases `lobby` e `scoreboard` (`canStartFrom`).
+- Ciclo: lobby, jogo escolhido, tutorial (só jogos com `hasTutorial`, veja "Tutoriais"), partida, placar, volta ao lobby. Depois da tela final de cada jogo (`FINAL_MS` do jogo, 8 a 15 s) vem o placar geral; ao agendar esse fim o jogo chama `room.announceEnd(ms)`, o servidor manda `scoreboardInMs` no snapshot e a TV e os celulares mostram a contagem "Placar geral em N" (`ScoreboardCountdown`, `components/shared/scoreboard-countdown.tsx`) até 0. Do placar também dá para começar direto o mesmo jogo ("Jogar de novo", host ou VIP): `checkStartGame` aceita as fases `lobby` e `scoreboard` (`canStartFrom`).
 - Reconexão: cada jogador recebe um token guardado no `localStorage`. Use o `allowReconnection` do Colyseus para que um celular com tela bloqueada ou rede instável volte ao mesmo lugar (janela de 180 s, `PLAYER_RECONNECT_TIMEOUT_S`).
 - **Identidade estável:** o id do jogador (`p-<n>`) não é o `sessionId` do Colyseus; o `PartyRoom` mantém `sessionToPlayer`/`playerToSession`. Os jogos só veem o id estável. Ao entrar, o celular manda uma **chave de lugar** secreta (`playerKey`, 24 bytes aleatórios em `storageKeys.playerSeatKey(code)`, mantida no "Entrar de novo", apagada ao sair, ser expulso ou a sala fechar); o servidor guarda só o sha256. Quem entra com a chave de um lugar (ou com o nome de um lugar humano **desconectado**) **retoma o mesmo lugar**, inclusive no meio da partida (`resumeSeat`: o jogo recebe `onPlayerJoin`, não `onPlayerLeave("left")`); nome de humano conectado continua dando "nome em uso". Se a conexão antiga ainda estiver presa, ela recebe `ServerMessage.SessionReplaced` e fecha (a aba antiga mostra "Você entrou na sala em outra aba ou aparelho" sem apagar as chaves).
 - **Conexão morta no cliente** (`apps/web/src/lib/realtime/connection-monitor.ts`, decisões puras em `heartbeat.ts`): celular e TV mandam `Ping` a cada `HEARTBEAT_INTERVAL_MS` (4 s); sem nenhuma mensagem do servidor por `HEARTBEAT_TIMEOUT_MS` (9 s), ou sem resposta a uma sonda em `PROBE_TIMEOUT_MS` (2,5 s), a conexão é dada como morta: a sala antiga é neutralizada (sem reconexão automática, sem `leave` consentido) e o `reconnectLoop` volta pelo token. Sondas ao voltar a tela visível, `pageshow`, `online` e depois de um `GameInput` com o servidor quieto. Enviar sem conexão mostra o aviso "Sem conexão. Tentando reconectar…" (no máximo a cada 3 s, `send-feedback.ts`). Servidor: ping do transporte a cada 4 s, derruba depois de 3 sem resposta (`server.ts`).
 - **Logs de conexão** (`apps/realtime/src/log.ts`, para ler no Render): `[room ABCDEF] evento chave=valor` para `join`, `resume` (`via=key|name`, `oldAttached`, `downSec`), `drop`, `reconnect` (`downSec`), `leave` (`how=consented|expired`), `kick`, `host_*` e `dispose`. Só código da sala e id estável (nunca nome, chave ou token); silencioso nos testes.
 - Se o host cair, a sala aguarda a reconexão dele por um tempo limite e depois é encerrada.
+
+## Tutoriais (antes da partida)
+
+Tela no estilo Mario Party entre o lobby e a partida: a TV mostra em loop 3 a 6 cenas animadas e os celulares mostram os controles e "Estou pronto!". Têm tutorial todos os jogos menos Ping Pong, Boliche, Ventania e Noite de Trívia (decisão do usuário). Sem rodada de treino e sem narração (decisões do usuário): legendas e sons.
+
+- **Fase `tutorial`** (`RoomPhase`), só quando o jogo tem `hasTutorial: true` no `server.ts` **e** é iniciado pelo lobby; "Jogar de novo" no placar vai direto para `playing`. O jogo só é criado (`GameSession`) quando a partida abre: nada muda nas regras.
+- Servidor (`party-room.ts`, bloco "Tutorial"): `TutorialState` com os humanos sentados e os prontos; snapshot `tutorial: { gameId, playerIds, readyIds, startsInMs }`. Mensagens `TutorialReady {ready}` (dá para desfazer) e `SkipTutorial` (TV ou VIP; `StartGame` nesta fase é recusado, para um toque duplo em "Começar!" não pular o tutorial). Com todos os **conectados** prontos, a partida abre depois de `TUTORIAL_START_DELAY_MS` (2,5 s); desmarcar ou entrar alguém cancela. Quem entra na sala durante o tutorial joga (até `maxPlayers`); quem cai não é esperado, mas mantém o lugar (o jogo recebe `onPlayerLeave("disconnected")` logo após começar). Os bots só são criados quando a partida abre. Testes em `tutorial-room.test.ts`.
+- **Conteúdo:** `games/<id>/tutorial.tsx` exporta um `GameTutorial` (objetivo, cenas, controles), carregado por `apps/web/src/games/tutorials.ts`. O kit e o **guia de como escrever** ficam em `packages/ui/src/tutorial/` (`README.md`; peças em `stage.tsx`, limites em `check.ts`, relógio em `use-tutorial-clock.ts`). Cada cena é uma função pura do passo (`beat`) e o movimento vem das transições de CSS; medidas só em `cqw`/`cqh`/`em`. Os sons só tocam na primeira volta do loop. Os números vêm das constantes do jogo: **mudou uma regra, confira o tutorial**.
+- Telas: `host-tutorial.tsx` (palco à esquerda; jogo, objetivo, prontos e "Começar já" à direita; setas do teclado e bolinhas trocam de cena) e `controller-tutorial.tsx`.
+- Página de teste só em desenvolvimento: `/dev/tutoriais` (`?jogo=<id>&tela=folha|tv|celular`, `&cena=<id>&passo=<n>`); `folha` mostra todos os passos parados. `apps/web/src/games/tutorials.test.ts` confere os limites, se cada passo muda algo e se a web e os servidores concordam.
 
 ## Bots (jogar sozinho)
 
@@ -363,8 +374,9 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 3. `apps/web/src/games/registry.tsx`: componentes de host e controller (com `dynamic`, `ssr: false`).
 4. `apps/web/next.config.ts` (`transpilePackages`) e a dependência `workspace:*` em `apps/web/package.json` e `apps/realtime/package.json`.
 5. `Dockerfile`: linha `COPY games/<id>/package.json games/<id>/`.
-6. `README.md` (tabela de estrutura) e a seção "Jogos implementados" deste arquivo.
-7. Rodar `pnpm install` (atualiza `pnpm-lock.yaml`), depois `pnpm typecheck`, `pnpm lint` e `pnpm test`.
+6. Tutorial (padrão para jogos novos): `games/<id>/tutorial.tsx`, export `./tutorial` no `package.json`, `hasTutorial: true` no `server.ts`, `apps/web/src/games/tutorials.ts` e a lista `servers` de `tutorials.test.ts`.
+7. `README.md` (tabela de estrutura) e a seção "Jogos implementados" deste arquivo.
+8. Rodar `pnpm install` (atualiza `pnpm-lock.yaml`), depois `pnpm typecheck`, `pnpm lint` e `pnpm test`.
 
 ## Como trabalhar neste repositório
 
@@ -380,6 +392,10 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-24, Dobradinha: texto do "Como jogar".** Dizia que a carta Passa a vez pula o próximo jogador; ela só passa a vez de quem joga, sem mudar o valor. Só o texto mudou (`rules-sheet.tsx`), a regra é a mesma. Pedido do usuário.
+
+- **2026-12-24, Tutoriais animados antes das partidas.** Nova fase `tutorial` entre o lobby e a partida, no estilo Mario Party, em 9 jogos (todos menos Ping Pong, Boliche, Ventania e Noite de Trívia). Protocolo: `TutorialInfo`, `TutorialReady`, `SkipTutorial`; `game-sdk`: `hasTutorial`; kit de cenas em `packages/ui/src/tutorial`; página `/dev/tutoriais`. O coordenador fez a plataforma, o kit e o tutorial do Quem é mais provável; quatro agentes Sonnet escreveram os outros oito, dois cada. Decisões do usuário: demonstração com "Pronto" (sem treino jogável), só ao começar pelo lobby, legendas e sons sem voz. **Falta testar na TV e em celulares reais.**
 
 - **2026-12-24, Ventania.** Novo jogo `games/ventania` (3 a 6, `classic`, aceita bots), a partir de uma especificação do usuário adaptada à plataforma (Colyseus e sala existentes no lugar de Socket.IO). O coordenador escreveu o contrato, o mapa, as cartas, o visual comum e o registro; três agentes Sonnet fizeram motor/servidor/bots, TV e celular. O vento passou de 2/1 para 3/2 por oficina depois da simulação. Na validação o Claude corrigiu: recurso negativo no celular durante a resolução (a ação já paga ainda contava como reservada), relógio vermelho em fases que só passam sozinhas, aviso cobrindo botões e o balão atrás do código da sala. **Falta testar na TV e em celulares reais.**
 

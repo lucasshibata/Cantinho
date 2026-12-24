@@ -246,6 +246,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Jogo de cartas de masmorra com humor brasileiro: chute a porta, enfrente monstros, peça ajuda, passe a perna nos amigos e chegue primeiro ao nível 10. Bots completam a mesa.",
   minPlayers: 1,
   maxPlayers: 6,
+  hasTutorial: true,
   category: "classic",
 
   createState: (players: readonly GamePlayer[], random: () => number) =>

@@ -199,6 +199,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "Escolha vidros coloridos dos fornos e monte seu vitral de caleidoscópio. Cuidado com os cacos!",
   minPlayers: MIN_SEATS,
   maxPlayers: MAX_SEATS,
+  hasTutorial: true,
   category: "classic",
   soloPlayers: SOLO_SEATS,
 

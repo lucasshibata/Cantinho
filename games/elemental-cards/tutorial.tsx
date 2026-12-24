@@ -1,0 +1,348 @@
+"use client";
+
+import {
+  Actor,
+  CAST,
+  CastFace,
+  Finger,
+  Icon,
+  Phone,
+  Tag,
+  cn,
+  type CastId,
+  type GameTutorial,
+  type TutorialStageProps,
+} from "@party-games/ui";
+import { CardView } from "./card-view";
+import { CHOOSE_MS, HIGH_CARD_VALUE, TOTAL_ROUNDS, makeCard } from "./rules";
+import { SOUNDS } from "./sounds";
+import { CHARGE_BEATS, ChargeStage, ROUNDS_BEATS, RoundsStage } from "./tutorial-finale";
+import { TutorialCard } from "./tutorial-card";
+import type { Card } from "./types";
+
+/*
+ * Tutorial shown before the duel (see packages/ui/src/tutorial). Each stage is a pure function of
+ * `beat`; actors stay mounted and glide between beats. Scenes 4 and 5 are in `tutorial-finale.tsx`.
+ */
+
+const WATER = makeCard("water", 7);
+const FIRE = makeCard("fire", 7);
+const ICE = makeCard("ice", 7);
+
+/** An arrow from the winner to the loser; `length` in cqw. */
+function Arrow({ length }: { length: number }) {
+  return (
+    <svg
+      viewBox={`0 0 ${length} 5`}
+      aria-hidden="true"
+      className="block text-pop-yellow"
+      style={{ width: `${length}cqw`, height: "5cqw" }}
+    >
+      <path
+        d={`M0.6 2.5 H${length - 3}`}
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+      <path d={`M${length} 2.5 L${length - 4} 0.2 V4.8 Z`} fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Water beats fire, fire beats ice, ice beats water. */
+function TriangleStage({ beat }: TutorialStageProps) {
+  const cards = [
+    { card: WATER, x: 50, y: 21 },
+    { card: FIRE, x: 74, y: 74 },
+    { card: ICE, x: 26, y: 74 },
+  ];
+  const arrows = [
+    { x: 62, y: 48, rotate: 46, length: 11, label: "Água vence Fogo", tx: 82, ty: 38 },
+    { x: 50, y: 70, rotate: 180, length: 22, label: "Fogo vence Gelo", tx: 50, ty: 87 },
+    { x: 38, y: 48, rotate: -46, length: 11, label: "Gelo vence Água", tx: 18, ty: 38 },
+  ];
+  return (
+    <>
+      {cards.map((item, i) => (
+        <Actor
+          key={item.card.id}
+          x={item.x}
+          y={item.y}
+          // The pair being explained grows: winner (i) and loser (i + 1).
+          scale={beat >= 1 && (i === beat - 1 || i === beat % 3) ? 1.08 : 1}
+          delay={beat === 0 ? i * 150 : 0}
+          ease="pop"
+          z={2}
+        >
+          <TutorialCard card={item.card} width={16} />
+        </Actor>
+      ))}
+      {arrows.map((arrow, i) => (
+        <Actor
+          key={arrow.label}
+          x={arrow.x}
+          y={arrow.y}
+          rotate={arrow.rotate}
+          show={beat >= i + 1}
+          ease="pop"
+          z={1}
+        >
+          <Arrow length={arrow.length} />
+        </Actor>
+      ))}
+      {arrows.map((arrow, i) => (
+        <Actor key={arrow.label} x={arrow.tx} y={arrow.ty} show={beat >= i + 1} delay={200} ease="pop" z={3}>
+          <Tag tone={beat === i + 1 ? "yellow" : "dark"} className="text-[1.6em]">
+            {arrow.label}
+          </Tag>
+        </Actor>
+      ))}
+    </>
+  );
+}
+
+const HAND: readonly Card[] = [
+  makeCard("fire", 6),
+  makeCard("water", 4),
+  makeCard("ice", 8),
+  makeCard("fire", 11),
+  makeCard("ice", 2),
+];
+const MINE = makeCard("water", 4);
+const THEIRS = makeCard("fire", 9);
+const PICKED = HAND.findIndex((card) => card.id === MINE.id);
+const handX = (i: number) => 12 + i * 19;
+
+/** A card that turns over; face down until `open`. */
+function FlipCard({ card, width, open }: { card: Card; width: number; open: boolean }) {
+  return (
+    <div className="relative aspect-[3/4]" style={{ width: `${width}cqw`, perspective: "60cqw" }}>
+      {[null, card].map((face, i) => (
+        <div
+          key={face ? "face" : "back"}
+          className="absolute inset-0"
+          style={{
+            backfaceVisibility: "hidden",
+            transform: `rotateY(${(open ? 180 : 0) + (i === 1 ? 180 : 0)}deg)`,
+            transition: "transform 600ms cubic-bezier(0.3, 0.8, 0.3, 1)",
+          }}
+        >
+          <CardView card={face} size="fill" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Owner({ who, label }: { who: CastId; label: string }) {
+  return (
+    <div className="flex items-center gap-[0.5em]">
+      <CastFace who={who} size={6} />
+      <span className="text-[1.6em] font-black">{label}</span>
+    </div>
+  );
+}
+
+/** Each one picks in secret on the phone, and both cards turn over together. */
+function SecretStage({ beat }: TutorialStageProps) {
+  const sent = beat >= 2;
+  const open = beat >= 3;
+  const result = beat >= 4;
+  return (
+    <>
+      <Actor x={17} y={50}>
+        <Phone width={30} active={!sent}>
+          <div className="flex size-full flex-col items-center pt-[10cqw] text-center text-[1.35em]">
+            <span className="font-black" style={{ color: CAST.ana.color }}>
+              {CAST.ana.name}
+            </span>
+            <span className="mt-[14cqw] px-[6cqw] text-[1.1em] font-black leading-tight">
+              {sent ? "Carta jogada!" : "Escolha uma carta"}
+            </span>
+          </div>
+          {HAND.map((card, i) => (
+            <Actor
+              key={card.id}
+              x={i === PICKED && beat >= 1 ? 35 : handX(i)}
+              y={i === PICKED && beat >= 1 ? 59 : 82}
+              scale={i === PICKED && beat >= 1 ? 2.1 : 1}
+              z={i === PICKED ? 2 : 1}
+              show={!(i === PICKED && sent)}
+              opacity={sent ? 0.45 : 1}
+            >
+              <div
+                className={cn(
+                  "rounded-[2cqw] ring-[1.4cqw]",
+                  i === PICKED && beat >= 1 ? "ring-pop-yellow" : "ring-transparent",
+                )}
+              >
+                <TutorialCard card={card} width={17.5} />
+              </div>
+            </Actor>
+          ))}
+          <Finger
+            x={beat >= 1 ? 40 : 70}
+            y={beat >= 1 ? 63 : 101}
+            down={beat === 1}
+            show={!sent}
+            size={17}
+          />
+        </Phone>
+      </Actor>
+
+      <Actor x={50} y={15}>
+        <Owner who="ana" label="Ana" />
+      </Actor>
+      <Actor x={80} y={15}>
+        <Owner who="beto" label="Beto" />
+      </Actor>
+
+      <Actor
+        x={sent ? 50 : 20}
+        y={sent ? 53 : 75}
+        scale={sent ? (result ? 1.1 : 1) : 0.25}
+        show={sent}
+        ms={700}
+        z={2}
+      >
+        <FlipCard card={MINE} width={18} open={open} />
+      </Actor>
+      <Actor
+        x={80}
+        y={beat >= 2 ? 53 : -30}
+        scale={result ? 0.9 : 1}
+        opacity={result ? 0.45 : 1}
+        ms={700}
+        delay={beat === 2 ? 400 : 0}
+      >
+        <FlipCard card={THEIRS} width={18} open={open} />
+      </Actor>
+
+      <Actor x={50} y={80} show={result} ease="pop" z={3}>
+        <Tag tone="good" className="text-[1.8em]">
+          Ana vence!
+        </Tag>
+      </Actor>
+      <Actor x={65} y={92} show={result} delay={250} ease="pop" z={3}>
+        <Tag tone="dark" className="text-[1.5em]">
+          Água vence Fogo, mesmo sendo 4 contra 9
+        </Tag>
+      </Actor>
+    </>
+  );
+}
+
+const LOW = makeCard("fire", 5);
+const HIGH = makeCard("fire", 9);
+
+/** Same element: the bigger number wins. */
+function ValueStage({ beat }: TutorialStageProps) {
+  const compared = beat >= 2;
+  const decided = beat >= 3;
+  return (
+    <>
+      <Actor x={26} y={13}>
+        <Owner who="ana" label={CAST.ana.name} />
+      </Actor>
+      <Actor x={74} y={13}>
+        <Owner who="beto" label={CAST.beto.name} />
+      </Actor>
+      <Actor x={26} y={beat >= 1 ? 57 : -40} scale={decided ? 0.9 : 1} opacity={decided ? 0.45 : 1}>
+        <TutorialCard card={LOW} width={21} />
+      </Actor>
+      <Actor x={74} y={beat >= 1 ? 57 : -40} scale={decided ? 1.12 : 1} delay={150} ease="pop">
+        <TutorialCard card={HIGH} width={21} />
+      </Actor>
+      <Actor x={50} y={52} show={compared} ease="pop">
+        <span className="whitespace-nowrap text-[4.2em] font-black leading-none">
+          {LOW.value} &lt; {HIGH.value}
+        </span>
+      </Actor>
+      <Actor x={74} y={91} show={decided} ease="pop" z={3}>
+        <Tag tone="good" className="text-[1.8em]">
+          Vence a rodada!
+        </Tag>
+      </Actor>
+    </>
+  );
+}
+
+const tutorial: GameTutorial = {
+  goal: `Vença mais rodadas que o adversário: são ${TOTAL_ROUNDS} rodadas, uma carta de cada vez.`,
+  scenes: [
+    {
+      id: "triangle",
+      title: "Quem vence quem",
+      caption: "Água vence fogo, fogo vence gelo e gelo vence água.",
+      beats: [0, 1000, 2400, 3800],
+      durationMs: 6500,
+      Stage: TriangleStage,
+      sounds: [
+        { beat: 1, sound: "whoosh" },
+        { beat: 2, sound: "whoosh" },
+        { beat: 3, sound: "whoosh" },
+      ],
+    },
+    {
+      id: "secret",
+      title: "Escolha em segredo",
+      caption: "Cada um escolhe uma carta no celular. As duas viram juntas na TV.",
+      beats: [0, 900, 1800, 3400, 4500],
+      durationMs: 8000,
+      Stage: SecretStage,
+      sounds: [
+        { beat: 2, sound: SOUNDS.cardPlayed },
+        { beat: 3, sound: SOUNDS.reveal },
+        { beat: 4, sound: SOUNDS.roundWon },
+      ],
+    },
+    {
+      id: "value",
+      title: "Mesmo elemento?",
+      caption: "Aí vence o maior número. Elemento e número iguais dão empate.",
+      beats: [0, 500, 1800, 2900],
+      durationMs: 6000,
+      Stage: ValueStage,
+      sounds: [
+        { beat: 1, sound: SOUNDS.reveal },
+        { beat: 3, sound: SOUNDS.roundWon },
+      ],
+    },
+    {
+      id: "special",
+      title: `Golpe especial: ${HIGH_CARD_VALUE} ou mais`,
+      caption: "Quando uma carta forte vence, a TV mostra um golpe. A regra de quem vence não muda.",
+      beats: CHARGE_BEATS,
+      durationMs: 7500,
+      Stage: ChargeStage,
+    },
+    {
+      id: "rounds",
+      title: `São ${TOTAL_ROUNDS} rodadas`,
+      caption: "Quem vencer mais rodadas ganha o duelo. Pode terminar empatado.",
+      beats: ROUNDS_BEATS,
+      durationMs: 7000,
+      Stage: RoundsStage,
+      sounds: [{ beat: ROUNDS_BEATS.length - 1, sound: SOUNDS.gameOver }],
+    },
+  ],
+  controls: [
+    {
+      icon: <Icon name="hand" />,
+      label: "Toque numa carta",
+      detail: "Um toque já joga, em segredo. Não dá para trocar.",
+    },
+    {
+      icon: <Icon name="timer" />,
+      label: "Fique de olho no tempo",
+      detail: `Depois de ${CHOOSE_MS / 1000} segundos, uma carta da sua mão é sorteada.`,
+    },
+    {
+      icon: <Icon name="cards" />,
+      label: "Sua mão se completa",
+      detail: "No lugar da carta jogada entra uma nova do seu baralho.",
+    },
+  ],
+};
+
+export default tutorial;

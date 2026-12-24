@@ -91,6 +91,13 @@ export const tickGame = defineGame<{ ticks: number }, null, unknown, unknown>({
   getPlayerView: () => ({}),
 });
 
+/** The fake game with a tutorial before the match. */
+export const taughtGame = defineGame<FakeState, FakeInput, unknown, unknown>({
+  ...fakeGame,
+  id: "taught",
+  hasTutorial: true,
+});
+
 interface BotState {
   presses: Record<string, number>;
 }

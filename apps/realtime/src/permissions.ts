@@ -39,6 +39,19 @@ export function checkStartGame(
   return null;
 }
 
+/** Opening the match before everybody is ready. */
+export function checkSkipTutorial(sender: Sender, phase: RoomPhase): Check {
+  if (!canControlRoom(sender)) return ErrorCode.NotAllowed;
+  if (phase !== "tutorial") return ErrorCode.WrongPhase;
+  return null;
+}
+
+export function checkTutorialReady(isSeated: boolean, phase: RoomPhase): Check {
+  if (phase !== "tutorial") return ErrorCode.WrongPhase;
+  if (!isSeated) return ErrorCode.NotAllowed;
+  return null;
+}
+
 /** Adding or removing bots: same rights as picking the game, lobby only. */
 export function checkManageBots(sender: Sender, phase: RoomPhase): Check {
   return checkSelectGame(sender, phase);

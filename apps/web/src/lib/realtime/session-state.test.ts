@@ -11,6 +11,7 @@ const snapshot: HostSnapshot = {
   selectedGameId: null,
   lastResults: null,
   scoreboardInMs: null,
+  tutorial: null,
   game: null,
 };
 

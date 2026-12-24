@@ -113,6 +113,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     "O site é o globo: sorteia as 75 bolinhas, fala em voz alta e confere as cartelas, no celular ou no papel.",
   minPlayers: 1,
   maxPlayers: 12,
+  hasTutorial: true,
 
   createState(players, random) {
     return createInitialState(

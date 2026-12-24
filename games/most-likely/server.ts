@@ -171,6 +171,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
     return { type: "vote", targetId };
   },
 
+  hasTutorial: true,
   decideBot: (room, bot) =>
     decideBot(room.state, bot.id, ids(room), () => room.random()),
 

@@ -60,6 +60,9 @@ export const PROBE_TIMEOUT_MS = 2500;
 /** After sending an input, probe only if the server was silent for at least this long (ms). */
 export const SEND_PROBE_QUIET_MS = 3000;
 
+/** With everybody ready in the tutorial, how long until the match opens (ms). */
+export const TUTORIAL_START_DELAY_MS = 2500;
+
 /** Avatars a player can pick (emoji). The server assigns a free one when none is chosen. */
 export const AVATARS = [
   "🐶",

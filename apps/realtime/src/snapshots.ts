@@ -6,6 +6,7 @@ import type {
   PublicPlayer,
   RoomPhase,
   ScoreEntry,
+  TutorialInfo,
 } from "@party-games/protocol";
 
 /** Everything the snapshots need, independent of Colyseus. */
@@ -18,6 +19,7 @@ export interface RoomSnapshotSource {
   selectedGameId: string | null;
   lastResults: readonly ScoreEntry[] | null;
   scoreboardInMs: number | null;
+  tutorial: TutorialInfo | null;
 }
 
 export function toGameInfo(game: AnyGame): GameInfo {
@@ -44,6 +46,7 @@ function buildBase(source: RoomSnapshotSource): BaseSnapshot {
     selectedGameId: source.selectedGameId,
     lastResults: source.lastResults ? source.lastResults.map((entry) => ({ ...entry })) : null,
     scoreboardInMs: source.scoreboardInMs,
+    tutorial: source.tutorial,
   };
 }
 

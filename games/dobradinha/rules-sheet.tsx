@@ -65,7 +65,7 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
         <li>Valor igual DOBRA: o valor em jogo vira o dobro!</li>
         <li>Você também pode jogar um par de cartas iguais: vale a soma, e precisa ser igual ou maior.</li>
         <li>Curinga vale o número que você escolher (ou copia a carta do par).</li>
-        <li>Passa a vez pula o próximo jogador. Inverte muda o sentido (não existe com 2 jogadores).</li>
+        <li>Passa a vez só passa a sua vez, sem mudar o valor em jogo. Inverte muda o sentido (não existe com 2 jogadores).</li>
         <li>Sem jogada boa? Pegue a pilha: as cartas vão para a sua pilha de pontos e você abre a próxima subida.</li>
         <li>Quem abre a subida pode jogar qualquer carta.</li>
         <li>Depois de jogar, compre cartas até o limite da mão e finalize o turno.</li>
