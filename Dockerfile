@@ -7,7 +7,7 @@ ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     NEXT_TELEMETRY_DISABLED=1 \
     TURBO_TELEMETRY_DISABLED=1
-RUN npm install -g pnpm@12.26.0
+RUN npm install -g pnpm@12.30.1
 WORKDIR /app
 
 # ---------- Dependencies (cached while manifests don't change) ----------

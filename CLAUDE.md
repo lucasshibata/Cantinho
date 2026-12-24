@@ -34,7 +34,7 @@ party-games/
 │   └── ui/               # Componentes visuais comuns
 ├── games/
 │   ├── bingo/            # Bingo de 75 bolinhas (a TV é o globo; prêmios em sequência; cartelas no celular ou no papel)
-│   ├── bowling/          # Boliche 3D (movimento)
+│   ├── bowling/          # Boliche 3D (movimento; em standby)
 │   ├── caleidoscopio/    # Caleidoscópio (draft de vidros, vitral)
 │   ├── dobradinha/       # Dobradinha (cartas, escalada que dobra)
 │   ├── dungeon-brawl/    # Masmorra do Rolê (cartas, 3 a 6 lugares com bots)
@@ -42,7 +42,7 @@ party-games/
 │   ├── most-likely/      # Quem é mais provável…
 │   ├── rei-das-lendas/   # Rei das Lendas (dados, criaturas mitológicas brigando pelo Olimpo)
 │   ├── symbol-match/     # Par Perfeito
-│   ├── table-tennis/     # Ping Pong (movimento)
+│   ├── table-tennis/     # Ping Pong (movimento; em standby)
 │   ├── tijolinhos/       # Tijolinhos (peças numeradas: grupos e sequências, reorganizar a mesa)
 │   ├── trivia/           # Noite de Trívia (quiz ao vivo montado de um arquivo .txt)
 │   ├── ventania/         # Ventania (ilhotas no céu: vento, trocas, pontes e encomendas)
@@ -200,6 +200,8 @@ Front e servidor realtime são separados (duas imagens no `Dockerfile`; o `docke
 
 ## Jogos implementados
 
+**Em standby: Ping Pong e Boliche** (os jogos de movimento; decisão do usuário, que pretende voltar com eles). Não apague os arquivos. Estão fora da lista `games` de `apps/realtime/src/game-registry.ts`, então não aparecem no lobby (a seção "Jogos de movimento" some vazia), e os testes ficam fora do `pnpm test` (script `test:standby`). Registro da web, dependências, `Dockerfile`, typecheck e lint continuam valendo para eles. Para reativar: importar os dois `server` e devolvê-los à lista `games`, e renomear `test:standby` para `test` nos dois `package.json`. Para só rodar os testes: `pnpm --filter @party-games/game-table-tennis test:standby` (ou `game-bowling`).
+
 Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `rules.ts`), `host.tsx`, `controller.tsx`, `types.ts` e testes `*.test.ts` ao lado.
 
 | Pasta | Jogo | Jogadores | Como funciona |
@@ -207,8 +209,8 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | `elemental-cards` | Duelo Elemental | 2 a 12 | Duelo (2 pessoas) ou Torneio (chaves sorteadas), com configurações. Cartas de fogo, água e gelo (1 a 12), por turnos, com moldura ilustrada por elemento (`card-view.tsx`) e animações de ataque na TV. Veja abaixo. Aceita bots. |
 | `most-likely` | Quem é mais provável… | vários | Votação em frases (`prompts.ts`), em duas versões: Clássica (`PROMPTS`) e Adulta +18 (`ADULT_PROMPTS`). Começa na fase `setup`, sem tempo: a TV (`onHostInput`) ou o celular do VIP escolhe a versão (`start {deck}`, textos em `decks.ts`) e a partida começa. Aceita bots (sozinho: mesa de 4). |
 | `symbol-match` | Par Perfeito | 2 a 8 | Estilo Dobble; baralho em `deck.ts`. Cada um tem uma pilha; a carta do centro é a mesma na TV e nos celulares; quem acha o símbolo em comum joga a própria carta no centro (ela "desce" com animação e o aviso de quem achou, sem circular o símbolo). `pile-view.tsx` desenha a pilha de cartas (quantas faltam) de cada jogador. Arte: veja abaixo. |
-| `table-tennis` | Ping Pong | 2 | Movimento, 3D. Veja abaixo. Aceita bots. |
-| `bowling` | Boliche | 1 a 6 | Movimento, 3D. Veja abaixo. Aceita bots. |
+| `table-tennis` | Ping Pong (em standby) | 2 | Movimento, 3D. Veja abaixo. Aceita bots. |
+| `bowling` | Boliche (em standby) | 1 a 6 | Movimento, 3D. Veja abaixo. Aceita bots. |
 | `dobradinha` | Dobradinha | 2 a 6 | Cartas de escalada: jogue igual ou maior, igualou dobra; quem pega a pilha leva cartas que contam contra. Veja abaixo. Aceita bots. |
 | `caleidoscopio` | Caleidoscópio | 2 a 6 | Draft de vidros: pegue todos de uma cor de um forno e monte seu vitral. Veja abaixo. Aceita bots. |
 | `dungeon-brawl` | Masmorra do Rolê | 1 a 6 (+ bots) | Cartas de masmorra estilo Munchkin, humor brasileiro. Veja abaixo. |
@@ -399,6 +401,10 @@ Um jogo novo (ou removido) toca estes pontos; confira todos:
 ## Histórico de mudanças
 
 Mais recente primeiro. Registre aqui toda mudança relevante (veja "Como trabalhar").
+
+- **2026-12-24, Ping Pong e Boliche em standby.** Os jogos de movimento saíram do lobby e os testes deles saíram do `pnpm test`; nenhum arquivo foi apagado. Como reativar: início de "Jogos implementados". Pedido do usuário.
+
+- **2026-12-24, pnpm 12.30.1 e Turborepo 2.11.17.** Atualizados em `package.json`, `pnpm-lock.yaml` e `Dockerfile` (a versão do pnpm fica nos dois: `packageManager` e `npm install -g`; mude juntos). **Falta conferir o build da imagem no Render.**
 
 - **2026-12-24, Pontos iguais em todos os jogos, classificação no lobby e Torneio no Duelo Elemental.** (1) Cada jogo somava pontos na própria escala (de 5 a mais de 900); agora a sala dá pontos por colocação (`PLACE_POINTS`, `roomPoints`). (2) O lobby da TV e dos celulares ganhou a "Classificação", recolhida. (3) O Duelo Elemental aceita até 12: tela de configuração, modos Duelo e Torneio, melhor de 3/5/7, chaves sorteadas e palpites; não existe mais duelo empatado e o tutorial foi ajustado. Decisões do Claude (o usuário deixou em aberto): a tabela 100/60/40/30/20/10, as outras opções e as lutas uma por vez. Conferido num torneio completo no Chrome (1 TV, 1 celular e 6 bots) e nas chaves com 12. Pedido do usuário. **Falta testar com gente, na TV e em celulares reais.**
 

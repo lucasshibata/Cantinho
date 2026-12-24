@@ -11,7 +11,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test:standby": "vitest run"
   },
   "dependencies": {
     "@party-games/game-sdk": "workspace:*",
