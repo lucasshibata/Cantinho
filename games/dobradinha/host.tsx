@@ -2,7 +2,7 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn, useEventSound } from "@party-games/ui";
+import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { CardView, FORGOTTEN_CARD_URL } from "./card-view";
@@ -11,7 +11,7 @@ import { Final, RoundEnd } from "./host-result";
 import { PixelNumber } from "./pixel-number";
 import { Seat } from "./host-seats";
 import type { HostView, PlayRecord } from "./types";
-import { isGameEvent } from "./types";
+import { useGameSounds } from "./use-game-sounds";
 
 const ART = "/dobradinha";
 
@@ -276,29 +276,7 @@ function leaderIds(view: HostView): Set<string> {
 }
 
 export default function DobradinhaHost({ view, players, lastEvent }: HostViewProps<HostView>) {
-  useEventSound(lastEvent, (event) => {
-    if (!isGameEvent(event)) return null;
-    switch (event.type) {
-      case "round_start":
-        return "start";
-      case "played":
-        return event.play.doubled ? "strike" : event.play.special ? "whoosh" : "card";
-      case "pile_taken":
-        return "hit";
-      case "drew":
-        return "tap";
-      case "forgot":
-        return "wrong";
-      case "turn":
-        return "turn";
-      case "round_end":
-        return "scoreboard";
-      case "game_over":
-        return "win";
-      default:
-        return null;
-    }
-  });
+  useGameSounds(lastEvent);
   const flash = useTableFlash(view);
   const byId = new Map(players.map((p) => [p.id, p]));
   const waiting = view.waitingForId ? byId.get(view.waitingForId) : undefined;

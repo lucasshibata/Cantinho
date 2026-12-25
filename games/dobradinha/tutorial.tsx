@@ -2,10 +2,14 @@
 
 import { Icon, type GameTutorial } from "@party-games/ui";
 import { FORGOTTEN_PENALTY, ROUNDS } from "./constants";
+import { SOUNDS } from "./sounds";
 import { DrawStage, ScoreStage, SpecialsStage } from "./tutorial-rest";
 import { DoubleStage, HigherStage, PileStage } from "./tutorial-turn";
 
-/* Tutorial shown before the match (see packages/ui/src/tutorial). */
+/*
+ * Tutorial shown before the match (see packages/ui/src/tutorial). Sounds are the recorded ones of
+ * the game; a card that flies to the table only sounds when it lands (`delay`).
+ */
 
 const tutorial: GameTutorial = {
   goal: `Pegue poucas cartas da mesa. Quem somar mais pontos em ${ROUNDS} rodadas vence.`,
@@ -18,8 +22,8 @@ const tutorial: GameTutorial = {
       durationMs: 7500,
       Stage: HigherStage,
       sounds: [
-        { beat: 2, sound: "tap" },
-        { beat: 3, sound: "card" },
+        { beat: 2, sound: SOUNDS.select },
+        { beat: 3, sound: { ...SOUNDS.card, delay: 0.45 } },
       ],
     },
     {
@@ -30,9 +34,8 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: DoubleStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 2, sound: "match" },
-        { beat: 3, sound: "point" },
+        { beat: 1, sound: { ...SOUNDS.card, delay: 0.45 } },
+        { beat: 2, sound: SOUNDS.doubled },
       ],
     },
     {
@@ -43,9 +46,8 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: PileStage,
       sounds: [
-        { beat: 1, sound: "wrong" },
-        { beat: 2, sound: "tap" },
-        { beat: 3, sound: "whoosh" },
+        { beat: 2, sound: SOUNDS.select },
+        { beat: 3, sound: SOUNDS.pile },
       ],
     },
     {
@@ -56,10 +58,11 @@ const tutorial: GameTutorial = {
       durationMs: 9500,
       Stage: DrawStage,
       sounds: [
-        { beat: 1, sound: "tap" },
-        { beat: 2, sound: "card" },
-        { beat: 3, sound: "tap" },
-        { beat: 5, sound: "wrong" },
+        { beat: 1, sound: SOUNDS.select },
+        { beat: 2, sound: SOUNDS.drew },
+        { beat: 3, sound: SOUNDS.select },
+        { beat: 4, sound: SOUNDS.select },
+        { beat: 5, sound: SOUNDS.forgot },
       ],
     },
     {
@@ -70,9 +73,9 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: SpecialsStage,
       sounds: [
-        { beat: 1, sound: "plim" },
-        { beat: 2, sound: "plim" },
-        { beat: 3, sound: "plim" },
+        { beat: 1, sound: SOUNDS.wild },
+        { beat: 2, sound: SOUNDS.skip },
+        { beat: 3, sound: SOUNDS.reverse },
       ],
     },
     {
@@ -83,9 +86,9 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: ScoreStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 2, sound: "coin" },
-        { beat: 3, sound: "win" },
+        { beat: 1, sound: SOUNDS.pile },
+        { beat: 2, sound: SOUNDS.roundEnd },
+        { beat: 3, sound: SOUNDS.gameOver },
       ],
     },
   ],
