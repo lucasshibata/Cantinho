@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-25, Duelo Elemental: tutorial com os ataques e os sons do jogo.** "Quem vence quem" usava um som sintetizado e a cena dos golpes especiais era muda; agora cada ataque aparece na carta derrotada com o som gravado dele (os 17 MP3 existentes bastaram). O bloco de gelo prendia a própria carta forte, e agora prende a derrotada. Cena nova do Torneio, com o palpite no celular (decisão do Claude); o loop passou de 35 para cerca de 53 s. Novos `tutorial-effects.tsx` e `tutorial-tournament.tsx`. Regras não mudaram. Pedido do usuário. Conferido no Chrome (TV 1080p, ordem e tempo dos sons). **Falta ouvir na TV.**
+
 - **2026-12-25, Tutoriais: sons em todas as voltas.** O tutorial ficava mudo de propósito depois da primeira volta, o que parecia defeito; agora os sons tocam sempre que a cena se repete, em todos os jogos (`use-tutorial-clock.ts`). Pedido do usuário.
 
 - **2026-12-25, Rei das Lendas: símbolo de proibido centralizado no tutorial.** Na cena do Olimpo ("coração não cura"), o símbolo é maior que o dado e a grade o empurrava para baixo e para a direita; agora ele fica no centro do coração. Pedido do usuário.

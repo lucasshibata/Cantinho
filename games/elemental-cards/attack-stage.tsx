@@ -130,7 +130,7 @@ const SPRITES = {
 type SpriteSet = keyof typeof SPRITES;
 
 /** One particle of the atlas, filling its box; `i` picks a variant of the set (wraps). */
-function Sprite({ set, i, style }: { set: SpriteSet; i: number; style?: CSSProperties }) {
+export function Sprite({ set, i, style }: { set: SpriteSet; i: number; style?: CSSProperties }) {
   const cells = SPRITES[set];
   const [col, row] = cells[i % cells.length] ?? cells[0];
   return (

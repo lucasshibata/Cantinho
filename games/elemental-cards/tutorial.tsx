@@ -18,14 +18,17 @@ import { CardView } from "./card-view";
 import { HIGH_CARD_VALUE, makeCard } from "./rules";
 import { DEFAULT_SETTINGS, winsNeeded } from "./settings";
 import { SOUNDS } from "./sounds";
-import { CHARGE_BEATS, ChargeStage, ROUNDS_BEATS, RoundsStage } from "./tutorial-finale";
+import { CalmHit, impactSound } from "./tutorial-effects";
+import { CHARGE_TIMELINE, ChargeStage, ROUNDS_TIMELINE, RoundsStage } from "./tutorial-finale";
+import { TOURNAMENT_BEATS, TournamentStage } from "./tutorial-tournament";
 import { TutorialTable } from "./table-backdrop";
-import { TutorialCard } from "./tutorial-card";
+import { BEATEN_FILTER, TutorialCard } from "./tutorial-card";
 import type { Card } from "./types";
 
 /*
  * Tutorial shown before the duel (see packages/ui/src/tutorial). Each stage is a pure function of
- * `beat`; actors stay mounted and glide between beats. Scenes 4 and 5 are in `tutorial-finale.tsx`.
+ * `beat`; actors stay mounted and glide between beats. Scenes 4 and 5 are in
+ * `tutorial-finale.tsx`, scene 6 in `tutorial-tournament.tsx` and the attacks in `tutorial-effects.tsx`.
  */
 
 /** Every scene happens on the stone table. */
@@ -66,11 +69,15 @@ function Arrow({ length }: { length: number }) {
 
 /** Water beats fire, fire beats ice, ice beats water. */
 function TriangleStage({ beat }: TutorialStageProps) {
+  // Each card attacks the next one; `kind` is how it beats it.
   const cards = [
-    { card: WATER, x: 50, y: 21 },
-    { card: FIRE, x: 74, y: 74 },
-    { card: ICE, x: 26, y: 74 },
-  ];
+    { card: WATER, x: 50, y: 24, kind: "water-fire" },
+    { card: FIRE, x: 74, y: 71, kind: "fire-ice" },
+    { card: ICE, x: 26, y: 71, kind: "ice-water" },
+  ] as const;
+  /** Attack that is hitting card `i` in this beat, if any. */
+  const hitOn = (i: number) =>
+    beat >= 1 && i === beat % 3 ? (cards[beat - 1]?.kind ?? null) : null;
   const arrows = [
     { x: 62, y: 48, rotate: 46, length: 11, label: "Água vence Fogo", tx: 82, ty: 38 },
     { x: 50, y: 70, rotate: 180, length: 22, label: "Fogo vence Gelo", tx: 50, ty: 87 },
@@ -89,8 +96,18 @@ function TriangleStage({ beat }: TutorialStageProps) {
           ease="pop"
           z={2}
         >
-          <TutorialCard card={item.card} width={16} />
+          <TutorialCard card={item.card} width={16} beaten={hitOn(i)} />
         </Actor>
+      ))}
+      {cards.map((from, i) => (
+        <CalmHit
+          key={from.kind}
+          kind={from.kind}
+          from={from}
+          to={cards[(i + 1) % cards.length] ?? from}
+          width={16}
+          show={beat === i + 1}
+        />
       ))}
       {arrows.map((arrow, i) => (
         <Actor
@@ -113,7 +130,7 @@ function TriangleStage({ beat }: TutorialStageProps) {
           show={beat >= i + 1}
           delay={200}
           ease="pop"
-          z={3}
+          z={7}
         >
           <Tag tone={beat === i + 1 ? "yellow" : "dark"} className="text-[1.6em]">
             {arrow.label}
@@ -170,7 +187,8 @@ function Owner({ who, label }: { who: CastId; label: string }) {
 function SecretStage({ beat }: TutorialStageProps) {
   const sent = beat >= 2;
   const open = beat >= 3;
-  const result = beat >= 4;
+  const hit = beat >= 4;
+  const result = beat >= 5;
   return (
     <>
       <Actor x={17} y={50}>
@@ -238,19 +256,32 @@ function SecretStage({ beat }: TutorialStageProps) {
         x={80}
         y={beat >= 2 ? 53 : -30}
         scale={result ? 0.9 : 1}
-        opacity={result ? 0.45 : 1}
         ms={700}
         delay={beat === 2 ? 400 : 0}
       >
-        <FlipCard card={THEIRS} width={18} open={open} />
+        <div
+          style={{
+            filter: hit ? BEATEN_FILTER["water-fire"] : "none",
+            transition: "filter 600ms ease-out 400ms",
+          }}
+        >
+          <FlipCard card={THEIRS} width={18} open={open} />
+        </div>
       </Actor>
+      <CalmHit
+        kind="water-fire"
+        from={{ x: 50, y: 53 }}
+        to={{ x: 80, y: 53 }}
+        width={18}
+        show={hit}
+      />
 
-      <Actor x={50} y={80} show={result} ease="pop" z={3}>
+      <Actor x={50} y={80} show={result} ease="pop" z={7}>
         <Tag tone="good" className="text-[1.8em]">
           Ana vence!
         </Tag>
       </Actor>
-      <Actor x={65} y={92} show={result} delay={250} ease="pop" z={3}>
+      <Actor x={65} y={92} show={result} delay={250} ease="pop" z={7}>
         <Tag tone="dark" className="text-[1.5em]">
           Água vence Fogo, mesmo sendo 4 contra 9
         </Tag>
@@ -265,7 +296,8 @@ const HIGH = makeCard("fire", 9);
 /** Same element: the bigger number wins. */
 function ValueStage({ beat }: TutorialStageProps) {
   const compared = beat >= 2;
-  const decided = beat >= 3;
+  const hit = beat >= 3;
+  const decided = beat >= 4;
   return (
     <>
       <Actor x={26} y={13}>
@@ -274,10 +306,25 @@ function ValueStage({ beat }: TutorialStageProps) {
       <Actor x={74} y={13}>
         <Owner who="beto" label={CAST.beto.name} />
       </Actor>
-      <Actor x={26} y={beat >= 1 ? 57 : -40} scale={decided ? 0.9 : 1} opacity={decided ? 0.45 : 1}>
-        <TutorialCard card={LOW} width={21} />
+      <Actor x={26} y={beat >= 1 ? 57 : -40} scale={hit ? 0.9 : 1} z={2}>
+        <TutorialCard card={LOW} width={21} beaten={hit ? "fire-fire" : null} />
       </Actor>
-      <Actor x={74} y={beat >= 1 ? 57 : -40} scale={decided ? 1.12 : 1} delay={150} ease="pop">
+      <CalmHit
+        kind="fire-fire"
+        from={{ x: 74, y: 57 }}
+        to={{ x: 26, y: 57 }}
+        width={19}
+        // The fire goes out in the end, so the beaten number can be read.
+        show={hit && !decided}
+      />
+      <Actor
+        x={74}
+        y={beat >= 1 ? 57 : -40}
+        scale={decided ? 1.12 : 1}
+        delay={150}
+        ease="pop"
+        z={2}
+      >
         <TutorialCard card={HIGH} width={21} />
       </Actor>
       <Actor x={50} y={52} show={compared} ease="pop">
@@ -285,7 +332,7 @@ function ValueStage({ beat }: TutorialStageProps) {
           {LOW.value} &lt; {HIGH.value}
         </span>
       </Actor>
-      <Actor x={74} y={91} show={decided} ease="pop" z={3}>
+      <Actor x={74} y={91} show={decided} ease="pop" z={7}>
         <Tag tone="good" className="text-[1.8em]">
           Vence a rodada!
         </Tag>
@@ -301,38 +348,40 @@ const tutorial: GameTutorial = {
       id: "triangle",
       title: "Quem vence quem",
       caption: "Água vence fogo, fogo vence gelo e gelo vence água.",
-      beats: [0, 1000, 2400, 3800],
-      durationMs: 6500,
+      beats: [0, 900, 2900, 4900],
+      durationMs: 7400,
       Stage: onTable(TriangleStage),
       sounds: [
-        { beat: 1, sound: "whoosh" },
-        { beat: 2, sound: "whoosh" },
-        { beat: 3, sound: "whoosh" },
+        { beat: 1, sound: impactSound("water-fire") },
+        { beat: 2, sound: impactSound("fire-ice") },
+        { beat: 3, sound: impactSound("ice-water") },
       ],
     },
     {
       id: "secret",
       title: "Escolha em segredo",
       caption: "Cada um escolhe uma carta no celular. As duas viram juntas na TV.",
-      beats: [0, 900, 1800, 3400, 4500],
-      durationMs: 8000,
+      beats: [0, 900, 1800, 3200, 4300, 6100],
+      durationMs: 8600,
       Stage: onTable(SecretStage),
       sounds: [
         { beat: 2, sound: SOUNDS.cardPlayed },
         { beat: 3, sound: SOUNDS.reveal },
-        { beat: 4, sound: SOUNDS.roundWon },
+        { beat: 4, sound: impactSound("water-fire") },
+        { beat: 5, sound: SOUNDS.roundWon },
       ],
     },
     {
       id: "value",
       title: "Mesmo elemento?",
       caption: "Aí vence o maior número. Elemento e número iguais dão empate.",
-      beats: [0, 500, 1800, 2900],
-      durationMs: 6000,
+      beats: [0, 500, 1600, 2700, 4400],
+      durationMs: 6700,
       Stage: onTable(ValueStage),
       sounds: [
         { beat: 1, sound: SOUNDS.reveal },
-        { beat: 3, sound: SOUNDS.roundWon },
+        { beat: 3, sound: impactSound("fire-fire") },
+        { beat: 4, sound: SOUNDS.roundWon },
       ],
     },
     {
@@ -340,18 +389,29 @@ const tutorial: GameTutorial = {
       title: `Golpe especial: ${HIGH_CARD_VALUE} ou mais`,
       caption:
         "Quando uma carta forte vence, sai um golpe na TV e no celular. A regra de quem vence não muda.",
-      beats: CHARGE_BEATS,
-      durationMs: 7500,
+      ...CHARGE_TIMELINE,
       Stage: onTable(ChargeStage),
     },
     {
       id: "rounds",
       title: `Melhor de ${DEFAULT_SETTINGS.bestOf}`,
       caption: `Quem vencer ${winsNeeded(DEFAULT_SETTINGS.bestOf)} rodadas primeiro ganha a luta. Empate não conta.`,
-      beats: ROUNDS_BEATS,
-      durationMs: 7000,
+      ...ROUNDS_TIMELINE,
       Stage: onTable(RoundsStage),
-      sounds: [{ beat: ROUNDS_BEATS.length - 1, sound: SOUNDS.gameOver }],
+    },
+    {
+      id: "tournament",
+      title: "Torneio",
+      caption: "Uma luta por vez na TV. Quem espera a sua dá palpite no celular.",
+      beats: TOURNAMENT_BEATS,
+      durationMs: 9000,
+      Stage: onTable(TournamentStage),
+      sounds: [
+        { beat: 1, sound: SOUNDS.cardPlayed },
+        { beat: 2, sound: SOUNDS.roundWon },
+        { beat: 3, sound: SOUNDS.roundWon },
+        { beat: 4, sound: SOUNDS.gameOver },
+      ],
     },
   ],
   controls: [
