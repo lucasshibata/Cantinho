@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentType } from "react";
 import {
   Actor,
   CAST,
@@ -18,6 +19,7 @@ import { HIGH_CARD_VALUE, makeCard } from "./rules";
 import { DEFAULT_SETTINGS, winsNeeded } from "./settings";
 import { SOUNDS } from "./sounds";
 import { CHARGE_BEATS, ChargeStage, ROUNDS_BEATS, RoundsStage } from "./tutorial-finale";
+import { TutorialTable } from "./table-backdrop";
 import { TutorialCard } from "./tutorial-card";
 import type { Card } from "./types";
 
@@ -25,6 +27,18 @@ import type { Card } from "./types";
  * Tutorial shown before the duel (see packages/ui/src/tutorial). Each stage is a pure function of
  * `beat`; actors stay mounted and glide between beats. Scenes 4 and 5 are in `tutorial-finale.tsx`.
  */
+
+/** Every scene happens on the stone table. */
+function onTable(Scene: ComponentType<TutorialStageProps>) {
+  return function TableScene(props: TutorialStageProps) {
+    return (
+      <>
+        <TutorialTable />
+        <Scene {...props} />
+      </>
+    );
+  };
+}
 
 const WATER = makeCard("water", 7);
 const FIRE = makeCard("fire", 7);
@@ -92,7 +106,15 @@ function TriangleStage({ beat }: TutorialStageProps) {
         </Actor>
       ))}
       {arrows.map((arrow, i) => (
-        <Actor key={arrow.label} x={arrow.tx} y={arrow.ty} show={beat >= i + 1} delay={200} ease="pop" z={3}>
+        <Actor
+          key={arrow.label}
+          x={arrow.tx}
+          y={arrow.ty}
+          show={beat >= i + 1}
+          delay={200}
+          ease="pop"
+          z={3}
+        >
           <Tag tone={beat === i + 1 ? "yellow" : "dark"} className="text-[1.6em]">
             {arrow.label}
           </Tag>
@@ -153,8 +175,12 @@ function SecretStage({ beat }: TutorialStageProps) {
     <>
       <Actor x={17} y={50}>
         <Phone width={30} active={!sent}>
-          <div className="flex size-full flex-col items-center pt-[10cqw] text-center text-[1.35em]">
-            <span className="font-black" style={{ color: CAST.ana.color }}>
+          <TutorialTable tall />
+          <div className="relative flex size-full flex-col items-center pt-[10cqw] text-center text-[1.35em]">
+            <span
+              className="rounded-full bg-ink-2/85 px-[4cqw] font-black"
+              style={{ color: CAST.ana.color }}
+            >
               {CAST.ana.name}
             </span>
             <span className="mt-[14cqw] px-[6cqw] text-[1.1em] font-black leading-tight">
@@ -277,7 +303,7 @@ const tutorial: GameTutorial = {
       caption: "Água vence fogo, fogo vence gelo e gelo vence água.",
       beats: [0, 1000, 2400, 3800],
       durationMs: 6500,
-      Stage: TriangleStage,
+      Stage: onTable(TriangleStage),
       sounds: [
         { beat: 1, sound: "whoosh" },
         { beat: 2, sound: "whoosh" },
@@ -290,7 +316,7 @@ const tutorial: GameTutorial = {
       caption: "Cada um escolhe uma carta no celular. As duas viram juntas na TV.",
       beats: [0, 900, 1800, 3400, 4500],
       durationMs: 8000,
-      Stage: SecretStage,
+      Stage: onTable(SecretStage),
       sounds: [
         { beat: 2, sound: SOUNDS.cardPlayed },
         { beat: 3, sound: SOUNDS.reveal },
@@ -303,7 +329,7 @@ const tutorial: GameTutorial = {
       caption: "Aí vence o maior número. Elemento e número iguais dão empate.",
       beats: [0, 500, 1800, 2900],
       durationMs: 6000,
-      Stage: ValueStage,
+      Stage: onTable(ValueStage),
       sounds: [
         { beat: 1, sound: SOUNDS.reveal },
         { beat: 3, sound: SOUNDS.roundWon },
@@ -312,10 +338,11 @@ const tutorial: GameTutorial = {
     {
       id: "special",
       title: `Golpe especial: ${HIGH_CARD_VALUE} ou mais`,
-      caption: "Quando uma carta forte vence, a TV mostra um golpe. A regra de quem vence não muda.",
+      caption:
+        "Quando uma carta forte vence, sai um golpe na TV e no celular. A regra de quem vence não muda.",
       beats: CHARGE_BEATS,
       durationMs: 7500,
-      Stage: ChargeStage,
+      Stage: onTable(ChargeStage),
     },
     {
       id: "rounds",
@@ -323,7 +350,7 @@ const tutorial: GameTutorial = {
       caption: `Quem vencer ${winsNeeded(DEFAULT_SETTINGS.bestOf)} rodadas primeiro ganha a luta. Empate não conta.`,
       beats: ROUNDS_BEATS,
       durationMs: 7000,
-      Stage: RoundsStage,
+      Stage: onTable(RoundsStage),
       sounds: [{ beat: ROUNDS_BEATS.length - 1, sound: SOUNDS.gameOver }],
     },
   ],

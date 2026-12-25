@@ -6,6 +6,8 @@ import {
   attackBetween,
   attackFor,
   timingFor,
+  attackOf,
+  resultDelay,
 } from "./attacks";
 import { REVEAL_MS, compareCards, makeCard } from "./rules";
 import type { Card, Element, RoundRecord } from "./types";
@@ -25,6 +27,19 @@ function record(a: Card, b: Card): RoundRecord {
 }
 
 const c = (element: Element, value: number) => makeCard(element, value);
+
+describe("attackOf", () => {
+  it("picks the attack from the two cards, as the phones do", () => {
+    expect(attackOf(makeCard("water", 3), makeCard("fire", 9))).toBe("water-fire");
+    expect(attackOf(makeCard("ice", 11), makeCard("water", 12))).toBe("ice-special");
+  });
+
+  it("shows the result only after the impact", () => {
+    for (const kind of ATTACK_KINDS) {
+      expect(resultDelay(kind)).toBeGreaterThan(timingFor(kind).impactAt);
+    }
+  });
+});
 
 describe("attackFor", () => {
   it("picks the element matchup of the winner", () => {

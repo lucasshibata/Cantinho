@@ -59,9 +59,16 @@ interface PlaygroundProps {
   initialWinnerRight: boolean;
   /** From `?t=<ms>`: freezes every animation at that moment (to inspect a frame). */
   freezeAt: number | null;
+  /** From `?tela=celular`: the shrunk stage, in the room it has on a phone. */
+  phone: boolean;
 }
 
-export function AttackPlayground({ initialScene, initialWinnerRight, freezeAt }: PlaygroundProps) {
+export function AttackPlayground({
+  initialScene,
+  initialWinnerRight,
+  freezeAt,
+  phone,
+}: PlaygroundProps) {
   const [state, setState] = useState({
     scene: SCENES.some((s) => s.id === initialScene) ? (initialScene as string) : "water-fire",
     winnerRight: initialWinnerRight,
@@ -125,13 +132,20 @@ export function AttackPlayground({ initialScene, initialWinnerRight, freezeAt }:
           Trocar lado ({state.winnerRight ? "vencedor à direita" : "vencedor à esquerda"})
         </button>
       </div>
-      <AttackStage
-        key={`${scene.id}-${run}`}
-        kind={scene.kind}
-        winnerIndex={draw ? null : state.winnerRight ? 1 : 0}
-        plays={state.winnerRight ? [loserSide, winnerSide] : [winnerSide, loserSide]}
-        footer={<div className="text-3xl font-black text-amber-300">{scene.label}</div>}
-      />
+      <div
+        className={
+          phone ? "flex h-[24rem] w-full max-w-[22rem] items-center justify-center" : "contents"
+        }
+      >
+        <AttackStage
+          fit={phone}
+          key={`${scene.id}-${run}`}
+          kind={scene.kind}
+          winnerIndex={draw ? null : state.winnerRight ? 1 : 0}
+          plays={state.winnerRight ? [loserSide, winnerSide] : [winnerSide, loserSide]}
+          footer={<div className="text-3xl font-black text-amber-300">{scene.label}</div>}
+        />
+      </div>
     </main>
   );
 }

@@ -84,7 +84,11 @@ function start(room: Room<State>): void {
     toNextFight(room);
     return;
   }
-  setFighters(s, pickDuelists(s, (id) => isBot(room, id), room.random), room.random);
+  setFighters(
+    s,
+    pickDuelists(s, (id) => isBot(room, id), room.random),
+    room.random,
+  );
   beginRound(room, 1);
 }
 
@@ -339,7 +343,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
       stage: s.bracket && s.current ? stageName(s.current.round, s.bracket.length) : null,
       fighters: s.playerIds.map((playerId) => ({ playerId, wins: s.wins[playerId] ?? 0 })),
       lastFight: s.lastFight,
-      roundWinnerId: currentReveal(s)?.winnerId ?? null,
+      roundReveal: currentReveal(s),
       canGuess: canGuess(s, player.id),
       myGuess: s.guesses[player.id] ?? null,
       guessHits: s.guessHits[player.id] ?? 0,

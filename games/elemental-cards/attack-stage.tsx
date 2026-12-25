@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { cn, playClip } from "@party-games/ui";
 import { ATTACK_CSS, STYLE_HREF } from "./attack-styles";
 import {
@@ -8,6 +15,7 @@ import {
   ATTACK_TIMING,
   PLAIN_RESULT_AT,
   isSpecialAttack,
+  resultDelay,
   timingFor,
   type AttackKind,
   type SpecialAttackKind,
@@ -1288,21 +1296,73 @@ export interface AttackStageProps {
   footer?: ReactNode;
   /** Plays the charge, impact and result sounds (default true). */
   sound?: boolean;
+  /** Shrinks the stage to the room its parent has (phones); the footer keeps its size. */
+  fit?: boolean;
+}
+
+/** Gap between the stage and the footer when fitted, in px. */
+const FIT_GAP = 12;
+
+/**
+ * The stage is drawn in rem for the TV; this measures how much it has to shrink to fit the
+ * parent. Offsets ignore transforms, so the scale never feeds back into the measure.
+ */
+function useFit(fit: boolean) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ scale: number; width: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const parent = outerRef.current?.parentElement;
+    const stage = stageRef.current;
+    if (!fit || !parent || !stage) return;
+    const measure = () => {
+      const { offsetWidth, offsetHeight } = stage;
+      const footer = footerRef.current ? footerRef.current.offsetHeight + FIT_GAP : 0;
+      const scale = Math.max(
+        0.2,
+        Math.min(
+          1,
+          parent.clientWidth / offsetWidth,
+          (parent.clientHeight - footer) / offsetHeight,
+        ),
+      );
+      setBox({ scale, width: offsetWidth * scale, height: offsetHeight * scale });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [fit]);
+
+  return { outerRef, stageRef, footerRef, box };
 }
 
 /**
- * The reveal of a round on the TV: both cards enter and, when there is an attack,
+ * The reveal of a round (TV and, with `fit`, phones): both cards enter and, when there is an attack,
  * the winner's element hits the loser card. Remount it (React key) to replay.
  */
-export function AttackStage({ plays, winnerIndex, kind, footer, sound = true }: AttackStageProps) {
+export function AttackStage({
+  plays,
+  winnerIndex,
+  kind,
+  footer,
+  sound = true,
+  fit = false,
+}: AttackStageProps) {
   const timing = kind ? timingFor(kind) : ATTACK_TIMING;
   const special = kind !== null && isSpecialAttack(kind);
-  const resultAt = kind ? timing.resultAt : PLAIN_RESULT_AT;
+  const resultAt = resultDelay(kind);
+  const { outerRef, stageRef, footerRef, box } = useFit(fit);
 
   useEffect(() => {
     if (!sound) return;
     const timers = [
-      window.setTimeout(() => playClip(winnerIndex === null ? SOUNDS.draw : SOUNDS.roundWon), resultAt),
+      window.setTimeout(
+        () => playClip(winnerIndex === null ? SOUNDS.draw : SOUNDS.roundWon),
+        resultAt,
+      ),
     ];
     if (kind) {
       timers.push(window.setTimeout(() => playClip(IMPACT_SOUNDS[kind]), timing.impactAt));
@@ -1332,57 +1392,67 @@ export function AttackStage({ plays, winnerIndex, kind, footer, sound = true }: 
 
   return (
     <div
+      ref={outerRef}
       className={cn("ec-stage flex flex-col items-center gap-[1.75rem]", special && "ec-special")}
-      style={vars}
+      style={fit ? { ...vars, gap: FIT_GAP } : vars}
     >
       <style href={STYLE_HREF} precedence="default">
         {ATTACK_CSS}
       </style>
       {special && <div className="ec-backdrop" />}
-      <div className="relative w-[40rem]">
-        {layers.under && <div className="ec-fx">{layers.under}</div>}
-        <div className={cn("relative flex items-start justify-between", special && "ec-shake")}>
-          {plays.map((play, i) => {
-            const isWinner = i === winnerIndex;
-            const isLoser = i === loserIndex;
-            return (
-              <div
-                key={i}
-                className="ec-enter flex w-[16rem] flex-col items-center gap-4"
-                style={{ "--d": ms(i * 120) } as Vars}
-              >
+      {/* The outer box takes the shrunk size in the layout; the inner one is drawn at TV size. */}
+      <div style={box ? { width: box.width, height: box.height } : undefined}>
+        <div
+          ref={stageRef}
+          className="relative w-[40rem]"
+          style={box ? { transform: `scale(${box.scale})`, transformOrigin: "0 0" } : undefined}
+        >
+          {layers.under && <div className="ec-fx">{layers.under}</div>}
+          <div className={cn("relative flex items-start justify-between", special && "ec-shake")}>
+            {plays.map((play, i) => {
+              const isWinner = i === winnerIndex;
+              const isLoser = i === loserIndex;
+              return (
                 <div
-                  className={cn(
-                    isWinner && (special ? "ec-winner-special" : "ec-winner"),
-                    isLoser && (kind ? `ec-lose-${kind}` : "ec-loser-plain"),
-                  )}
+                  key={i}
+                  className="ec-enter flex w-[16rem] flex-col items-center gap-4"
+                  style={{ "--d": ms(i * 120) } as Vars}
                 >
-                  <div className="relative">
-                    {isWinner && layers.behind}
-                    {isLoser && layers.loserBehind}
-                    <CardView card={play.card} size="xl" />
-                    {isLoser && layers.loser && <div className="ec-over">{layers.loser}</div>}
-                    {isWinner && layers.winner && <div className="ec-over">{layers.winner}</div>}
+                  <div
+                    className={cn(
+                      isWinner && (special ? "ec-winner-special" : "ec-winner"),
+                      isLoser && (kind ? `ec-lose-${kind}` : "ec-loser-plain"),
+                    )}
+                  >
+                    <div className="relative">
+                      {isWinner && layers.behind}
+                      {isLoser && layers.loserBehind}
+                      <CardView card={play.card} size="xl" />
+                      {isLoser && layers.loser && <div className="ec-over">{layers.loser}</div>}
+                      {isWinner && layers.winner && <div className="ec-over">{layers.winner}</div>}
+                    </div>
                   </div>
+                  {play.label}
                 </div>
-                {play.label}
-              </div>
-            );
-          })}
-        </div>
-        {(layers.travel || special) && (
-          <div className="ec-fx">
-            {layers.travel}
-            {special && (
-              <div className="ec-title" style={{ color: TITLE_COLOR[kind] }}>
-                {ATTACKS[kind].title}
-              </div>
-            )}
+              );
+            })}
           </div>
-        )}
+          {(layers.travel || special) && (
+            <div className="ec-fx">
+              {layers.travel}
+              {special && (
+                <div className="ec-title" style={{ color: TITLE_COLOR[kind] }}>
+                  {ATTACKS[kind].title}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {footer && (
-        <div className="ec-result flex flex-col items-center gap-2 text-center">{footer}</div>
+        <div ref={footerRef} className="ec-result flex flex-col items-center gap-2 text-center">
+          {footer}
+        </div>
       )}
     </div>
   );

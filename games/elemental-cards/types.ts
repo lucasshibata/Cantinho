@@ -148,8 +148,8 @@ export interface PlayerView {
   /** The two fighters and their round wins. */
   fighters: { playerId: string; wins: number }[];
   lastFight: FightResult | null;
-  /** Winner of the round being shown (null on a draw or outside `reveal`). */
-  roundWinnerId: string | null;
+  /** Round being shown, for everyone (the TV shows it too); only during `reveal`. */
+  roundReveal: RoundRecord | null;
   canGuess: boolean;
   myGuess: string | null;
   guessHits: number;
@@ -195,7 +195,5 @@ export type GameEvent =
 export function isGameEvent(value: unknown): value is GameEvent {
   if (typeof value !== "object" || value === null) return false;
   const type = (value as { type?: unknown }).type;
-  return (
-    type === "card_played" || type === "bracket" || type === "reveal" || type === "game_over"
-  );
+  return type === "card_played" || type === "bracket" || type === "reveal" || type === "game_over";
 }

@@ -1,7 +1,14 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { Icon, InlineAvatar, PlayerAvatar, cn, useEventSound, usePreloadClips } from "@party-games/ui";
+import {
+  Icon,
+  InlineAvatar,
+  PlayerAvatar,
+  cn,
+  useEventSound,
+  usePreloadClips,
+} from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
 import { useEffect } from "react";
 import { AttackStage, preloadAttackArt } from "./attack-stage";
@@ -12,6 +19,7 @@ import { Backers, BracketBoard, BracketScreen } from "./host-bracket";
 import { winsNeeded } from "./settings";
 import { SetupPanel } from "./setup-panel";
 import { SOUND_URLS, soundFor } from "./sounds";
+import { Arena } from "./table-backdrop";
 import { useCountdown } from "./use-countdown";
 import type { Element, HostPlayerInfo, HostView, Input, Reason } from "./types";
 import { isGameEvent } from "./types";
@@ -61,7 +69,7 @@ const ELEMENT_COLOR: Record<Element, string> = {
 
 function Scoreboard({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
   return (
-    <div className="flex items-center justify-center gap-10">
+    <div className="flex items-center justify-center gap-10 rounded-3xl bg-ink-2/85 px-8 py-2">
       {view.players.map((info, i) => {
         const player = byId.get(info.playerId);
         if (!player) return null;
@@ -84,19 +92,25 @@ function Scoreboard({ view, byId }: { view: HostView; byId: Map<string, PublicPl
 function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer> }) {
   const left = useCountdown(view.remainingMs, `${view.fight}:${view.round}`);
   return (
-    <>
-      <div className="flex items-end justify-center gap-16">
+    <div className="relative">
+      <div className="flex items-start justify-center gap-[8rem]">
         {view.players.map((info: HostPlayerInfo) => {
           const player = byId.get(info.playerId);
           return (
-            <div key={info.playerId} className="flex flex-col items-center gap-4">
+            <div key={info.playerId} className="flex flex-col items-center gap-2">
               <CardView
                 card={null}
                 size="xl"
                 className={cn(info.hasChosen && "[&>div]:bg-emerald-600 [&>div]:text-white")}
               />
               <div className="text-2xl font-black text-white">
-                {info.hasChosen ? <><Icon name="checkCircle" /> Pronto!</> : "Escolhendo…"}
+                {info.hasChosen ? (
+                  <>
+                    <Icon name="checkCircle" /> Pronto!
+                  </>
+                ) : (
+                  "Escolhendo…"
+                )}
               </div>
               <div className="text-lg font-bold text-white/80">
                 {player?.name} · {info.cardsLeft} cartas na mão
@@ -107,11 +121,11 @@ function Choosing({ view, byId }: { view: HostView; byId: Map<string, PublicPlay
         })}
       </div>
       {left !== null && (
-        <div className="text-3xl font-black tabular-nums text-white/85">
+        <div className="absolute inset-x-0 top-[8.5rem] flex flex-col items-center text-4xl font-black tabular-nums text-white">
           <Icon name="timer" /> {Math.ceil(left / 1000)}s
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -144,6 +158,7 @@ function Reveal({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer
   return (
     <AttackStage
       key={`${view.fight}:${record.round}`}
+      fit
       kind={kind}
       winnerIndex={winnerIndex}
       plays={[
@@ -196,7 +211,7 @@ function Final({ view, byId }: { view: HostView; byId: Map<string, PublicPlayer>
   }
   return (
     <>
-      <div className="text-6xl font-black text-amber-300">
+      <div className="text-center text-5xl font-black text-amber-300">
         <Icon name="trophy" /> {winner?.name ?? "Ninguém"} venceu o duelo!
       </div>
       <ul className="flex flex-wrap justify-center gap-4">
@@ -234,10 +249,11 @@ export default function ElementalCardsHost({
   useEventSound(lastEvent, (event) => (isGameEvent(event) ? soundFor(event) : null));
   const byId = new Map(players.map((p) => [p.id, p]));
   const fighting = view.phase === "choosing" || view.phase === "reveal";
+  const inArena = fighting || (view.phase === "final" && !view.bracket);
   const stage =
     view.bracket && view.current ? `${stageName(view.current.round, view.bracket.length)} · ` : "";
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-[1.75rem]">
+    <div className="flex flex-1 flex-col items-center justify-center gap-[1.25rem]">
       {view.phase === "setup" && (
         <>
           <h1 className="text-5xl font-black text-white">Como vai ser a luta?</h1>
@@ -254,17 +270,21 @@ export default function ElementalCardsHost({
       {view.phase === "bracket" && (
         <BracketScreen view={view} byId={byId} onNext={() => sendInput({ type: "next_fight" })} />
       )}
-      {fighting && (
-        <div className="text-2xl font-black uppercase tracking-widest text-white/85">
-          {stage}Rodada {view.round} · Melhor de {view.bestOf}
-        </div>
+      {inArena && (
+        <>
+          <Arena
+            title={
+              fighting ? `${stage}Rodada ${view.round} · Melhor de ${view.bestOf}` : "Fim do duelo"
+            }
+          >
+            {view.phase === "choosing" && <Choosing view={view} byId={byId} />}
+            {view.phase === "reveal" && <Reveal view={view} byId={byId} />}
+            {view.phase === "final" && <Final view={view} byId={byId} />}
+          </Arena>
+          <Scoreboard view={view} byId={byId} />
+        </>
       )}
-      {view.phase === "choosing" && <Choosing view={view} byId={byId} />}
-      {view.phase === "reveal" && <Reveal view={view} byId={byId} />}
-      {view.phase === "final" && <Final view={view} byId={byId} />}
-      {(fighting || (view.phase === "final" && !view.bracket)) && (
-        <Scoreboard view={view} byId={byId} />
-      )}
+      {view.phase === "final" && !inArena && <Final view={view} byId={byId} />}
     </div>
   );
 }

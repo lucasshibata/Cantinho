@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
 import { BigButton, Icon, InlineAvatar, PlayerAvatar, cn } from "@party-games/ui";
+import { AttackStage, preloadAttackArt } from "./attack-stage";
+import { ATTACKS, attackFor, attackOf, resultDelay, type AttackKind } from "./attacks";
 import { CardView, ELEMENT_LOOK } from "./card-view";
 import { winsNeeded } from "./settings";
 import { SetupPanel } from "./setup-panel";
+import { TableBackdrop } from "./table-backdrop";
 import { useCountdown } from "./use-countdown";
-import type { Element, Input, Outcome, PlayerView } from "./types";
+import type { Element, Input, Outcome, PlayerView, RoundRecord } from "./types";
+
+type Reveal = NonNullable<PlayerView["reveal"]>;
 
 function vibrate(pattern: number | number[]): void {
   if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
@@ -36,12 +41,103 @@ const DOT: Record<Outcome, string> = {
   draw: "bg-amber-300",
 };
 
-function Progress({ view }: { view: PlayerView }) {
+/** The attack of the round being shown, from the two cards. */
+function revealAttack({ myCard, opponentCard, outcome }: Reveal): AttackKind | null {
+  if (outcome === "draw") return null;
+  return outcome === "win" ? attackOf(myCard, opponentCard) : attackOf(opponentCard, myCard);
+}
+
+/**
+ * False while the attack is still playing: the score must not tell the result before it.
+ * `kind` is the attack being shown; undefined outside the reveal.
+ */
+function useResultShown(kind: AttackKind | null | undefined, roundKey: string): boolean {
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (kind === undefined) return;
+    const timer = window.setTimeout(() => setShownKey(roundKey), resultDelay(kind));
+    return () => window.clearTimeout(timer);
+  }, [kind, roundKey]);
+  return kind === undefined || shownKey === roundKey;
+}
+
+/** Name under a card of the attack stage. Big on purpose: the stage is shrunk to about half. */
+function StageName({ children }: { children: ReactNode }) {
+  return <span className="max-w-full truncate text-4xl font-black text-white">{children}</span>;
+}
+
+function Progress({ outcomes }: { outcomes: Outcome[] }) {
   return (
     <div className="flex items-center gap-1.5" aria-label="Resultado das rodadas">
-      {view.outcomes.slice(-9).map((outcome, i) => (
+      {outcomes.slice(-9).map((outcome, i) => (
         <span key={i} className={cn("h-3 w-3 rounded-full", DOT[outcome])} />
       ))}
+    </div>
+  );
+}
+
+/** The round of a fight between two others: the same attack as on the TV. */
+function WatchingReveal({
+  view,
+  record,
+  players,
+}: {
+  view: PlayerView;
+  record: RoundRecord;
+  players: readonly PublicPlayer[];
+}) {
+  const roundKey = `${view.fight}:${view.round}`;
+  const kind = attackFor(record);
+  const shown = useResultShown(kind, roundKey);
+  const nameOf = (id: string | null) => players.find((p) => p.id === id)?.name ?? "";
+  const [first, second] = record.plays;
+  if (!first || !second) return null;
+  const winsOf = (id: string) =>
+    (view.fighters.find((f) => f.playerId === id)?.wins ?? 0) -
+    (!shown && record.winnerId === id ? 1 : 0);
+  const winnerIndex = record.winnerId === null ? null : record.winnerId === first.playerId ? 0 : 1;
+  return (
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-3 text-center text-white">
+      <div className="rounded-2xl bg-ink-2/85 px-3 py-2">
+        <p className="font-black text-amber-300">
+          {view.stage && `${view.stage} · `}Rodada {view.round}
+        </p>
+        <p className="flex items-center justify-center gap-3 text-lg font-black">
+          <span className="min-w-0 flex-1 truncate text-right">{nameOf(first.playerId)}</span>
+          <span className="tabular-nums">
+            {winsOf(first.playerId)} × {winsOf(second.playerId)}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-left">{nameOf(second.playerId)}</span>
+        </p>
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <AttackStage
+          key={roundKey}
+          fit
+          sound={false}
+          kind={kind}
+          winnerIndex={winnerIndex}
+          plays={[
+            { card: first.card, label: <StageName>{nameOf(first.playerId)}</StageName> },
+            { card: second.card, label: <StageName>{nameOf(second.playerId)}</StageName> },
+          ]}
+          footer={
+            <>
+              <p className="text-2xl font-black text-amber-300">
+                {record.winnerId
+                  ? `${nameOf(record.winnerId)} venceu a rodada!`
+                  : "Rodada empatada!"}
+              </p>
+              {kind && <p className="text-base font-bold text-white/85">{ATTACKS[kind].caption}</p>}
+            </>
+          }
+        />
+      </div>
+      {view.myGuess && (
+        <p className="rounded-2xl bg-ink-2/85 p-2 font-bold">
+          <Icon name="target" /> Seu palpite: {nameOf(view.myGuess)}
+        </p>
+      )}
     </div>
   );
 }
@@ -56,14 +152,17 @@ function Watching({
   const byId = new Map<string, PublicPlayer>(players.map((p) => [p.id, p]));
   const left = useCountdown(view.phase === "bracket" ? view.remainingMs : null, view.fight);
   const fightingNow = view.fighters.some((f) => f.playerId === me.id);
-  const roundWinner = view.roundWinnerId ? byId.get(view.roundWinnerId) : undefined;
   const opponent = view.nextFight?.opponentId ? byId.get(view.nextFight.opponentId) : undefined;
   return (
     <div className="flex min-h-0 w-full flex-1 touch-manipulation flex-col gap-4 overflow-y-auto p-1 text-center text-white">
-      <div>
+      <div className="rounded-2xl bg-ink-2/85 px-3 py-2">
         {view.stage && <p className="text-lg font-black text-amber-300">{view.stage}</p>}
         <h2 className="text-2xl font-black">
-          {fightingNow ? "Prepare-se: a próxima luta é sua!" : view.phase === "bracket" ? "Próxima luta" : "Lutando agora"}
+          {fightingNow
+            ? "Prepare-se: a próxima luta é sua!"
+            : view.phase === "bracket"
+              ? "Próxima luta"
+              : "Lutando agora"}
         </h2>
         <p className="font-bold text-white/85">
           Melhor de {view.bestOf}
@@ -101,11 +200,6 @@ function Watching({
           );
         })}
       </div>
-      {view.phase === "reveal" && (
-        <p className="text-xl font-black text-amber-300">
-          {roundWinner ? `${roundWinner.name} venceu a rodada!` : "Rodada empatada!"}
-        </p>
-      )}
       {!fightingNow && view.nextFight && (
         <p className="rounded-2xl bg-ink-2/85 p-3 text-lg font-bold">
           Sua próxima luta: {view.nextFight.stage},{" "}
@@ -134,7 +228,7 @@ function TournamentEnd({ view }: { view: PlayerView }) {
   );
 }
 
-function Middle({ view }: { view: PlayerView }) {
+function Middle({ view, opponentName }: { view: PlayerView; opponentName: string }) {
   const left = useCountdown(view.remainingMs, `${view.fight}:${view.round}`);
 
   if (view.status === "final" && view.finalOutcome) {
@@ -145,16 +239,27 @@ function Middle({ view }: { view: PlayerView }) {
     );
   }
   if (view.status === "reveal" && view.reveal) {
-    const look = OUTCOME_LOOK[view.reveal.outcome];
+    const { myCard, opponentCard, outcome } = view.reveal;
+    const look = OUTCOME_LOOK[outcome];
+    const kind = revealAttack(view.reveal);
     return (
-      <div className="flex flex-col items-center gap-4">
-        <div className="flex items-center gap-4">
-          <CardView card={view.reveal.myCard} size="md" />
-          <span className="text-2xl font-black text-white/80">×</span>
-          <CardView card={view.reveal.opponentCard} size="md" />
-        </div>
-        <p className={cn("text-center text-2xl font-black", look.className)}>{look.text}</p>
-      </div>
+      <AttackStage
+        key={`${view.fight}:${view.round}`}
+        fit
+        sound={false}
+        kind={kind}
+        winnerIndex={outcome === "draw" ? null : outcome === "win" ? 0 : 1}
+        plays={[
+          { card: myCard, label: <StageName>Você</StageName> },
+          { card: opponentCard, label: <StageName>{opponentName}</StageName> },
+        ]}
+        footer={
+          <>
+            <p className={cn("text-2xl font-black", look.className)}>{look.text}</p>
+            {kind && <p className="text-base font-bold text-white/85">{ATTACKS[kind].caption}</p>}
+          </>
+        }
+      />
     );
   }
   if (view.status === "waiting") {
@@ -168,7 +273,9 @@ function Middle({ view }: { view: PlayerView }) {
     <p className="text-center text-2xl font-black text-white">
       Escolha uma carta
       {left !== null && (
-        <span className="ml-2 text-lg tabular-nums text-white/80"><Icon name="timer" /> {Math.ceil(left / 1000)}s</span>
+        <span className="ml-2 text-lg tabular-nums text-white/80">
+          <Icon name="timer" /> {Math.ceil(left / 1000)}s
+        </span>
       )}
       {view.opponentHasChosen && (
         <span className="block text-base font-bold text-amber-300">O adversário já escolheu!</span>
@@ -190,20 +297,32 @@ function Middle({ view }: { view: PlayerView }) {
   );
 }
 
-export default function ElementalCardsController({
-  view,
-  me,
-  players,
-  sendInput,
-}: ControllerViewProps<PlayerView, Input>) {
+export default function ElementalCardsController(props: ControllerViewProps<PlayerView, Input>) {
+  useEffect(preloadAttackArt, []);
+  return (
+    <>
+      <TableBackdrop />
+      <Screen {...props} />
+    </>
+  );
+}
+
+function Screen({ view, me, players, sendInput }: ControllerViewProps<PlayerView, Input>) {
   const sentRound = useRef<string | null>(null);
   const roundKey = `${view.fight}:${view.round}`;
   const opponent = players.find((p) => p.id === view.opponentId);
   const canPlay = view.status === "choosing";
 
+  const resultShown = useResultShown(
+    view.status === "reveal" && view.reveal ? revealAttack(view.reveal) : undefined,
+    roundKey,
+  );
+  const outcome = view.status === "reveal" ? view.reveal?.outcome : undefined;
+  const hidden = (won: Outcome) => (!resultShown && outcome === won ? 1 : 0);
+
   useEffect(() => {
-    if (view.status === "reveal" && view.reveal?.outcome === "win") vibrate([60, 40, 60]);
-  }, [view.status, roundKey, view.reveal?.outcome]);
+    if (resultShown && outcome === "win") vibrate([60, 40, 60]);
+  }, [resultShown, roundKey, outcome]);
 
   function handlePlay(cardId: string): void {
     if (!canPlay || sentRound.current === roundKey) return;
@@ -236,6 +355,9 @@ export default function ElementalCardsController({
   if (view.phase === "final" && !view.finalOutcome) {
     return <p className="m-auto text-center text-2xl font-black text-white">Fim do duelo!</p>;
   }
+  if (view.status === "spectator" && view.roundReveal) {
+    return <WatchingReveal view={view} record={view.roundReveal} players={players} />;
+  }
   if (view.phase === "bracket" || view.status === "spectator") {
     return <Watching {...{ view, me, players, sendInput }} />;
   }
@@ -245,22 +367,24 @@ export default function ElementalCardsController({
       className="flex min-h-0 w-full flex-1 select-none flex-col gap-3"
       style={{ touchAction: "none" }}
     >
-      <div className="flex items-center justify-between text-sm font-bold text-white/85">
-        <span>
-          {view.stage && `${view.stage} · `}Rodada {view.round} · Melhor de {view.bestOf}
-        </span>
-        <Progress view={view} />
-      </div>
-      <div className="flex items-center justify-between text-base font-black">
-        <span className="flex items-center gap-1.5" style={{ color: me.color }}>
-          <InlineAvatar player={me} /> {view.wins}
-        </span>
-        <span className="flex items-center gap-1.5 text-white/80">
-          {view.opponentWins} {opponent && <InlineAvatar player={opponent} />}
-        </span>
+      <div className="rounded-2xl bg-ink-2/85 px-3 py-2">
+        <div className="flex items-center justify-between text-sm font-bold text-white/85">
+          <span>
+            {view.stage && `${view.stage} · `}Rodada {view.round} · Melhor de {view.bestOf}
+          </span>
+          <Progress outcomes={resultShown ? view.outcomes : view.outcomes.slice(0, -1)} />
+        </div>
+        <div className="mt-1 flex items-center justify-between text-base font-black">
+          <span className="flex items-center gap-1.5" style={{ color: me.color }}>
+            <InlineAvatar player={me} /> {view.wins - hidden("win")}
+          </span>
+          <span className="flex items-center gap-1.5 text-white/80">
+            {view.opponentWins - hidden("lose")} {opponent && <InlineAvatar player={opponent} />}
+          </span>
+        </div>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center">
-        <Middle view={view} />
+        <Middle view={view} opponentName={opponent?.name ?? "Rival"} />
       </div>
       <ul className="grid grid-cols-5 gap-1.5 pb-2">
         {view.hand.map((card) => {

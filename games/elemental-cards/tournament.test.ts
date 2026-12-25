@@ -107,6 +107,26 @@ describe("tournament", () => {
     expect(scores[order[2] ?? ""]).toBe(scores[order[3] ?? ""]);
   });
 
+  it("who watches gets the cards of the round only when they are revealed", () => {
+    const t = table(4, { bestOf: 3 });
+    t.send("p0", { type: "start" });
+    t.room.advance(BRACKET_MS);
+    const { state } = t.room;
+    const [a, b] = fighters(state);
+    const watcher = t.room.getPlayer(state.participantIds.find((id) => id !== a && id !== b) ?? "");
+    if (!watcher) throw new Error("nobody watching");
+    const [mine, theirs] = [state.hands[a]?.[0], state.hands[b]?.[0]];
+    if (!mine || !theirs) throw new Error("empty hand");
+    t.send(a, { type: "play", cardId: mine.id });
+    expect(game.getPlayerView(t.room, watcher)).toMatchObject({ roundReveal: null, hand: [] });
+    t.send(b, { type: "play", cardId: theirs.id });
+    const view = game.getPlayerView(t.room, watcher);
+    expect(view.status).toBe("spectator");
+    expect(view.roundReveal?.plays.map((p) => p.card)).toEqual([mine, theirs]);
+    t.room.advance(REVEAL_MS);
+    expect(game.getPlayerView(t.room, watcher).roundReveal).toBeNull();
+  });
+
   it("a fight ends at the majority and draws do not count", () => {
     const t = table(3, { bestOf: 3, bigFinal: false });
     t.send("p0", { type: "start" });

@@ -1,8 +1,8 @@
 import { HIGH_CARD_VALUE } from "./rules";
-import type { Element, RoundRecord } from "./types";
+import type { Card, Element, RoundRecord } from "./types";
 
 /**
- * Attack animations shown on the TV during the reveal. Pure presentation: the server already
+ * Attack animations shown on the TV and on the phones during the reveal. Pure presentation: the server already
  * decided the round; this only picks which animation tells the story.
  *
  * Calm attacks (one per matchup) play when the winning card is below HIGH_CARD_VALUE.
@@ -112,7 +112,16 @@ export function attackFor(record: RoundRecord): AttackKind | null {
   if (record.winnerId === null) return null;
   const winner = record.plays.find((p) => p.playerId === record.winnerId);
   const loser = record.plays.find((p) => p.playerId !== record.winnerId);
-  if (!winner || !loser) return null;
-  if (winner.card.value >= HIGH_CARD_VALUE) return `${winner.card.element}-special`;
-  return attackBetween(winner.card.element, loser.card.element);
+  return winner && loser ? attackOf(winner.card, loser.card) : null;
+}
+
+/** The attack of a winning card against the card it beat. */
+export function attackOf(winner: Card, loser: Card): AttackKind | null {
+  if (winner.value >= HIGH_CARD_VALUE) return `${winner.element}-special`;
+  return attackBetween(winner.element, loser.element);
+}
+
+/** When the result of a round shows up, in ms from the start of the reveal. */
+export function resultDelay(kind: AttackKind | null): number {
+  return kind ? timingFor(kind).resultAt : PLAIN_RESULT_AT;
 }
