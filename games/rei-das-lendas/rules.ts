@@ -20,8 +20,8 @@
  *   that takes at least 1 life gives `energy_on_hit`. Life 0 = knocked out (leaves its spot, its
  *   "keep" cards go to the discard). Monsters knocked out by the same action share `outOrder`.
  * - After resolving: victory check. If the roller was outside and somebody inside was hit and
- *   survived, phase `yield` (secret leave/stay answers until all answered or `closeYield`; who did
- *   not answer stays). Leavers leave their spot, then the entry step.
+ *   survived, phase `yield` (secret leave/stay answers until all answered: there is no time
+ *   limit). Leavers leave their spot, then the entry step.
  * - Entry: a living roller outside takes the Olimpo if empty, else the Santuário if it exists and is
  *   empty (+`ENTER_SPOT_FAME` + `enter_bonus`). Someone in the Santuário never moves to the Olimpo alone.
  * - Buying: pay `cost - discount` (min 0); the slot is refilled from the deck (null when it is out;
@@ -54,7 +54,6 @@ import {
   TWO_SPOTS_FROM,
   WIN_FAME,
   WINNER_BONUS,
-  YIELD_MS,
 } from "./constants";
 import { diceOutcome, rollFace } from "./dice";
 import {
@@ -332,7 +331,7 @@ function rollDice(state: State, ctx: Ctx, events: GameEvent[]): Result {
     rolledIndexes: indexes,
     rollsLeft: state.rollsMax - state.rollsUsed,
   });
-  if (state.rollsUsed === state.rollsMax) resolveDice(state, ctx.now, events);
+  if (state.rollsUsed === state.rollsMax) resolveDice(state, events);
   return ok(events);
 }
 
@@ -350,7 +349,7 @@ function describeResolution(r: Resolution): string {
   return parts.length > 0 ? parts.join(", ") : "não rendeu nada";
 }
 
-function resolveDice(state: State, now: number, events: GameEvent[]): void {
+function resolveDice(state: State, events: GameEvent[]): void {
   const id = state.turnId;
   const m = state.monsters[id] as Monster;
   const outcome = diceOutcome(state, id);
@@ -389,7 +388,6 @@ function resolveDice(state: State, now: number, events: GameEvent[]): void {
         attackerId: id,
         askedIds: asked,
         answers: {},
-        deadline: now + YIELD_MS,
       };
       events.push({ type: "yield_asked", playerIds: asked });
       return;
@@ -398,7 +396,7 @@ function resolveDice(state: State, now: number, events: GameEvent[]): void {
   enterStep(state, events);
 }
 
-/** Applies the answers collected so far (missing = stay) and clears the prompt. */
+/** Applies the answers collected so far (missing = stay: the attacker left the match) and clears the prompt. */
 function applyYieldAnswers(state: State, events: GameEvent[]): void {
   const pending = state.pendingYield;
   if (!pending) return;
@@ -429,15 +427,6 @@ function enterStep(state: State, events: GameEvent[]): void {
   }
   if (checkVictory(state, events)) return;
   state.phase = "buying";
-}
-
-/** Closes the leave/stay prompt now: who did not answer stays. */
-export function closeYield(state: State, _ctx: Pick<Ctx, "now">): GameEvent[] {
-  if (state.phase !== "yield" || !state.pendingYield) return [];
-  const events: GameEvent[] = [];
-  applyYieldAnswers(state, events);
-  enterStep(state, events);
-  return events;
 }
 
 /* ------------------------------------------------------------------ */
@@ -647,7 +636,7 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
     }
     case "resolve":
       if (state.phase !== "rolling" || state.rollsUsed < 1) return fail("Role os dados primeiro");
-      resolveDice(state, ctx.now, events);
+      resolveDice(state, events);
       return ok(events);
     case "buy":
       if (state.phase !== "buying") return fail("Ainda não é hora de comprar");

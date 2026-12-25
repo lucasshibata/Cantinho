@@ -2,10 +2,9 @@
 import { seededRandom } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { buildDeckIds } from "./cards";
-import { MARKET_SIZE, SWEEP_COST, WIN_FAME, WINNER_BONUS, YIELD_MS } from "./constants";
+import { MARKET_SIZE, SWEEP_COST, WIN_FAME, WINNER_BONUS } from "./constants";
 import {
   applyInput,
-  closeYield,
   createInitialState,
   finalScores,
   parseInput,
@@ -149,7 +148,6 @@ describe("resolution", () => {
     expect(s.pendingYield).toMatchObject({
       attackerId: "a",
       askedIds: ["b"],
-      deadline: 1000 + YIELD_MS,
     });
     expect(events.map((e) => e.type)).toContain("yield_asked");
     expect(refused(s, "a", { type: "end_turn" })).toBeTruthy();
@@ -167,7 +165,7 @@ describe("resolution", () => {
     expect(s.monsters["a"]!.fame).toBe(1);
   });
 
-  it("staying keeps the spot and the attacker stays outside; answers close on timeout", () => {
+  it("staying keeps the spot and the attacker stays outside", () => {
     const s = started(["a", "b", "c", "d"]);
     s.spots.olimpo = "b";
     resolveWith(s, "a", ["smash", "1", "1", "2", "3", "heart"]);
@@ -176,14 +174,6 @@ describe("resolution", () => {
     expect(s.spots.olimpo).toBe("b");
     expect(s.monsters["a"]!.fame).toBe(0);
     expect(s.phase).toBe("buying");
-
-    const t = started(["a", "b", "c"]);
-    t.spots.olimpo = "b";
-    resolveWith(t, "a", ["smash", "1", "1", "2", "3", "heart"]);
-    closeYield(t, { now: 99999 });
-    expect(t.phase).toBe("buying");
-    expect(t.spots.olimpo).toBe("b");
-    expect(closeYield(t, { now: 0 })).toEqual([]);
   });
 
   it("an attack from inside hits everybody outside with no prompt", () => {

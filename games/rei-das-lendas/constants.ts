@@ -43,15 +43,10 @@ export const PICK_READY_MS = 3_000;
 export const PICK_MS = 20_000;
 export const PICK_DONE_MS = 3_000;
 
-/** Time a monster in a spot has to choose leave/stay; connected humans who do not answer stay. */
-export const YIELD_MS = 12_000;
-/** Disconnected humans asked to yield are answered by the bot brain after this wait. */
-export const YIELD_ABSENT_MS = 3_000;
-
 /** Final ranking on screen before the room scoreboard. */
 export const FINAL_MS = 12_000;
 
-/** A disconnected human on turn is played by the bot brain after this wait (the shared grace)... */
+/** A disconnected human on turn (or asked to leave/stay) is played by the bot brain after this wait (the shared grace)... */
 export const AUTOPILOT_AFTER_MS = ABSENT_GRACE_MS;
 /** ...and then each of their steps (roll, mark, buy...) after this delay while disconnected. */
 export const AUTOPILOT_STEP_MS = 1_200;

@@ -94,7 +94,6 @@ describe("views", () => {
       attackerId: "a",
       askedIds: ["b", "c"],
       answeredIds: ["b"],
-      remainingMs: 8000,
     });
     expect(JSON.stringify(v)).not.toContain('"answers"');
     expect(buildPlayerView(s, { id: "b" }, opts).mustYield).toBe(false);

@@ -9,8 +9,6 @@ import {
   PICK_DONE_MS,
   PICK_MS,
   PICK_READY_MS,
-  YIELD_ABSENT_MS,
-  YIELD_MS,
 } from "./constants";
 import game from "./server";
 import type { GameEvent } from "./types";
@@ -148,16 +146,13 @@ describe("rei-das-lendas server", () => {
     expect(r.state.phase).toBe("yield");
   }
 
-  it("the leave/stay prompt closes at the deadline: who did not answer stays", () => {
+  it("the leave/stay prompt has no time limit for a connected human", () => {
     const r = room(3);
     setupYield(r);
-    expect(game.getHostView(r).pendingYield!.remainingMs).toBe(YIELD_MS);
-    r.advance(YIELD_MS - 1);
+    r.advance(60 * 60_000);
     expect(r.state.phase).toBe("yield");
-    r.advance(1);
-    expect(r.state.phase).toBe("buying");
-    expect(r.state.spots.olimpo).toBe("b");
-    expect(events(r).some((e) => e.type === "yield_answered" && e.leave === false)).toBe(true);
+    expect(game.getPlayerView(r, r.getPlayer("b")!).mustYield).toBe(true);
+    expect(events(r).some((e) => e.type === "yield_answered")).toBe(false);
   });
 
   it("an answer from the asked monster closes the prompt at once and cancels the timers", () => {
@@ -166,19 +161,33 @@ describe("rei-das-lendas server", () => {
     send(r, "b", { type: "yield", leave: true });
     expect(r.state.phase).toBe("buying");
     expect(r.state.spots.olimpo).toBe("a");
-    r.advance(YIELD_MS * 2);
+    r.advance(60_000);
     expect(r.state.phase).toBe("buying");
   });
 
-  it("an absent asked human is answered by the bot brain (or stays at the deadline)", () => {
+  it("an absent asked human is awaited for the grace period, then the bot brain answers", () => {
     const r = room(3);
     setupYield(r);
     drop(r, "b");
-    r.advance(YIELD_ABSENT_MS);
-    // a real brain answers now; the stub has no opinion and the prompt waits for the deadline
-    if (r.state.phase === "yield") r.advance(YIELD_MS - YIELD_ABSENT_MS);
+    expect(game.getHostView(r).absent).toEqual({ playerId: "b", name: "b", inMs: ABSENT_GRACE_MS });
+    r.advance(ABSENT_GRACE_MS - 1);
+    expect(r.state.phase).toBe("yield");
+    r.advance(1);
     expect(r.state.phase).toBe("buying");
     expect(events(r).some((e) => e.type === "yield_answered" && e.playerId === "b")).toBe(true);
+  });
+
+  it("an asked human who comes back within the grace decides alone, with no time limit", () => {
+    const r = room(3);
+    setupYield(r);
+    drop(r, "b");
+    r.advance(ABSENT_GRACE_MS - 1);
+    back(r, "b");
+    expect(game.getHostView(r).absent).toBeNull();
+    r.advance(60 * 60_000);
+    expect(r.state.phase).toBe("yield");
+    send(r, "b", { type: "yield", leave: false });
+    expect(r.state.phase).toBe("buying");
   });
 
   it("final lasts FINAL_MS, then the room scoreboard has fame plus the winner bonus", () => {

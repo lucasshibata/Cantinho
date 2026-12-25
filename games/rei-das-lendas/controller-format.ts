@@ -37,8 +37,3 @@ export function previewLines(
 export function previewSummary(preview: DicePreview, nameOf: (id: string) => string): string {
   return previewLines(preview, nameOf).join(" · ");
 }
-
-/** Whole seconds left, rounded up ("5"), never negative. */
-export function secondsLeft(ms: number): number {
-  return Math.max(0, Math.ceil(ms / 1000));
-}

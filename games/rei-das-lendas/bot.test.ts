@@ -136,7 +136,7 @@ describe("rei-das-lendas bot", () => {
         turnId: "b",
         monsters: { a: monster("a", { hp, fame }), b: monster("b") },
         spots: { olimpo: "a", santuario: null },
-        pendingYield: { attackerId: "b", askedIds: ["a"], answers: {}, deadline: 1000 },
+        pendingYield: { attackerId: "b", askedIds: ["a"], answers: {} },
       });
 
     it("leaves with low hp", () => {

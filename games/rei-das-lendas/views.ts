@@ -16,7 +16,7 @@ import type {
 } from "./types";
 
 export interface ViewOptions {
-  /** Room time (`room.now()`), to turn the yield deadline into a remaining time. */
+  /** Room time (`room.now()`), to turn the end of the pick stage into a remaining time. */
   now: number;
   /** Time left in `final`, null otherwise. */
   nextInMs: number | null;
@@ -47,14 +47,13 @@ function seatView(state: State, m: Monster): SeatView {
   };
 }
 
-function yieldView(state: State, now: number): YieldView | null {
+function yieldView(state: State): YieldView | null {
   const p = state.pendingYield;
   if (state.phase !== "yield" || !p) return null;
   return {
     attackerId: p.attackerId,
     askedIds: [...p.askedIds],
     answeredIds: p.askedIds.filter((id) => id in p.answers),
-    remainingMs: Math.max(0, p.deadline - now),
   };
 }
 
@@ -89,7 +88,7 @@ export function buildHostView(state: State, options: ViewOptions): HostView {
       card ? { slot, cardId: defIdOf(card), cost: cardDefOf(card).cost } : null,
     ),
     deckCount: state.deck.length,
-    pendingYield: yieldView(state, options.now),
+    pendingYield: yieldView(state),
     lastResolution: state.lastResolution,
     preview: previewDice(state, state.turnId),
     feed: [...state.feed],

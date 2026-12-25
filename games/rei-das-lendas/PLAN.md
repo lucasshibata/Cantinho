@@ -23,7 +23,7 @@ Categoria `classic`, aceita bots (sozinho: mesa de 4), celular deitado (`orienta
   quem está no Olimpo (ou no Santuário) bate em todos de fora; quem está fora bate em quem está dentro.
 - **Olimpo**: começar a vez dentro dela dá +2 Fama. Entrar dá +1 Fama. Se o Olimpo está vazia no fim
   da resolução, quem está jogando entra. Quem está dentro e apanha (e sobrevive) **escolhe no
-  celular, em segredo e com contagem**, se foge ou fica. Se fugir, o atacante entra no lugar.
+  celular, em segredo e sem limite de tempo**, se foge ou fica. Se fugir, o atacante entra no lugar.
 - Com 5 ou 6 monstros vivos no começo da partida há dois lugares (Olimpo e Santuário, `TWO_SPOTS_FROM`).
   Quando sobram 4 ou menos vivos, o Santuário fecha (quem estava nela sai, no começo da vez seguinte).
 - **Compra**: depois de resolver, compra cartas da vitrine (3 abertas) com energia, ou paga 2
@@ -38,8 +38,8 @@ Categoria `classic`, aceita bots (sozinho: mesa de 4), celular deitado (`orienta
 2. **Marcar dados para trocar com o polegar**: os dados ficam grandes no celular deitado; tocar marca/desmarca.
    A TV mostra ao vivo o que vai ser trocado (o input `mark` vai ao servidor).
 3. **Prévia calculada pelo servidor**: "Se parar agora: +2 Fama, 3 de dano no Olimpo" (`preview`).
-4. **Fugir ou ficar, em segredo**: quem está no Olimpo e apanhou decide no próprio celular com
-   contagem (`YIELD_MS`); a TV só mostra "Capivara está decidindo..." até todos responderem.
+4. **Fugir ou ficar, em segredo**: quem está no Olimpo e apanhou decide no próprio celular,
+   sem limite de tempo; a TV só mostra "Capivara está decidindo..." até todos responderem.
 5. **Vitrine de cartas no celular**: texto inteiro da carta, custo com desconto, "Comprar" e "Trocar vitrine".
 
 ## Celular deitado e tamanhos de tela

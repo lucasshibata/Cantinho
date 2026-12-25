@@ -2,6 +2,7 @@
 
 import { Icon, type GameTutorial } from "@party-games/ui";
 import { BASE_DICE, BASE_ROLLS, WIN_FAME } from "./constants";
+import { SOUNDS } from "./sounds";
 import { MarketStage, WinStage } from "./tutorial-cards";
 import { FacesStage, RollStage } from "./tutorial-dice";
 import { OlimpoStage, YieldStage } from "./tutorial-olimpo";
@@ -19,9 +20,9 @@ const tutorial: GameTutorial = {
       durationMs: 8000,
       Stage: RollStage,
       sounds: [
-        { beat: 1, sound: "dice" },
+        { beat: 1, sound: SOUNDS.dice },
         { beat: 5, sound: "tap" },
-        { beat: 6, sound: "dice" },
+        { beat: 6, sound: SOUNDS.dice },
       ],
     },
     {
@@ -32,10 +33,10 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: FacesStage,
       sounds: [
-        { beat: 1, sound: "point" },
-        { beat: 2, sound: "hit" },
-        { beat: 3, sound: "levelUp" },
-        { beat: 4, sound: "coin" },
+        { beat: 1, sound: SOUNDS.fame },
+        { beat: 2, sound: SOUNDS.hit },
+        { beat: 3, sound: SOUNDS.heal },
+        { beat: 4, sound: SOUNDS.energy },
       ],
     },
     {
@@ -46,23 +47,23 @@ const tutorial: GameTutorial = {
       durationMs: 10000,
       Stage: OlimpoStage,
       sounds: [
-        { beat: 1, sound: "whoosh" },
-        { beat: 2, sound: "point" },
-        { beat: 3, sound: "hit" },
-        { beat: 4, sound: "hit" },
+        { beat: 1, sound: SOUNDS.enter },
+        { beat: 2, sound: SOUNDS.fame },
+        { beat: 3, sound: SOUNDS.hit },
+        { beat: 4, sound: SOUNDS.hit },
       ],
     },
     {
       id: "yield",
       title: "Apanhou? Fuja ou fique",
-      caption: "Quem apanha lá dentro escolhe. Se o tempo acabar, você fica.",
+      caption: "Quem apanha lá dentro escolhe em segredo e sem pressa: não há limite de tempo.",
       beats: [0, 800, 2600, 3600, 5600],
       durationMs: 8500,
       Stage: YieldStage,
       sounds: [
-        { beat: 1, sound: "hit" },
+        { beat: 1, sound: SOUNDS.hit },
         { beat: 2, sound: "tap" },
-        { beat: 3, sound: "whoosh" },
+        { beat: 3, sound: SOUNDS.fled },
       ],
     },
     {
@@ -74,7 +75,7 @@ const tutorial: GameTutorial = {
       Stage: MarketStage,
       sounds: [
         { beat: 2, sound: "tap" },
-        { beat: 3, sound: "coin" },
+        { beat: 3, sound: SOUNDS.buy },
       ],
     },
     {
@@ -85,8 +86,8 @@ const tutorial: GameTutorial = {
       durationMs: 7000,
       Stage: WinStage,
       sounds: [
-        { beat: 2, sound: "win" },
-        { beat: 4, sound: "death" },
+        { beat: 2, sound: SOUNDS.win },
+        { beat: 4, sound: SOUNDS.knockOut },
       ],
     },
   ],

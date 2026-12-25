@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFlick, previewLines, previewSummary, secondsLeft } from "./controller-format";
+import { isFlick, previewLines, previewSummary } from "./controller-format";
 import type { DicePreview } from "./types";
 
 const base: DicePreview = {
@@ -44,12 +44,5 @@ describe("previewLines", () => {
   });
   it("joins with a dot", () => {
     expect(previewSummary({ ...base, fame: 1, heal: 1 }, nameOf)).toBe("+1 Fama · cura 1");
-  });
-});
-
-describe("secondsLeft", () => {
-  it("rounds up and clamps", () => {
-    expect(secondsLeft(4100)).toBe(5);
-    expect(secondsLeft(-5)).toBe(0);
   });
 });

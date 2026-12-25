@@ -33,7 +33,6 @@ export function YieldBanner({
   pending: YieldView;
   byId: Map<string, PublicPlayer>;
 }) {
-  const left = useCountdown(pending.remainingMs);
   const waiting = pending.askedIds.filter((id) => !pending.answeredIds.includes(id));
   return (
     <div
@@ -48,7 +47,6 @@ export function YieldBanner({
       </span>
       <span className="text-[1.6cqw] font-bold">
         Atacante: {byId.get(pending.attackerId)?.name ?? "Jogador"}
-        {left !== null && <span className="ml-4 tabular-nums">{Math.ceil(left / 1000)} s</span>}
       </span>
       <span className="text-[1.4cqw] font-semibold">
         Responderam {pending.answeredIds.length} de {pending.askedIds.length}

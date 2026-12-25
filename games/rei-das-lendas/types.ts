@@ -193,8 +193,6 @@ export interface PendingYield {
   askedIds: string[];
   /** Answers so far: true = leave, false = stay. */
   answers: Record<string, boolean>;
-  /** Room time (`room.now()`) when the prompt closes; unanswered connected humans stay. */
-  deadline: number;
 }
 
 /** `ready`: look, do not touch. `open`: first come, first served. `done`: result on screen. */
@@ -307,7 +305,6 @@ export interface YieldView {
   askedIds: string[];
   /** Ids that already answered (the answers stay secret until everyone answered). */
   answeredIds: string[];
-  remainingMs: number;
 }
 
 /** What the dice on the table would do if resolved now. Computed by the server. */
@@ -357,7 +354,7 @@ interface CommonView {
   endReason: EndReason | null;
   /** Time left in `final` before the room scoreboard; null otherwise. */
   nextInMs: number | null;
-  /** The disconnected human whose turn the table is waiting on (null if none). */
+  /** The disconnected human whose turn or leave/stay answer the table is waiting on (null if none). */
   absent: AbsentTurn | null;
 }
 

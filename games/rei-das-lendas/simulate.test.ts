@@ -2,7 +2,7 @@
 import { seededRandom } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { buildDeckIds } from "./cards";
-import { closeYield, createInitialState, removeSeat, startFirstTurn, applyInput } from "./rules";
+import { createInitialState, removeSeat, startFirstTurn, applyInput } from "./rules";
 import { allCards, makeCtx } from "./test-helpers";
 import { buildPlayerView } from "./views";
 import type { Input, State } from "./types";
@@ -52,11 +52,11 @@ function pick<T>(items: readonly T[], random: () => number): T {
 }
 
 /** A random valid input for whoever can act, read only from the player views. */
-function drive(s: State, random: () => number): { id: string; input: Input } | "close" {
+function drive(s: State, random: () => number): { id: string; input: Input } {
   if (s.phase === "yield") {
     const pending = s.pendingYield!;
     const waiting = pending.askedIds.filter((id) => !(id in pending.answers));
-    if (waiting.length === 0 || random() < 0.05) return "close";
+    must(waiting.length > 0, "yield prompt open with nobody to answer");
     return { id: pick(waiting, random), input: { type: "yield", leave: random() < 0.5 } };
   }
   const id = s.turnId;
@@ -98,12 +98,8 @@ function playMatch(seats: number, seed: number): Outcome {
     if (steps === dropAt) removeSeat(s, pick(ids, random));
     if (isFinal(s)) break;
     const move = drive(s, random);
-    if (move === "close") {
-      closeYield(s, ctx);
-    } else {
-      const r = applyInput(s, move.id, move.input, ctx);
-      must(r.ok, `refused ${JSON.stringify(move.input)}: ${r.ok ? "" : r.error}`);
-    }
+    const r = applyInput(s, move.id, move.input, ctx);
+    must(r.ok, `refused ${JSON.stringify(move.input)}: ${r.ok ? "" : r.error}`);
     checkInvariants(s);
   }
   must(s.endReason !== null, "no end reason");

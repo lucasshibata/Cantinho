@@ -8,14 +8,12 @@ import {
   MAX_SEATS,
   MIN_SEATS,
   SOLO_SEATS,
-  YIELD_ABSENT_MS,
 } from "./constants";
 import {
   abandon,
   advancePick,
   applyInput,
   beginPicking,
-  closeYield,
   createInitialState,
   finalScores,
   parseInput,
@@ -115,24 +113,38 @@ function setTimer(
   });
 }
 
-/** The disconnected human whose turn it is (rolling or buying), if any. */
-function absentOnTurn(room: Room<State>): string | null {
-  const state = room.state;
-  if (state.phase !== "rolling" && state.phase !== "buying") return null;
-  const player = room.getPlayer(state.turnId);
-  return player && !player.isBot && !player.connected ? player.id : null;
+function isAbsentHuman(room: Room<State>, id: string): boolean {
+  const player = room.getPlayer(id);
+  return player !== undefined && !player.isBot && !player.connected;
 }
 
-/** Safe fallback when the bot brain has nothing: roll, else resolve, else end the turn. */
+/** The disconnected human the match is waiting on: on turn, or asked to leave/stay. */
+function awaitedAbsent(room: Room<State>): string | null {
+  const { phase, turnId, pendingYield } = room.state;
+  if (phase === "yield" && pendingYield) {
+    const { askedIds, answers } = pendingYield;
+    return askedIds.find((id) => !(id in answers) && isAbsentHuman(room, id)) ?? null;
+  }
+  if (phase !== "rolling" && phase !== "buying") return null;
+  return isAbsentHuman(room, turnId) ? turnId : null;
+}
+
+/** Timer key of the autopilot for `id` in this situation. */
+function autoKey(state: State, id: string): string {
+  return state.phase === "yield" ? `yield:${state.resolutionSeq}:${id}` : `auto:${state.turnNo}`;
+}
+
+/** Safe fallback when the bot brain has nothing: stay, else roll, else resolve, else end the turn. */
 function defaultInput(state: State, id: string): Input | null {
   const view = buildPlayerView(state, { id }, { now: 0, nextInMs: null });
+  if (view.mustYield) return { type: "yield", leave: false };
   if (view.canRoll) return { type: "roll" };
   if (view.canResolve) return { type: "resolve" };
   if (view.canEndTurn) return { type: "end_turn" };
   return null;
 }
 
-/** Plays one step of the turn of an absent human with the bot brain. */
+/** Plays one step (of the turn, or the leave/stay answer) of an absent human with the bot brain. */
 function playForAbsent(room: Room<State>, playerId: string): void {
   const state = room.state;
   if (!state.autopilotIds.includes(playerId)) state.autopilotIds.push(playerId);
@@ -147,36 +159,18 @@ function playForAbsent(room: Room<State>, playerId: string): void {
   reconcile(room);
 }
 
-/** Absent humans asked to leave/stay answer through the bot brain. */
-function answerForAbsent(room: Room<State>): void {
-  const state = room.state;
-  const pending = state.pendingYield;
-  if (state.phase !== "yield" || !pending) return;
-  for (const id of [...pending.askedIds]) {
-    if (state.phase !== "yield" || !state.pendingYield) break;
-    if (id in state.pendingYield.answers) continue;
-    const p = room.getPlayer(id);
-    if (!p || p.isBot || p.connected) continue;
-    const input = chooseBotInput(state, id, () => room.random());
-    if (!input || input.type !== "yield") continue;
-    const result = applyInput(state, id, input, makeCtx(room));
-    if (result.ok) emitAll(room, result.events);
-  }
-  reconcile(room);
-}
-
 /**
- * Keeps exactly one timer matching the situation: the stage of the creature pick, the leave/stay prompt (absent humans answer
- * early, the rest stay at the deadline), the scoreboard in `final`, and the autopilot while a
- * disconnected human is on turn. Connected humans have no timer at all.
+ * Keeps exactly one timer matching the situation: the stage of the creature pick,
+ * the scoreboard in `final`, and the autopilot while the match waits on a disconnected human.
+ * After the pick, connected humans have no timer at all, not even to leave or stay.
  */
 function reconcile(room: Room<State>): void {
   const state = room.state;
+  const absentId = awaitedAbsent(room);
   let key: string | null = null;
   if (state.phase === "final") key = "final";
   else if (state.phase === "picking" && state.pick) key = `pick:${state.pick.stage}`;
-  else if (state.phase === "yield" && state.pendingYield) key = `yield:${state.resolutionSeq}`;
-  else if (absentOnTurn(room)) key = `auto:${state.turnNo}`;
+  else if (absentId) key = autoKey(state, absentId);
 
   const current = timers.get(state);
   if (current && current.key === key) return;
@@ -192,28 +186,13 @@ function reconcile(room: Room<State>): void {
       reconcile(room);
     };
     setTimer(room, key, [{ ms: state.pick.endsAt - room.now(), fire }]);
-  } else if (state.phase === "yield" && state.pendingYield) {
-    const remaining = state.pendingYield.deadline - room.now();
-    const absentMs = Math.min(YIELD_ABSENT_MS, remaining);
-    setTimer(room, key, [
-      { ms: absentMs, fire: () => answerForAbsent(room) },
-      {
-        ms: remaining,
-        fire: () => {
-          if (state.phase !== "yield") return;
-          emitAll(room, closeYield(state, makeCtx(room)));
-          reconcile(room);
-        },
-      },
-    ]);
-  } else {
-    const id = state.turnId;
-    const delay = state.autopilotIds.includes(id) ? AUTOPILOT_STEP_MS : AUTOPILOT_AFTER_MS;
+  } else if (absentId) {
+    const delay = state.autopilotIds.includes(absentId) ? AUTOPILOT_STEP_MS : AUTOPILOT_AFTER_MS;
     setTimer(room, key, [
       {
         ms: delay,
         fire: () => {
-          if (absentOnTurn(room) === id && state.turnId === id) playForAbsent(room, id);
+          if (awaitedAbsent(room) === absentId) playForAbsent(room, absentId);
           else reconcile(room);
         },
       },
@@ -229,10 +208,10 @@ function nextInMs(room: Room<State>): number | null {
 /** Who the table waits on (or is played for by the autopilot), with the time left of the grace. */
 function absentTurn(room: Room<State>): AbsentTurn | null {
   const state = room.state;
-  const id = absentOnTurn(room);
+  const id = awaitedAbsent(room);
   if (!id) return null;
   const timer = timers.get(state);
-  const waiting = timer?.key === `auto:${state.turnNo}` && !state.autopilotIds.includes(id);
+  const waiting = timer?.key === autoKey(state, id) && !state.autopilotIds.includes(id);
   return {
     playerId: id,
     name: room.getPlayer(id)?.name ?? "Jogador",

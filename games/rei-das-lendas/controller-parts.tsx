@@ -5,8 +5,7 @@ import { BigButton, Icon, cn } from "@party-games/ui";
 import { useEffect, useState } from "react";
 import { getCardDef } from "./cards";
 import { CardView } from "./card-view";
-import { WIN_FAME, YIELD_MS } from "./constants";
-import { secondsLeft } from "./controller-format";
+import { WIN_FAME } from "./constants";
 import { CreaturePortrait, MonsterBadge } from "./monster-badge";
 import { ART, type TokenKind } from "./art";
 import { Token } from "./token";
@@ -217,22 +216,10 @@ export function CardDetail({
   );
 }
 
-/** Local countdown that follows the server value every time it changes. */
-function useCountdown(remainingMs: number): number {
-  const [prev, setPrev] = useState(remainingMs);
-  const [left, setLeft] = useState(remainingMs);
-  if (prev !== remainingMs) {
-    setPrev(remainingMs);
-    setLeft(remainingMs);
-  }
-  useEffect(() => {
-    const timer = setInterval(() => setLeft((l) => Math.max(0, l - 250)), 250);
-    return () => clearInterval(timer);
-  }, []);
-  return left;
-}
+/** A sent answer hides the buttons until the view moves on, or this long (a lost message). */
+const ANSWER_LOCK_MS = 3_000;
 
-/** Full-screen "leave or stay" prompt: cannot be ignored. */
+/** Full-screen "leave or stay" prompt: cannot be ignored and has no time limit. */
 export function YieldPrompt({
   view,
   players,
@@ -242,8 +229,12 @@ export function YieldPrompt({
   players: readonly PublicPlayer[];
   onAnswer: (leave: boolean) => void;
 }) {
-  const left = useCountdown(view.pendingYield?.remainingMs ?? YIELD_MS);
   const [answered, setAnswered] = useState(false);
+  useEffect(() => {
+    if (!answered) return;
+    const timer = setTimeout(() => setAnswered(false), ANSWER_LOCK_MS);
+    return () => clearTimeout(timer);
+  }, [answered]);
   const attacker = view.pendingYield ? nameOf(players, view.pendingYield.attackerId) : "alguém";
   const answer = (leave: boolean) => {
     setAnswered(true);
@@ -276,9 +267,6 @@ export function YieldPrompt({
         <span>
           <Token kind="hp" /> {view.me?.hp ?? 0}/{view.me?.maxHp ?? 0}
         </span>
-        <span className="tabular-nums" aria-live="off">
-          <img src={ART.hourglass} alt="" className="inline h-[1.6em]" /> {secondsLeft(left)}s
-        </span>
       </p>
       {waiting ? (
         <p className="text-2xl font-black" role="status">
@@ -287,8 +275,8 @@ export function YieldPrompt({
       ) : (
         <>
           <p className="max-w-md text-sm font-bold text-white/85">
-            Fugir deixa seu lugar para o atacante. Ficar mantém a posição. Se o tempo acabar, você
-            fica.
+            Fugir deixa seu lugar para o atacante. Ficar mantém a posição. Pense com calma: não há
+            limite de tempo.
           </p>
           <div className="grid w-full max-w-xl grid-cols-2 gap-3">
             <BigButton

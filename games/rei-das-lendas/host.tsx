@@ -1,7 +1,7 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { InlineAvatar, useEventSound } from "@party-games/ui";
+import { InlineAvatar } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { allArtUrls } from "./art";
@@ -15,6 +15,7 @@ import { AbsentBanner } from "./host-absent";
 import { YieldBanner } from "./host-yield";
 import type { HostView, Resolution } from "./types";
 import { isGameEvent } from "./types";
+import { useGameSounds } from "./use-game-sounds";
 
 /** How long the resolution summary stays on screen, and how long a die shakes. */
 const SUMMARY_MS = 2_500;
@@ -35,33 +36,7 @@ export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewP
     for (const url of allArtUrls()) new Image().src = url;
   }, []);
 
-  useEventSound(lastEvent, (event) => {
-    if (!isGameEvent(event)) return null;
-    switch (event.type) {
-      case "pick_open":
-        return "whoosh";
-      case "picked":
-        return "point";
-      case "rolled":
-        return "dice";
-      case "resolved":
-        return event.resolution.hits.length > 0 ? "hit" : null;
-      case "entered":
-        return "door";
-      case "yield_asked":
-        return "turn";
-      case "eliminated":
-        return "death";
-      case "bought":
-        return "coin";
-      case "turn_start":
-        return "turn";
-      case "game_over":
-        return "win";
-      default:
-        return null;
-    }
-  });
+  useGameSounds(lastEvent);
 
   // Start the shake on a new "rolled" event. The stop timer lives in its own effect (keyed by the
   // shake itself): a following event (e.g. "resolved" right after the last roll) must not cancel it.

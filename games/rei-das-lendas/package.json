@@ -9,7 +9,8 @@
     "./controller": "./controller.tsx",
     "./tutorial": "./tutorial.tsx",
     "./art": "./art.ts",
-    "./cards": "./cards.ts"
+    "./cards": "./cards.ts",
+    "./sounds": "./sounds.ts"
   },
   "scripts": {
     "lint": "eslint .",

@@ -80,7 +80,7 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
         </li>
         <li>
           Se você está no Olimpo e apanhou, escolhe em segredo: fugir (o atacante entra no seu
-          lugar) ou ficar. Se o tempo acabar, você fica.
+          lugar) ou ficar. Não há limite de tempo.
         </li>
         <li>Com muitas lendas vivas existe também o Santuário, um segundo lugar de briga.</li>
         <li>

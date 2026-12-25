@@ -1,7 +1,7 @@
 "use client";
 
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { BigButton, Icon, Toast, cn, useEventSound } from "@party-games/ui";
+import { BigButton, Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CardView } from "./card-view";
 import { previewLines } from "./controller-format";
@@ -22,6 +22,7 @@ import { RulesSheet } from "./rules-sheet";
 import { Token } from "./token";
 import type { Input, PlayerView } from "./types";
 import { isGameEvent } from "./types";
+import { useGameSounds } from "./use-game-sounds";
 
 type Props = ControllerViewProps<PlayerView, Input>;
 
@@ -70,25 +71,7 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
     return () => clearTimeout(timer);
   }, [rollingIdx]);
 
-  useEventSound(lastEvent, (raw) => {
-    if (!isGameEvent(raw)) return null;
-    switch (raw.type) {
-      case "picked":
-        return raw.playerId === me.id ? "point" : null;
-      case "rolled":
-        return raw.playerId === me.id ? "dice" : null;
-      case "yield_asked":
-        return raw.playerIds.includes(me.id) ? "turn" : null;
-      case "bought":
-        return raw.playerId === me.id ? "coin" : null;
-      case "eliminated":
-        return raw.playerId === me.id ? "death" : null;
-      case "turn_start":
-        return raw.playerId === me.id ? "turn" : null;
-      default:
-        return null;
-    }
-  });
+  useGameSounds(lastEvent, me.id);
 
   const eventKey = lastEvent?.key ?? null;
   useEffect(() => {
