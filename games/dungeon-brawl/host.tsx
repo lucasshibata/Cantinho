@@ -1,9 +1,8 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { cn, playClip, usePreloadClips } from "@party-games/ui";
-import { useEffect, useRef } from "react";
-import { DungeonStyles, toKeyedEvent, type KeyedEvent } from "./anim";
+import { cn } from "@party-games/ui";
+import { DungeonStyles, toKeyedEvent } from "./anim";
 import { RequirementNamesContext } from "./card-view";
 import { AbsentBanner } from "./host-absent";
 import { FinalPanel } from "./host-final";
@@ -12,10 +11,10 @@ import { Seat } from "./host-seat";
 import { LevelBoard } from "./level-board";
 import { CombatPanel, DoorPanel, ResultPanel } from "./host-stage";
 import { PHASE_LABEL } from "./labels";
-import { SOUND_URLS, soundsFor } from "./sounds";
 import { TV_ART, signStyle } from "./tv-art";
 import { Art, TableBackdrop, usePreloadTvArt } from "./tv-look";
 import type { HostView } from "./types";
+import { useGameSounds } from "./use-game-sounds";
 
 /** Up to this many players fit in a single column. */
 const ONE_COLUMN_SEATS = 3;
@@ -50,30 +49,6 @@ function TopBar({ view }: { view: HostView }) {
       </span>
     </header>
   );
-}
-
-/** Plays the sounds of each new event; consequences sent in the same burst wait for their turn. */
-function useGameSounds(event: KeyedEvent | null, players: HostView["players"]): void {
-  usePreloadClips(SOUND_URLS);
-  const seen = useRef<number | null>(null);
-  /** When (`performance.now()`) the next consequence may sound. */
-  const freeAt = useRef(0);
-  /** Last known level of each player, to tell up from down. */
-  const levels = useRef(new Map<string, number>());
-  useEffect(() => {
-    if (!event || seen.current === event.key) return;
-    seen.current = event.key;
-    const e = event.event;
-    const now = performance.now();
-    const before = e.type === "level_changed" ? (levels.current.get(e.playerId) ?? 1) : 1;
-    const plan = soundsFor(e, Math.max(0, freeAt.current - now) / 1000, before);
-    freeAt.current = now + plan.hold * 1000;
-    if (e.type === "level_changed") levels.current.set(e.playerId, e.level);
-    for (const clip of plan.clips) playClip(clip);
-  }, [event]);
-  useEffect(() => {
-    for (const p of players) levels.current.set(p.id, p.level);
-  }, [players]);
 }
 
 export default function DungeonBrawlHost({ view, players, lastEvent }: HostViewProps<HostView>) {

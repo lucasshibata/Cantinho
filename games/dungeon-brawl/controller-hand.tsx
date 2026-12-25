@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { BigButton } from "@party-games/ui";
-import { CardView } from "./card-view";
 import { CardRow } from "./card-row";
 import { ACTION_LABEL } from "./labels";
-import { Sheet } from "./sheet";
+import { CardSheet, CardSheetNote, Sheet } from "./sheet";
 import type { CardAction, HandCard, Input, PlayTarget, PlayerView } from "./types";
 
 type Pending = { action: CardAction } | null;
@@ -87,7 +86,7 @@ function targetOptions(
   return null;
 }
 
-/** Bottom sheet with what can be done with one hand card. */
+/** One hand card opened, with what can be done with it. */
 export function HandSheet({ entry, view, send, onClose, onSell }: HandSheetProps) {
   const [pending, setPending] = useState<Pending>(null);
   const { card } = entry;
@@ -125,34 +124,25 @@ export function HandSheet({ entry, view, send, onClose, onSell }: HandSheetProps
   };
 
   const picking = pending ? targetOptions(pending.action, view, card) : null;
+  if (picking && pending) {
+    return (
+      <Sheet title={picking.title} onClose={onClose}>
+        <ChoiceList options={picking.options} onPick={(choice) => run(pending.action, choice)} />
+        <BigButton variant="ghost" onClick={() => setPending(null)} aria-label="Voltar">
+          Voltar
+        </BigButton>
+      </Sheet>
+    );
+  }
   return (
-    <Sheet title={picking ? picking.title : card.name} onClose={onClose}>
-      {picking && pending ? (
-        <>
-          <ChoiceList options={picking.options} onPick={(choice) => run(pending.action, choice)} />
-          <BigButton variant="ghost" onClick={() => setPending(null)} aria-label="Voltar">
-            Voltar
-          </BigButton>
-        </>
-      ) : (
-        <>
-          <div className="flex justify-center">
-            <CardView card={card} size="xl" />
-          </div>
-          {entry.actions.length === 0 ? (
-            <p className="text-center text-lg font-bold text-white/80">Nada a fazer com esta carta agora.</p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {entry.actions.map((action) => (
-                <BigButton key={action} aria-label={ACTION_LABEL[action]} onClick={() => choose(action)}>
-                  {ACTION_LABEL[action]}
-                </BigButton>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </Sheet>
+    <CardSheet card={card} onClose={onClose}>
+      {entry.actions.length === 0 && <CardSheetNote>Nada a fazer com esta carta agora.</CardSheetNote>}
+      {entry.actions.map((action) => (
+        <BigButton key={action} className="px-3 py-3" aria-label={ACTION_LABEL[action]} onClick={() => choose(action)}>
+          {ACTION_LABEL[action]}
+        </BigButton>
+      ))}
+    </CardSheet>
   );
 }
 

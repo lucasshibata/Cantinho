@@ -33,6 +33,16 @@ export function ControllerRoom({ code }: { code: string }) {
   const inRoom = validCode && (status === "connected" || status === "reconnecting");
 
   useWakeLock(inRoom);
+  // iPhones only allow audio started inside a tap, and suspend it again when the screen locks:
+  // every tap (re)opens it, otherwise the sounds of the games would stay silent.
+  useEffect(() => {
+    window.addEventListener("click", unlockAudio);
+    window.addEventListener("touchend", unlockAudio);
+    return () => {
+      window.removeEventListener("click", unlockAudio);
+      window.removeEventListener("touchend", unlockAudio);
+    };
+  }, []);
   // Orientation the running game requires (web registry), if any.
   const required =
     snapshot?.phase === "playing" && snapshot.game

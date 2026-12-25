@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { BigButton, Icon } from "@party-games/ui";
 import { CardRow } from "./card-row";
-import { CardView } from "./card-view";
-import { Sheet } from "./sheet";
+import { CardSheet } from "./sheet";
 import type { Input, PlayerView } from "./types";
 
 /** Charity phase: pick exactly `charityCount` cards to give away. Every card can be opened to read it. */
@@ -61,11 +60,9 @@ export function Charity({ view, send }: { view: PlayerView; send(input: Input): 
         Entregar ({selected.length}/{need})
       </BigButton>
       {open && (
-        <Sheet title={open.name} onClose={() => setOpenId(null)}>
-          <div className="flex justify-center">
-            <CardView card={open} size="xl" />
-          </div>
+        <CardSheet card={open} onClose={() => setOpenId(null)}>
           <BigButton
+            className="px-3 py-3"
             variant={openSelected ? "secondary" : "primary"}
             disabled={!openSelected && full}
             aria-label={openSelected ? "Tirar da caridade" : "Escolher para dar"}
@@ -76,7 +73,7 @@ export function Charity({ view, send }: { view: PlayerView; send(input: Input): 
           >
             {openSelected ? "Tirar da caridade" : full ? `Já escolheu ${need}` : "Escolher para dar"}
           </BigButton>
-        </Sheet>
+        </CardSheet>
       )}
     </div>
   );

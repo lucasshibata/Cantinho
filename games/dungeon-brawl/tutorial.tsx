@@ -1,12 +1,19 @@
 "use client";
 
-import { Icon, type GameTutorial } from "@party-games/ui";
+import type { GameTutorial } from "@party-games/ui";
 import { FLEE_TARGET, MAX_BUY_LEVEL, WIN_LEVEL } from "./constants";
+import { SOUNDS } from "./sounds";
 import { DoorStage, FightStage } from "./tutorial-door";
 import { FleeStage, MeddleStage } from "./tutorial-fight";
 import { GearStage, WinStage } from "./tutorial-gear";
+import { GOBLIN, TV_ART } from "./tv-art";
 
 /* Tutorial shown before the match (see packages/ui/src/tutorial). */
+
+/** Picture of a control on the phone (fills the square of the icon). */
+function Picture({ src }: { src: string }) {
+  return <img src={src} alt="" draggable={false} className="size-full object-contain p-0.5" />;
+}
 
 const tutorial: GameTutorial = {
   goal: `Seja o primeiro a chegar ao nível ${WIN_LEVEL} matando um monstro.`,
@@ -19,9 +26,8 @@ const tutorial: GameTutorial = {
       durationMs: 9000,
       Stage: DoorStage,
       sounds: [
-        { beat: 1, sound: "tap" },
-        { beat: 2, sound: "door" },
-        { beat: 3, sound: "card" },
+        { beat: 2, sound: SOUNDS.kick },
+        { beat: 3, sound: SOUNDS.monster },
       ],
     },
     {
@@ -32,9 +38,10 @@ const tutorial: GameTutorial = {
       durationMs: 9500,
       Stage: FightStage,
       sounds: [
-        { beat: 2, sound: "card" },
-        { beat: 3, sound: "card" },
-        { beat: 4, sound: "levelUp" },
+        { beat: 2, sound: SOUNDS.equip },
+        { beat: 3, sound: SOUNDS.equip },
+        { beat: 4, sound: SOUNDS.combatWon },
+        { beat: 5, sound: SOUNDS.levelUp },
       ],
     },
     {
@@ -45,9 +52,9 @@ const tutorial: GameTutorial = {
       durationMs: 9500,
       Stage: MeddleStage,
       sounds: [
-        { beat: 1, sound: "curse" },
-        { beat: 3, sound: "match" },
-        { beat: 4, sound: "coin" },
+        { beat: 1, sound: SOUNDS.boost },
+        { beat: 3, sound: SOUNDS.card },
+        { beat: 4, sound: SOUNDS.loot },
       ],
     },
     {
@@ -58,9 +65,8 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: FleeStage,
       sounds: [
-        { beat: 1, sound: "dice" },
-        { beat: 2, sound: "lose" },
-        { beat: 3, sound: "curse" },
+        { beat: 1, sound: SOUNDS.dice },
+        { beat: 2, sound: SOUNDS.caught },
       ],
     },
     {
@@ -71,10 +77,9 @@ const tutorial: GameTutorial = {
       durationMs: 9000,
       Stage: GearStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 2, sound: "tap" },
-        { beat: 3, sound: "coin" },
-        { beat: 4, sound: "levelUp" },
+        { beat: 1, sound: SOUNDS.equip },
+        { beat: 3, sound: SOUNDS.loot },
+        { beat: 4, sound: SOUNDS.levelUp },
       ],
     },
     {
@@ -85,17 +90,17 @@ const tutorial: GameTutorial = {
       durationMs: 7500,
       Stage: WinStage,
       sounds: [
-        { beat: 2, sound: "card" },
-        { beat: 3, sound: "win" },
+        { beat: 2, sound: SOUNDS.monster },
+        { beat: 3, sound: SOUNDS.win },
       ],
     },
   ],
   controls: [
-    { icon: <Icon name="doorGate" />, label: "Chutar a porta!", detail: "Abre a sua vez e revela uma carta." },
-    { icon: <Icon name="cards" />, label: "Toque numa carta", detail: "Lê e usa: equipar, jogar na briga ou amaldiçoar." },
-    { icon: <Icon name="handshake" />, label: "Pedir ajuda", detail: "Escolha quem chamar e quantos tesouros oferecer." },
-    { icon: <Icon name="run" />, label: "Rolar para fugir", detail: "Aparece quando você perde a briga." },
-    { icon: <Icon name="coins" />, label: "Aba Vender", detail: "Marque itens e poções e transforme em ouro." },
+    { icon: <Picture src={TV_ART.door} />, label: "Chutar a porta!", detail: "Abre a sua vez e revela uma carta." },
+    { icon: <Picture src={TV_ART.dungeonDeck} />, label: "Toque numa carta", detail: "Lê e usa: equipar, jogar na briga ou amaldiçoar." },
+    { icon: <Picture src={TV_ART.heroShield} />, label: "Pedir ajuda", detail: "Escolha quem chamar e quantos tesouros oferecer." },
+    { icon: <Picture src={GOBLIN.running} />, label: "Rolar para fugir", detail: "Aparece quando você perde a briga." },
+    { icon: <Picture src={TV_ART.chest} />, label: "Aba Vender", detail: "Marque itens e poções e transforme em ouro." },
   ],
 };
 

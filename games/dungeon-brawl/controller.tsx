@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { BigButton, Icon, InlineAvatar, cn, type IconName, playCue, useEventSound } from "@party-games/ui";
+import { BigButton, Icon, InlineAvatar, cn, type IconName, playCue } from "@party-games/ui";
 import { DungeonStyles, RollingDie, toKeyedEvent } from "./anim";
 import { CardChip, RequirementNamesContext } from "./card-view";
 import { Charity } from "./controller-charity";
@@ -13,6 +13,7 @@ import { EquipTab, LogTab } from "./controller-tabs";
 import { TradeTab } from "./controller-trade";
 import { PHASE_LABEL } from "./labels";
 import type { Input, PlayerView } from "./types";
+import { useGameSounds } from "./use-game-sounds";
 
 type Tab = "hand" | "equip" | "sell" | "trade" | "log";
 
@@ -134,6 +135,9 @@ function FinalScreen({ view }: { view: PlayerView }) {
   );
 }
 
+/** The scrolling area clips: it is wider than its content so rings and shadows are not cut. */
+const SCROLL = "-mx-2 min-h-0 flex-1 touch-manipulation overflow-y-auto px-2 pt-1";
+
 export default function DungeonBrawlController(props: ControllerViewProps<PlayerView, Input>) {
   return (
     <RequirementNamesContext.Provider value={props.view.requirementNames}>
@@ -159,15 +163,6 @@ function ControllerScreen({ view, me, sendInput, lastEvent }: ControllerViewProp
     else if (e.type === "flee_roll" && e.playerId === me.id) vibrate(40);
   }, [lastEvent, me.id]);
 
-  useEventSound(lastEvent, (raw) => {
-    const e = toKeyedEvent({ key: 0, event: raw })?.event;
-    if (!e) return null;
-    if (e.type === "flee_roll" && e.playerId === me.id) return e.success ? "dice" : "wrong";
-    if (e.type === "level_changed" && e.playerId === me.id) return "levelUp";
-    if (e.type === "death" && e.playerId === me.id) return "death";
-    if (e.type === "game_over") return e.winnerId === me.id ? "win" : "lose";
-    return null;
-  });
   // A soft bell when the turn becomes mine.
   const wasMyTurn = useRef(false);
   const myTurn = view.activeId === view.meId && view.phase !== "final";
@@ -180,6 +175,7 @@ function ControllerScreen({ view, me, sendInput, lastEvent }: ControllerViewProp
   }, [myTurn]);
 
   const event = toKeyedEvent(lastEvent);
+  useGameSounds(event, view.players, me.id);
   const myRoll = event && event.event.type === "flee_roll" && event.event.playerId === me.id ? event.event : null;
 
   if (!view.seated) {
@@ -187,7 +183,7 @@ function ControllerScreen({ view, me, sendInput, lastEvent }: ControllerViewProp
   }
   if (view.phase === "final") {
     return (
-      <div className="touch-manipulation min-h-0 w-full flex-1 overflow-y-auto" style={{ touchAction: "pan-y" }}>
+      <div className={SCROLL} style={{ touchAction: "pan-y" }}>
         <DungeonStyles />
         <FinalScreen view={view} />
       </div>
@@ -195,7 +191,7 @@ function ControllerScreen({ view, me, sendInput, lastEvent }: ControllerViewProp
   }
   if (view.charityCount > 0) {
     return (
-      <div className="touch-manipulation min-h-0 w-full flex-1 overflow-y-auto pb-4" style={{ touchAction: "pan-y" }}>
+      <div className={cn(SCROLL, "pb-4")} style={{ touchAction: "pan-y" }}>
         <Charity view={view} send={sendInput} />
       </div>
     );
@@ -207,7 +203,7 @@ function ControllerScreen({ view, me, sendInput, lastEvent }: ControllerViewProp
   };
 
   return (
-    <div className="touch-manipulation min-h-0 w-full flex-1 overflow-y-auto pb-4" style={{ touchAction: "pan-y" }}>
+    <div className={cn(SCROLL, "pb-4")} style={{ touchAction: "pan-y" }}>
       <div className="flex flex-col gap-3">
       <DungeonStyles />
       <Header view={view} me={me} />

@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import { Icon, cn } from "@party-games/ui";
 import { cardArtUrl } from "./card-art";
 import { ABILITY_TEXT, KIND_ICON, KIND_LABEL, KIND_STYLE, SLOT_ICON, SLOT_LABEL, describeEffects, requirementName, signed } from "./labels";
+import { TV_ART } from "./tv-art";
 import type { Card, Requirement } from "./types";
 
 /** Class/race id -> card name, provided by host and controller from the view. */
@@ -19,7 +20,6 @@ const sizes = {
   pair: "w-[8.4rem]",
   result: "w-[12rem]",
   lg: "w-56",
-  xl: "w-[17rem]",
   fill: "w-full",
 } as const;
 
@@ -137,7 +137,7 @@ export function CardView({ card, size = "md", className, selected = false, compa
       <div
         className={cn(
           "relative h-full w-full overflow-hidden rounded-[6cqw] text-center shadow-xl ring-[1.5cqw]",
-          card && style ? cn("text-[#3b2410]", selected ? "ring-white" : style.ring) : "flex flex-col items-center justify-center gap-[2cqw] bg-slate-700 p-[5cqw] text-white/40 ring-white/20",
+          card && style ? cn("text-[#3b2410]", selected ? "ring-white" : style.ring) : "flex flex-col items-center justify-center bg-[#7a2326] ring-[#e7d3a8]",
           selected && "scale-[0.97] ring-[3cqw] ring-white",
         )}
       >
@@ -194,9 +194,7 @@ export function CardView({ card, size = "md", className, selected = false, compa
             </div>
           </>
         ) : (
-          <span aria-hidden className="text-[40cqw]">
-            <Icon name="doorGate" />
-          </span>
+          <img src={TV_ART.door} alt="" aria-hidden draggable={false} className="w-[72cqw]" />
         )}
       </div>
     </div>

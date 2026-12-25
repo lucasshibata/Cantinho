@@ -3,7 +3,7 @@ import { getCard } from "./cards";
 import type { GameEvent } from "./types";
 
 /*
- * Sons da TV (`apps/web/public/dungeon-brawl/sons/`), gerados na ElevenLabs.
+ * Sons do jogo, na TV e nos celulares (`apps/web/public/dungeon-brawl/sons/`), gerados na ElevenLabs.
  * `volume` iguala os arquivos, que saíram com volumes muito diferentes, e `offset` pula o silêncio
  * do começo (ambos medidos nos MP3: trocou o arquivo, confira os dois).
  */
@@ -12,11 +12,11 @@ const url = (name: string) => `/dungeon-brawl/sons/${name}.mp3`;
 
 export const SOUNDS = {
   kick: { src: url("chute"), volume: 0.6 },
-  monster: { src: url("monstro"), volume: 0.8 },
+  monster: { src: url("monstro"), volume: 0.5 },
   curse: { src: url("maldicao"), volume: 1, offset: 0.08 },
   loot: { src: url("fucar"), volume: 2.5, offset: 0.12 },
   card: { src: url("carta"), volume: 0.8, offset: 0.28 },
-  equip: { src: url("equipar"), volume: 0.9, offset: 0.06 },
+  equip: { src: url("equipar"), volume: 0.35, offset: 0.06 },
   potion: { src: url("pocao"), volume: 2, offset: 0.12 },
   boost: { src: url("reforco"), volume: 0.5 },
   combatWon: { src: url("venceu"), volume: 1.2, offset: 0.18 },
@@ -102,4 +102,16 @@ export function soundsFor(event: GameEvent, wait: number, levelBefore: number): 
       // Sem vencedor (só sobraram bots): nada a comemorar.
       return { clips: [at(event.winnerId ? SOUNDS.win : SOUNDS.levelDown, wait)], hold: wait };
   }
+}
+
+/**
+ * Sons no celular de `me`: só o que ele fez ou o que aconteceu com ele (o resto já soa na TV), no
+ * mesmo instante da TV. O `hold` dos outros também conta, para as consequências caírem juntas.
+ */
+export function phoneSoundsFor(event: GameEvent, me: string, wait: number, levelBefore: number): SoundPlan {
+  const plan = soundsFor(event, wait, levelBefore);
+  if (event.type === "game_over") {
+    return event.winnerId === me ? plan : { ...plan, clips: [at(SOUNDS.levelDown, wait)] };
+  }
+  return event.playerId === me ? plan : { ...plan, clips: [] };
 }

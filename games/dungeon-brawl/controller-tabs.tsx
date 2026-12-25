@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { BigButton, Icon } from "@party-games/ui";
-import { CardView } from "./card-view";
 import { CardRow } from "./card-row";
 import { EquipmentDoll } from "./equipment-doll";
 import { LOG_ICON } from "./labels";
-import { Sheet } from "./sheet";
+import { CardSheet, CardSheetNote } from "./sheet";
 import type { Card, Input, PlayerView } from "./types";
 
 /** Opened card of the Equip tab: the full card plus what can be done with it now. */
@@ -24,26 +23,26 @@ function EquippedSheet({
   onClose(): void;
 }) {
   const isItem = card.kind === "item";
+  const canUnequip = isItem && view.canManageItems;
+  const canSell = isItem && view.canSell;
   return (
-    <Sheet title={card.name} onClose={onClose}>
-      <div className="flex justify-center">
-        <CardView card={card} size="xl" />
-      </div>
-      {isItem && view.canManageItems && (
+    <CardSheet card={card} onClose={onClose}>
+      {!canUnequip && !canSell && <CardSheetNote>{isItem ? "Este item está equipado." : "Vale enquanto estiver com você."}</CardSheetNote>}
+      {canUnequip && (
         <BigButton
-          variant="secondary"
+          variant="secondary" className="px-3 py-3"
           aria-label={`Desequipar ${card.name}`}
           onClick={() => {
             send({ type: "unequip", cardId: card.id });
             onClose();
           }}
         >
-          Desequipar (volta para a mão)
+          Desequipar
         </BigButton>
       )}
-      {isItem && view.canSell && (
+      {canSell && (
         <BigButton
-          variant="secondary"
+          variant="secondary" className="px-3 py-3"
           aria-label={`Vender ${card.name}`}
           onClick={() => {
             onSell(card.id);
@@ -53,7 +52,7 @@ function EquippedSheet({
           Vender
         </BigButton>
       )}
-    </Sheet>
+    </CardSheet>
   );
 }
 

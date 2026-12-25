@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { BigButton, Icon, cn } from "@party-games/ui";
 import { CardRow } from "./card-row";
-import { CardView } from "./card-view";
-import { Sheet } from "./sheet";
+import { CardSheet, Sheet } from "./sheet";
 import type { Card, Input, PlayerView, TradeView } from "./types";
 
 const cardsWord = (n: number) => `${n} ${n === 1 ? "carta" : "cartas"}`;
@@ -270,11 +269,7 @@ export function TradeTab({ view, send }: { view: PlayerView; send(input: Input):
       )}
       {composing && <Composer view={view} send={send} onClose={() => setComposing(false)} />}
       {opened && (
-        <Sheet title={opened.name} onClose={() => setOpened(null)}>
-          <div className="flex justify-center">
-            <CardView card={opened} size="xl" />
-          </div>
-        </Sheet>
+        <CardSheet card={opened} onClose={() => setOpened(null)} />
       )}
     </div>
   );

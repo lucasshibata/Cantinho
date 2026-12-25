@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { playClip, playCue } from "../sound";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { playClip, playCue, usePreloadClips } from "../sound";
 import type { GameTutorial } from "./types";
 
 export interface TutorialClock {
@@ -18,6 +18,14 @@ export function useTutorialClock(tutorial: GameTutorial): TutorialClock {
   const [at, setAt] = useState({ scene: 0, beat: 0, run: 0, silent: false });
   const { scene: index, beat, run, silent } = at;
   const scene = tutorial.scenes[index];
+  const clips = useMemo(
+    () =>
+      tutorial.scenes.flatMap((s) =>
+        (s.sounds ?? []).flatMap(({ sound }) => (typeof sound === "string" ? [] : [sound.src])),
+      ),
+    [tutorial],
+  );
+  usePreloadClips(clips);
 
   useEffect(() => {
     if (!scene) return;

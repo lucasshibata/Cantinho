@@ -1,10 +1,27 @@
 "use client";
 /** Scenes: equipping and selling, and the race to the top level. */
-import { Actor, CastFace, Finger, Icon, Phone, Tag, type CastId, type TutorialStageProps } from "@party-games/ui";
+import { Actor, CastFace, Finger, Phone, type CastId, type TutorialStageProps } from "@party-games/ui";
 import { MAX_BUY_LEVEL, SELL_GOLD_PER_LEVEL, WIN_LEVEL } from "./constants";
 import { DOLL_IMAGE } from "./equipment-doll";
 import { MAP_HEIGHT, MAP_IMAGE, MAP_WIDTH, TILE_SPOT } from "./level-board";
-import { ARMOR, Card, itemCard, Level, monsterOf, MY_LEVEL, MY_POWER, WEAPON } from "./tutorial-parts";
+import {
+  ARMOR,
+  Badge,
+  Card,
+  Goblin,
+  Level,
+  MY_LEVEL,
+  MY_POWER,
+  Monster,
+  Note,
+  Pic,
+  Sign,
+  Table,
+  WEAPON,
+  itemCard,
+  monsterOf,
+} from "./tutorial-parts";
+import { TV_ART } from "./tv-art";
 
 const SOLD = [itemCard("geladeira-nas-costas"), itemCard("capacete-de-panela")];
 const GOLD = SOLD.reduce((sum, item) => sum + item.gold, 0);
@@ -23,21 +40,22 @@ export function GearStage({ beat }: TutorialStageProps) {
   const level = MY_LEVEL + (beat >= 4 ? LEVELS : 0);
   return (
     <>
+      <Table />
       <Actor x={17} y={51}>
         <Phone width={28} active>
           <Actor x={50} y={6}>
             <span className="text-[1.2em] font-black">Suas cartas</span>
           </Actor>
-          <Actor x={28} y={28} show={!equipped}>
+          <Actor x={28} y={26} show={!equipped}>
             <Card id={WEAPON.id} width={44} />
           </Actor>
           {SOLD.map((item, i) => (
-            <Actor key={item.id} x={28 + i * 44} y={62} show={!sold}>
+            <Actor key={item.id} x={28 + i * 44} y={64} show={!sold}>
               <Card id={item.id} width={42} selected={picked} />
             </Actor>
           ))}
           <Actor x={50} y={89} show={picked} scale={beat === 3 ? 0.93 : 1}>
-            <span className="grid place-items-center rounded-full bg-pop-yellow py-[0.6em] text-[1.3em] font-black text-ink" style={{ width: "86cqw" }}>
+            <span className="grid place-items-center rounded-[4cqw] bg-violet-500 py-[0.7em] text-[1.4em] font-black text-white" style={{ width: "86cqw" }}>
               {sold ? "Vendido!" : `Vender ${SOLD.length} itens`}
             </span>
           </Actor>
@@ -53,33 +71,28 @@ export function GearStage({ beat }: TutorialStageProps) {
       <Actor x={equipped ? 61 : 17} y={equipped ? 57 : 28} show={equipped} ms={800} z={3}>
         <Card id={WEAPON.id} width={11} />
       </Actor>
-      <Actor x={50} y={10} scale={beat === 1 ? 1.2 : 1} ease="pop">
-        <Tag className="text-[2em]">
-          <Icon name="swords" /> {equipped ? MY_POWER + (beat >= 4 ? LEVELS : 0) : MY_POWER - WEAPON.bonus}
-        </Tag>
+      <Actor x={50} y={12} scale={beat === 1 ? 1.15 : 1} ease="pop" z={4}>
+        <Badge src={TV_ART.heroShield} size={11}>
+          {equipped ? MY_POWER + (beat >= 4 ? LEVELS : 0) : MY_POWER - WEAPON.bonus}
+        </Badge>
       </Actor>
-      <Actor x={83} y={37} scale={beat === 3 ? 1.15 : 1} show={sold} ease="pop">
-        <Tag tone="dark" className="text-[2em]">
-          <Icon name="coins" /> {GOLD}
-        </Tag>
+      <Actor x={84} y={19} scale={beat >= 4 ? 1.15 : 1} ease="pop">
+        <Level level={level} size={12} />
       </Actor>
-      <Actor x={83} y={16} scale={beat >= 4 ? 1.25 : 1} ease="pop">
-        <Level level={level} className="text-[1.7em]" />
+      <Actor x={84} y={50} show={sold} scale={beat === 3 ? 1.1 : 1} ease="pop">
+        <Pic src={TV_ART.chest} width={15} />
       </Actor>
-      <Actor x={83} y={58} show={beat >= 4} ease="pop">
-        <Tag tone="good" className="text-[1.5em]">
-          +{LEVELS} nível!
-        </Tag>
+      <Actor x={84} y={70} show={sold} ease="pop" z={2}>
+        <Sign className="text-[1.9em]">{GOLD} de ouro</Sign>
       </Actor>
-      <Actor x={50} y={91} show={equipped && beat < 3} ease="pop">
-        <Tag tone="good" className="text-[1.5em]">
-          Equipou: +{WEAPON.bonus}
-        </Tag>
+      <Actor x={67} y={16} show={beat >= 4} ease="pop">
+        <Note className="text-[1.8em]">+{LEVELS} nível!</Note>
       </Actor>
-      <Actor x={64} y={91} show={beat >= 3} ease="pop">
-        <Tag tone="dark" className="text-[1.5em]">
-          Cada {SELL_GOLD_PER_LEVEL} de ouro = 1 nível
-        </Tag>
+      <Actor x={50} y={92} show={equipped && !sold} ease="pop">
+        <Note className="text-[1.8em]">Equipou: +{WEAPON.bonus} de força</Note>
+      </Actor>
+      <Actor x={64} y={92} show={sold} ease="pop">
+        <Note className="text-[1.8em]">Cada {SELL_GOLD_PER_LEVEL} de ouro = 1 nível</Note>
       </Actor>
     </>
   );
@@ -109,6 +122,7 @@ export function WinStage({ beat }: TutorialStageProps) {
   const won = beat >= 3;
   return (
     <>
+      <Table />
       <Actor x={MAP_X} y={50}>
         <img src={MAP_IMAGE} alt="" draggable={false} className="block max-w-none" style={{ width: `${MAP_W}cqw` }} />
       </Actor>
@@ -117,33 +131,33 @@ export function WinStage({ beat }: TutorialStageProps) {
         const spot = spotOnStage(level);
         return (
           <Actor key={racer.who} x={spot.x} y={spot.y} scale={racer.who === "ana" && beat >= 1 ? 1.35 : 1} ms={900} ease="pop" z={racer.who === "ana" ? 3 : 2}>
-            <CastFace who={racer.who} size={6} />
+            <span className="relative block">
+              {racer.who === "ana" && (
+                <span className="absolute -top-[2.7cqw] left-1/2 z-10 -translate-x-1/2">
+                  <Pic src={TV_ART.crown} width={4.4} />
+                </span>
+              )}
+              <CastFace who={racer.who} size={6} />
+            </span>
           </Actor>
         );
       })}
-      <Actor x={70} y={13}>
-        <Tag tone={won ? "yellow" : "dark"} className="text-[2em]">
-          {won ? (
-            <>
-              <Icon name="trophy" /> Nível {WIN_LEVEL}: venceu!
-            </>
-          ) : (
-            <>Ana está no nível {MAX_BUY_LEVEL}</>
-          )}
-        </Tag>
+      <Actor x={69} y={12}>
+        <Sign className="text-[2.2em]">
+          {won ? `Nível ${WIN_LEVEL}: venceu!` : `Ana está no nível ${MAX_BUY_LEVEL}`}
+        </Sign>
       </Actor>
-      <Actor x={beat >= 2 ? 70 : 108} y={52} scale={won ? 0.85 : 1} opacity={won ? 0.45 : 1} show={beat >= 2} ms={700}>
-        <Card id={LAST_MONSTER.id} width={24} />
+      <Actor x={beat >= 2 ? (won ? 57 : 69) : 112} y={52} rotate={won ? -8 : 0} scale={won ? 0.85 : 1} opacity={won ? 0.5 : 1} show={beat >= 2} ms={700}>
+        <Monster card={LAST_MONSTER} width={23} />
       </Actor>
-      <Actor x={70} y={52} rotate={-10} show={won} ease="pop" z={4}>
-        <Tag tone="bad" className="text-[2.4em]">
-          Derrotado!
-        </Tag>
+      <Actor x={57} y={54} rotate={-8} show={won} ease="pop" z={4}>
+        <Note className="text-[2.2em]">Derrotado!</Note>
       </Actor>
-      <Actor x={70} y={90} show={beat >= 1} ease="pop">
-        <Tag tone="good" className="text-[1.5em]">
-          O nível {WIN_LEVEL} só vem matando monstro
-        </Tag>
+      <Actor x={84} y={52} show={won} delay={200} ease="pop">
+        <Goblin pose="cheering" width={25} />
+      </Actor>
+      <Actor x={69} y={91} show={beat >= 1} ease="pop">
+        <Note className="text-[1.65em]">O nível {WIN_LEVEL} só vem matando monstro</Note>
       </Actor>
     </>
   );

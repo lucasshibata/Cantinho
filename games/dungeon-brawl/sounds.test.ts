@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DIE_ROLL_MS } from "./anim";
 import { ALL_CARDS } from "./cards";
-import { DIE_LANDS_AT, SOUNDS, SOUND_URLS, soundsFor } from "./sounds";
+import { DIE_LANDS_AT, SOUNDS, SOUND_URLS, phoneSoundsFor, soundsFor } from "./sounds";
 import type { Card, GameEvent } from "./types";
 
 const cardOf = (kind: Card["kind"]): string => {
@@ -53,5 +53,17 @@ describe("sons", () => {
     const event: GameEvent = { type: "level_changed", playerId: "a", level: 4 };
     expect(srcs(event, 0, 3)).toEqual([SOUNDS.levelUp.src]);
     expect(srcs(event, 0, 5)).toEqual([SOUNDS.levelDown.src]);
+  });
+
+  it("no celular soa só o que é do jogador, sem mudar o tempo de espera", () => {
+    const event = door("monster");
+    expect(phoneSoundsFor(event, "a", 0, 1)).toEqual(soundsFor(event, 0, 1));
+    expect(phoneSoundsFor(event, "b", 0, 1)).toEqual({ clips: [], hold: soundsFor(event, 0, 1).hold });
+  });
+
+  it("no fim, só o celular de quem venceu comemora", () => {
+    const over: GameEvent = { type: "game_over", winnerId: "a" };
+    expect(phoneSoundsFor(over, "a", 0, 1).clips[0]?.src).toBe(SOUNDS.win.src);
+    expect(phoneSoundsFor(over, "b", 0, 1).clips[0]?.src).toBe(SOUNDS.levelDown.src);
   });
 });
