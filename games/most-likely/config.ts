@@ -3,7 +3,7 @@ export const CONFIG = {
   rounds: 6,
   votingMs: 20_000,
   revealMs: 7_000,
-  finalMs: 5_000,
+  finalMs: 8_000,
   /** Points for a voter who picked a most-voted player ("votou com a maioria"). */
   majorityPoints: 100,
   /** Points for each most-voted player. */

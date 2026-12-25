@@ -22,6 +22,7 @@ const DECK_PROMPTS: Readonly<Record<DeckId, readonly string[]>> = {
 export interface State {
   /** Empty until a phrase pack is chosen. */
   prompts: string[];
+  deck: DeckId;
   /** 1-based. */
   round: number;
   phase: Phase;
@@ -71,6 +72,7 @@ function chooserId(room: MLRoom): string | null {
 function begin(room: MLRoom, deck: DeckId): void {
   const s = room.state;
   if (s.ended || s.phase !== "setup") return;
+  s.deck = deck;
   s.prompts = pickPrompts(DECK_PROMPTS[deck], CONFIG.rounds, () => room.random());
   startRound(room);
 }
@@ -141,6 +143,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   createState() {
     return {
       prompts: [],
+      deck: "classic",
       round: 1,
       phase: "setup",
       votes: {},
@@ -232,6 +235,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
       round: s.round,
       totalRounds: s.prompts.length,
       prompt: s.prompts[s.round - 1] ?? "",
+      deck: s.deck,
     };
     if (s.phase === "final" && s.final) {
       return { phase: "final", totalRounds: s.prompts.length, ...s.final, ...timing };
@@ -276,6 +280,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
       round: s.round,
       totalRounds: s.prompts.length,
       prompt: s.prompts[s.round - 1] ?? "",
+      deck: s.deck,
     };
     const myVote = s.votes[player.id] ?? null;
     if (s.phase === "final" && s.final) {

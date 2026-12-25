@@ -47,6 +47,8 @@ interface RoundInfo {
   totalRounds: number;
   /** Completion of "Quem é mais provável de…". */
   prompt: string;
+  /** Phrase pack being played. */
+  deck: DeckId;
 }
 
 /** Durations only: clients do not share the server clock. */
