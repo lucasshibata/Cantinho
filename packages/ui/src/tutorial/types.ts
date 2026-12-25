@@ -21,7 +21,7 @@ export interface TutorialScene {
   /** Whole scene, including the pause to take in the last beat. */
   durationMs: number;
   Stage: ComponentType<TutorialStageProps>;
-  /** Played by the TV when a beat starts (first showing only: the loop is silent). */
+  /** Played by the TV when a beat starts, every time around the loop. */
   sounds?: readonly { beat: number; sound: SoundCue | SoundClip }[];
 }
 

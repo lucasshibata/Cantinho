@@ -2,6 +2,10 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-25, Tutoriais: sons em todas as voltas.** O tutorial ficava mudo de propósito depois da primeira volta, o que parecia defeito; agora os sons tocam sempre que a cena se repete, em todos os jogos (`use-tutorial-clock.ts`). Pedido do usuário.
+
+- **2026-12-25, Rei das Lendas: símbolo de proibido centralizado no tutorial.** Na cena do Olimpo ("coração não cura"), o símbolo é maior que o dado e a grade o empurrava para baixo e para a direita; agora ele fica no centro do coração. Pedido do usuário.
+
 - **2026-12-25, Documentação dividida.** O `CLAUDE.md` da raiz ficou só com o funcionamento geral; cada jogo ganhou o próprio `games/<id>/CLAUDE.md` e o histórico veio para este arquivo. O arquivo único entrava inteiro em toda conversa e enchia o contexto. Os textos foram movidos sem mudar o conteúdo. Pedido do usuário.
 
 - **2026-12-25, Rei das Lendas: colunas de Fama na TV e tutorial com a arte nova.** A TV ganhou, à esquerda, uma coluna em pé por jogador que enche até os 20 de Fama (o tabuleiro ficou um pouco menor para caber). As 6 cenas do tutorial foram redesenhadas com cenário, molduras, bases, poses e efeitos do jogo, e a última mostra as mesmas colunas. Novos `fame-columns.tsx` e `fame-race.ts` (com teste). Regras não mudaram. Pedido do usuário. Conferido em capturas com dados de teste (1080p, 768p e 720p com 2, 4 e 6 lugares) e no tutorial rodando em tempo real. **Falta ver na TV, numa partida real.**

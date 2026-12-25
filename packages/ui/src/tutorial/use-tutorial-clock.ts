@@ -12,11 +12,11 @@ export interface TutorialClock {
   goTo(scene: number): void;
 }
 
-/** Plays the scenes one after the other, forever. Sounds only play the first time around. */
+/** Plays the scenes one after the other, forever, with their sounds every time around. */
 export function useTutorialClock(tutorial: GameTutorial): TutorialClock {
   const count = tutorial.scenes.length;
-  const [at, setAt] = useState({ scene: 0, beat: 0, run: 0, silent: false });
-  const { scene: index, beat, run, silent } = at;
+  const [at, setAt] = useState({ scene: 0, beat: 0, run: 0 });
+  const { scene: index, beat, run } = at;
   const scene = tutorial.scenes[index];
   const clips = useMemo(
     () =>
@@ -39,7 +39,6 @@ export function useTutorialClock(tutorial: GameTutorial): TutorialClock {
             scene: (index + 1) % count,
             beat: 0,
             run: now.run + 1,
-            silent: now.silent || index + 1 >= count,
           })),
         scene.durationMs,
       ),
@@ -49,13 +48,12 @@ export function useTutorialClock(tutorial: GameTutorial): TutorialClock {
   }, [scene, index, count, run]);
 
   useEffect(() => {
-    if (silent) return;
     for (const { beat: when, sound } of scene?.sounds ?? []) {
       if (when !== beat) continue;
       if (typeof sound === "string") playCue(sound);
       else playClip(sound);
     }
-  }, [scene, beat, run, silent]);
+  }, [scene, beat, run]);
 
   const goTo = useCallback(
     (next: number) =>
@@ -63,7 +61,6 @@ export function useTutorialClock(tutorial: GameTutorial): TutorialClock {
         scene: (next + count) % count,
         beat: 0,
         run: now.run + 1,
-        silent: now.silent,
       })),
     [count],
   );

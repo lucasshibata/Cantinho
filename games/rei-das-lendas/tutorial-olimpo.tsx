@@ -102,11 +102,11 @@ export function OlimpoStage({ beat }: TutorialStageProps) {
           +{beat >= 2 ? START_IN_SPOT_FAME : ENTER_SPOT_FAME} <Coin kind="fame" />
         </Plaque>
       </Actor>
-      {/* No healing inside. */}
+      {/* No healing inside. The sign is bigger than the die: a grid would push it off center. */}
       <Actor x={50} y={55} show={beat >= 5} ease="pop" z={5}>
         <div className="relative">
           <Die face="heart" size={10} />
-          <span className="absolute inset-0 grid place-items-center text-[6em] text-rose-600">
+          <span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 text-[6em] text-rose-600">
             <Icon name="cross" />
           </span>
         </div>
