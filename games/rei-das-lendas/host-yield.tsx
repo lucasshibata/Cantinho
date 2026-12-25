@@ -1,8 +1,8 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon } from "@party-games/ui";
 import { useEffect, useState } from "react";
+import { Hourglass } from "./host-effects";
 import type { YieldView } from "./types";
 
 /** Counts down locally from the last `remainingMs` the server sent. */
@@ -37,19 +37,20 @@ export function YieldBanner({
   const waiting = pending.askedIds.filter((id) => !pending.answeredIds.includes(id));
   return (
     <div
-      className="flex flex-col items-center gap-2 rounded-3xl bg-violet-600 px-8 py-4 text-center text-white"
+      className="rdl-scroll relative flex flex-col items-center gap-[0.2cqw] px-[4cqw] py-[3.1cqw] text-center text-[#3a2412] [--frame:3cqw]"
       role="status"
     >
-      <span className="text-4xl font-black">
-        <Icon name="hourglass" /> {names(waiting.length > 0 ? waiting : pending.askedIds, byId)}{" "}
+      <span className="text-[2cqw] font-black leading-tight">
+        <Hourglass className="h-[1.6em] align-middle" />{" "}
+        {names(waiting.length > 0 ? waiting : pending.askedIds, byId)}{" "}
         {(waiting.length || pending.askedIds.length) > 1 ? "estão decidindo" : "está decidindo"}:
         fugir ou ficar?
       </span>
-      <span className="text-2xl font-bold">
+      <span className="text-[1.6cqw] font-bold">
         Atacante: {byId.get(pending.attackerId)?.name ?? "Jogador"}
         {left !== null && <span className="ml-4 tabular-nums">{Math.ceil(left / 1000)} s</span>}
       </span>
-      <span className="text-xl font-semibold text-white/90">
+      <span className="text-[1.4cqw] font-semibold">
         Responderam {pending.answeredIds.length} de {pending.askedIds.length}
       </span>
     </div>

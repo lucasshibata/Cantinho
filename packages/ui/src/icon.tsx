@@ -50,6 +50,7 @@ import {
   LuFrown,
   LuHandshake,
   LuHourglass,
+  LuLock,
   LuArrowLeft,
   LuLogOut,
   LuMaximize,
@@ -116,6 +117,7 @@ const ICONS = {
   flag: LuFlag,
   timer: LuAlarmClock,
   hourglass: LuHourglass,
+  lock: LuLock,
   users: LuUsers,
   bot: LuBot,
   // feedback / results

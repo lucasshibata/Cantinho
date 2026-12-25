@@ -70,7 +70,7 @@ export const CARD_DEFS: readonly CardDef[] = [
     copies: 1,
   },
   {
-    id: "invasao-da-olimpo",
+    id: "invasao-do-olimpo",
     name: "Invasão do Olimpo",
     cost: 3,
     timing: "now",

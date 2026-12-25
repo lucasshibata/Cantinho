@@ -7,8 +7,8 @@ import { getCardDef } from "./cards";
 import { CardView } from "./card-view";
 import { WIN_FAME, YIELD_MS } from "./constants";
 import { secondsLeft } from "./controller-format";
-import { MonsterBadge } from "./monster-badge";
-import type { TokenKind } from "./art";
+import { CreaturePortrait, MonsterBadge } from "./monster-badge";
+import { ART, type TokenKind } from "./art";
 import { Token } from "./token";
 import { Sheet } from "./rules-sheet";
 import type { EndReason, PlayerView, SeatView } from "./types";
@@ -34,13 +34,15 @@ export function nameOf(players: readonly PublicPlayer[], id: string | null): str
 function Stat({ token, label, value }: { token: TokenKind; label: string; value: string }) {
   return (
     <div
-      className="flex min-h-9 items-center gap-2 rounded-xl bg-ink-2/85 px-2 py-1 ring-1 ring-white/20"
+      className="flex min-h-9 items-center gap-2 rounded-xl bg-ink-2/85 px-2 py-1 ring-1 ring-white/20 landscape:flex-col landscape:gap-0 landscape:px-0.5"
       role="group"
       aria-label={label}
     >
       <Token kind={token} className="text-xl" />
-      <span className="text-sm font-bold text-white/85">{label}</span>
-      <span className="ml-auto text-lg font-black tabular-nums">{value}</span>
+      <span className="text-sm font-bold text-white/85 landscape:hidden">{label}</span>
+      <span className="ml-auto whitespace-nowrap text-lg font-black tabular-nums landscape:ml-0 landscape:text-[clamp(0.75rem,2vw,1.125rem)]">
+        {value}
+      </span>
     </div>
   );
 }
@@ -72,7 +74,7 @@ export function StatusPanel({
   const seat = view.me;
   return (
     <section
-      className="flex min-h-0 flex-col gap-2 landscape:overflow-y-auto"
+      className="flex min-h-0 flex-col gap-2 portrait:shrink-0 landscape:overflow-y-auto"
       aria-label="Sua lenda"
     >
       {seat ? (
@@ -81,10 +83,14 @@ export function StatusPanel({
             player={playerOf(players, me.id)}
             monsterIndex={seat.monsterIndex}
             size="md"
+            pose={seat.alive ? null : "derrotada"}
           />
-          <Stat token="hp" label="Vida" value={`${seat.hp}/${seat.maxHp}`} />
-          <Stat token="fame" label="Fama" value={`${seat.fame}/${WIN_FAME}`} />
-          <Stat token="energy" label="Energia" value={`${seat.energy}`} />
+          {/* On its side the phone is short: the three numbers share one row. */}
+          <div className="flex flex-col gap-2 landscape:grid landscape:grid-cols-3 landscape:gap-1">
+            <Stat token="hp" label="Vida" value={`${seat.hp}/${seat.maxHp}`} />
+            <Stat token="fame" label="Fama" value={`${seat.fame}/${WIN_FAME}`} />
+            <Stat token="energy" label="Energia" value={`${seat.energy}`} />
+          </div>
           <p
             className={cn(
               "rounded-xl px-2 py-1 text-center text-sm font-black ring-1 ring-white/20",
@@ -114,18 +120,18 @@ export function StatusPanel({
           <Icon name="eye" /> Você está assistindo
         </p>
       )}
-      <div className="grid grid-cols-2 gap-2 landscape:grid-cols-1">
+      <div className="grid grid-cols-2 gap-2 landscape:gap-1">
         <button
           type="button"
           onClick={onOthers}
-          className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-full bg-ink-2/85 px-3 text-sm font-black ring-2 ring-white/30"
+          className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-full bg-ink-2/85 px-3 text-sm font-black ring-2 ring-white/30 landscape:gap-1 landscape:px-1"
         >
           <Icon name="users" /> Lendas
         </button>
         <button
           type="button"
           onClick={onRules}
-          className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-full bg-ink-2/85 px-3 text-sm font-black ring-2 ring-white/30"
+          className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-full bg-ink-2/85 px-3 text-sm font-black ring-2 ring-white/30 landscape:gap-1 landscape:px-1"
         >
           <Icon name="question" /> Regras
         </button>
@@ -251,14 +257,27 @@ export function YieldPrompt({
       aria-label="Fugir ou ficar"
       className="fixed inset-0 z-50 flex touch-manipulation flex-col items-center justify-center gap-3 bg-rose-950 p-4 text-center text-white"
     >
-      <p className="text-sm font-black uppercase tracking-widest text-rose-200">Você apanhou!</p>
-      <h2 className="text-3xl font-black landscape:text-2xl">{attacker} bateu em você</h2>
+      <div className="flex items-center gap-4">
+        {view.me && (
+          <CreaturePortrait
+            monsterIndex={view.me.monsterIndex}
+            pose="apanha"
+            className="size-32 landscape:size-24"
+          />
+        )}
+        <div>
+          <p className="text-sm font-black uppercase tracking-widest text-rose-200">
+            Você apanhou!
+          </p>
+          <h2 className="text-3xl font-black landscape:text-2xl">{attacker} bateu em você</h2>
+        </div>
+      </div>
       <p className="flex items-center gap-4 text-xl font-black">
         <span>
           <Token kind="hp" /> {view.me?.hp ?? 0}/{view.me?.maxHp ?? 0}
         </span>
         <span className="tabular-nums" aria-live="off">
-          <Icon name="timer" /> {secondsLeft(left)}s
+          <img src={ART.hourglass} alt="" className="inline h-[1.6em]" /> {secondsLeft(left)}s
         </span>
       </p>
       {waiting ? (
@@ -320,6 +339,7 @@ export function OthersSheet({
               player={playerOf(players, seat.playerId)}
               monsterIndex={seat.monsterIndex}
               size="sm"
+              pose={seat.alive ? null : "derrotada"}
             />
             <div className="min-w-0 flex-1">
               <p className="truncate text-base font-black">
@@ -366,7 +386,16 @@ export function FinalPanel({
       className="flex min-h-0 flex-1 flex-col items-center gap-3 text-center landscape:overflow-y-auto"
       aria-live="polite"
     >
-      <Icon name={won ? "trophy" : "crown"} className="text-5xl text-amber-300" />
+      <div className="flex items-end justify-center">
+        {view.me && (
+          <CreaturePortrait
+            monsterIndex={view.me.monsterIndex}
+            pose={view.me.alive ? null : "derrotada"}
+            className="size-28 landscape:size-24"
+          />
+        )}
+        {won && <img src={ART.trophy} alt="" className="h-20" />}
+      </div>
       <h2 className="text-3xl font-black">{won ? "Você venceu!" : "Fim de jogo"}</h2>
       <p className="text-lg font-bold">
         {view.winnerIds.length === 1 ? "Vencedor" : "Vencedores"}:{" "}

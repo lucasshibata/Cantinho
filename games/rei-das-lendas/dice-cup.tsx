@@ -108,7 +108,7 @@ export function DiceCup({
           transition: dragging ? "none" : "transform 220ms ease-out",
         }}
         className={cn(
-          "flex h-20 w-20 select-none items-center justify-center rounded-2xl",
+          "flex h-20 w-20 [@media(max-height:340px)]:h-14 [@media(max-height:340px)]:w-14 select-none items-center justify-center rounded-2xl",
           "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-300",
           disabled && "opacity-40",
         )}

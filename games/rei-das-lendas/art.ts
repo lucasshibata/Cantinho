@@ -3,7 +3,7 @@
  * generated sheets. Every image is a transparent `.webp` except the board.
  * Text and numbers are never in the art: the code writes them on top.
  */
-import type { Face } from "./types";
+import type { Face, Resolution, SeatView } from "./types";
 
 const BASE = "/rei-das-lendas";
 
@@ -13,6 +13,26 @@ const CREATURE_IDS = ["fenix", "hidra", "minotauro", "hipogrifo", "cerbero", "qu
 export function creatureArtUrl(monsterIndex: number): string {
   const id = CREATURE_IDS[monsterIndex % CREATURE_IDS.length] ?? CREATURE_IDS[0];
   return `${BASE}/criaturas/${id}.webp`;
+}
+
+/** Extra poses of the creatures (feet on the bottom edge, same scale as each other). */
+export type CreaturePose = "ataca" | "apanha" | "derrotada";
+const POSES: readonly CreaturePose[] = ["ataca", "apanha", "derrotada"];
+
+export function creaturePoseUrl(monsterIndex: number, pose: CreaturePose): string {
+  return creatureArtUrl(monsterIndex).replace(".webp", `-${pose}.webp`);
+}
+
+/** Pose of a miniature on the TV while `resolution` is on screen; null is the usual portrait. */
+export function poseOf(
+  seat: Pick<SeatView, "playerId" | "alive" | "removed">,
+  resolution: Resolution | null,
+): CreaturePose | null {
+  if (!seat.alive || seat.removed) return "derrotada";
+  if (!resolution) return null;
+  const hit = resolution.hits.find((h) => h.targetId === seat.playerId);
+  if (hit && !hit.blocked) return "apanha";
+  return resolution.playerId === seat.playerId && resolution.hits.length > 0 ? "ataca" : null;
 }
 
 /** Illustration of a card (`CardDef.id`), drawn inside the frame window. */
@@ -46,7 +66,48 @@ export const ART = {
   cardBack: `${BASE}/verso.webp`,
   frameNow: `${BASE}/moldura-ja.webp`,
   frameKeep: `${BASE}/moldura-fixo.webp`,
+  scenery: `${BASE}/cenario.webp`,
+  tombstone: `${BASE}/objetos/lapide.webp`,
+  throne: `${BASE}/objetos/trono.webp`,
+  trophy: `${BASE}/objetos/trofeu.webp`,
+  brazier: `${BASE}/objetos/braseiro.webp`,
+  banner: `${BASE}/objetos/estandarte.webp`,
+  hourglass: `${BASE}/objetos/ampulheta.webp`,
 } as const;
+
+/** Round stands of the miniatures: usual, on turn, knocked out, left the match. */
+export const STAND_URL = {
+  normal: `${BASE}/objetos/base.webp`,
+  turn: `${BASE}/objetos/base-vez.webp`,
+  out: `${BASE}/objetos/base-quebrada.webp`,
+  removed: `${BASE}/objetos/base-rocha.webp`,
+} as const;
+
+/** 9-slice frames, used through the classes of `look.tsx`. */
+export const FRAME_URL = {
+  plate: `${BASE}/molduras/placa.webp`,
+  plateTurn: `${BASE}/molduras/placa-vez.webp`,
+  tray: `${BASE}/molduras/bandeja.webp`,
+  scroll: `${BASE}/molduras/pergaminho.webp`,
+  cardNow: `${BASE}/molduras/carta-ja.webp`,
+  cardKeep: `${BASE}/molduras/carta-fixo.webp`,
+  sign: `${BASE}/molduras/letreiro.webp`,
+  strip: `${BASE}/molduras/faixa.webp`,
+} as const;
+
+export const EFFECT_URL = {
+  dust: `${BASE}/efeitos/poeira.webp`,
+  claws: `${BASE}/efeitos/garras.webp`,
+  impact: `${BASE}/efeitos/impacto.webp`,
+  shield: `${BASE}/efeitos/escudo.webp`,
+  bolt: `${BASE}/efeitos/raio.webp`,
+  fame: `${BASE}/efeitos/fama.webp`,
+  heal: `${BASE}/efeitos/cura.webp`,
+  energy: `${BASE}/efeitos/energia.webp`,
+  rays: `${BASE}/efeitos/brilho.webp`,
+  storm: `${BASE}/efeitos/nuvens.webp`,
+} as const;
+export type EffectId = keyof typeof EFFECT_URL;
 
 /**
  * Areas of the card frames (360x487, both frames share the layout), in % of the card.
@@ -74,9 +135,15 @@ export const BOARD_SPOTS = {
 /** Every image the TV and the phones use during the match (preloaded on mount). */
 export function allArtUrls(): string[] {
   return [
-    ...CREATURE_IDS.map((_, i) => creatureArtUrl(i)),
+    ...CREATURE_IDS.flatMap((_, i) => [
+      creatureArtUrl(i),
+      ...POSES.map((pose) => creaturePoseUrl(i, pose)),
+    ]),
     ...new Set(Object.values(DIE_FACE_URL)),
     ...Object.values(TOKEN_URL),
     ...Object.values(ART),
+    ...Object.values(STAND_URL),
+    ...Object.values(FRAME_URL),
+    ...Object.values(EFFECT_URL),
   ];
 }

@@ -4,11 +4,12 @@ import type { HostViewProps } from "@party-games/game-sdk";
 import { InlineAvatar, useEventSound } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { ART, allArtUrls } from "./art";
-import { CardView } from "./card-view";
+import { allArtUrls } from "./art";
+import { Board } from "./host-board";
+import { PickScreen } from "./host-pick";
+import { Market } from "./host-market";
 import { Final, ResolutionSummary } from "./host-result";
-import { SeatCard } from "./host-seats";
-import { Spots } from "./host-spots";
+import { Backdrop, LookStyles } from "./look";
 import { DiceTray } from "./host-tray";
 import { AbsentBanner } from "./host-absent";
 import { YieldBanner } from "./host-yield";
@@ -19,7 +20,8 @@ import { isGameEvent } from "./types";
 const SUMMARY_MS = 2_500;
 const ROLLING_MS = 650;
 
-const SIZE_VARS = { "--die": "min(9dvh, 7vw)" } as CSSProperties;
+/** In `cqw` of the board, where the dice are drawn. */
+const SIZE_VARS = { "--die": "5.2cqw" } as CSSProperties;
 
 export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewProps<HostView>) {
   const byId = new Map(players.map((p) => [p.id, p]));
@@ -36,6 +38,10 @@ export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewP
   useEventSound(lastEvent, (event) => {
     if (!isGameEvent(event)) return null;
     switch (event.type) {
+      case "pick_open":
+        return "whoosh";
+      case "picked":
+        return "point";
       case "rolled":
         return "dice";
       case "resolved":
@@ -89,79 +95,67 @@ export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewP
   if (view.phase === "final") {
     return (
       <div className="flex flex-1 flex-col items-center justify-center py-4">
+        <LookStyles />
+        <Backdrop />
         <Final view={view} byId={byId} />
       </div>
     );
   }
 
+  if (view.phase === "picking" && view.pick) {
+    return (
+      <>
+        <LookStyles />
+        <Backdrop />
+        <PickScreen view={view} pick={view.pick} byId={byId} />
+      </>
+    );
+  }
+
   const turnPlayer = byId.get(view.turnId);
-  const cols = view.seats.length <= 3 ? view.seats.length : Math.ceil(view.seats.length / 2);
 
   return (
-    <div className="flex flex-1 flex-col gap-3 py-2" style={SIZE_VARS}>
-      <div className="flex flex-wrap items-center justify-center gap-4 text-2xl font-black uppercase tracking-wider text-white">
-        <span>Rodada {view.round}</span>
-        {turnPlayer && (
-          <span
-            className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-4 text-ink"
-            role="status"
-          >
-            <InlineAvatar player={turnPlayer} /> Vez de {turnPlayer.name}
-          </span>
-        )}
-        <span className="inline-flex items-center gap-2 rounded-full bg-ink-2/85 px-3">
-          <img src={ART.cardBack} alt="" className="h-8 w-auto" /> Baralho {view.deckCount}
-        </span>
-      </div>
-
-      <div
-        className="grid gap-3"
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }}
-      >
-        {view.seats.map((seat) => (
-          <SeatCard key={seat.playerId} seat={seat} player={byId.get(seat.playerId)} />
-        ))}
-      </div>
-
-      <div className="flex flex-1 flex-wrap items-center justify-center gap-6">
-        <Spots view={view} byId={byId} />
-        <div className="flex flex-col items-center gap-3">
-          {view.absent && <AbsentBanner absent={view.absent} />}
-          {view.phase === "yield" && view.pendingYield ? (
-            <YieldBanner pending={view.pendingYield} byId={byId} />
-          ) : summary ? (
-            <ResolutionSummary resolution={summary} byId={byId} />
-          ) : null}
-          <DiceTray
-            dice={view.dice}
-            rollsUsed={view.rollsUsed}
-            rollsMax={view.rollsMax}
-            rollingIndexes={rolling}
-            preview={view.preview}
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-stretch justify-center gap-4">
-        <div className="flex items-stretch gap-3">
-          {view.market.map((slot, i) =>
-            slot ? (
-              <div key={slot.cardId + i} className="w-60">
-                <CardView cardId={slot.cardId} cost={slot.cost} />
-              </div>
+    // Fixed height (screen minus the room header): the page never scrolls.
+    <div className="flex h-[calc(100dvh-9.5rem)] min-h-0 gap-[1rem]" style={SIZE_VARS}>
+      <LookStyles />
+      <Backdrop />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-[0.7rem]">
+        <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
+          <Board view={view} byId={byId} resolution={summary}>
+            {view.absent && <AbsentBanner absent={view.absent} />}
+            {/* One thing at a time over the stairs: the choice, the result or the dice. */}
+            {view.phase === "yield" && view.pendingYield ? (
+              <YieldBanner pending={view.pendingYield} byId={byId} />
+            ) : summary ? (
+              <ResolutionSummary resolution={summary} byId={byId} />
             ) : (
-              <div key={`empty-${i}`} className="w-60 rounded-xl bg-ink-2/60" />
-            ),
+              <DiceTray
+                dice={view.dice}
+                rollsUsed={view.rollsUsed}
+                rollsMax={view.rollsMax}
+                rollingIndexes={rolling}
+                preview={view.preview}
+              />
+            )}
+          </Board>
+        </div>
+        <div className="flex h-[3.4rem] shrink-0 items-center gap-[1rem] text-[1.5rem] text-white">
+          {turnPlayer && (
+            <span
+              className="inline-flex h-full shrink-0 items-center gap-[0.5rem] rdl-plateTurn relative px-[1.6rem] text-amber-300 [--frame:1.1rem]"
+              role="status"
+            >
+              <InlineAvatar player={turnPlayer} /> Vez de {turnPlayer.name}
+            </span>
+          )}
+          {view.feed.length > 0 && (
+            <span className="flex h-full min-w-0 flex-1 items-center rdl-strip relative px-[2.6rem] [--frame:2rem]">
+              <span className="truncate">{view.feed.slice(-2).join(" · ")}</span>
+            </span>
           )}
         </div>
-        {view.feed.length > 0 && (
-          <ul className="flex max-w-md flex-col justify-end gap-0.5 rounded-xl bg-ink-2/85 p-3 text-base font-semibold text-white/90">
-            {view.feed.slice(-4).map((line, i) => (
-              <li key={`${i}-${line}`}>{line}</li>
-            ))}
-          </ul>
-        )}
       </div>
+      <Market view={view} />
     </div>
   );
 }

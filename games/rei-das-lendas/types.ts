@@ -121,7 +121,7 @@ export type CardInstanceId = string;
 
 export interface Monster {
   playerId: string;
-  /** Cosmetic: index into `MONSTER_NAMES` (constants.ts). */
+  /** Cosmetic: index into `MONSTER_NAMES`, unique in the match. Random until picked. */
   monsterIndex: number;
   hp: number;
   maxHp: number;
@@ -138,6 +138,8 @@ export interface Monster {
 }
 
 export type Phase =
+  /** Before turn 1: everybody picks a creature at the same time (`State.pick`). */
+  | "picking"
   /** The player on turn rolls/keeps dice. */
   | "rolling"
   /** Dice resolved; monsters in spots that were hit decide (secretly) to leave or stay. */
@@ -195,8 +197,23 @@ export interface PendingYield {
   deadline: number;
 }
 
+/** `ready`: look, do not touch. `open`: first come, first served. `done`: result on screen. */
+export type PickStage = "ready" | "open" | "done";
+
+export interface CreaturePick {
+  stage: PickStage;
+  /** Room time when the stage ends. */
+  endsAt: number;
+  /** Who has a creature for good, in order. */
+  pickedIds: string[];
+  /** Those of `pickedIds` who ran out of time and got a random one. */
+  drawnIds: string[];
+}
+
 export interface State {
   phase: Phase;
+  /** Only while `picking`. */
+  pick: CreaturePick | null;
   /** Increments on every turn (bot/rollOnce keys). */
   turnNo: number;
   /** Full table cycles, 1-based. */
@@ -239,6 +256,8 @@ export interface State {
 /* ------------------------------------------------------------------ */
 
 export type Input =
+  /** Take a creature (index into `MONSTER_NAMES`) while nobody else has it. */
+  | { type: "pick"; monster: number }
   /** First roll rolls every die; next ones roll again only the dice marked to reroll. */
   | { type: "roll" }
   /** Mark (or unmark) one die to be rolled again (only after the first roll, with rolls left). */
@@ -304,8 +323,19 @@ export interface DicePreview {
   wouldEnter: boolean;
 }
 
+export interface PickView {
+  stage: PickStage;
+  /** Time left in the stage. */
+  remainingMs: number;
+  /** Seats whose `monsterIndex` is final; the others have not chosen yet. */
+  pickedIds: string[];
+  drawnIds: string[];
+}
+
 interface CommonView {
   phase: Phase;
+  /** Only while `picking`. */
+  pick: PickView | null;
   turnNo: number;
   round: number;
   /** Seat order; out and removed monsters included (flagged). */
@@ -345,6 +375,8 @@ export interface PlayerView extends CommonView {
   spectator: boolean;
   /** My seat (null for spectators). */
   me: SeatView | null;
+  /** I can take a free creature now. */
+  canPick: boolean;
   myTurn: boolean;
   canRoll: boolean;
   /** Dice can be marked/unmarked for the next roll now. */
@@ -368,6 +400,9 @@ export interface PlayerView extends CommonView {
 /* ------------------------------------------------------------------ */
 
 export type GameEvent =
+  /** The creatures can be picked from now on. */
+  | { type: "pick_open" }
+  | { type: "picked"; playerId: string; monsterIndex: number }
   | { type: "turn_start"; playerId: string; turnNo: number; centerFame: number }
   /** `rolledIndexes`: dice that changed in this roll. */
   | { type: "rolled"; playerId: string; faces: Face[]; rolledIndexes: number[]; rollsLeft: number }
@@ -383,6 +418,8 @@ export type GameEvent =
   | { type: "rejected"; playerId: string; message: string };
 
 const EVENT_TYPES: ReadonlySet<string> = new Set([
+  "pick_open",
+  "picked",
   "turn_start",
   "rolled",
   "resolved",

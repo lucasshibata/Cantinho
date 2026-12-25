@@ -7,10 +7,12 @@ Até 2026-12-17 se chamava Rei da Praça (monstros gigantes na Praça da cidade)
 id e textos. No código as criaturas continuam se chamando `Monster`/`monster`.
 Categoria `classic`, aceita bots (sozinho: mesa de 4), celular deitado (`orientation: "landscape"`).
 **Arte**: em `apps/web/public/rei-das-lendas/`, caminhos e medidas em `art.ts`; usada em
-`die-view.tsx`, `card-view.tsx`, `monster-badge.tsx`, `host-spots.tsx`, `token.tsx` e `dice-cup.tsx`.
+`die-view.tsx`, `card-view.tsx`, `monster-badge.tsx`, `host-board.tsx`, `host-market.tsx`, `token.tsx` e `dice-cup.tsx`.
 
 ## Regras (o servidor decide tudo; números em `constants.ts`)
 
+- **Escolha das lendas** (`picking.ts`, antes da vez 1): todos ao mesmo tempo, a primeira escolha a
+  chegar trava a criatura, sem troca; quem não escolhe em `PICK_MS` recebe uma livre por sorteio.
 - Cada monstro: Vida (começa e vai até 10), Fama (estrelas; vence com 20) e Energia (raios, moeda das cartas).
 - **Vez**: rola 6 dados (`BASE_DICE`) até 3 vezes (`BASE_ROLLS`). Entre rolagens, toca nos dados que
   quer **trocar** (marcados rolam de novo; os outros ficam). Pode parar antes ("Resolver"). Na última

@@ -42,6 +42,7 @@ const markedIndexes = (s: State) => s.dice.flatMap((d, i) => (d.reroll ? [i] : [
 function makeState(patch: Partial<State> = {}): State {
   return {
     phase: "rolling" as Phase,
+    pick: null,
     turnNo: 1,
     round: 1,
     seatIds: ["a", "b"],

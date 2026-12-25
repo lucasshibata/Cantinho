@@ -12,13 +12,14 @@ import {
 } from "./constants";
 import {
   abandon,
+  advancePick,
   applyInput,
+  beginPicking,
   closeYield,
   createInitialState,
   finalScores,
   parseInput,
   removeSeat,
-  startFirstTurn,
   type Ctx,
 } from "./rules";
 import { buildHostView, buildPlayerView, type ViewOptions } from "./views";
@@ -37,6 +38,8 @@ export type {
   Input,
   MarketSlotView,
   Phase,
+  PickStage,
+  PickView,
   PlayerView,
   Resolution,
   SeatView,
@@ -163,7 +166,7 @@ function answerForAbsent(room: Room<State>): void {
 }
 
 /**
- * Keeps exactly one timer matching the situation: the leave/stay prompt (absent humans answer
+ * Keeps exactly one timer matching the situation: the stage of the creature pick, the leave/stay prompt (absent humans answer
  * early, the rest stay at the deadline), the scoreboard in `final`, and the autopilot while a
  * disconnected human is on turn. Connected humans have no timer at all.
  */
@@ -171,6 +174,7 @@ function reconcile(room: Room<State>): void {
   const state = room.state;
   let key: string | null = null;
   if (state.phase === "final") key = "final";
+  else if (state.phase === "picking" && state.pick) key = `pick:${state.pick.stage}`;
   else if (state.phase === "yield" && state.pendingYield) key = `yield:${state.resolutionSeq}`;
   else if (absentOnTurn(room)) key = `auto:${state.turnNo}`;
 
@@ -182,6 +186,12 @@ function reconcile(room: Room<State>): void {
   if (state.phase === "final") {
     setTimer(room, key, [{ ms: FINAL_MS, fire: () => room.endGame(scores(room)) }]);
     room.announceEnd(FINAL_MS);
+  } else if (state.phase === "picking" && state.pick) {
+    const fire = () => {
+      emitAll(room, advancePick(state, makeCtx(room)));
+      reconcile(room);
+    };
+    setTimer(room, key, [{ ms: state.pick.endsAt - room.now(), fire }]);
   } else if (state.phase === "yield" && state.pendingYield) {
     const remaining = state.pendingYield.deadline - room.now();
     const absentMs = Math.min(YIELD_ABSENT_MS, remaining);
@@ -277,7 +287,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   decideBot: (room, bot) => decideBot(room.state, bot.id, () => room.random()),
 
   onStart(room) {
-    if (room.state.turnNo === 0) emitAll(room, startFirstTurn(room.state, makeCtx(room)));
+    beginPicking(room.state, makeCtx(room));
     reconcile(room);
   },
 

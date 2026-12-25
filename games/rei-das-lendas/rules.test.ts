@@ -45,7 +45,7 @@ describe("setup", () => {
     expect(s.seatIds).toEqual(["a", "b", "c"]);
     expect(s.turnId).toBe("a");
     expect(s.spotCount).toBe(1);
-    expect(s.phase).toBe("rolling");
+    expect(s.phase).toBe("picking");
     expect(s.turnNo).toBe(0);
     expect(new Set(Object.values(s.monsters).map((m) => m.monsterIndex)).size).toBe(3);
     expect(s.monsters["a"]).toMatchObject({ hp: 10, maxHp: 10, fame: 0, energy: 0, alive: true });
@@ -355,11 +355,11 @@ describe("buying", () => {
     expect(s.monsters["c"]!.fame).toBe(0);
 
     s.spots.olimpo = "b";
-    putInMarket(s, 0, "invasao-da-olimpo");
+    putInMarket(s, 0, "invasao-do-olimpo");
     act(s, "a", { type: "buy", slot: 0 });
     expect(s.spots.olimpo).toBe("a");
     expect(s.monsters["a"]!.fame).toBe(2);
-    putInMarket(s, 0, "invasao-da-olimpo");
+    putInMarket(s, 0, "invasao-do-olimpo");
     expect(s.market[0]).toMatch(/^invasao/);
     act(s, "a", { type: "buy", slot: 0 });
     expect(s.spots.olimpo).toBe("a");
@@ -381,7 +381,7 @@ describe("buying", () => {
     s.spots.santuario = "a";
     s.spots.olimpo = "b";
     s.monsters["a"]!.energy = 5;
-    putInMarket(s, 0, "invasao-da-olimpo");
+    putInMarket(s, 0, "invasao-do-olimpo");
     act(s, "a", { type: "buy", slot: 0 });
     expect(s.spots).toEqual({ olimpo: "a", santuario: null });
   });

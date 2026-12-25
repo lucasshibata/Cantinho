@@ -9,14 +9,18 @@ import {
   BOT_BUY_MAX_MS,
   BOT_BUY_MIN_MS,
   BOT_MARK_MS,
+  BOT_PICK_MAX_MS,
+  BOT_PICK_MIN_MS,
   BOT_ROLL_MAX_MS,
   BOT_ROLL_MIN_MS,
   BOT_YIELD_MAX_MS,
   BOT_YIELD_MIN_MS,
+  MONSTER_NAMES,
   START_IN_SPOT_FAME,
   SWEEP_COST,
   WIN_FAME,
 } from "./constants";
+import { pickedBy } from "./picking";
 import type { CardDef, Face, Input, Monster, State } from "./types";
 
 /* ------------------------------ tuning ------------------------------ */
@@ -251,12 +255,26 @@ function chooseBuying(state: State, botId: string, random: () => number): Input 
   return { type: "end_turn" };
 }
 
+/** A favorite drawn once; if somebody takes it first, the next free one. */
+function choosePick(state: State, botId: string, random: () => number): Input | null {
+  if (state.pick?.stage !== "open" || state.pick.pickedIds.includes(botId)) return null;
+  const count = MONSTER_NAMES.length;
+  const favorite = Math.floor(rollOnce(state, `${botId}:pick`, random) * count);
+  for (let i = 0; i < count; i++) {
+    const monster = (favorite + i) % count;
+    if (pickedBy(state, monster) === null) return { type: "pick", monster };
+  }
+  return null;
+}
+
 /* ------------------------------ public API ------------------------------ */
 
 /** The next input of seat `botId`, or null when it is not up to them. Always rule-valid. */
 export function chooseBotInput(state: State, botId: string, random: () => number): Input | null {
   if (!state.monsters[botId]?.alive) return null;
   switch (state.phase) {
+    case "picking":
+      return choosePick(state, botId, random);
     case "rolling":
       return chooseRolling(state, botId, random);
     case "yield":
@@ -287,6 +305,8 @@ function delayFor(
   switch (input.type) {
     case "mark":
       return BOT_MARK_MS;
+    case "pick":
+      return between(BOT_PICK_MIN_MS, BOT_PICK_MAX_MS, t);
     case "yield":
       return between(BOT_YIELD_MIN_MS, BOT_YIELD_MAX_MS, t);
     case "buy":
@@ -305,6 +325,6 @@ export function decideBot(
 ): BotPlan<Input> | null {
   const input = chooseBotInput(state, botId, random);
   if (!input) return null;
-  const key = situationKey(state, botId);
+  const key = input.type === "pick" ? `${botId}:pick:${input.monster}` : situationKey(state, botId);
   return { input, key, delayMs: delayFor(state, botId, input, key, random) };
 }

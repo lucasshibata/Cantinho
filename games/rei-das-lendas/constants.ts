@@ -38,6 +38,11 @@ export const WINNER_BONUS = 5;
 /** Lines kept in `State.feed`. */
 export const FEED_SIZE = 8;
 
+/** Choosing the creatures: a look at them before it opens, the dispute, and the result on screen. */
+export const PICK_READY_MS = 3_000;
+export const PICK_MS = 20_000;
+export const PICK_DONE_MS = 3_000;
+
 /** Time a monster in a spot has to choose leave/stay; connected humans who do not answer stay. */
 export const YIELD_MS = 12_000;
 /** Disconnected humans asked to yield are answered by the bot brain after this wait. */
@@ -51,7 +56,9 @@ export const AUTOPILOT_AFTER_MS = ABSENT_GRACE_MS;
 /** ...and then each of their steps (roll, mark, buy...) after this delay while disconnected. */
 export const AUTOPILOT_STEP_MS = 1_200;
 
-/** Bot reaction times (ms). */
+/** Bot reaction times (ms). Picking is slow on purpose: people get the first choice. */
+export const BOT_PICK_MIN_MS = 3_500;
+export const BOT_PICK_MAX_MS = 9_000;
 export const BOT_ROLL_MIN_MS = 900;
 export const BOT_ROLL_MAX_MS = 1_800;
 /** Time to mark each die to swap. */
@@ -61,7 +68,7 @@ export const BOT_YIELD_MAX_MS = 4_000;
 export const BOT_BUY_MIN_MS = 1_200;
 export const BOT_BUY_MAX_MS = 2_500;
 
-/** Mythological creatures (cosmetic), dealt in shuffled order; portraits by index later. */
+/** Mythological creatures (cosmetic), chosen by the players (`picking.ts`); one per seat, never repeated. */
 export const MONSTER_NAMES: readonly string[] = [
   "Fênix",
   "Hidra",

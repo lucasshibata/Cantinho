@@ -1,9 +1,10 @@
 /**
  * Rei das Lendas engine (pure, no network). Rules decided on top of PLAN.md:
  *
- * - Setup: seats keep the order received; monsters (names) come from a shuffled permutation;
+ * - Setup: seats keep the order received; creatures are dealt in a
+ *   shuffled permutation and then picked by the players (phase `picking`, see `picking.ts`);
  *   the deck is shuffled and `MARKET_SIZE` cards are turned up. 5+ seats open two spots (Olimpo and
- *   Santuário). `startFirstTurn` (called by `onStart`) begins turn 1 for seat 0.
+ *   Santuário). `startFirstTurn` begins turn 1 for the first seat still in the match, after the pick.
  * - Start of a turn: the Santuário closes when living monsters <= `SANTUARIO_CLOSES_AT` (its occupant
  *   leaves). Inside a spot: +`START_IN_SPOT_FAME`. Outside: `regen` heals and `fame_start_outside`
  *   gives fame. Then victory is checked. Dice = `BASE_DICE` + `extra_die`; rolls = `BASE_ROLLS` +
@@ -72,6 +73,7 @@ import {
   pushFeed,
   spotOf,
 } from "./effects";
+import { drawTheRest, pickCreature, setStage, unpickedIds } from "./picking";
 import type { EndReason, GameEvent, Hit, Input, Monster, Resolution, State } from "./types";
 
 export { aliveIds, spotOf } from "./effects";
@@ -134,7 +136,8 @@ export function createInitialState(
   const market: (string | null)[] = deck.splice(0, MARKET_SIZE);
   while (market.length < MARKET_SIZE) market.push(null);
   return {
-    phase: "rolling",
+    phase: "picking",
+    pick: { stage: "ready", endsAt: 0, pickedIds: [], drawnIds: [] },
     turnNo: 0,
     round: 0,
     seatIds,
@@ -160,10 +163,31 @@ export function createInitialState(
   };
 }
 
-/** Begins turn 1 (called once by `onStart`). */
+/** Shows the creatures (called once by `onStart`). */
+export function beginPicking(state: State, ctx: Pick<Ctx, "now">): void {
+  setStage(state, "ready", ctx.now);
+}
+
+/** The time of the current stage of the pick is over: opens it, closes it or starts turn 1. */
+export function advancePick(state: State, ctx: Pick<Ctx, "now">): GameEvent[] {
+  if (state.phase !== "picking" || !state.pick) return [];
+  switch (state.pick.stage) {
+    case "ready":
+      setStage(state, "open", ctx.now);
+      return [{ type: "pick_open" }];
+    case "open":
+      drawTheRest(state, ctx.now);
+      return [];
+    case "done":
+      return startFirstTurn(state, ctx);
+  }
+}
+
+/** Begins turn 1. */
 export function startFirstTurn(state: State, _ctx: Pick<Ctx, "now">): GameEvent[] {
   if (state.turnNo !== 0 || state.phase === "final") return [];
   const events: GameEvent[] = [];
+  state.pick = null;
   state.round = 1;
   startTurn(state, events);
   return events;
@@ -175,6 +199,7 @@ export function startFirstTurn(state: State, _ctx: Pick<Ctx, "now">): GameEvent[
 
 function finish(state: State, reason: EndReason, winners: string[], events: GameEvent[]): void {
   state.phase = "final";
+  state.pick = null;
   state.pendingYield = null;
   state.endReason = reason;
   state.winnerIds = winners;
@@ -478,7 +503,7 @@ function endTurn(state: State, events: GameEvent[]): Result {
 /* ------------------------------------------------------------------ */
 
 /** A seat left for good. */
-export function removeSeat(state: State, playerId: string, _ctx?: Pick<Ctx, "now">): GameEvent[] {
+export function removeSeat(state: State, playerId: string, ctx?: Pick<Ctx, "now">): GameEvent[] {
   const m = state.monsters[playerId];
   if (!m || m.removed) return [];
   state.autopilotIds = state.autopilotIds.filter((id) => id !== playerId);
@@ -514,6 +539,16 @@ export function removeSeat(state: State, playerId: string, _ctx?: Pick<Ctx, "now
     }
   }
   if (checkVictory(state, events)) return events;
+  if (state.phase === "picking" && state.pick) {
+    // The creature is free again; no turn has started yet.
+    const gone = (id: string) => id !== playerId;
+    state.pick.pickedIds = state.pick.pickedIds.filter(gone);
+    state.pick.drawnIds = state.pick.drawnIds.filter(gone);
+    if (wasTurn) state.turnId = state.seatIds.find((id) => isLiving(state, id)) ?? playerId;
+    if (state.pick.stage === "open" && unpickedIds(state).length === 0)
+      setStage(state, "done", ctx?.now ?? 0);
+    return events;
+  }
   if (wasTurn) passTurn(state, events);
   return events;
 }
@@ -550,6 +585,12 @@ export function parseInput(raw: unknown): Input | null {
       if (typeof reroll !== "boolean") return null;
       return { type: "mark", index, reroll };
     }
+    case "pick": {
+      const { monster } = input;
+      if (typeof monster !== "number" || !Number.isInteger(monster)) return null;
+      if (monster < 0 || monster >= MONSTER_NAMES.length) return null;
+      return { type: "pick", monster };
+    }
     case "yield":
       return typeof input.leave === "boolean" ? { type: "yield", leave: input.leave } : null;
     case "buy": {
@@ -571,6 +612,12 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
   if (m.removed) return fail("Você saiu da partida");
   if (!m.alive) return fail("Você foi nocauteado");
   const events: GameEvent[] = [];
+
+  if (input.type === "pick") {
+    const refused = pickCreature(state, playerId, input.monster, ctx.now, events);
+    return refused === null ? ok(events) : fail(refused);
+  }
+  if (state.phase === "picking") return fail("A partida ainda não começou");
 
   if (input.type === "yield") {
     const pending = state.pendingYield;

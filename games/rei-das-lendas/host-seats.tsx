@@ -1,82 +1,99 @@
 "use client";
-
+/** Name plate of a seat on the TV board (sizes in `cqw` of the board) and its "Fixo" cards. */
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, cn } from "@party-games/ui";
-import { CardView } from "./card-view";
-import { WIN_FAME } from "./constants";
-import { MonsterBadge } from "./monster-badge";
+import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { cardArtUrl } from "./art";
+import { getCardDef } from "./cards";
+import type { Home } from "./host-layout";
 import { Token } from "./token";
 import type { SeatView } from "./types";
 
-function Bar({ value, max, className }: { value: number; max: number; className: string }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
-  return (
-    <div className="h-3 w-full overflow-hidden rounded-full bg-ink/70">
-      <div className={cn("h-full rounded-full", className)} style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
+/** Life at or below this is shown in red. */
+const LOW_HP = 3;
 
-/** One monster on the TV: life, fame, energy, "Fixo" cards, spot and status. */
-export function SeatCard({ seat, player }: { seat: SeatView; player: PublicPlayer | undefined }) {
+/** Name, life, fame and energy, right below the home of the miniature. */
+export function SeatPlate({
+  seat,
+  home,
+  player,
+}: {
+  seat: SeatView;
+  home: Home;
+  player: PublicPlayer | undefined;
+}) {
   const out = !seat.alive || seat.removed;
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-1.5 rounded-2xl p-3 ring-4",
-        out ? "bg-ink-2/60 opacity-55 ring-transparent" : "bg-ink-2/85",
-        seat.isTurn && !out ? "ring-amber-300" : "ring-transparent",
+        "absolute flex -translate-x-1/2 flex-col items-center gap-[0.1cqw] px-[1.2cqw] py-[0.6cqw] font-black leading-tight text-white [--frame:1.9cqw]",
+        out && "opacity-80",
+        seat.isTurn && !out ? "rdl-plateTurn" : "rdl-plate",
       )}
+      style={{
+        left: `${home.plateX}%`,
+        top: `${home.plateY}%`,
+        width: `${home.plateWidth}%`,
+        zIndex: Math.round(home.y) + 1,
+      }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <MonsterBadge player={player} monsterIndex={seat.monsterIndex} size="sm" />
-        <div className="flex shrink-0 flex-col items-end gap-0.5 text-xs font-black uppercase">
-          {seat.isTurn && !out && (
-            <span className="rounded-full bg-amber-300 px-2 text-ink">Vez</span>
-          )}
-          {seat.spot && !out && (
-            <span className="rounded-full bg-emerald-400 px-2 text-ink">
-              {seat.spot === "olimpo" ? "no Olimpo" : "no Santuário"}
-            </span>
-          )}
-          {out && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-700 px-2 text-white">
-              <Icon name="skull" /> fora
-            </span>
-          )}
-          {seat.autopilot && !out && (
-            <span className="rounded-full bg-violet-500 px-2 text-white">piloto automático</span>
-          )}
-          {player?.isBot && <span className="rounded-full bg-sky-500 px-2 text-white">bot</span>}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 text-lg font-black text-white">
-        <Token kind="hp" />
-        <span className="w-14 tabular-nums">
-          {seat.hp}/{seat.maxHp}
+      <span
+        className={cn(
+          "flex w-full min-w-0 items-center justify-center gap-[0.5cqw] text-[1.6cqw]",
+          seat.isTurn && !out && "text-amber-300",
+        )}
+      >
+        {player && <InlineAvatar player={player} />}
+        <span className="truncate">{player?.name ?? "Jogador"}</span>
+        {seat.autopilot && !out && <Icon name="robot" className="shrink-0 text-violet-300" />}
+      </span>
+      {out ? (
+        <span className="flex items-center gap-[0.5cqw] text-[1.8cqw] text-rose-300">
+          <Icon name="skull" /> {seat.removed ? "saiu" : "derrotado"}
         </span>
-        <Bar value={seat.hp} max={seat.maxHp} className="bg-pink-400" />
-      </div>
-      <div className="flex items-center gap-2 text-lg font-black text-white">
-        <Token kind="fame" />
-        <span className="w-14 tabular-nums">
-          {seat.fame}/{WIN_FAME}
+      ) : (
+        <span className="flex w-full items-center justify-around text-[2cqw] tabular-nums">
+          <span className={cn("whitespace-nowrap", seat.hp <= LOW_HP && "text-rose-300")}>
+            <Token kind="hp" /> {seat.hp}
+          </span>
+          <span className="whitespace-nowrap">
+            <Token kind="fame" /> {seat.fame}
+          </span>
+          <span className="whitespace-nowrap">
+            <Token kind="energy" /> {seat.energy}
+          </span>
         </span>
-        <Bar value={seat.fame} max={WIN_FAME} className="bg-amber-300" />
-      </div>
-      <div className="flex items-center gap-2 text-lg font-black text-white">
-        <Token kind="energy" />
-        <span className="tabular-nums">{seat.energy}</span>
-      </div>
-
-      {seat.cardIds.length > 0 && (
-        <div className="grid grid-cols-2 gap-1">
-          {seat.cardIds.map((id, i) => (
-            <CardView key={`${id}-${i}`} cardId={id} compact />
-          ))}
-        </div>
       )}
+    </div>
+  );
+}
+
+/** The "Fixo" cards of a seat: small pictures piled at the outer side of its miniature. */
+export function SeatCards({ seat, home }: { seat: SeatView; home: Home }) {
+  if (seat.cardIds.length === 0) return null;
+  /** Outer edge of the plate, from its own side of the board. */
+  const edge = (home.left ? home.plateX : 100 - home.plateX) - home.plateWidth / 2;
+  return (
+    <div
+      className={cn(
+        "absolute flex -translate-y-full flex-col-reverse flex-wrap content-start gap-[0.3cqw] pb-[0.5cqw]",
+        !home.left && "[direction:rtl]",
+      )}
+      style={{
+        ...(home.left ? { left: `${edge}%` } : { right: `${edge}%` }),
+        top: `${home.y}%`,
+        height: `${home.height}%`,
+        zIndex: Math.round(home.y) + 1,
+      }}
+    >
+      {seat.cardIds.map((id, i) => (
+        <img
+          key={`${id}-${i}`}
+          src={cardArtUrl(id)}
+          alt={getCardDef(id).name}
+          draggable={false}
+          className="size-[2.7cqw] rounded-[0.4cqw] bg-[#d3dbe6] object-contain p-[0.15cqw] ring-[0.15cqw] ring-slate-500"
+        />
+      ))}
     </div>
   );
 }

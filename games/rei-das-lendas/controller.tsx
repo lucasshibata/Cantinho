@@ -14,8 +14,10 @@ import {
   YieldPrompt,
   nameOf,
 } from "./controller-parts";
+import { PickPanel } from "./controller-pick";
 import { DiceCup } from "./dice-cup";
 import { DieView } from "./die-view";
+import { Backdrop, LookStyles } from "./look";
 import { RulesSheet } from "./rules-sheet";
 import { Token } from "./token";
 import type { Input, PlayerView } from "./types";
@@ -24,13 +26,11 @@ import { isGameEvent } from "./types";
 type Props = ControllerViewProps<PlayerView, Input>;
 
 /*
- * Die size: landscape is limited by the height (the shell keeps a thin "Sair" bar and the
- * center column also holds the cup) and by the width (about 7.5%); portrait by the width.
- * Checked: 568x320 -> 43px, 667x375 -> 50px, 844x390 -> 63px, 932x430 -> 70px,
- * 1024x768 -> 77px; portrait 320 -> 44px (min), 375 -> 48px, 430 -> 56px.
+ * Die size: in landscape the six dice share one row of the center column (about 6.4% of the
+ * width each), so the cup and the buttons fit below without scrolling; portrait by the width.
  */
 const CSS = `
-.rdp-ctl { --die: clamp(40px, min(calc((100dvh - 9rem) / 2.4), calc(100vw * 0.075)), 88px); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.rdp-ctl { --die: clamp(40px, min(calc((100dvh - 9rem) / 2.4), calc(100vw * 0.064)), 88px); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 @media (orientation: portrait) { .rdp-ctl { --die: clamp(44px, calc((100vw - 3rem) / 6.8), 76px); } }
 `;
 
@@ -73,6 +73,8 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
   useEventSound(lastEvent, (raw) => {
     if (!isGameEvent(raw)) return null;
     switch (raw.type) {
+      case "picked":
+        return raw.playerId === me.id ? "point" : null;
       case "rolled":
         return raw.playerId === me.id ? "dice" : null;
       case "yield_asked":
@@ -91,6 +93,7 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
   const eventKey = lastEvent?.key ?? null;
   useEffect(() => {
     if (!event) return;
+    if (event.type === "pick_open" && view.canPick) vibrate([80, 60, 160]);
     if (event.type === "turn_start" && event.playerId === me.id) vibrate([120, 60, 120]);
     if (event.type === "yield_asked" && event.playerIds.includes(me.id))
       vibrate([200, 80, 200, 80, 200]);
@@ -132,7 +135,7 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
 
   const tray = (readOnly: boolean) => (
     <div
-      className="flex flex-wrap items-center justify-center gap-2"
+      className="flex flex-wrap items-center justify-center gap-[max(0.25rem,min(0.5rem,1vw))]"
       aria-label={readOnly ? "Dados do jogador da vez" : "Seus dados"}
     >
       {view.dice.map((die, i) => (
@@ -172,17 +175,17 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
     center = <FinalPanel view={view} meId={me.id} players={players} />;
   } else if (view.myTurn && rolling) {
     center = (
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col items-center gap-3 landscape:gap-2">
         <p className="text-sm font-black uppercase tracking-wide text-amber-300">
-          Rolagens restantes: {rollsLeft}
+          Sua vez · Rolagens restantes: {rollsLeft}
         </p>
         {view.canMark && (
           <p
-            className="flex items-center gap-2 rounded-xl bg-sky-900 px-3 py-2 text-center text-sm font-black text-white ring-2 ring-sky-400"
+            className="flex items-center gap-2 rounded-xl bg-sky-900 px-3 py-1.5 text-center text-sm font-black text-white ring-2 ring-sky-400"
             role="note"
           >
             <Icon name="reroll" className="shrink-0 text-sky-300" />
-            Toque nos dados que quer TROCAR. Os outros ficam como estão.
+            Toque nos dados que quer TROCAR
           </p>
         )}
         {tray(false)}
@@ -196,7 +199,7 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
             block={false}
             disabled={!view.canRoll}
             onClick={roll}
-            className="min-h-14 px-6 py-3"
+            className="min-h-14 px-6 py-3 [@media(max-height:340px)]:px-3 [@media(max-height:340px)]:py-1"
           >
             <Icon name="dice" />{" "}
             {view.rollsUsed === 0
@@ -213,9 +216,9 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
     center = (
       <div className="flex flex-col gap-2">
         <h2 className="text-center text-sm font-black uppercase tracking-wide text-amber-300">
-          Vitrine: toque numa carta
+          Sua vez · Toque numa carta
         </h2>
-        <p className="text-center text-xs font-bold text-white/85">
+        <p className="text-center text-xs font-bold text-white/85 landscape:hidden">
           Deslize para o lado para ver todas
         </p>
         {/* Horizontal row of fixed-width cards (a 3-column grid squeezed the cards together). */}
@@ -276,7 +279,7 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
     right = (
       <div className="flex flex-col gap-2">
         {view.preview ? (
-          <div className="rounded-2xl bg-ink-2/85 p-3 ring-1 ring-white/20" aria-live="polite">
+          <div className="rdl-plate relative p-4 [--frame:1.5rem]" aria-live="polite">
             <h2 className="text-xs font-black uppercase tracking-widest text-white/85">
               Se parar agora
             </h2>
@@ -291,7 +294,7 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
             </ul>
           </div>
         ) : (
-          <p className="rounded-2xl bg-ink-2/85 p-3 text-sm font-bold ring-1 ring-white/20">
+          <p className="rdl-plate relative p-4 text-sm font-bold [--frame:1.5rem]">
             Role os dados para ver o que acontece.
           </p>
         )}
@@ -326,19 +329,44 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
     right = <TablePanel view={view} players={players} />;
   }
 
+  if (view.phase === "picking" && view.pick) {
+    return (
+      <>
+        <LookStyles />
+        <Backdrop tint={view.canPick ? "bg-emerald-900/80" : "bg-ink-2/65"} />
+        <PickPanel
+          view={view}
+          pick={view.pick}
+          players={players}
+          refusal={rejected?.key ?? null}
+          onPick={(monster) => sendInput({ type: "pick", monster })}
+        />
+        <Toast
+          toastKey={toast?.key ?? 0}
+          message={toast?.message ?? null}
+          onDismiss={dismissToast}
+        />
+      </>
+    );
+  }
+
   return (
     <div
       className={cn(
         // The room shell gives a fixed-height box: scroll inside it instead of cutting content.
-        "rdp-ctl touch-manipulation flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-2xl p-1 text-white transition-colors landscape:grid landscape:grid-cols-[25%_minmax(0,1fr)_28%] landscape:overflow-hidden",
+        "rdp-ctl touch-manipulation flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1 text-white landscape:grid landscape:grid-cols-[21%_minmax(0,1fr)_25%] landscape:overflow-hidden",
         // Bounded row: without it the row grows with its content and the columns never scroll.
         view.autopilotNotice
           ? "landscape:grid-rows-[auto_minmax(0,1fr)]"
           : "landscape:grid-rows-[minmax(0,1fr)]",
-        view.myTurn && view.phase !== "final" && "bg-emerald-900",
       )}
     >
       <style>{CSS}</style>
+      <LookStyles />
+      {/* The game covers the whole screen (no forest photo behind), green on my turn. */}
+      <Backdrop
+        tint={view.myTurn && view.phase !== "final" ? "bg-emerald-900/80" : "bg-ink-2/65"}
+      />
       {view.autopilotNotice && (
         <p
           className="rounded-xl bg-sky-700 px-3 py-2 text-center text-sm font-black landscape:col-span-3"
@@ -355,19 +383,17 @@ export default function ReiDasLendasController({ view, me, players, sendInput, l
         onRules={() => setRulesOpen(true)}
         onOthers={() => setOthersOpen(true)}
       />
-      <section className="flex min-h-0 flex-col gap-3 landscape:overflow-y-auto" aria-label="Mesa">
+      <section
+        className="flex min-h-0 flex-col gap-3 portrait:shrink-0 landscape:overflow-y-auto"
+        aria-label="Mesa"
+      >
         {/* my-auto centers without cutting the top when the column overflows (justify-center did). */}
-        <div className="my-auto flex min-w-0 flex-col gap-3">
-          {view.phase !== "final" && view.myTurn && (
-            <p className="text-center text-sm font-black uppercase tracking-widest text-amber-300">
-              SUA VEZ
-            </p>
-          )}
-          {center}
-        </div>
+        <div className="my-auto flex min-w-0 flex-col gap-3">{center}</div>
       </section>
       {right && (
-        <aside className="flex min-h-0 flex-col gap-2 landscape:overflow-y-auto">{right}</aside>
+        <aside className="flex min-h-0 flex-col gap-2 portrait:shrink-0 landscape:overflow-y-auto">
+          {right}
+        </aside>
       )}
 
       {view.mustYield && (

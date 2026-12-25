@@ -60,6 +60,10 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
           pé.
         </li>
         <li>
+          Antes da partida todos escolhem a lenda ao mesmo tempo: quem tocar primeiro fica com ela.
+          Quem não escolher a tempo recebe uma por sorteio.
+        </li>
+        <li>
           Na sua vez, role os dados até 3 vezes. Depois de cada rolagem, toque nos dados que quer
           TROCAR (eles rolam de novo); os outros ficam como estão. Pode parar antes com "Resolver".
         </li>

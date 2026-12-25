@@ -6,13 +6,17 @@ import {
   AUTOPILOT_AFTER_MS,
   AUTOPILOT_STEP_MS,
   FINAL_MS,
+  PICK_DONE_MS,
+  PICK_MS,
+  PICK_READY_MS,
   YIELD_ABSENT_MS,
   YIELD_MS,
 } from "./constants";
 import game from "./server";
 import type { GameEvent } from "./types";
 
-function room(n = 3) {
+/** A match in the creature pick, before turn 1. */
+function pickingRoom(n = 3) {
   const ids = ["a", "b", "c", "d", "e", "f"].slice(0, n);
   const r = createTestRoom(
     game,
@@ -22,7 +26,13 @@ function room(n = 3) {
   game.onStart(r);
   return r;
 }
-type R = ReturnType<typeof room>;
+type R = ReturnType<typeof pickingRoom>;
+/** A match at turn 1 (nobody picked: random creatures). */
+function room(n = 3): R {
+  const r = pickingRoom(n);
+  r.advance(PICK_READY_MS + PICK_MS + PICK_DONE_MS);
+  return r;
+}
 const send = (r: R, id: string, input: unknown) => {
   const parsed = game.parseInput(input);
   if (!parsed) throw new Error("bad input");
@@ -58,7 +68,7 @@ describe("rei-das-lendas server", () => {
   it("starts turn 1 on start and rejects out-of-turn inputs with an event", () => {
     const r = room();
     expect(r.state.turnNo).toBe(1);
-    expect(events(r).map((e) => e.type)).toEqual(["turn_start"]);
+    expect(events(r).map((e) => e.type)).toEqual(["pick_open", "turn_start"]);
     send(r, "b", { type: "roll" });
     expect(events(r).at(-1)).toMatchObject({
       type: "rejected",

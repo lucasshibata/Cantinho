@@ -29,26 +29,32 @@ export function DiceTray({
   rollingIndexes: ReadonlySet<number>;
   preview: DicePreview | null;
 }) {
+  const marked = dice.filter((d) => d.reroll).length;
   return (
-    <div className="flex flex-col items-center gap-3 rounded-3xl bg-ink-2/85 p-4">
-      <div className="flex flex-wrap items-center justify-center gap-[calc(var(--die)*0.2)]">
+    <div className="flex flex-col items-center gap-[0.7cqw] rdl-tray relative px-[2.8cqw] pb-[2.4cqw] pt-[2.2cqw] [--frame:2.6cqw]">
+      <div className="flex items-center justify-center gap-[1cqw]">
         {dice.map((d, i) => (
           <DieView key={i} face={d.face} marked={d.reroll} rolling={rollingIndexes.has(i)} />
         ))}
       </div>
-      {dice.some((d) => d.reroll) && (
-        <p className="inline-flex items-center gap-2 text-xl font-black text-sky-300">
-          <Icon name="reroll" /> Os dados marcados vão ser trocados
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-center gap-4 text-2xl font-black text-white">
-        <span className="inline-flex items-center gap-2 rounded-full bg-ink-3/90 px-4 py-1">
+      <div className="flex items-center justify-center gap-[1cqw] whitespace-nowrap text-[1.6cqw] font-black text-white">
+        <span className="inline-flex items-center gap-[0.5cqw] rounded-full bg-black/40 px-[1cqw] py-[0.2cqw]">
           <Icon name="dice" /> Rolagem {Math.min(rollsUsed, rollsMax)}/{rollsMax}
         </span>
-        {preview && rollsUsed > 0 && (
-          <span className="rounded-full bg-amber-300 px-4 py-1 text-ink" role="status">
-            {previewText(preview)}
+        {marked > 0 ? (
+          <span className="inline-flex items-center gap-[0.5cqw] rounded-full bg-sky-300 px-[1cqw] py-[0.2cqw] text-ink">
+            <Icon name="reroll" /> Vai trocar {marked} {marked === 1 ? "dado" : "dados"}
           </span>
+        ) : (
+          preview &&
+          rollsUsed > 0 && (
+            <span
+              className="rounded-full bg-amber-300 px-[1cqw] py-[0.2cqw] text-ink"
+              role="status"
+            >
+              {previewText(preview)}
+            </span>
+          )
         )}
       </div>
     </div>

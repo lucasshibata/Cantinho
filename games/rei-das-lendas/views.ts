@@ -7,6 +7,7 @@ import type {
   BuyOption,
   HostView,
   MarketSlotView,
+  PickView,
   Monster,
   PlayerView,
   SeatView,
@@ -36,7 +37,12 @@ function seatView(state: State, m: Monster): SeatView {
     alive: m.alive,
     removed: m.removed,
     spot: spotOf(state, m.playerId),
-    isTurn: state.phase !== "final" && state.turnId === m.playerId && m.alive && !m.removed,
+    isTurn:
+      state.turnNo > 0 &&
+      state.phase !== "final" &&
+      state.turnId === m.playerId &&
+      m.alive &&
+      !m.removed,
     autopilot: state.autopilotIds.includes(m.playerId),
   };
 }
@@ -52,9 +58,21 @@ function yieldView(state: State, now: number): YieldView | null {
   };
 }
 
+function pickView(state: State, now: number): PickView | null {
+  if (state.phase !== "picking" || !state.pick) return null;
+  const { stage, endsAt, pickedIds, drawnIds } = state.pick;
+  return {
+    stage,
+    remainingMs: Math.max(0, endsAt - now),
+    pickedIds: [...pickedIds],
+    drawnIds: [...drawnIds],
+  };
+}
+
 export function buildHostView(state: State, options: ViewOptions): HostView {
   return {
     phase: state.phase,
+    pick: pickView(state, options.now),
     turnNo: state.turnNo,
     round: state.round,
     seats: state.seatIds.flatMap((id) => {
@@ -90,7 +108,8 @@ export function buildPlayerView(
   const host = buildHostView(state, options);
   const m = state.monsters[player.id];
   const active = m !== undefined && m.alive && !m.removed;
-  const myTurn = active && state.phase !== "final" && state.turnId === player.id;
+  const myTurn =
+    active && state.turnNo > 0 && state.phase !== "final" && state.turnId === player.id;
   const rolling = myTurn && state.phase === "rolling";
   const buying = myTurn && state.phase === "buying";
   const pending = state.pendingYield;
@@ -106,6 +125,11 @@ export function buildPlayerView(
     ...host,
     spectator: m === undefined,
     me: m ? seatView(state, m) : null,
+    canPick:
+      active &&
+      state.phase === "picking" &&
+      state.pick?.stage === "open" &&
+      !state.pick.pickedIds.includes(player.id),
     myTurn,
     canRoll:
       rolling &&

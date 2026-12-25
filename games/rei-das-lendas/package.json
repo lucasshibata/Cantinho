@@ -7,7 +7,9 @@
     "./server": "./server.ts",
     "./host": "./host.tsx",
     "./controller": "./controller.tsx",
-    "./tutorial": "./tutorial.tsx"
+    "./tutorial": "./tutorial.tsx",
+    "./art": "./art.ts",
+    "./cards": "./cards.ts"
   },
   "scripts": {
     "lint": "eslint .",
