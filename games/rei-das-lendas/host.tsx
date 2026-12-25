@@ -5,6 +5,7 @@ import { InlineAvatar } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { allArtUrls } from "./art";
+import { FameRace } from "./fame-columns";
 import { Board } from "./host-board";
 import { PickScreen } from "./host-pick";
 import { Market } from "./host-market";
@@ -94,6 +95,7 @@ export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewP
     <div className="flex h-[calc(100dvh-9.5rem)] min-h-0 gap-[1rem]" style={SIZE_VARS}>
       <LookStyles />
       <Backdrop />
+      <FameRace view={view} byId={byId} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-[0.7rem]">
         <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
           <Board view={view} byId={byId} resolution={summary}>

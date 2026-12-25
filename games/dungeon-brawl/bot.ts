@@ -6,7 +6,7 @@
  * so the returned input is always accepted. The only memory is a per-state set of help requests
  * already made this turn (stops "ask, get refused, ask again" loops).
  *
- * Heuristics (see the CLAUDE.md section for the summary):
+ * Heuristics (see the CLAUDE.md of this folder for the summary):
  *  - own turn out of combat: class/race, level up, equip upgrades, curse the leader, sell unneeded cards.
  *  - fighter: boost with level ups / potions / weakeners only if that flips a loss, else ask help, else flee tools.
  *  - others: hinder only a "leader" fighter that is winning, and only if that flips the fight.

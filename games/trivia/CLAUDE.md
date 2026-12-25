@@ -1,0 +1,15 @@
+# Noite de Trívia
+
+Contexto deste jogo (`games/trivia`). O funcionamento geral (salas, bots, contrato, convenções) está no `CLAUDE.md` da raiz. Mudou algo aqui? Atualize este arquivo e registre em `HISTORICO.md`.
+
+**Resumo:** Quiz ao vivo montado de um `.txt` enviado na TV; 4 opções no celular, pontos pela rapidez, rodadas, pódio. Não aceita bots. Jogadores: 1 a 12.
+
+- Quiz de perguntas com 4 opções, 1 a 12 jogadores (o limite da sala; o pedido original falava em 50 e o usuário decidiu manter 12), categoria `classic`, sem bots, celular em pé (`orientation: "portrait"`). Decisões e fluxo em `PLAN.md`; guia do formato para quem escreve quizzes em `README.md` da pasta. Identidade própria: **não** copiar cor, forma, som ou layout do Kahoot.
+- **Arquivo** (`parser.ts`, puro, nunca lança): `parseQuiz(text)` devolve o quiz ou **todos** os erros com linha; `buildPreview` dá a prévia sem perguntas nem respostas. Escopo de `TEMPO`/`PONTOS`: pergunta > rodada > quiz > padrão. As mensagens não repetem o conteúdo de linhas erradas (a TV é visível a todos). O modelo para baixar é `template.ts`. O servidor faz o parse em `onHostInput` (`parseInput` só confere forma e tamanho); a TV confere 1 MB e UTF-8 antes de enviar.
+- Fases: `setup` (carregar, prévia ou erros) -> `round_intro` -> `reading` (`READING_MS`, só a pergunta) -> `answering` -> `reveal` -> `leaderboard` (5 primeiros) ou `round_ranking` (todos, fim de rodada) -> ... -> `final`. Só a TV controla (`advance`, `skip`, `pause`, `resume`, `finish`, `replay`, `new_quiz`, `close`); `step` sobe a cada tela e evita toque duplo e resposta atrasada. Espaço = Continuar (nada enquanto a pergunta corre).
+- **Segredo:** a opção certa e a explicação só saem em `reveal`, as opções só em `answering`, e os eventos não levam dados. `server.test.ts` compara tudo o que sai entre dois quizzes que só diferem na resposta.
+- Pontos (`rules.ts`): `Math.round(points * (1 - (t / T) / 2))`, com `t` do servidor sem contar pausas. Desempate por acertos e depois menor tempo nas certas; empate total divide a posição. Placar da sala por colocação (`PLACE_POINTS`: 10, 7, 5, 3, 2, 1; sem acertos, 0), somado entre os "Jogar de novo"; como em todo jogo, a sala só usa a ordem.
+- O pódio **não tem temporizador** (sem `announceEnd`): a TV escolhe "Jogar de novo", "Carregar outro quiz" ou "Placar da sala" (`endGame`). O quiz vive no estado do jogo: voltar ao lobby ou jogar de novo pelo placar da sala pede o arquivo outra vez.
+- TV que cai em `reading`/`answering` pausa a partida (`host_away`) até "Continuar". Quem entra no meio começa com 0 e joga a partir da próxima pergunta (`State.eligible`).
+- UI: `host-setup.tsx`, `host*.tsx`, `controller*.tsx`, `look.tsx` (cor + forma + letra por posição: A turquesa hexágono, B laranja estrela, C violeta lua, D creme gota), `text-size.ts` (fonte pelo comprimento do texto), `use-countdown.ts`. Sons sintetizados. **Sem ícone no seletor ainda.**
+- Conferido numa partida real no Chrome (1 TV e 4 celulares simulados: erros, arquivo de ~920 KB, recarregar TV e celular, entrada no meio, pausa, pódio). **Falta testar na TV e em celulares reais.**

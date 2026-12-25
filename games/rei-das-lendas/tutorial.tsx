@@ -81,7 +81,7 @@ const tutorial: GameTutorial = {
     {
       id: "win",
       title: "Como vencer",
-      caption: `Junte ${WIN_FAME} de Fama ou derrube todo mundo. Vida zerada tira você da partida.`,
+      caption: `As colunas da TV mostram quem está perto dos ${WIN_FAME} de Fama. Vida zerada elimina você.`,
       beats: [0, 800, 1800, 3100, 4300],
       durationMs: 7000,
       Stage: WinStage,

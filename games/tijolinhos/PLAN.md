@@ -4,7 +4,7 @@ Jogo de peças numeradas (grupos e sequências, reorganizar a mesa), 2 a 4 lugar
 categoria `classic`, celular **deitado** (`orientation: "landscape"`). Nome e visual próprios (nunca
 usar o nome da marca original em código ou tela).
 
-Leia antes: `CLAUDE.md` (raiz) e os arquivos do contrato abaixo. Os jogos `games/caleidoscopio` e
+Leia antes: `CLAUDE.md` (raiz), o `CLAUDE.md` desta pasta e os arquivos do contrato abaixo. Os jogos `games/caleidoscopio` e
 `games/dobradinha` são as melhores referências de estrutura (setup do VIP dentro do jogo, timers num
 `WeakMap`, piloto automático, eventos `rejected`, testes).
 

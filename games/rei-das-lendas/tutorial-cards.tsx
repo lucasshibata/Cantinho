@@ -1,10 +1,23 @@
 "use client";
 /** Scenes about the market and about winning. */
-import { Actor, Finger, Icon, Tag, cn, type TutorialStageProps } from "@party-games/ui";
+import { Actor, CAST, CastFace, Finger, Icon, type TutorialStageProps } from "@party-games/ui";
+import { ART } from "./art";
 import { CardView } from "./card-view";
 import { getCardDef } from "./cards";
 import { SWEEP_COST, WIN_FAME } from "./constants";
-import { Coin, CREATURE, Creature } from "./tutorial-parts";
+import { FameColumn, FameGoal } from "./fame-columns";
+import {
+  Coin,
+  CREATURE,
+  Creature,
+  Fx,
+  OWNER,
+  Pic,
+  Plaque,
+  Scenery,
+  Stand,
+  standing,
+} from "./tutorial-parts";
 
 const MARKET = ["canto-do-bardo", "cabeca-extra", "ambrosia"] as const;
 const ENERGY = 4;
@@ -15,10 +28,14 @@ export function MarketStage({ beat }: TutorialStageProps) {
   const energy = bought ? ENERGY - getCardDef(BOUGHT).cost : ENERGY;
   return (
     <>
-      <Actor x={50} y={8} scale={beat === 3 ? 1.15 : 1} ease="pop">
-        <Tag tone="dark" className="text-[1.8em]">
+      <Scenery />
+      <Actor x={50} y={8.5} scale={beat === 3 ? 1.12 : 1} ease="pop" z={3}>
+        <Plaque kind={beat === 3 ? "gold" : "plate"} className="text-[1.7em]">
           <Coin kind="energy" /> Sua Energia: {energy}
-        </Tag>
+        </Plaque>
+      </Actor>
+      <Actor x={18} y={50} show={beat === 3} scale={1.2} ease="pop">
+        <Fx id="fame" width={36} />
       </Actor>
       {MARKET.map((id, i) => {
         const mine = id === BOUGHT;
@@ -27,82 +44,166 @@ export function MarketStage({ beat }: TutorialStageProps) {
           <Actor
             key={id}
             x={18 + i * 32}
-            y={49}
-            scale={mine && beat >= 2 ? 1.05 : 1}
-            opacity={tooDear && !(mine && bought) && beat < 4 ? 0.4 : 1}
+            y={50}
+            scale={mine && (beat === 2 || beat === 3) ? 1.06 : 1}
+            opacity={tooDear && !(mine && bought) && beat < 4 ? 0.45 : 1}
             delay={i * 100}
             ease="pop"
+            z={1}
           >
-            <div style={{ width: "26cqw" }}>
+            <div style={{ width: "27cqw" }}>
               <CardView cardId={id} />
             </div>
           </Actor>
         );
       })}
       <Actor x={50} y={50} show={beat === 1} ease="pop" z={4}>
-        <Tag tone="bad" className="text-[1.5em]">
-          Cara demais
-        </Tag>
+        <Plaque className="text-[1.6em]">
+          <span className="text-rose-300">Cara demais</span>
+        </Plaque>
       </Actor>
-      <Actor x={18} y={91} show={bought} ease="pop" z={4}>
-        <Tag tone="good" className="text-[1.3em]">
-          {beat >= 4 ? "Já: vale na hora" : <>+2 <Coin kind="fame" /> na hora!</>}
-        </Tag>
+      <Actor x={18} y={92.5} show={bought} ease="pop" z={4}>
+        <Plaque kind={beat === 3 ? "gold" : "sign"} className="text-[1.35em]">
+          {beat >= 4 ? (
+            "Já: vale na hora"
+          ) : (
+            <>
+              +2 <Coin kind="fame" /> na hora!
+            </>
+          )}
+        </Plaque>
       </Actor>
-      <Actor x={50} y={91} show={beat >= 4} ease="pop" z={4}>
-        <Tag className="text-[1.3em]">Fixo: fica com você</Tag>
+      <Actor x={50} y={92.5} show={beat >= 4} ease="pop" z={4}>
+        <Plaque kind="sign" className="text-[1.35em]">
+          Fixo: fica com você
+        </Plaque>
       </Actor>
-      <Actor x={82} y={91} show={beat >= 5} ease="pop" z={4}>
-        <Tag tone="dark" className="text-[1.25em]">
+      <Actor x={82} y={92.5} show={beat >= 5} ease="pop" z={4}>
+        <Plaque className="text-[1.35em]">
           <Icon name="reroll" /> Trocar as 3: {SWEEP_COST} <Coin kind="energy" />
-        </Tag>
+        </Plaque>
       </Actor>
-      <Finger x={beat >= 2 ? 21 : 40} y={beat >= 2 ? 44 : 105} down={beat === 2} show={beat === 2 || beat === 3} />
+      <Finger
+        x={beat >= 2 ? 25 : 40}
+        y={beat >= 2 ? 56 : 105}
+        down={beat === 2}
+        show={beat === 2 || beat === 3}
+      />
     </>
   );
 }
 
+/** Fame of each rival in the race (the Fênix climbs with the beats). */
+const RIVALS = [
+  { id: CREATURE.hidra, fame: 9 },
+  { id: CREATURE.minotauro, fame: 13 },
+  { id: CREATURE.cerbero, fame: 5 },
+];
+const SURVIVOR = CREATURE.minotauro;
+const GROUND = 72;
+const HERO_X = 45;
+
 export function WinStage({ beat }: TutorialStageProps) {
-  const fame = [WIN_FAME - 6, WIN_FAME - 3, WIN_FAME, WIN_FAME, WIN_FAME][beat] ?? WIN_FAME;
-  const others = [CREATURE.hidra, CREATURE.minotauro, CREATURE.cerbero];
+  const won = beat >= 2;
+  const knockedOut = beat >= 4;
+  const fame = [WIN_FAME - 8, WIN_FAME - 4][beat] ?? WIN_FAME;
+  const racers = [{ id: CREATURE.fenix, fame }, ...RIVALS];
   return (
     <>
-      <Actor x={25} y={39} scale={beat >= 2 ? 1.12 : 1} ease="pop">
-        <Creature index={CREATURE.fenix} size="24cqw" />
-      </Actor>
-      <Actor x={25} y={73}>
-        <div className="relative overflow-hidden rounded-full bg-ink ring-[0.2em] ring-white/40" style={{ width: "38cqw", height: "5cqw" }}>
-          <div className="h-full bg-amber-400 transition-[width] duration-700" style={{ width: `${(fame / WIN_FAME) * 100}%` }} />
+      <Scenery />
+      {/* The same columns the TV shows during the match. */}
+      <Actor x={16} y={50}>
+        <div className="rdl-plate relative flex flex-col items-center gap-[0.8cqw] px-[2cqw] py-[2cqw] font-black [--frame:2.2cqw]">
+          <span className="text-[2em]">
+            <FameGoal />
+          </span>
+          <div className="flex gap-[0.5cqw] text-[1.6em]">
+            {racers.map((r) => {
+              const who = OWNER[r.id] ?? "ana";
+              return (
+                <FameColumn key={r.id} fame={r.fame} color={CAST[who].color} height="22cqw">
+                  <CastFace who={who} size={4.2} />
+                </FameColumn>
+              );
+            })}
+          </div>
         </div>
       </Actor>
-      <Actor x={25} y={88} scale={beat >= 2 ? 1.15 : 1} ease="pop">
-        <Tag tone={beat >= 2 ? "yellow" : "dark"} className="text-[1.8em]">
-          <Coin kind="fame" /> {fame}/{WIN_FAME} Fama
-        </Tag>
+      <Actor x={HERO_X} y={GROUND + 1}>
+        <Stand index={CREATURE.fenix} width={17} kind="turn" />
       </Actor>
-      <Actor x={51} y={47} show={beat >= 3} ease="pop">
-        <Tag tone="dark" className="text-[2em]">
+      <Actor x={HERO_X} y={46} show={won} scale={1.1} ease="pop">
+        <Fx id="rays" width={27} />
+      </Actor>
+      <Actor x={HERO_X} y={standing(GROUND, 38)} scale={won ? 1.1 : 1} ease="pop" z={2}>
+        <Creature index={CREATURE.fenix} size="38cqh" />
+      </Actor>
+      <Actor x={HERO_X + 8} y={GROUND - 4} show={won} ease="pop" z={3}>
+        <Pic src={ART.trophy} width={7} />
+      </Actor>
+      <Actor x={HERO_X} y={13} show={won} ease="pop" z={3}>
+        <Pic src={ART.crown} width={8} />
+      </Actor>
+      <Actor x={HERO_X} y={90}>
+        <Plaque kind={won ? "gold" : "plate"} className="text-[1.5em]">
+          {won ? `Venceu com ${WIN_FAME}!` : `Rumo aos ${WIN_FAME}`}
+        </Plaque>
+      </Actor>
+      <Actor x={60} y={34} show={beat >= 3} ease="pop" z={4}>
+        <Plaque kind="sign" className="text-[1.7em]">
           ou
-        </Tag>
+        </Plaque>
       </Actor>
-      {others.map((id, i) => {
-        const stays = i === 1;
-        const down = beat >= 4 && !stays;
+      {[CREATURE.hidra, SURVIVOR, CREATURE.cerbero].map((id, i) => {
+        const stays = id === SURVIVOR;
+        const down = knockedOut && !stays;
+        const x = 68.5 + i * 11.5;
+        // The survivor stands in front, a little lower than the other two.
+        const y = stays ? GROUND + 2 : GROUND - 10;
+        const show = beat >= 3;
         return (
-          <Actor key={id} x={64.5 + i * 13.5} y={down ? 55 : 46} rotate={down ? (i ? 80 : -80) : 0} scale={beat >= 4 && stays ? 1.45 : 1} show={beat >= 3} opacity={down ? 0.5 : 1} delay={i * 90} ease="pop" z={stays ? 2 : 1}>
-            <Creature index={id} size="15cqw" className={cn(down && "grayscale")} />
-          </Actor>
+          <div key={id}>
+            <Actor x={x} y={y + 1} show={show} z={stays ? 2 : 1}>
+              <Stand
+                index={id}
+                width={13}
+                kind={down ? "out" : knockedOut ? "turn" : "normal"}
+              />
+            </Actor>
+            <Actor
+              x={x}
+              y={standing(y, 28)}
+              scale={knockedOut && stays ? 1.15 : 1}
+              show={show}
+              delay={i * 90}
+              ease="pop"
+              z={stays ? 3 : 1}
+            >
+              <Creature
+                index={id}
+                size="28cqh"
+                flip={i === 2}
+                pose={down ? "derrotada" : null}
+                className={down ? "brightness-75 grayscale-[60%]" : undefined}
+              />
+            </Actor>
+            <Actor
+              x={x + (i === 0 ? -3 : 3)}
+              y={y - 15}
+              show={down}
+              delay={i * 90}
+              ease="pop"
+              z={0}
+            >
+              <Pic src={ART.tombstone} width={6} />
+            </Actor>
+          </div>
         );
       })}
-      <Actor x={77} y={88} show={beat >= 4} ease="pop">
-        <Tag tone="good" className="text-[1.6em]">
+      <Actor x={80} y={90} show={knockedOut} ease="pop" z={4}>
+        <Plaque kind="gold" className="text-[1.5em]">
           <Icon name="trophy" /> Última lenda de pé
-        </Tag>
-      </Actor>
-      <Actor x={25} y={9} show={beat >= 2} ease="pop">
-        <Tag className="text-[1.8em]">
-          <Icon name="crown" /> Venceu!
-        </Tag>
+        </Plaque>
       </Actor>
     </>
   );
