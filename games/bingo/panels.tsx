@@ -26,7 +26,7 @@ import {
   type Stage,
   type WinMode,
 } from "./types";
-import { RATE_MAX, RATE_MIN, type VoiceSettings, type VoiceStatus } from "./voice";
+import type { VoiceSettings } from "./voice";
 
 /* Peças de controle do globo, usadas pela TV e pelo celular do VIP. */
 
@@ -176,32 +176,21 @@ function Toggle({
 export function VoiceModal({
   settings,
   update,
-  voices,
-  status,
   onTest,
   onClose,
 }: {
   settings: VoiceSettings;
   update: (patch: Partial<VoiceSettings>) => void;
-  voices: readonly SpeechSynthesisVoice[];
-  status: VoiceStatus;
   onTest: () => void;
   onClose: () => void;
 }) {
-  const usable = status === "ready";
   return (
     <Modal title="Voz do bingo" onClose={onClose}>
-      {!usable && <VoiceNotice status={status} />}
-      <Toggle label="Falar as bolinhas" checked={settings.enabled} onChange={(v) => update({ enabled: v })} />
+      <Toggle label="Locutor" checked={settings.enabled} onChange={(v) => update({ enabled: v })} />
       <Toggle
         label="Frases do bingo tradicional"
         checked={settings.traditional}
         onChange={(v) => update({ traditional: v })}
-      />
-      <Toggle
-        label="Repetir em dígitos (cinco, dois)"
-        checked={settings.repeatDigits}
-        onChange={(v) => update({ repeatDigits: v })}
       />
       <label className="flex flex-col gap-1 rounded-2xl bg-ink/60 px-4 py-3">
         <span className="font-bold text-white">Volume: {Math.round(settings.volume * 100)}%</span>
@@ -215,52 +204,10 @@ export function VoiceModal({
           className="accent-amber-300"
         />
       </label>
-      <label className="flex flex-col gap-1 rounded-2xl bg-ink/60 px-4 py-3">
-        <span className="font-bold text-white">Velocidade: {settings.rate.toFixed(2)}x</span>
-        <input
-          type="range"
-          min={RATE_MIN}
-          max={RATE_MAX}
-          step={0.05}
-          value={settings.rate}
-          onChange={(e) => update({ rate: Number(e.target.value) })}
-          className="accent-amber-300"
-        />
-      </label>
-      {voices.length > 1 && (
-        <label className="flex flex-col gap-1 rounded-2xl bg-ink/60 px-4 py-3">
-          <span className="font-bold text-white">Voz</span>
-          <select
-            value={settings.voiceURI ?? ""}
-            onChange={(e) => update({ voiceURI: e.target.value || null })}
-            className="rounded-xl bg-ink px-3 py-2 text-white"
-          >
-            <option value="">Automática</option>
-            {voices.map((v) => (
-              <option key={v.voiceURI} value={v.voiceURI}>
-                {v.name} ({v.lang})
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <BigButton variant="secondary" onClick={onTest} disabled={!usable}>
+      <BigButton variant="secondary" onClick={onTest}>
         <Icon name="sound" /> Testar voz
       </BigButton>
     </Modal>
-  );
-}
-
-/** Aviso discreto quando o navegador não fala português. */
-export function VoiceNotice({ status }: { status: VoiceStatus }) {
-  if (status === "ready" || status === "loading") return null;
-  return (
-    <p className="rounded-2xl bg-ink/70 px-4 py-2 text-sm text-white/85">
-      <Icon name="mute" />{" "}
-      {status === "unsupported"
-        ? "Este navegador não tem voz sintetizada: o bingo segue só com a tela."
-        : "Não achamos voz em português neste navegador: o bingo segue só com a tela."}
-    </p>
   );
 }
 

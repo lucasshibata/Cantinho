@@ -3,21 +3,18 @@
 import { BigButton, Icon } from "@party-games/ui";
 import { useState } from "react";
 import { GLOBE_FRAMES, parrotArt } from "./art";
-import { PaperModal, SetupOptions, VoiceNotice } from "./panels";
+import { PaperModal, SetupOptions } from "./panels";
 import type { ControlInput, HostView } from "./types";
-import type { VoiceStatus } from "./voice";
 
 /** Tela de início da TV: prêmios, cartelas de papel e o botão que ativa o som e começa. */
 export function Setup({
   view,
   send,
   onStart,
-  voiceStatus,
 }: {
   view: HostView;
   send: (input: ControlInput) => void;
   onStart: () => void;
-  voiceStatus: VoiceStatus;
 }) {
   const [paperOpen, setPaperOpen] = useState(false);
   return (
@@ -54,7 +51,6 @@ export function Setup({
           <Icon name="sound" /> Ativar som e começar
         </BigButton>
       </div>
-      <VoiceNotice status={voiceStatus} />
       {paperOpen && (
         <PaperModal view={view} send={send} onClose={() => setPaperOpen(false)} />
       )}

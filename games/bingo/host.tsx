@@ -25,13 +25,15 @@ import { BingoStyles } from "./look";
 import { ballLabel } from "./numbers";
 import { CheckCardModal, HistoryModal, IntervalStepper, PaperModal, VoiceModal } from "./panels";
 import { SOUNDS, SOUND_URLS, checksSound, phaseSound } from "./sounds";
-import { announcementText, phraseFor } from "./speech-text";
-import { cardOwnerName, checkSpeech, sortedWinners, stageLabel, WIN_MODE_LABEL } from "./texts";
+import { phraseFor } from "./phrases";
+import { cardOwnerName, sortedWinners } from "./texts";
 import type { CheckView, ControlInput, DrawnBall, HostView, Phase } from "./types";
+import { VOICE_URLS } from "./voice-clips";
 import {
-  speak,
-  unlockSpeech,
-  usePortugueseVoices,
+  announceBall,
+  announceNotYet,
+  announceShout,
+  stopSpeaking,
   useSpeaking,
   useVoiceSettings,
   type VoiceSettings,
@@ -47,30 +49,31 @@ type Send = (input: ControlInput) => void;
 interface Announcer {
   settings: VoiceSettings;
   update: (patch: Partial<VoiceSettings>) => void;
-  voices: SpeechSynthesisVoice[];
-  status: ReturnType<typeof usePortugueseVoices>["status"];
-  /** Fala, respeitando o botão de som da TV. */
-  say: (text: string, interrupt?: boolean) => void;
   announce: (n: number) => void;
+  announceChecks: (fresh: readonly CheckView[]) => void;
 }
 
+/** O locutor, respeitando o botão de som da TV. */
 function useAnnouncer(): Announcer {
   const [settings, update] = useVoiceSettings();
-  const { voices, status } = usePortugueseVoices();
   const { muted } = useMuted();
-  // Refs: os temporizadores da revelação leem sempre as preferências atuais.
-  const live = useRef({ settings, voices, muted });
-  live.current = { settings, voices, muted };
+  useEffect(() => stopSpeaking, []); // saiu do jogo: ninguém continua falando no lobby
+  // Ref: os temporizadores da revelação leem sempre as preferências atuais.
+  const live = useRef({ settings, muted });
+  live.current = { settings, muted };
 
-  const say = useCallback((text: string, interrupt = true) => {
-    const { settings: s, voices: v, muted: m } = live.current;
-    if (!m) speak(text, s, v, interrupt);
+  const announce = useCallback((n: number) => {
+    if (!live.current.muted) announceBall(n, live.current.settings);
   }, []);
-  const announce = useCallback(
-    (n: number) => say(announcementText(n, live.current.settings)),
-    [say],
-  );
-  return { settings, update, voices, status, say, announce };
+  const announceChecks = useCallback((fresh: readonly CheckView[]) => {
+    if (live.current.muted) return;
+    // Vários ganhando juntos: um grito só (os nomes ficam na tela).
+    if (fresh.some((c) => c.result === "win")) announceShout(live.current.settings);
+    for (const check of fresh) {
+      if (check.result === "not_yet") announceNotYet(check.missing, live.current.settings);
+    }
+  }, []);
+  return { settings, update, announce, announceChecks };
 }
 
 /**
@@ -125,7 +128,10 @@ function useReveal(
 }
 
 /** Fala e toca o som de cada conferência nova (uma vez por id; nada ao recarregar). */
-function useCheckAnnouncements(checks: readonly CheckView[], players: Players, say: Announcer["say"]) {
+function useCheckAnnouncements(
+  checks: readonly CheckView[],
+  announceChecks: Announcer["announceChecks"],
+) {
   const seen = useRef<number | null>(null);
   useEffect(() => {
     const maxId = checks.reduce((m, c) => Math.max(m, c.id), 0);
@@ -137,18 +143,15 @@ function useCheckAnnouncements(checks: readonly CheckView[], players: Players, s
     seen.current = Math.max(seen.current, maxId);
     const clip = checksSound(fresh);
     if (clip) playClip(clip);
-    for (const check of fresh) {
-      say(checkSpeech(check, cardOwnerName(players, check.playerId, check.cardId)), false);
-    }
-  }, [checks, players, say]);
+    announceChecks(fresh);
+  }, [checks, announceChecks]);
 }
 
-/** Libera áudio e voz no primeiro clique ou tecla na página (política de autoplay). */
+/** Libera o áudio no primeiro clique ou tecla na página (política de autoplay). */
 function useAudioGate(): [boolean, () => void] {
   const [ready, setReady] = useState(false);
   const activate = useCallback(() => {
     unlockAudio();
-    unlockSpeech();
     setReady(true);
   }, []);
   useEffect(() => {
@@ -193,20 +196,15 @@ function usePhaseSound(phase: Phase) {
   }, [phase]);
 }
 
-/** Som e voz quando passa para o próximo prêmio (nada ao recarregar). */
-function useStageAnnouncement(view: HostView, say: Announcer["say"]) {
+/** Som quando passa para o próximo prêmio (nada ao recarregar; o prêmio aparece na tela). */
+function useStageSound(view: HostView) {
   const seen = useRef<number | null>(null);
-  const { stage, settings } = view;
+  const { stage } = view;
   useEffect(() => {
     const before = seen.current;
     seen.current = stage;
-    if (before === null || stage <= before) return;
-    const current = settings.stages[stage];
-    if (!current) return;
-    playClip(SOUNDS.prize);
-    const prize = current.prize ? ` Prêmio: ${current.prize}.` : "";
-    say(`${stageLabel(stage)}: ${WIN_MODE_LABEL[current.mode]}.${prize}`, false);
-  }, [stage, settings, say]);
+    if (before !== null && stage > before) playClip(SOUNDS.prize);
+  }, [stage]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -407,11 +405,12 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
   const [dialog, setDialog] = useState<Dialog>(null);
   useArtPreload();
   usePreloadClips(SOUND_URLS);
+  usePreloadClips(VOICE_URLS);
   usePhaseSound(view.phase);
   const spinning = useReveal(view.drawn, view.phase, announcer.announce);
-  useCheckAnnouncements(view.checks, players, announcer.say);
+  useCheckAnnouncements(view.checks, announcer.announceChecks);
   useNearSound(view.near, view.paperNear, spinning);
-  useStageAnnouncement(view, announcer.say);
+  useStageSound(view);
 
   const visible = spinning ? view.drawn.slice(0, -1) : view.drawn;
   const last = spinning ? null : (visible[visible.length - 1]?.n ?? null);
@@ -448,7 +447,6 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
         <Setup
           view={view}
           send={sendInput}
-          voiceStatus={announcer.status}
           onStart={() => {
             activateAudio();
             sendInput({ type: "begin" });
@@ -521,8 +519,6 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
         <VoiceModal
           settings={announcer.settings}
           update={announcer.update}
-          voices={announcer.voices}
-          status={announcer.status}
           onTest={() => announcer.announce(lastDrawn ?? 52)}
           onClose={close}
         />

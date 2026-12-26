@@ -12,7 +12,6 @@ import {
 import { FREE_CELL, MAX_NUMBER } from "./constants";
 import { drawBall, undoBall, type Globe } from "./draw";
 import { allBalls, ballLabel, getLetra, letterRange } from "./numbers";
-import { announcementText, digitsToWords, numberToWords } from "./speech-text";
 
 describe("getLetra", () => {
   it("pela faixa do número", () => {
@@ -141,33 +140,5 @@ describe("cartelas", () => {
   it("cartela cheia com todos os números", () => {
     const { cells } = cardFromId("ZZZZZ");
     expect(evaluateCard(cells, new Set(allBalls()), "full").won).toBe(true);
-  });
-});
-
-describe("fala", () => {
-  it("número por extenso", () => {
-    expect(numberToWords(7)).toBe("sete");
-    expect(numberToWords(14)).toBe("quatorze");
-    expect(numberToWords(38)).toBe("trinta e oito");
-    expect(numberToWords(50)).toBe("cinquenta");
-    expect(numberToWords(75)).toBe("setenta e cinco");
-    expect(digitsToWords(52)).toBe("cinco, dois");
-  });
-
-  it("letra, número, dígitos e frase", () => {
-    const plain = { repeatDigits: false, traditional: false };
-    expect(announcementText(7, plain)).toBe("Bê... sete.");
-    expect(announcementText(38, plain)).toBe("Ene... trinta e oito.");
-    expect(announcementText(52, { repeatDigits: true, traditional: false })).toBe(
-      "Gê... cinquenta e dois... cinco, dois.",
-    );
-    // Abaixo de 10 não repete em dígitos.
-    expect(announcementText(7, { repeatDigits: true, traditional: false })).toBe("Bê... sete.");
-    expect(announcementText(22, { repeatDigits: false, traditional: true })).toBe(
-      "I... vinte e dois. Dois patinhos na lagoa!",
-    );
-    expect(
-      announcementText(61, { repeatDigits: false, traditional: true, phrases: { 61: "teste" } }),
-    ).toBe("Ó... sessenta e um. Teste!");
   });
 });

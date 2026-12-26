@@ -2,6 +2,18 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-26, Bingo: sem a voz do navegador.** Só o locutor gravado fala; o nome de quem ganhou e o prêmio ficam na tela. Saíram `speech-text.ts`, a escolha de voz, a velocidade, "Repetir em dígitos" e o aviso de voz não encontrada; as entradas abaixo citam a versão anterior. Pedido do usuário.
+
+- **2026-12-26, Bingo: grito de "BINGO!".** Quando alguém ganha, o locutor gravado grita "BINGO!" e a voz do navegador diz só o nome; antes ela falava tudo. Vários ganhando juntos: um grito e depois os nomes. Pedido do usuário. Conferido numa partida no Chrome. **Falta ouvir na TV.**
+
+- **2026-12-25, Bingo: "Ainda não!" com o locutor gravado.** A voz do navegador destoava do locutor; agora ele diz "Ainda não, amigo!" e quantos números faltam (25 MP3 novos, de 1 a 24). O nome do jogador fica só na tela. Com o locutor desligado, a voz do navegador continua falando o nome. Pedido do usuário. Conferido numa partida no Chrome (arquivos, ordem e fila). **Falta ouvir na TV.**
+
+- **2026-12-25, Bingo: sorteio automático de no mínimo 7 s.** Eram 5 s, e a bolinha seguinte podia cortar o fim das frases longas do locutor. Um teste garante que toda fala cabe no intervalo. Pedido do usuário.
+
+- **2026-12-25, Bingo: locutor gravado.** As bolinhas eram lidas pela voz do navegador; agora um locutor gravado fala letra, número e frase, com 102 MP3 da ElevenLabs (letras gravadas pelo usuário, números e frases gerados pelo Claude) emendados em código. Nome do vencedor e prêmio seguem na voz do navegador, porque mudam a cada partida. Dá para desligar no botão Voz. Novos `voice-clips.ts` (com teste) e `voice-times.ts`. Pedido do usuário. Conferido numa partida no Chrome (arquivos, ordem e tempo). **Falta ouvir todas as bolinhas e testar na TV.**
+
+- **2026-12-25, Bingo: frases das bolinhas revisadas.** O usuário escolheu as 22 frases tradicionais (`phrases.ts`): saíram as do 7, 8, 15, 30 e 60, entraram as do 5, 9, 38, 51, 66 e 69 e outras mudaram de texto.
+
 - **2026-12-25, Bingo: marca centralizada e TV sem rolagem.** O carimbo passava do tamanho da casa e o limite de largura das imagens o empurrava para a esquerda; agora tem o tamanho da casa. Na TV, a coluna do globo empurrava a página e esticava o painel: a partida agora fica presa à altura da tela, o painel tem proporção fixa, as bolinhas anteriores e os avisos foram para baixo dele e a tela final ficou em três colunas. Pedido do usuário. Conferido numa partida real no Chrome (TV de 1280x720 a 1920x1080, celular 390x844). **Falta ver na TV real e com muitos jogadores.**
 
 - **2026-12-25, Bingo: sons gravados.** Os sons sintetizados da TV e do tutorial deram lugar a 10 MP3 que o usuário gerou na ElevenLabs (prompts do Claude), no clima de quermesse. Começo do sorteio, desfazer e tela final, antes mudos, ganharam som. Novo `sounds.ts` (com teste); saíram os sintetizados `globe`, `suspense` e `prize`. Volumes medidos nos arquivos. Pedido do usuário. **Falta ouvir na TV e ajustar os volumes.**

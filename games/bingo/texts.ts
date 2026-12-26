@@ -53,13 +53,6 @@ export function checkTitle(check: CheckView, owner: string): string {
   return `Ainda não, ${owner}!`;
 }
 
-/** O que a TV fala na conferência. */
-export function checkSpeech(check: CheckView, owner: string): string {
-  if (check.result === "win") return `Bingo! ${owner}!`;
-  if (check.result === "already_won") return `Essa cartela já ganhou.`;
-  return `Ainda não, ${owner}! ${missingText(check.missing)}.`;
-}
-
 export const placeLabel = (place: number) => `${place}º lugar`;
 
 /** Tempo desde o começo da partida, "mm:ss". */

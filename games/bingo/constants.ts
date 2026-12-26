@@ -11,8 +11,8 @@ export const CARD_SIZE = 5;
 /** Índice da casa LIVRE (centro da cartela, coluna N). */
 export const FREE_CELL = 12;
 
-/** Intervalo do sorteio automático, em segundos. */
-export const AUTO_INTERVAL_MIN_S = 5;
+/** Intervalo do sorteio automático, em segundos. O mínimo dá tempo de ouvir a frase mais longa. */
+export const AUTO_INTERVAL_MIN_S = 7;
 export const AUTO_INTERVAL_MAX_S = 20;
 export const AUTO_INTERVAL_DEFAULT_S = 10;
 

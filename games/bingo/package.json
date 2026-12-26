@@ -9,6 +9,7 @@
     "./controller": "./controller.tsx",
     "./tutorial": "./tutorial.tsx",
     "./sounds": "./sounds.ts",
+    "./voice-clips": "./voice-clips.ts",
     "./print": "./print-sheet.tsx"
   },
   "scripts": {

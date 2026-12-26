@@ -268,7 +268,8 @@ function loadClip(ctx: AudioContext, src: string): Promise<AudioBuffer | null> {
   return loading;
 }
 
-function stopClips(channel?: string): void {
+/** Stops what is playing (or waiting to play) on a channel; without one, every clip. */
+export function stopClips(channel?: string): void {
   for (const [source, sourceChannel] of activeClips) {
     if (channel !== undefined && sourceChannel !== channel) continue;
     source.stop();

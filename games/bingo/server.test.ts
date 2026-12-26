@@ -133,13 +133,13 @@ describe("bingo: sorteio", () => {
   it("automático sorteia a cada intervalo e pausa", () => {
     const room = setup();
     host(room, { type: "begin" });
-    host(room, { type: "configure", autoIntervalS: 5 });
+    host(room, { type: "configure", autoIntervalS: 7 });
     host(room, { type: "auto", on: true });
     room.advance(0);
     expect(room.state.globe.drawn).toHaveLength(1);
-    room.advance(5000);
+    room.advance(7000);
     expect(room.state.globe.drawn).toHaveLength(2);
-    room.advance(5000);
+    room.advance(7000);
     expect(room.state.globe.drawn).toHaveLength(3);
     host(room, { type: "auto", on: false });
     room.advance(20_000);
@@ -339,7 +339,7 @@ describe("bingo: parseInput", () => {
     });
     expect(parseInput({ type: "configure", autoIntervalS: 3 })).toEqual({
       type: "configure",
-      autoIntervalS: 5,
+      autoIntervalS: 7,
     });
   });
 });
