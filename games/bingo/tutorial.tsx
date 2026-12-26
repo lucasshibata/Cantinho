@@ -2,6 +2,7 @@
 
 import { Icon, type GameTutorial } from "@party-games/ui";
 import { FALSE_CLAIM_COOLDOWN_MS, MAX_CARDS_PER_PLAYER } from "./constants";
+import { SOUNDS } from "./sounds";
 import { CardsStage, PrizesStage } from "./tutorial-extras";
 import { ClaimStage, FalseStage, GlobeStage, MarkStage } from "./tutorial-scenes";
 
@@ -20,8 +21,8 @@ const tutorial: GameTutorial = {
       durationMs: 6500,
       Stage: GlobeStage,
       sounds: [
-        { beat: 1, sound: "globe" },
-        { beat: 5, sound: "plim" },
+        { beat: 1, sound: SOUNDS.globe },
+        { beat: 5, sound: SOUNDS.ball },
       ],
     },
     {
@@ -31,7 +32,7 @@ const tutorial: GameTutorial = {
       beats: [0, 900, 2200, 3200],
       durationMs: 6500,
       Stage: MarkStage,
-      sounds: [{ beat: 2, sound: "tap" }],
+      sounds: [{ beat: 2, sound: SOUNDS.stamp }],
     },
     {
       id: "prizes",
@@ -41,8 +42,8 @@ const tutorial: GameTutorial = {
       durationMs: 8000,
       Stage: PrizesStage,
       sounds: [
-        { beat: 1, sound: "match" },
-        { beat: 2, sound: "prize" },
+        { beat: 1, sound: SOUNDS.win },
+        { beat: 2, sound: SOUNDS.prize },
       ],
     },
     {
@@ -53,8 +54,8 @@ const tutorial: GameTutorial = {
       durationMs: 8000,
       Stage: ClaimStage,
       sounds: [
-        { beat: 2, sound: "tap" },
-        { beat: 5, sound: "win" },
+        { beat: 2, sound: SOUNDS.stamp },
+        { beat: 5, sound: SOUNDS.win },
       ],
     },
     {
@@ -64,7 +65,7 @@ const tutorial: GameTutorial = {
       beats: [0, 800, 1700, 2900, 4100],
       durationMs: 7000,
       Stage: FalseStage,
-      sounds: [{ beat: 2, sound: "wrong" }],
+      sounds: [{ beat: 2, sound: SOUNDS.notYet }],
     },
     {
       id: "cards",
@@ -74,8 +75,8 @@ const tutorial: GameTutorial = {
       durationMs: 7500,
       Stage: CardsStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 2, sound: "card" },
+        { beat: 1, sound: SOUNDS.stamp },
+        { beat: 2, sound: SOUNDS.stamp },
       ],
     },
   ],

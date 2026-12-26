@@ -32,10 +32,7 @@ export type SoundCue =
   | "roll"
   | "pins"
   | "strike"
-  | "globe"
-  | "plim"
-  | "suspense"
-  | "prize";
+  | "plim";
 
 interface Note {
   /** Pitch in Hz (for `noise`, the center of the filter). */
@@ -132,30 +129,9 @@ export const cues: Record<SoundCue, readonly Note[]> = {
       volume: 0.12,
     })),
   ],
-  // Bingo: bolinhas batendo dentro do globo (cerca de 1,5 s) e o "plim" da bolinha revelada.
-  globe: Array.from({ length: 14 }, (_, i) => ({
-    freq: 2200 + ((i * 523) % 1400),
-    start: i * 0.1,
-    duration: 0.05,
-    noise: true,
-    volume: 0.1,
-  })),
   plim: [
     { freq: 1568, start: 0, duration: 0.5, type: "sine", volume: 0.16 },
     { freq: 2093, start: 0.08, duration: 0.7, type: "sine", volume: 0.12 },
-  ],
-  // Bingo: alguém ficou "por uma!" (notas graves que sobem devagar) e novo prêmio (fanfarra curta).
-  suspense: [
-    { freq: 196, start: 0, duration: 0.35, type: "triangle", volume: 0.14 },
-    { freq: 233, start: 0.3, duration: 0.35, type: "triangle", volume: 0.14 },
-    { freq: 277, start: 0.6, duration: 0.35, type: "triangle", volume: 0.15 },
-    { freq: 330, start: 0.9, duration: 0.7, type: "triangle", volume: 0.16, slideTo: 349 },
-  ],
-  prize: [
-    { freq: 523, start: 0, duration: 0.15, type: "square", volume: 0.1 },
-    { freq: 659, start: 0.15, duration: 0.15, type: "square", volume: 0.1 },
-    { freq: 784, start: 0.3, duration: 0.15, type: "square", volume: 0.1 },
-    { freq: 1047, start: 0.45, duration: 0.6, type: "square", volume: 0.12 },
   ],
 };
 

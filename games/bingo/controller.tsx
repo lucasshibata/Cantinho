@@ -73,6 +73,11 @@ function VipControls({ controls, view, send }: { controls: ControlsView; view: P
         Controles do globo (VIP)
       </summary>
       <div className="mt-3 flex flex-col gap-2">
+        {!controls.canResume && view.checks.length > 0 && (
+          <BigButton variant="secondary" className={small} onClick={() => send({ type: "dismiss_checks" })}>
+            Fechar aviso da TV
+          </BigButton>
+        )}
         {controls.canResume ? (
           <div className="grid grid-cols-2 gap-2">
             {controls.canAdvance && (

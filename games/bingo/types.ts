@@ -95,6 +95,8 @@ export type ControlInput =
    * `advance: true`: passa para o próximo prêmio (só se houver; `controls.canAdvance`).
    */
   | { type: "resume"; advance?: boolean }
+  /** Fecha os avisos "Ainda não!" antes da hora (um bingo válido espera o `resume`). */
+  | { type: "dismiss_checks" }
   | { type: "finish" }
   | { type: "reset" }
   /**

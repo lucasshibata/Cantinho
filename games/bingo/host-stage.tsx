@@ -55,7 +55,7 @@ export function Globe({ spinning }: { spinning: boolean }) {
 
 /**
  * Globo, calha e bolinha atual. Ao revelar (`count` muda), a bolinha desce pela calha e cai
- * grande, com o brilho atrás.
+ * grande, com o brilho atrás. As medidas usam `--u`, a unidade do palco (veja `CurrentBall`).
  */
 export function BallStage({
   last,
@@ -66,9 +66,9 @@ export function BallStage({
   spinning: boolean;
   count: number;
 }) {
-  const ball = "min(12rem, 19vh)";
+  const ball = "calc(36 * var(--u))";
   return (
-    <div className="flex w-[min(24rem,100%)] flex-col items-center">
+    <div className="flex w-[calc(80*var(--u))] flex-col items-center">
       <div className="relative w-full">
         <div className="w-[56%]">
           <Globe spinning={spinning} />
@@ -80,7 +80,10 @@ export function BallStage({
           className="absolute right-0 bottom-0 aspect-[217/155] w-[46%] select-none"
         />
       </div>
-      <div className="relative -mt-3 flex items-center justify-center" style={{ width: ball, height: ball }}>
+      <div
+        className="relative mt-[calc(-3*var(--u))] flex items-center justify-center"
+        style={{ width: ball, height: ball }}
+      >
         {last !== null && !spinning && (
           <img
             key={`flash-${count}`}
@@ -108,24 +111,35 @@ const HOLE_Y = 31;
 
 /** Suporte de madeira com as bolinhas anteriores encaixadas nos buracos (mais recente à esquerda). */
 export function Rack({ balls }: { balls: readonly number[] }) {
-  const size = "3.4rem";
+  // `--rack`: a maior largura que cabe na caixa do pai (que precisa ter tamanho definido).
+  const size = "calc(0.144 * var(--rack))";
+  const half = "calc(-0.072 * var(--rack))";
   return (
-    <div className="relative aspect-[236/78] w-[23.6rem] max-w-full">
-      <img
-        src={ART.rack}
-        alt=""
-        draggable={false}
-        className="absolute inset-0 h-full w-full select-none"
-      />
-      {balls.slice(0, HOLE_X.length).map((n, i) => (
-        <div
-          key={`${i}-${n}`}
-          className="absolute"
-          style={{ left: `${HOLE_X[i]}%`, top: `${HOLE_Y}%`, width: size, height: size, margin: "-1.7rem 0 0 -1.7rem" }}
-        >
-          <Ball n={n} size={size} className={cn("bingo-rack-ball", i > 0 && "opacity-90")} />
-        </div>
-      ))}
+    <div className="flex h-full w-full items-center justify-center [container-type:size]">
+      <div className="relative aspect-[236/78] w-[var(--rack)] shrink-0 [--rack:min(100cqw,302cqh)]">
+        <img
+          src={ART.rack}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 h-full w-full select-none"
+        />
+        {balls.slice(0, HOLE_X.length).map((n, i) => (
+          <div
+            key={`${i}-${n}`}
+            className="absolute"
+            style={{
+              left: `${HOLE_X[i]}%`,
+              top: `${HOLE_Y}%`,
+              width: size,
+              height: size,
+              marginLeft: half,
+              marginTop: half,
+            }}
+          >
+            <Ball n={n} size={size} className={cn("bingo-rack-ball", i > 0 && "opacity-90")} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

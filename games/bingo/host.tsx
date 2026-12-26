@@ -7,9 +7,10 @@ import {
   Icon,
   PlayerAvatar,
   cn,
-  playCue,
+  playClip,
   unlockAudio,
   useMuted,
+  usePreloadClips,
 } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BALL_SPIN_MS, MAX_NUMBER, RECENT_BALLS } from "./constants";
@@ -23,9 +24,10 @@ import { BallStage, Flags, PrizeBanner, Rack, useArtPreload } from "./host-stage
 import { BingoStyles } from "./look";
 import { ballLabel } from "./numbers";
 import { CheckCardModal, HistoryModal, IntervalStepper, PaperModal, VoiceModal } from "./panels";
+import { SOUNDS, SOUND_URLS, checksSound, phaseSound } from "./sounds";
 import { announcementText, phraseFor } from "./speech-text";
 import { cardOwnerName, checkSpeech, sortedWinners, stageLabel, WIN_MODE_LABEL } from "./texts";
-import type { CheckView, ControlInput, DrawnBall, HostView } from "./types";
+import type { CheckView, ControlInput, DrawnBall, HostView, Phase } from "./types";
 import {
   speak,
   unlockSpeech,
@@ -73,14 +75,20 @@ function useAnnouncer(): Announcer {
 
 /**
  * A bolinha nova "gira" por `BALL_SPIN_MS` (som do globo) antes de aparecer; ao revelar toca o
- * "plim" e a TV fala. Ao recarregar a página nada gira: só bolinhas novas.
+ * som da bolinha e a TV fala. Ao recarregar a página nada gira: só bolinhas novas.
  */
-function useReveal(drawn: readonly DrawnBall[], onReveal: (n: number) => void): boolean {
+function useReveal(
+  drawn: readonly DrawnBall[],
+  phase: Phase,
+  onReveal: (n: number) => void,
+): boolean {
   const [spinning, setSpinning] = useState(false);
   const previous = useRef<number | null>(null);
   const timer = useRef<number | null>(null);
   const reveal = useRef(onReveal);
   reveal.current = onReveal;
+  const phaseNow = useRef(phase);
+  phaseNow.current = phase;
 
   useEffect(() => {
     const count = drawn.length;
@@ -90,17 +98,19 @@ function useReveal(drawn: readonly DrawnBall[], onReveal: (n: number) => void): 
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
     if (count < before) {
-      setSpinning(false); // desfeita
+      setSpinning(false);
+      // Desfeita; na "Nova partida" (volta ao setup) as bolinhas somem sem som.
+      if (phaseNow.current === "playing") playClip(SOUNDS.undo);
       return;
     }
     const last = drawn[count - 1];
     if (!last) return;
     setSpinning(true);
-    playCue("globe");
+    playClip(SOUNDS.globe);
     timer.current = window.setTimeout(() => {
       timer.current = null;
       setSpinning(false);
-      playCue("plim");
+      playClip(SOUNDS.ball);
       reveal.current(last.n);
     }, BALL_SPIN_MS);
   }, [drawn]);
@@ -125,8 +135,9 @@ function useCheckAnnouncements(checks: readonly CheckView[], players: Players, s
     }
     const fresh = checks.filter((c) => c.id > (seen.current ?? 0));
     seen.current = Math.max(seen.current, maxId);
+    const clip = checksSound(fresh);
+    if (clip) playClip(clip);
     for (const check of fresh) {
-      playCue(check.result === "win" ? "win" : "wrong");
       say(checkSpeech(check, cardOwnerName(players, check.playerId, check.cardId)), false);
     }
   }, [checks, players, say]);
@@ -168,8 +179,18 @@ function useNearSound(near: readonly string[], paperNear: readonly string[], spi
     const before = seen.current;
     seen.current = current;
     if (before === null) return;
-    if ([...current].some((k) => !before.has(k))) playCue("suspense");
+    if ([...current].some((k) => !before.has(k))) playClip(SOUNDS.near);
   }, [signature]);
+}
+
+/** Som do começo do sorteio e da tela final (nada ao recarregar). */
+function usePhaseSound(phase: Phase) {
+  const seen = useRef<Phase | null>(null);
+  useEffect(() => {
+    const clip = phaseSound(seen.current, phase);
+    seen.current = phase;
+    if (clip) playClip(clip);
+  }, [phase]);
 }
 
 /** Som e voz quando passa para o próximo prêmio (nada ao recarregar). */
@@ -182,7 +203,7 @@ function useStageAnnouncement(view: HostView, say: Announcer["say"]) {
     if (before === null || stage <= before) return;
     const current = settings.stages[stage];
     if (!current) return;
-    playCue("prize");
+    playClip(SOUNDS.prize);
     const prize = current.prize ? ` Prêmio: ${current.prize}.` : "";
     say(`${stageLabel(stage)}: ${WIN_MODE_LABEL[current.mode]}.${prize}`, false);
   }, [stage, settings, say]);
@@ -209,35 +230,32 @@ function CurrentBall({
   spinning,
   count,
   announcer,
-  recent,
   view,
 }: {
   last: number | null;
   spinning: boolean;
   count: number;
   announcer: Announcer;
-  recent: readonly number[];
   view: HostView;
 }) {
   const speaking = useSpeaking();
   const idle = useIdle(view);
   const pose = parrotPoseFor({ spinning, speaking, idle, view });
   const phrase = last !== null && !spinning ? phraseFor(last, announcer.settings) : null;
+  // O palco usa o espaço que sobrar: `--u` é 1% da altura ou da largura dele, o que for menor.
   return (
-    <div className="flex min-h-0 flex-col items-center gap-2">
-      <div className="flex items-end gap-4">
-        <BallStage last={last} spinning={spinning} count={count} />
-        <Parrot pose={pose} className="mb-2 w-[min(9rem,15vh)] shrink-0" />
-      </div>
-      <div className="h-[5rem] text-center text-[4.5rem] font-black leading-none text-white">
-        {spinning ? "…" : last !== null ? ballLabel(last) : ""}
-      </div>
-      <div className="h-9 text-center text-2xl font-bold italic text-amber-200">
-        {phrase ? `“${phrase}”` : ""}
-      </div>
-      <div className="flex flex-col items-center gap-1">
-        <span className="text-base font-bold uppercase tracking-wide text-white/80">Anteriores</span>
-        <Rack balls={recent} />
+    <div className="min-h-0 w-full flex-1 [container-type:size]">
+      <div className="flex h-full flex-col items-center justify-center [--u:min(1cqh,0.98cqw)]">
+        <div className="relative w-[calc(100*var(--u))]">
+          <BallStage last={last} spinning={spinning} count={count} />
+          <Parrot pose={pose} className="absolute right-0 bottom-0 w-[calc(33*var(--u))]" />
+        </div>
+        <div className="mt-[calc(2*var(--u))] h-[calc(13*var(--u))] text-[length:calc(13*var(--u))] font-black leading-none text-white">
+          {spinning ? "…" : last !== null ? ballLabel(last) : ""}
+        </div>
+        <div className="mt-[calc(1*var(--u))] h-[calc(6*var(--u))] whitespace-nowrap text-[length:calc(5*var(--u))] font-bold italic leading-none text-amber-200">
+          {phrase ? `“${phrase}”` : ""}
+        </div>
       </div>
     </div>
   );
@@ -266,7 +284,19 @@ function PeopleStrip({
   const paperReady = spinning ? [] : view.paperReady;
   if (winners.length + near.length + paperNear.length + paperReady.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center justify-center gap-3">
+    <div className="flex max-h-full flex-wrap items-center justify-center gap-2 overflow-y-auto p-1">
+      {paperReady.map((id) => (
+        <span key={id} className={cn(chipClass, "bingo-pulse bg-emerald-500 text-white")}>
+          <Icon name="trophy" /> Cartela #{id} tem bingo!
+          <button
+            type="button"
+            className="rounded-full bg-ink-2/85 px-3 py-0.5 text-base text-white ring-2 ring-white/30"
+            onClick={() => send({ type: "check_card", cardId: id })}
+          >
+            Conferir
+          </button>
+        </span>
+      ))}
       {winners.map((w) => {
         const player = w.playerId ? players.find((p) => p.id === w.playerId) : undefined;
         return (
@@ -285,18 +315,6 @@ function PeopleStrip({
       {paperNear.map((id) => (
         <span key={id} className={cn(chipClass, "bg-amber-300 text-ink")}>
           <Icon name="cards" /> Cartela #{id}: por uma!
-        </span>
-      ))}
-      {paperReady.map((id) => (
-        <span key={id} className={cn(chipClass, "bingo-pulse bg-emerald-500 text-white")}>
-          <Icon name="trophy" /> Cartela #{id} tem bingo!
-          <button
-            type="button"
-            className="rounded-full bg-ink-2/85 px-3 py-0.5 text-base text-white ring-2 ring-white/30"
-            onClick={() => send({ type: "check_card", cardId: id })}
-          >
-            Conferir
-          </button>
         </span>
       ))}
     </div>
@@ -320,13 +338,13 @@ function ControlBar({
 }) {
   const c = view.controls;
   const allOut = view.drawn.length >= MAX_NUMBER;
-  const small = "min-h-0 py-2 px-4 text-base";
+  const small = "min-h-0 py-2 px-3 text-base";
   const intervalSeconds = view.settings.autoIntervalS;
   return (
-    <div className="flex flex-wrap items-center justify-center gap-3 rounded-3xl bg-ink-2/85 p-3">
+    <div className="flex flex-wrap items-center justify-center gap-2 rounded-3xl bg-ink-2/85 p-2.5">
       <BigButton
         block={false}
-        className="px-8 text-2xl"
+        className="px-6 text-2xl"
         disabled={!c.canDraw || spinning}
         onClick={() => send({ type: "draw" })}
         title="Espaço também sorteia"
@@ -388,7 +406,9 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
   const [audioReady, activateAudio] = useAudioGate();
   const [dialog, setDialog] = useState<Dialog>(null);
   useArtPreload();
-  const spinning = useReveal(view.drawn, announcer.announce);
+  usePreloadClips(SOUND_URLS);
+  usePhaseSound(view.phase);
+  const spinning = useReveal(view.drawn, view.phase, announcer.announce);
   useCheckAnnouncements(view.checks, players, announcer.say);
   useNearSound(view.near, view.paperNear, spinning);
   useStageAnnouncement(view, announcer.say);
@@ -437,40 +457,57 @@ export default function BingoHost({ view, players, sendInput }: HostViewProps<Ho
       )}
 
       {view.phase === "playing" && (
-        <>
-          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3.2fr)] gap-6">
-            <section className="flex min-h-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl bg-ink-2/85 p-4">
-              <PrizeBanner view={view} />
-              <CurrentBall
-                last={last}
-                spinning={spinning}
-                count={view.drawn.length}
-                announcer={announcer}
-                recent={recent}
-                view={view}
-              />
-              <div className="text-2xl font-black text-white">
-                {view.drawn.length >= MAX_NUMBER
-                  ? "Todas as bolinhas foram sorteadas"
-                  : `${visible.length} de ${MAX_NUMBER} bolinhas sorteadas`}
+        // `absolute`: a partida ocupa só o espaço livre da tela e nunca a faz crescer (nem rolar).
+        <div className="relative min-h-0 flex-1">
+          <div className="absolute inset-0 flex flex-col gap-4">
+            <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.65fr)_minmax(0,3.35fr)] gap-4">
+              <section className="flex min-h-0 flex-col items-center gap-2 overflow-hidden rounded-3xl bg-ink-2/85 p-4">
+                <PrizeBanner view={view} />
+                <CurrentBall
+                  last={last}
+                  spinning={spinning}
+                  count={view.drawn.length}
+                  announcer={announcer}
+                  view={view}
+                />
+                <div className="text-center text-2xl font-black text-white">
+                  {view.drawn.length >= MAX_NUMBER
+                    ? "Todas as bolinhas foram sorteadas"
+                    : `${visible.length} de ${MAX_NUMBER} bolinhas sorteadas`}
+                </div>
+              </section>
+              <div className="flex min-h-0 flex-col gap-4">
+                {/* Proporção fixa (casas quase quadradas); só encolhe se faltar altura. */}
+                <section className="aspect-[2.3] min-h-0 w-full shrink">
+                  <Board drawn={drawnSet} last={last} />
+                </section>
+                <section className="flex min-h-[8rem] flex-1 items-center gap-4 rounded-3xl bg-ink-2/85 px-4 py-2">
+                  <div className="flex h-full w-[24rem] shrink-0 flex-col items-center gap-1">
+                    <span className="text-base font-bold uppercase leading-none tracking-wide text-white/80">
+                      Anteriores
+                    </span>
+                    <div className="min-h-0 w-full flex-1">
+                      <Rack balls={recent} />
+                    </div>
+                  </div>
+                  <div className="flex h-full min-w-0 flex-1 items-center justify-center">
+                    <PeopleStrip view={view} players={players} send={sendInput} spinning={spinning} />
+                  </div>
+                </section>
               </div>
-              <PeopleStrip view={view} players={players} send={sendInput} spinning={spinning} />
-            </section>
-            <section className="min-h-0">
-              <Board drawn={drawnSet} last={last} />
-            </section>
+            </div>
+            <ControlBar
+              view={view}
+              send={sendInput}
+              spinning={spinning}
+              onRepeat={() => {
+                if (lastDrawn !== undefined) announcer.announce(lastDrawn);
+              }}
+              openDialog={setDialog}
+            />
           </div>
-          <ControlBar
-            view={view}
-            send={sendInput}
-            spinning={spinning}
-            onRepeat={() => {
-              if (lastDrawn !== undefined) announcer.announce(lastDrawn);
-            }}
-            openDialog={setDialog}
-          />
           <CheckCelebration view={view} players={players} send={sendInput} />
-        </>
+        </div>
       )}
 
       {view.phase === "final" && <Final view={view} players={players} />}

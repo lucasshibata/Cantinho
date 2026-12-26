@@ -8,6 +8,7 @@
     "./host": "./host.tsx",
     "./controller": "./controller.tsx",
     "./tutorial": "./tutorial.tsx",
+    "./sounds": "./sounds.ts",
     "./print": "./print-sheet.tsx"
   },
   "scripts": {

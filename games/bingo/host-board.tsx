@@ -10,14 +10,14 @@ import { LETTERS, letterRange } from "./numbers";
  */
 export function Board({ drawn, last }: { drawn: ReadonlySet<number>; last: number | null }) {
   return (
-    <div className="bingo-board-frame grid h-full grid-cols-[auto_repeat(15,minmax(0,1fr))] grid-rows-5 gap-[0.3rem] bg-ink-2">
+    <div className="bingo-board-frame grid h-full grid-cols-[minmax(0,1.4fr)_repeat(15,minmax(0,1fr))] grid-rows-5 gap-[0.3rem] bg-ink-2">
       {LETTERS.map((letter) => {
         const { min } = letterRange(letter);
         const color = LETTER_COLOR[letter];
         return [
           <div
             key={letter}
-            className="flex aspect-square h-full items-center justify-center rounded-2xl text-[clamp(1.5rem,4vh,3rem)] font-black text-white"
+            className="flex min-h-0 items-center justify-center rounded-2xl text-[clamp(1.5rem,4vh,3rem)] font-black text-white"
             style={{ backgroundColor: color }}
           >
             {letter}

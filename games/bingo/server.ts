@@ -31,6 +31,7 @@ type BingoRoom = Room<State>;
 /** Temporizadores fora do estado (não são dados do jogo). */
 interface Timers {
   auto: Cancel | null;
+  checks: Cancel | null;
   final: Cancel | null;
 }
 const timers = new WeakMap<State, Timers>();
@@ -38,7 +39,7 @@ const timers = new WeakMap<State, Timers>();
 function timersOf(state: State): Timers {
   let t = timers.get(state);
   if (!t) {
-    t = { auto: null, final: null };
+    t = { auto: null, checks: null, final: null };
     timers.set(state, t);
   }
   return t;
@@ -64,15 +65,24 @@ function refreshAuto(room: BingoRoom): void {
   });
 }
 
-/** Agenda a saída dos "Ainda não!" da tela. */
-function scheduleCheckExpiry(room: BingoRoom): void {
+/**
+ * (Re)agenda a saída dos "Ainda não!" da tela, do que vence primeiro. Reagenda depois de cada
+ * disparo: pode haver outro aviso esperando, e o temporizador real pode disparar uma fração de ms
+ * antes da hora (sem isso o aviso ficava preso na TV).
+ */
+function refreshCheckExpiry(room: BingoRoom): void {
+  const t = timersOf(room.state);
+  t.checks?.();
+  t.checks = null;
   const next = room.state.checks
     .map((c) => c.expiresAt)
     .filter((at): at is number => at !== null)
     .sort((a, b) => a - b)[0];
   if (next === undefined) return;
-  room.schedule(Math.max(0, next - room.now()), () => {
+  t.checks = room.schedule(Math.max(1, Math.ceil(next - room.now())), () => {
+    t.checks = null;
     pruneChecks(room.state, room.now());
+    refreshCheckExpiry(room);
   });
 }
 
@@ -92,7 +102,7 @@ function startFinal(room: BingoRoom): void {
 function settle(room: BingoRoom, events: GameEvent[]): void {
   emitAll(room, events);
   refreshAuto(room);
-  if (events.some((e) => e.type === "check")) scheduleCheckExpiry(room);
+  refreshCheckExpiry(room);
   if (room.state.phase === "final") startFinal(room);
 }
 

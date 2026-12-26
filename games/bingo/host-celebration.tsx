@@ -1,7 +1,8 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { BigButton, cn } from "@party-games/ui";
+import { BigButton, Icon } from "@party-games/ui";
+import { useEffect } from "react";
 import { ART } from "./art";
 import { CardGrid } from "./card-grid";
 import { Parrot } from "./host-parrot";
@@ -141,7 +142,9 @@ function ResumeButtons({ view, send }: { view: HostView; send: Send }) {
   );
 }
 
-/** Conferências na tela: festa do BINGO (espera Continuar/Encerrar) ou "Ainda não!" (some sozinho). */
+/**
+ * Conferências na tela: festa do BINGO (espera Continuar/Encerrar) ou "Ainda não!" (some sozinho, ou no
+ * "Fechar", com Esc ou clicando fora). */
 export function CheckCelebration({
   view,
   players,
@@ -151,11 +154,26 @@ export function CheckCelebration({
   players: readonly PublicPlayer[];
   send: Send;
 }) {
+  const canDismiss = view.checks.length > 0 && !view.controls.canResume;
+  useEffect(() => {
+    if (!canDismiss) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") send({ type: "dismiss_checks" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canDismiss, send]);
+
   if (view.checks.length === 0) return null;
   const drawn = new Set(view.drawn.map((b) => b.n));
   const anyWin = view.checks.some((c) => c.result === "win");
   return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-5 overflow-hidden bg-black/75 p-6">
+    <div
+      className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-5 overflow-hidden bg-black/75 p-6"
+      onClick={(e) => {
+        if (canDismiss && e.target === e.currentTarget) send({ type: "dismiss_checks" });
+      }}
+    >
       {anyWin && <Confetti />}
       <div className="relative flex flex-wrap items-end justify-center gap-6">
         {anyWin && <Parrot pose="bingo" className="w-[11rem] shrink-0" />}
@@ -178,8 +196,14 @@ export function CheckCelebration({
           );
         })}
       </div>
-      <div className={cn("relative", !view.controls.canResume && "hidden")}>
-        <ResumeButtons view={view} send={send} />
+      <div className="relative">
+        {canDismiss ? (
+          <BigButton block={false} className="px-10 text-2xl" onClick={() => send({ type: "dismiss_checks" })}>
+            <Icon name="close" /> Fechar
+          </BigButton>
+        ) : (
+          <ResumeButtons view={view} send={send} />
+        )}
       </div>
     </div>
   );

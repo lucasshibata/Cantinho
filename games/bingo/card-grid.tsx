@@ -108,7 +108,7 @@ export function CardGrid({ cells, lookOf, onCell, marker, winAnimation = false, 
                 draggable={false}
                 style={stampStyle}
                 className={cn(
-                  "pointer-events-none absolute inset-[-8%] h-[116%] w-[116%] object-contain opacity-85",
+                  "pointer-events-none absolute inset-0 h-full w-full object-contain opacity-85",
                   winAnimation && look === "win" && "bingo-stamp",
                 )}
               />

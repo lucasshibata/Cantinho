@@ -231,6 +231,7 @@ export function parseInput(raw: unknown): Input | null {
     case "reset":
     case "claim":
     case "clear_paper":
+    case "dismiss_checks":
       return { type: raw.type };
     case "resume":
       if (raw.advance !== undefined && typeof raw.advance !== "boolean") return null;
@@ -542,6 +543,9 @@ export function applyControl(s: State, actor: Actor, input: ControlInput, ctx: C
         return [{ type: "stage", stage: s.stage }];
       }
       s.checks = [];
+      return [];
+    case "dismiss_checks":
+      s.checks = s.checks.filter((check) => check.result === "win");
       return [];
     case "finish":
       if (!c.canFinish) return [];

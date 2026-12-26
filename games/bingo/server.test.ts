@@ -191,6 +191,52 @@ describe("bingo: conferência", () => {
     expect(pview(room, bob).canClaim).toBe(true);
   });
 
+  it("dois avisos seguidos somem cada um na sua hora", () => {
+    const room = setup();
+    host(room, { type: "begin" });
+    host(room, { type: "draw" });
+    play(room, bob, { type: "claim" });
+    room.advance(2_000);
+    play(room, vip, { type: "claim" });
+    room.advance(CHECK_SHOW_MS - 2_000);
+    expect(room.state.checks.map((c) => c.playerId)).toEqual(["a"]);
+    room.advance(2_000);
+    expect(room.state.checks).toHaveLength(0);
+  });
+
+  it("o aviso some mesmo se o temporizador disparar antes da hora", () => {
+    const room = setup();
+    const schedule = room.schedule.bind(room);
+    room.schedule = (ms, callback) => schedule(ms > 1 ? ms - 0.5 : ms, callback);
+    host(room, { type: "begin" });
+    host(room, { type: "draw" });
+    play(room, bob, { type: "claim" });
+    room.advance(CHECK_SHOW_MS + 10);
+    expect(room.state.checks).toHaveLength(0);
+  });
+
+  it("a TV e o VIP fecham o 'Ainda não'; um bingo válido continua na tela", () => {
+    const room = setup(5);
+    host(room, { type: "begin" });
+    host(room, { type: "draw" });
+    play(room, bob, { type: "claim" });
+    play(room, bob, { type: "dismiss_checks" });
+    expect(room.state.checks).toHaveLength(1);
+    host(room, { type: "dismiss_checks" });
+    expect(room.state.checks).toHaveLength(0);
+    expect(pview(room, bob).canClaim).toBe(false);
+    play(room, vip, { type: "claim" });
+    play(room, vip, { type: "dismiss_checks" });
+    expect(room.state.checks).toHaveLength(0);
+
+    room.advance(FALSE_CLAIM_COOLDOWN_MS);
+    drawUntilWin(room, "a");
+    play(room, vip, { type: "claim" });
+    host(room, { type: "dismiss_checks" });
+    expect(room.state.checks.map((c) => c.result)).toEqual(["win"]);
+    expect(parseInput({ type: "dismiss_checks" })).toEqual({ type: "dismiss_checks" });
+  });
+
   it("bingo válido pausa o sorteio; continuar volta; encerrar vai ao placar", () => {
     const room = setup(5);
     host(room, { type: "begin" });

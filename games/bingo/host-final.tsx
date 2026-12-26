@@ -215,26 +215,35 @@ function Stats({ stats, players }: { stats: StatsView; players: Players }) {
   );
 }
 
-/** Tela final da TV: pódio, prêmios por colocação e estatísticas. */
+/**
+ * Tela final da TV: pódio, prêmios por colocação e estatísticas, lado a lado para caber sem rolar
+ * (ela some sozinha em `FINAL_MS`, ninguém rolaria a TV).
+ */
 export function Final({ view, players }: { view: HostView; players: Players }) {
   const hasWinners = view.winners.length > 0;
+  const stats = view.stats && <Stats stats={view.stats} players={players} />;
   return (
-    <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-6 overflow-y-auto pb-6">
-      <img src={ART.confetti} alt="" className="pointer-events-none absolute left-0 top-0 h-48 opacity-90" draggable={false} />
-      <img src={ART.confetti} alt="" className="pointer-events-none absolute right-0 top-0 h-48 -scale-x-100 opacity-90" draggable={false} />
-      <div className="flex items-center gap-6">
-        <img src={parrotArt("trofeu")} alt="" className="h-40 w-auto" draggable={false} />
-        <h1 className="text-[6rem] font-black leading-none text-white">Fim do bingo!</h1>
+    <div className="relative min-h-0 flex-1">
+      <div className="absolute inset-0 flex flex-col items-center gap-4 overflow-y-auto">
+        <img src={ART.confetti} alt="" className="pointer-events-none absolute left-0 top-0 h-48 opacity-90" draggable={false} />
+        <img src={ART.confetti} alt="" className="pointer-events-none absolute right-0 top-0 h-48 -scale-x-100 opacity-90" draggable={false} />
+        <div className="flex shrink-0 items-center gap-6">
+          <img src={parrotArt("trofeu")} alt="" className="h-36 w-auto" draggable={false} />
+          <h1 className="text-[6rem] font-black leading-none text-white">Fim do bingo!</h1>
+        </div>
+        {hasWinners ? (
+          <div className="grid w-full grid-cols-[36rem_minmax(0,1fr)_minmax(0,1fr)] items-start gap-5">
+            <Podium winners={view.winners} players={players} />
+            <PrizeList view={view} players={players} />
+            {stats}
+          </div>
+        ) : (
+          <>
+            <p className="py-4 text-5xl font-black text-white/85">Ninguém fez bingo desta vez.</p>
+            <div className="w-full max-w-6xl">{stats}</div>
+          </>
+        )}
       </div>
-      {hasWinners ? (
-        <>
-          <Podium winners={view.winners} players={players} />
-          <PrizeList view={view} players={players} />
-        </>
-      ) : (
-        <p className="py-10 text-5xl font-black text-white/85">Ninguém fez bingo desta vez.</p>
-      )}
-      {view.stats && <Stats stats={view.stats} players={players} />}
     </div>
   );
 }
