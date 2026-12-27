@@ -2,6 +2,7 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import { useEventSound } from "@party-games/ui";
+import { HOST_ART } from "./art";
 import { HostControls } from "./host-controls";
 import { Final } from "./host-final";
 import { cueFor } from "./host-logic";
@@ -9,6 +10,7 @@ import type { Players } from "./host-player";
 import { Answering, Reading, Reveal } from "./host-question";
 import { Ranking, RoundIntro } from "./host-ranking";
 import { HostSetup } from "./host-setup";
+import { LibraryBackdrop, TriviaStyles, usePreloadArt } from "./look";
 import type { HostInput, HostView } from "./types";
 
 function Screen({ view, players }: { view: HostView; players: Players }) {
@@ -38,20 +40,27 @@ export default function TriviaHost({
   lastEvent,
 }: HostViewProps<HostView, HostInput>) {
   useEventSound(lastEvent, cueFor);
+  usePreloadArt(HOST_ART);
 
   if (view.phase === "setup") {
     return (
-      <HostSetup
-        view={view}
-        playerCount={players.filter((p) => p.connected && !p.isBot).length}
-        sendInput={sendInput}
-      />
+      <>
+        <TriviaStyles />
+        <LibraryBackdrop />
+        <HostSetup
+          view={view}
+          playerCount={players.filter((p) => p.connected && !p.isBot).length}
+          sendInput={sendInput}
+        />
+      </>
     );
   }
 
   return (
     // O conteúdo é absoluto para nunca esticar a página: na TV não há rolagem.
     <div className="relative min-h-0 w-full flex-1 text-white">
+      <TriviaStyles />
+      <LibraryBackdrop />
       <div className="absolute inset-0 flex flex-col gap-[1rem]">
         <Screen view={view} players={players} />
         <HostControls view={view} sendInput={sendInput} />

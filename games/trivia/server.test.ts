@@ -2,7 +2,12 @@
 import type { GamePlayer } from "@party-games/game-sdk";
 import { createTestRoom, makePlayer, type TestRoom } from "@party-games/game-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
-import { MAX_ERRORS_SHOWN, PLACE_POINTS, QUIZ_MAX_BYTES, READING_MS } from "./constants";
+import {
+  AUTO_LEADERBOARD_MS,
+  AUTO_REVEAL_MS,
+  AUTO_ROUND_INTRO_MS,
+  AUTO_ROUND_RANKING_MS,
+  MAX_ERRORS_SHOWN, PLACE_POINTS, QUIZ_MAX_BYTES, READING_MS } from "./constants";
 import game, { parseInput, type State } from "./server";
 import type { HostInput, HostView, OptionIndex, PlayerView, Quiz, QuizParseResult } from "./types";
 
@@ -417,6 +422,91 @@ describe("pausa", () => {
     expect(room.state.phase).toBe("answering");
     tv(room, { type: "resume" });
     expect(room.state.phase).toBe("reveal");
+  });
+});
+
+describe("avanço automático", () => {
+  const HOUR = 3_600_000;
+
+  it("vem ligado e leva do começo ao pódio sem a TV tocar em nada", () => {
+    const room = setup();
+    expect(host(room, "setup").auto).toBe(true);
+    tv(room, { type: "start" });
+    expect(host(room, "round_intro").autoInMs).toBe(AUTO_ROUND_INTRO_MS);
+    room.advance(AUTO_ROUND_INTRO_MS);
+    host(room, "reading");
+    room.advance(READING_MS);
+    for (const id of ["a", "b", "c"]) answer(room, id, 0);
+    // A explicação dá tempo a mais para ler.
+    const wait = host(room, "reveal").autoInMs!;
+    expect(wait).toBeGreaterThan(AUTO_REVEAL_MS);
+    room.advance(wait - 1);
+    host(room, "reveal");
+    room.advance(1);
+    host(room, "leaderboard");
+    room.advance(AUTO_LEADERBOARD_MS);
+    expect(host(room, "reading").questionInRound).toBe(2);
+    room.advance(READING_MS + 20_000);
+    room.advance(host(room, "reveal").autoInMs!);
+    host(room, "round_ranking");
+    room.advance(AUTO_ROUND_RANKING_MS);
+    expect(host(room, "round_intro").round).toBe(2);
+    room.advance(AUTO_ROUND_INTRO_MS);
+    room.advance(READING_MS + 20_000);
+    room.advance(host(room, "reveal").autoInMs!);
+    host(room, "final");
+    room.advance(HOUR);
+    host(room, "final");
+  });
+
+  it("desligado espera o Continuar; religar recomeça a contagem", () => {
+    const room = setup();
+    tv(room, { type: "auto", on: false });
+    tv(room, { type: "start" });
+    room.advance(HOUR);
+    expect(host(room, "round_intro")).toMatchObject({ auto: false, autoInMs: null });
+    tv(room, { type: "auto", on: true });
+    room.advance(AUTO_ROUND_INTRO_MS - 1);
+    host(room, "round_intro");
+    tv(room, { type: "auto", on: false });
+    room.advance(HOUR);
+    host(room, "round_intro");
+  });
+
+  it("mexer no botão não altera o tempo da pergunta", () => {
+    const room = setup();
+    toAnswering(room);
+    room.advance(5_000);
+    tv(room, { type: "auto", on: false });
+    expect(host(room, "answering").remainingMs).toBe(15_000);
+    room.advance(15_000);
+    expect(host(room, "reveal").autoInMs).toBeNull();
+  });
+
+  it("Continuar adianta e o relógio velho não pula a tela seguinte", () => {
+    const room = setup();
+    tv(room, { type: "start" });
+    room.advance(AUTO_ROUND_INTRO_MS - 1);
+    next(room);
+    room.advance(1);
+    host(room, "reading");
+  });
+
+  it("não avança com a TV fora do ar", () => {
+    const room = setup();
+    tv(room, { type: "start" });
+    game.onHostConnection!(room, false);
+    room.advance(HOUR);
+    host(room, "round_intro");
+    game.onHostConnection!(room, true);
+    room.advance(AUTO_ROUND_INTRO_MS);
+    host(room, "reading");
+  });
+
+  it("recusa valor que não seja sim ou não", () => {
+    expect(parseInput({ type: "auto", on: true })).toEqual({ type: "auto", on: true });
+    expect(parseInput({ type: "auto", on: 1 })).toBeNull();
+    expect(parseInput({ type: "auto" })).toBeNull();
   });
 });
 

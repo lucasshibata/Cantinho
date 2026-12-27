@@ -8,6 +8,7 @@ const answering: HostView = {
   phase: "answering",
   ...match,
   ...question,
+  auto: true,
   paused: null,
   remainingMs: 4_000,
   durationMs: 20_000,
@@ -25,7 +26,14 @@ const entry = (playerId: string, rank: number): RankingEntry => ({
 
 describe("mainAction", () => {
   it("avança nas telas de espera, levando o passo", () => {
-    expect(mainAction({ phase: "round_intro", ...match, questionsInRound: 2 })).toEqual({
+    expect(mainAction({
+        phase: "round_intro",
+        ...match,
+        questionsInRound: 2,
+        auto: true,
+        autoInMs: 4_000,
+      }),
+    ).toEqual({
       type: "advance",
       step: 4,
     });

@@ -1,11 +1,21 @@
 /*
  * Noite de Trívia: fluxo da partida no servidor.
  * setup -> round_intro -> reading -> answering -> reveal -> leaderboard | round_ranking | final.
- * A TV avança as telas; os tempos de leitura e de resposta são do servidor.
+ * Os tempos são do servidor. Entre as perguntas, as telas avançam sozinhas (`auto`) ou esperam a TV.
  */
 import { defineGame, type GamePlayer, type Room } from "@party-games/game-sdk";
 import { MAX_PLAYERS_PER_ROOM } from "@party-games/protocol";
-import { MAX_ERRORS_SHOWN, QUIZ_MAX_BYTES, READING_MS } from "./constants";
+import {
+  AUTO_EXPLANATION_CHAR_MS,
+  AUTO_EXPLANATION_MAX_MS,
+  AUTO_LEADERBOARD_MS,
+  AUTO_REVEAL_MS,
+  AUTO_ROUND_INTRO_MS,
+  AUTO_ROUND_RANKING_MS,
+  MAX_ERRORS_SHOWN,
+  QUIZ_MAX_BYTES,
+  READING_MS,
+} from "./constants";
 import { buildPreview, parseQuiz } from "./parser";
 import {
   EMPTY_STATS,
@@ -40,13 +50,14 @@ function stopTimer(state: State): void {
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([id]) => id !== key));
 
-/** Troca de tela: cancela o tempo, tira a pausa e sobe o `step`. */
+/** Troca de tela: cancela o tempo, tira a pausa, sobe o `step` e arma o avanço automático. */
 function enter(room: TRoom, phase: Phase): void {
   const state = room.state;
   stopTimer(state);
   state.paused = null;
   state.phase = phase;
   state.step++;
+  armAutoAdvance(room);
 }
 
 /* ---------------------------------- Timers ---------------------------------- */
@@ -60,7 +71,35 @@ function runTimer(room: TRoom, ms: number): void {
   state.cancelTimer = room.schedule(ms, () => {
     if (state.phase === "reading") openAnswers(room);
     else if (state.phase === "answering") reveal(room);
+    else advance(room);
   });
+}
+
+/** Tempo da tela de espera atual no modo automático; null nas que não avançam sozinhas. */
+function autoAdvanceMs(state: State): number | null {
+  switch (state.phase) {
+    case "round_intro":
+      return AUTO_ROUND_INTRO_MS;
+    case "reveal": {
+      const letters = currentQuestion(state)?.explanation?.length ?? 0;
+      return AUTO_REVEAL_MS + Math.min(AUTO_EXPLANATION_MAX_MS, letters * AUTO_EXPLANATION_CHAR_MS);
+    }
+    case "leaderboard":
+      return AUTO_LEADERBOARD_MS;
+    case "round_ranking":
+      return AUTO_ROUND_RANKING_MS;
+    default:
+      return null;
+  }
+}
+
+/** Liga (ou desliga) o relógio da tela de espera. Sem a TV ninguém vê a tela: ela espera. */
+function armAutoAdvance(room: TRoom): void {
+  const state = room.state;
+  const ms = autoAdvanceMs(state);
+  if (ms === null) return;
+  if (state.auto && !state.hostAway) runTimer(room, ms);
+  else stopTimer(state);
 }
 
 function pause(room: TRoom, reason: NonNullable<State["paused"]>): void {
@@ -265,7 +304,7 @@ const isOption = (value: unknown): value is OptionIndex =>
 /** Só forma e tamanho: também roda para os celulares. O quiz é lido em `onHostInput`. */
 export function parseInput(input: unknown): Input | null {
   if (typeof input !== "object" || input === null) return null;
-  const { type, step, option, text } = input as Record<string, unknown>;
+  const { type, step, option, text, on } = input as Record<string, unknown>;
   switch (type) {
     case "answer":
       return isStep(step) && isOption(option) ? { type, step, option } : null;
@@ -274,6 +313,8 @@ export function parseInput(input: unknown): Input | null {
     case "advance":
     case "skip":
       return isStep(step) ? { type, step } : null;
+    case "auto":
+      return typeof on === "boolean" ? { type, on } : null;
     case "clear":
     case "start":
     case "pause":
@@ -319,7 +360,11 @@ export default defineGame<State, Input, HostView, PlayerView>({
   },
 
   onHostConnection(room, connected) {
-    if (!room.state.ended && !connected) pause(room, "host_away");
+    const state = room.state;
+    if (state.ended) return;
+    state.hostAway = !connected;
+    if (!connected) pause(room, "host_away");
+    armAutoAdvance(room);
   },
 
   onInput(room, player, input) {
@@ -345,6 +390,11 @@ export default defineGame<State, Input, HostView, PlayerView>({
         break;
       case "skip":
         if (input.step === state.step) skip(room);
+        break;
+      case "auto":
+        if (input.on === state.auto) break;
+        state.auto = input.on;
+        armAutoAdvance(room);
         break;
       case "pause":
         pause(room, "host");

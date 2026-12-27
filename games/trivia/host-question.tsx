@@ -1,10 +1,11 @@
 "use client";
 
-import { Icon, cn, playCue } from "@party-games/ui";
+import { cn, playCue } from "@party-games/ui";
 import { useEffect } from "react";
+import { ART, answeringPose, revealPose } from "./art";
 import { URGENT_SECONDS, tickSecond } from "./host-logic";
 import { Avatar, type Players } from "./host-player";
-import { OPTION_INDEXES, OPTION_LOOK, OptionShape, SURFACE } from "./look";
+import { Art, Mascot, OPTION_INDEXES, OPTION_LOOK, OptionShape, SURFACE, TimeTube } from "./look";
 import {
   answeringQuestionSize,
   readingQuestionSize,
@@ -34,8 +35,14 @@ function Heading({ view }: { view: ViewOf<"reading" | "answering" | "reveal"> })
 
 function Question({ text, size }: { text: string; size: string }) {
   return (
-    <h1 className={cn("w-full shrink-0 text-balance text-center font-black leading-[1.2]", size, WRAP)}>
-      <span className="box-decoration-clone rounded-2xl bg-ink-2/85 px-[1rem]">{text}</span>
+    <h1
+      className={cn(
+        "nt-board w-full shrink-0 text-balance px-[3rem] py-[1.5rem] text-center font-black leading-[1.15]",
+        size,
+        WRAP,
+      )}
+    >
+      {text}
     </h1>
   );
 }
@@ -44,9 +51,9 @@ function PauseOverlay({ reason }: { reason: PauseReason }) {
   return (
     <div
       role="status"
-      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-[1.5rem] rounded-3xl bg-ink-2/95 p-[2rem] text-center ring-4 ring-amber-300"
+      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-[1rem] nt-board p-[3rem] text-center"
     >
-      <Icon name="hourglass" className="text-[6rem] text-amber-300" />
+      <Mascot pose="dorme" className="size-[16rem]" />
       <p className="text-[5rem] font-black">Jogo pausado</p>
       <p className="max-w-[60rem] text-balance text-[2.2rem] font-bold text-white/85">
         {reason === "host_away"
@@ -61,8 +68,11 @@ export function Reading({ view }: { view: ViewOf<"reading"> }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-[1rem]">
       <Heading view={view} />
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-        <Question text={view.text} size={readingQuestionSize(view.text)} />
+      <div className="flex min-h-0 flex-1 items-center justify-center gap-[1.5rem] overflow-hidden">
+        <Mascot pose="le" className="size-[17rem]" />
+        <div className="min-w-0 flex-1 [--f:3.2rem]">
+          <Question text={view.text} size={readingQuestionSize(view.text)} />
+        </div>
       </div>
       {view.paused && <PauseOverlay reason={view.paused} />}
     </div>
@@ -92,10 +102,13 @@ export function Answering({ view, players }: { view: ViewOf<"answering">; player
         {OPTION_INDEXES.map((i) => (
           <li
             key={i}
-            className="flex min-h-0 animate-pop-in items-center gap-[1.2rem] overflow-hidden rounded-3xl px-[1.4rem] py-[0.6rem]"
-            style={{ background: OPTION_LOOK[i].fill, color: OPTION_LOOK[i].text }}
+            className={cn(
+              "flex min-h-0 animate-pop-in items-center gap-[1.2rem] overflow-hidden px-[1.8rem] py-[0.8rem]",
+              OPTION_LOOK[i].frame,
+            )}
+            style={{ color: OPTION_LOOK[i].text }}
           >
-            <OptionShape option={i} className="size-[5rem]" />
+            <OptionShape option={i} className="size-[6rem]" />
             <span className={cn("font-extrabold leading-[1.15]", optionSize, WRAP)}>
               {view.options[i]}
             </span>
@@ -103,26 +116,20 @@ export function Answering({ view, players }: { view: ViewOf<"answering">; player
         ))}
       </ul>
       <div
-        className={cn(SURFACE, "flex shrink-0 items-center gap-[1.2rem] px-[1.4rem] py-[0.5rem]")}
+        className={cn(SURFACE, "flex shrink-0 items-center gap-[1.2rem] px-[1.4rem] py-[0.6rem]")}
       >
+        <Mascot pose={answeringPose(urgent)} className="size-[5.5rem]" />
         <span
           role="timer"
           className={cn(
-            "w-[5rem] text-center text-[3.2rem] font-black leading-none tabular-nums",
+            "relative flex size-[5.5rem] shrink-0 items-center justify-center text-[2.6rem] font-black leading-none tabular-nums",
             urgent && "text-rose-400",
           )}
         >
-          {seconds}
+          <Art src={ART.clock} className="absolute inset-0 size-full" />
+          <span className="relative">{seconds}</span>
         </span>
-        <div className="h-[1.4rem] min-w-0 flex-1 overflow-hidden rounded-full bg-ink">
-          <div
-            className={cn(
-              "h-full rounded-full transition-[width] duration-100 ease-linear",
-              urgent ? "bg-rose-400" : "bg-violet-400",
-            )}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
+        <TimeTube pct={pct} urgent={urgent} className="flex-1 [--h:2.8rem]" />
         <span className="shrink-0 text-[1.5rem] font-bold">
           {view.answeredIds.length} de {view.expected} responderam
         </span>
@@ -145,7 +152,12 @@ export function Reveal({ view }: { view: ViewOf<"reveal"> }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-[0.8rem]">
       <Heading view={view} />
-      <Question text={view.text} size={revealQuestionSize(view.text)} />
+      <div className="flex shrink-0 items-center gap-[1rem]">
+        <Mascot pose={revealPose(view)} className="size-[8rem]" />
+        <div className="min-w-0 flex-1">
+          <Question text={view.text} size={revealQuestionSize(view.text)} />
+        </div>
+      </div>
       <ul className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-[1rem]">
         {OPTION_INDEXES.map((i) => {
           const right = i === view.correct;
@@ -153,10 +165,11 @@ export function Reveal({ view }: { view: ViewOf<"reveal"> }) {
             <li
               key={i}
               className={cn(
-                "flex min-h-0 flex-col justify-center gap-[0.5rem] overflow-hidden rounded-3xl px-[1.4rem] py-[0.5rem]",
-                right ? "ring-[0.5rem] ring-inset ring-white" : "opacity-40",
+                "flex min-h-0 flex-col justify-center gap-[0.5rem] px-[1.8rem] py-[0.6rem]",
+                OPTION_LOOK[i].frame,
+                right ? "outline-[0.4rem] outline-white" : "brightness-[0.6] saturate-[0.75]",
               )}
-              style={{ background: OPTION_LOOK[i].fill, color: OPTION_LOOK[i].text }}
+              style={{ color: OPTION_LOOK[i].text }}
             >
               <div className="flex items-center gap-[1rem]">
                 <OptionShape option={i} className="size-[3.8rem]" />
@@ -165,7 +178,7 @@ export function Reveal({ view }: { view: ViewOf<"reveal"> }) {
                 </span>
                 {right && (
                   <span className="flex shrink-0 items-center gap-[0.4rem] rounded-full bg-ink px-[0.9rem] py-[0.3rem] text-[1.5rem] font-black text-white">
-                    <Icon name="checkCircle" /> Certa
+                    <Art src={ART.right} className="nt-pop size-[2.4rem]" /> Certa
                   </span>
                 )}
               </div>

@@ -4,6 +4,7 @@ import { BigButton, Icon, cn, type BigButtonProps } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import { mainAction } from "./host-logic";
 import type { HostInput, HostView } from "./types";
+import { useCountdown } from "./use-countdown";
 
 type LiveView = Exclude<HostView, { phase: "setup" }>;
 
@@ -53,6 +54,37 @@ function SpaceHint() {
       Espaço
     </kbd>
   );
+}
+
+/** Liga e desliga o avanço automático (partida e prévia do quiz). */
+export function AutoToggle({
+  auto,
+  sendInput,
+  className,
+}: {
+  auto: boolean;
+  sendInput(input: HostInput): void;
+  className?: string;
+}) {
+  return (
+    <ControlButton
+      role="switch"
+      aria-checked={auto}
+      className={className}
+      onClick={() => sendInput({ type: "auto", on: !auto })}
+    >
+      <Icon name="timer" /> Automático:{" "}
+      <span className={auto ? "text-emerald-300" : "text-white/70"}>
+        {auto ? "ligado" : "desligado"}
+      </span>
+    </ControlButton>
+  );
+}
+
+/** Segundos até a tela avançar sozinha. */
+function AutoSeconds({ step, autoInMs }: { step: number; autoInMs: number }) {
+  const left = useCountdown({ step, remainingMs: autoInMs, paused: false });
+  return <span className="tabular-nums">em {Math.ceil(left / 1000)}</span>;
 }
 
 /** Barra da TV: só os botões que valem na tela atual. */
@@ -113,13 +145,15 @@ export function HostControls({
   const asking = view.phase === "reading" || view.phase === "answering";
   return (
     <div className={bar}>
-      {!asking && (
+      {view.phase !== "reading" && view.phase !== "answering" && (
         <ControlButton
           key="advance"
           variant="primary"
           onClick={() => sendInput({ type: "advance", step: view.step })}
         >
-          Continuar <SpaceHint />
+          Continuar{" "}
+          {view.autoInMs !== null && <AutoSeconds step={view.step} autoInMs={view.autoInMs} />}{" "}
+          <SpaceHint />
         </ControlButton>
       )}
       {asking && view.paused && (
@@ -137,6 +171,7 @@ export function HostControls({
           Pular pergunta
         </ControlButton>
       )}
+      <AutoToggle key="auto" auto={view.auto} sendInput={sendInput} />
       <ControlButton key="finish" onClick={() => setConfirming(true)}>
         <Icon name="flag" /> Encerrar partida
       </ControlButton>

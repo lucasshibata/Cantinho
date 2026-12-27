@@ -13,7 +13,7 @@
   --color-pop-cyan: #00e5ff;
   --color-pop-lime: #b6ff3b;
   --color-pop-violet: #8b5cf6;
-  --font-display: var(--font-jersey-text), ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --font-display: var(--font-ordinals), var(--font-jersey-text), ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
   --font-pixel: var(--font-arcade), var(--font-display);
 }
 

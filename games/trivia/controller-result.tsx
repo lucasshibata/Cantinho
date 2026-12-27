@@ -2,10 +2,11 @@
 
 import { cn } from "@party-games/ui";
 import { useEffect } from "react";
+import { ART, resultPose } from "./art";
 import { OPTION_LETTERS } from "./constants";
 import { CannotPlay } from "./controller-answer";
 import { Message, vibrate } from "./controller-message";
-import { OPTION_LOOK, OptionShape } from "./look";
+import { Art, OPTION_LOOK, OptionShape } from "./look";
 import type { MyStanding, PlayerView } from "./types";
 
 export function Standing({ me }: { me: MyStanding }) {
@@ -29,17 +30,22 @@ export function Result({ view }: { view: Extract<PlayerView, { phase: "reveal" }
   const look = OPTION_LOOK[correct];
   return (
     <Message
-      icon={right ? "checkCircle" : myAnswer === null ? "hourglass" : "cross"}
-      iconClassName={right ? "text-emerald-300" : "text-rose-400"}
+      pose={resultPose(view)}
       title={right ? "Você acertou!" : myAnswer === null ? "Você não respondeu" : "Você errou"}
     >
-      <p className={cn("text-4xl font-black", right ? "text-emerald-300" : "text-white")}>
+      <p
+        className={cn(
+          "flex items-center justify-center gap-3 text-5xl font-black",
+          right ? "text-amber-300" : "text-white",
+        )}
+      >
+        {myAnswer !== null && <Art src={right ? ART.right : ART.wrong} className="nt-pop size-14" />}
         +{view.gained}
       </p>
       {me && <Standing me={me} />}
       <div
-        className="mt-3 flex items-center gap-3 rounded-2xl p-3 text-left"
-        style={{ background: look.fill, color: look.text }}
+        className={cn("mt-3 flex items-center gap-3 p-4 text-left [--f:1.2rem]", look.frame)}
+        style={{ color: look.text }}
       >
         <OptionShape option={correct} className="size-12" />
         <span className="min-w-0">

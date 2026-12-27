@@ -83,7 +83,8 @@ Se houver algum problema, a TV lista **todos**, com o número da linha. Corrija,
 
 Só a TV controla. A cada pergunta: primeiro só o enunciado, depois as quatro opções e o cronômetro. A pergunta acaba no fim do tempo ou quando todos os conectados responderam. Depois vêm o resultado e o placar (os 5 primeiros; no fim de cada rodada, todos).
 
-- **Avançar:** botão na tela ou tecla **Espaço**.
+- **Automático:** vem ligado: as telas entre as perguntas passam sozinhas, com a contagem no botão "Continuar". O botão **Automático** (na prévia do quiz e durante a partida) desliga e liga na hora; desligado, cada tela espera você.
+- **Avançar:** botão na tela ou tecla **Espaço** (no automático, adianta).
 - **Pausar e continuar:** o tempo congela.
 - **Pular:** descarta a pergunta sem pontuar.
 - **Encerrar:** vai direto para o pódio com os pontos atuais.

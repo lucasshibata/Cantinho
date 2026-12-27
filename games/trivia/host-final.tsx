@@ -1,15 +1,16 @@
-import { Icon, cn } from "@party-games/ui";
+import { cn } from "@party-games/ui";
+import { ART } from "./art";
 import { podiumSteps, type PodiumStep } from "./host-logic";
 import { Avatar, nameOf, type Players } from "./host-player";
 import { RankingRow } from "./host-ranking";
-import { SURFACE } from "./look";
+import { Art, Mascot, SURFACE } from "./look";
 import type { HostView } from "./types";
 
 /** Ordem de um pódio: 2º à esquerda, 1º no meio, 3º à direita. */
-const PLACE: Record<1 | 2 | 3, { order: string; height: string; color: string }> = {
-  1: { order: "order-2", height: "h-[12rem]", color: "bg-amber-300" },
-  2: { order: "order-1", height: "h-[8.5rem]", color: "bg-slate-300" },
-  3: { order: "order-3", height: "h-[6rem]", color: "bg-orange-400" },
+const PLACE: Record<1 | 2 | 3, { order: string; height: string; frame: string }> = {
+  1: { order: "order-2", height: "h-[15rem]", frame: "nt-gold" },
+  2: { order: "order-1", height: "h-[12.5rem]", frame: "nt-silver" },
+  3: { order: "order-3", height: "h-[10.5rem]", frame: "nt-bronze" },
 };
 
 function Step({ step, players }: { step: PodiumStep; players: Players }) {
@@ -17,8 +18,15 @@ function Step({ step, players }: { step: PodiumStep; players: Players }) {
   const points = step.entries[0]?.points ?? 0;
   const crowded = step.entries.length > 2;
   return (
-    <div className={cn("flex min-w-0 flex-1 animate-pop-in flex-col items-center", place.order)}>
-      <ul className="flex w-full flex-wrap items-end justify-center gap-[0.5rem] pb-[0.5rem]">
+    <div className={cn("relative flex min-w-0 flex-1 animate-pop-in flex-col items-center", place.order)}>
+      {step.rank === 1 && (
+        <>
+          <Art src={ART.confetti} className="absolute bottom-[17rem] h-[16rem] w-[22rem]" />
+          <Art src={ART.burst} className="absolute bottom-[12rem] size-[17rem]" />
+          <Art src={ART.crown} className="relative w-[4.5rem]" />
+        </>
+      )}
+      <ul className="relative flex w-full flex-wrap items-end justify-center gap-[0.5rem] pb-[0.5rem]">
         {step.entries.map((entry) => (
           <li key={entry.playerId} className="flex min-w-0 max-w-full flex-col items-center">
             <Avatar players={players} id={entry.playerId} size={crowded ? "sm" : "lg"} />
@@ -32,9 +40,9 @@ function Step({ step, players }: { step: PodiumStep; players: Players }) {
       </ul>
       <div
         className={cn(
-          "flex w-full flex-col items-center justify-center rounded-t-3xl text-ink",
+          "flex w-full flex-col items-center justify-center px-[2.5rem] pb-[1.2rem] pt-[3rem] text-ink",
           place.height,
-          place.color,
+          place.frame,
         )}
       >
         <span className="text-[3.6rem] font-black leading-none">{step.rank}º</span>
@@ -53,19 +61,19 @@ export function Final({
 }) {
   const steps = podiumSteps(view.ranking);
   const n = view.questionsPlayed;
+  const nobodyScored = view.ranking.every((entry) => entry.points === 0 && entry.correct === 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-[1rem] overflow-hidden">
-      <header className="shrink-0 text-center">
-        <h1 className="text-[3.6rem] font-black leading-[1.2]">
-          <Icon name="trophy" className="text-amber-300" /> Fim de jogo!
-        </h1>
-        <p className="truncate text-[1.5rem] font-bold">
-          <span className="rounded-full bg-ink-2/85 px-[1rem]">
+      <header className="flex shrink-0 items-center justify-center gap-[1rem]">
+        <Mascot pose={nobodyScored ? "triste" : "campeao"} className="size-[9rem]" />
+        <div className="nt-board min-w-0 px-[3.5rem] py-[1.2rem] text-center">
+          <h1 className="text-[3.2rem] font-black leading-[1.1]">Fim de jogo!</h1>
+          <p className="truncate text-[1.5rem] font-bold">
             {view.quizTitle} · {n === 1 ? "1 pergunta" : `${n} perguntas`}
-          </span>
-        </p>
+          </p>
+        </div>
       </header>
-      {view.ranking.every((entry) => entry.points === 0 && entry.correct === 0) ? (
+      {nobodyScored ? (
         <div className="flex flex-1 items-center justify-center">
           <p className={cn(SURFACE, "p-[2rem] text-[2.4rem] font-bold")}>
             Ninguém pontuou desta vez.

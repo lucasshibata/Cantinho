@@ -24,6 +24,17 @@ export const MAX_ERRORS_SHOWN = 200;
 
 /** Só a pergunta na tela, antes das opções. */
 export const READING_MS = 3_000;
+/*
+ * Modo automático: quanto cada tela de espera fica antes de avançar sozinha.
+ */
+export const AUTO_ROUND_INTRO_MS = 4_000;
+export const AUTO_REVEAL_MS = 6_000;
+/** A mais no resultado por letra da explicação, até o limite. */
+export const AUTO_EXPLANATION_CHAR_MS = 50;
+export const AUTO_EXPLANATION_MAX_MS = 10_000;
+export const AUTO_LEADERBOARD_MS = 5_000;
+export const AUTO_ROUND_RANKING_MS = 8_000;
+
 /** Quanto o host costuma gastar no resultado e no placar de cada pergunta (só para a estimativa). */
 export const ESTIMATED_BREAK_MS = 10_000;
 /** Abertura de cada rodada (só para a estimativa). */

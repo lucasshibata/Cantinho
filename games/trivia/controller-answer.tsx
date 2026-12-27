@@ -4,7 +4,7 @@ import { Icon, cn } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import { OPTION_LETTERS } from "./constants";
 import { Message, vibrate } from "./controller-message";
-import { OPTION_INDEXES, OPTION_LOOK, OptionShape, SURFACE } from "./look";
+import { OPTION_INDEXES, OPTION_LOOK, OptionShape, SURFACE, TimeTube } from "./look";
 import { phoneOptionSize } from "./text-size";
 import type { AnswerInput, OptionIndex, PlayerView } from "./types";
 import { useCountdown } from "./use-countdown";
@@ -24,18 +24,7 @@ function TimeBar({ view }: { view: View }) {
   const seconds = Math.ceil(left / 1000);
   return (
     <div className="flex shrink-0 items-center gap-3">
-      <div
-        className="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-ink-2/85"
-        aria-hidden="true"
-      >
-        <div
-          className={cn(
-            "h-full rounded-full transition-[width] duration-100 ease-linear",
-            seconds <= 5 ? "bg-rose-400" : "bg-violet-400",
-          )}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      <TimeTube pct={pct} urgent={seconds <= 5} className="flex-1 [--h:1.75rem]" />
       <span role="timer" className="min-w-8 text-right text-2xl font-black tabular-nums">
         {seconds}
       </span>
@@ -74,10 +63,13 @@ export function Answer({ view, send }: { view: View; send(input: AnswerInput): v
         <TimeBar view={view} />
         <div
           role="status"
-          className="flex min-h-0 flex-1 animate-pop-in flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl p-4 text-center"
-          style={{ background: look.fill, color: look.text }}
+          className={cn(
+            "flex min-h-0 flex-1 animate-pop-in flex-col items-center justify-center gap-3 overflow-hidden p-6 text-center",
+            look.frame,
+          )}
+          style={{ color: look.text }}
         >
-          <OptionShape option={chosen} className="size-24" />
+          <OptionShape option={chosen} className="size-32" />
           <p className="max-w-full break-words text-xl font-extrabold [overflow-wrap:anywhere]">
             {view.options[chosen]}
           </p>
@@ -115,10 +107,13 @@ export function Answer({ view, send }: { view: View; send(input: AnswerInput): v
             disabled={view.paused !== null}
             onClick={() => answer(i)}
             aria-label={`${OPTION_LETTERS[i]}: ${view.options[i]}`}
-            className="flex min-h-0 touch-manipulation select-none items-center gap-3 overflow-hidden rounded-2xl px-3 py-1 text-left transition-transform focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300 active:scale-95 disabled:opacity-40"
-            style={{ background: OPTION_LOOK[i].fill, color: OPTION_LOOK[i].text }}
+            className={cn(
+              "flex min-h-0 touch-manipulation select-none items-center gap-3 overflow-hidden px-4 py-1 text-left transition-transform [--f:1.2rem] focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300 active:scale-95 disabled:opacity-40",
+              OPTION_LOOK[i].frame,
+            )}
+            style={{ color: OPTION_LOOK[i].text }}
           >
-            <OptionShape option={i} className="size-11" />
+            <OptionShape option={i} className="size-14" />
             <span
               className={cn(
                 "min-w-0 break-words font-extrabold leading-tight [overflow-wrap:anywhere]",
@@ -136,11 +131,11 @@ export function Answer({ view, send }: { view: View; send(input: AnswerInput): v
 
 export function CannotPlay({ spectator }: { spectator: boolean }) {
   return spectator ? (
-    <Message icon="eye" title="Você está assistindo">
+    <Message pose="parado" title="Você está assistindo">
       Acompanhe pela TV.
     </Message>
   ) : (
-    <Message icon="hourglass" title="Você entra na próxima pergunta">
+    <Message pose="le" title="Você entra na próxima pergunta">
       Acompanhe esta pela TV.
     </Message>
   );

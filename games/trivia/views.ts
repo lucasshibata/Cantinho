@@ -67,11 +67,17 @@ function timing(room: TRoom): { remainingMs: number; durationMs: number } {
   return { remainingMs: Math.max(0, remaining), durationMs: state.durationMs };
 }
 
+/** Só para as telas de espera, onde o único relógio possível é o do avanço automático. */
+function autoAdvance(room: TRoom): { auto: boolean; autoInMs: number | null } {
+  const { auto, cancelTimer, deadline } = room.state;
+  return { auto, autoInMs: cancelTimer ? Math.max(0, deadline - room.now()) : null };
+}
+
 export function buildHostView(room: TRoom): HostView {
   const state = room.state;
-  const phase = state.phase;
+  const { phase, auto } = state;
   if (phase === "setup") {
-    return { phase, quiz: state.preview, errors: state.errors, errorTotal: state.errorTotal };
+    return { phase, auto, quiz: state.preview, errors: state.errors, errorTotal: state.errorTotal };
   }
   if (phase === "final") {
     return {
@@ -83,20 +89,33 @@ export function buildHostView(room: TRoom): HostView {
   }
   const match = matchInfo(state);
   if (phase === "round_intro") {
-    return { phase, questionsInRound: currentRound(state)?.questions.length ?? 0, ...match };
+    return {
+      phase,
+      questionsInRound: currentRound(state)?.questions.length ?? 0,
+      ...match,
+      ...autoAdvance(room),
+    };
   }
   if (phase === "leaderboard") {
-    return { phase, ...match, ranking: ranking(room).slice(0, LEADERBOARD_SIZE) };
+    return {
+      phase,
+      ...match,
+      ...autoAdvance(room),
+      ranking: ranking(room).slice(0, LEADERBOARD_SIZE),
+    };
   }
-  if (phase === "round_ranking") return { phase, ...match, ranking: ranking(room) };
+  if (phase === "round_ranking") {
+    return { phase, ...match, ...autoAdvance(room), ranking: ranking(room) };
+  }
 
   const question = shownQuestion(state);
   const info = { ...match, ...questionInfo(state, question) };
-  if (phase === "reading") return { phase, paused: state.paused, ...info, ...timing(room) };
+  if (phase === "reading") return { phase, auto, paused: state.paused, ...info, ...timing(room) };
   if (phase === "answering") {
     const players = eligiblePlayers(room);
     return {
       phase,
+      auto,
       paused: state.paused,
       ...info,
       ...timing(room),
@@ -110,6 +129,7 @@ export function buildHostView(room: TRoom): HostView {
   return {
     phase,
     ...info,
+    ...autoAdvance(room),
     options: question.options,
     correct: question.correct,
     counts,

@@ -3,7 +3,10 @@
 import { BigButton, Icon } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, ReactNode } from "react";
+import { ART } from "./art";
 import { QUIZ_MAX_BYTES } from "./constants";
+import { AutoToggle } from "./host-controls";
+import { Art, Mascot } from "./look";
 import { QUIZ_TEMPLATE, QUIZ_TEMPLATE_FILENAME } from "./template";
 import type { HostInput, HostView, QuizError, QuizPreview } from "./types";
 
@@ -90,7 +93,11 @@ function LoadActions({ onPick, onPaste }: { onPick(): void; onPaste(): void }) {
 
 function Empty({ onPick, onPaste }: { onPick(): void; onPaste(): void }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 rounded-3xl border-4 border-dashed border-white/30 bg-ink-2/85 p-8 text-center">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 nt-board p-12 text-center">
+      <div className="flex items-end justify-center gap-6">
+        <Mascot pose="acena" className="size-56" />
+        <Art src={ART.openBook} className="w-52" />
+      </div>
       <h1 className="text-6xl font-black text-white">Carregue o seu quiz</h1>
       <p className="max-w-4xl text-balance text-3xl font-bold text-white/85">
         Arraste o arquivo .txt para cá, escolha no computador ou cole o texto.
@@ -116,20 +123,23 @@ function Errors({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="text-center">
-        <h1 className="text-5xl font-black text-rose-300">
-          <Icon name="warning" />{" "}
-          {total === 1 ? "1 problema no quiz" : `${total} problemas no quiz`}
-        </h1>
-        <p className="mt-2 text-2xl font-bold text-white/85">
-          Corrija o arquivo, salve e envie de novo (ou ajuste o texto colado).
-          {total > errors.length && ` Mostrando os primeiros ${errors.length}.`}
-        </p>
+      <div className="flex items-center justify-center gap-6">
+        <Mascot pose="confuso" className="size-40" />
+        <div className="nt-panel min-w-0 px-8 py-4 text-center">
+          <h1 className="text-5xl font-black text-rose-300">
+            {total === 1 ? "1 problema no quiz" : `${total} problemas no quiz`}
+          </h1>
+          <p className="mt-2 text-2xl font-bold text-white/85">
+            Corrija o arquivo, salve e envie de novo (ou ajuste o texto colado).
+            {total > errors.length && ` Mostrando os primeiros ${errors.length}.`}
+          </p>
+        </div>
+        <Art src={ART.tornPage} className="h-32" />
       </div>
       <ul
         tabIndex={0}
         aria-label="Problemas encontrados"
-        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-3xl bg-ink-2/85 p-4 ring-2 ring-white/30"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto nt-panel p-6"
       >
         {errors.map((error, i) => (
           <li key={i} className="break-words rounded-xl bg-ink-3/90 px-5 py-2 text-2xl text-white">
@@ -149,24 +159,32 @@ function Preview({
   quiz,
   playerCount,
   busy,
+  auto,
+  sendInput,
   onStart,
   onClear,
 }: {
   quiz: QuizPreview;
   playerCount: number;
   busy: boolean;
+  auto: boolean;
+  sendInput(input: HostInput): void;
   onStart(): void;
   onClear(): void;
 }) {
   const minutes = Math.max(1, Math.round(quiz.estimatedMs / 60_000));
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-5 text-center">
-      <h1
-        title={quiz.title}
-        className="w-full truncate text-6xl font-black leading-tight text-white"
-      >
-        {quiz.title}
-      </h1>
+      <div className="flex max-w-full items-center gap-6">
+        <Mascot pose="parado" className="size-40" />
+        <h1
+          title={quiz.title}
+          className="nt-board min-w-0 truncate px-14 py-8 text-6xl font-black leading-tight text-white"
+        >
+          {quiz.title}
+        </h1>
+        <Art src={ART.book} className="h-32" />
+      </div>
       <p className="rounded-full bg-ink-2/85 px-6 py-1 text-3xl font-bold text-amber-300">
         {quiz.rounds.length === 1 ? "1 rodada" : `${quiz.rounds.length} rodadas`} ·{" "}
         {quiz.questionCount === 1 ? "1 pergunta" : `${quiz.questionCount} perguntas`} · cerca de{" "}
@@ -177,7 +195,7 @@ function Preview({
           {quiz.rounds.map((round, i) => (
             <li
               key={i}
-              className="flex min-w-0 items-center justify-between gap-4 rounded-2xl bg-ink-2/85 px-6 py-3 text-2xl text-white ring-2 ring-white/30"
+              className="flex min-w-0 items-center justify-between gap-4 nt-panel px-6 py-4 text-2xl text-white"
             >
               <span title={round.name} className="truncate font-black">
                 {round.name}
@@ -198,6 +216,7 @@ function Preview({
           Começar
         </BigButton>
         <SecondaryButton onClick={onClear}>Trocar quiz</SecondaryButton>
+        <AutoToggle auto={auto} sendInput={sendInput} className="text-2xl! min-h-16!" />
       </div>
     </div>
   );
@@ -218,7 +237,7 @@ function PastePanel({
     <div
       role="dialog"
       aria-label="Colar o texto do quiz"
-      className="absolute inset-0 z-10 flex flex-col gap-4 rounded-3xl bg-ink-2 p-6 ring-2 ring-white/30"
+      className="absolute inset-0 z-10 flex flex-col gap-4 nt-board p-12"
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
       }}
@@ -354,6 +373,8 @@ export function HostSetup({ view, playerCount, sendInput }: HostSetupProps) {
             quiz={view.quiz}
             playerCount={playerCount}
             busy={sending}
+            auto={view.auto}
+            sendInput={sendInput}
             onStart={() => sendInput({ type: "start" })}
             onClear={clear}
           />
@@ -378,7 +399,8 @@ export function HostSetup({ view, playerCount, sendInput }: HostSetupProps) {
         />
       )}
       {dragging && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl border-4 border-dashed border-amber-300 bg-ink-2/85 text-6xl font-black text-white">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center flex-col gap-6 nt-board text-6xl font-black text-white">
+          <Art src={ART.openBook} className="nt-hover w-72" />
           Solte o arquivo aqui
         </div>
       )}

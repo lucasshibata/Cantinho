@@ -25,6 +25,19 @@ const jerseyText = Jersey_15({
   variable: "--font-jersey-text",
 });
 
+/**
+ * Only º and ª (own drawing, same metrics as Jersey 15). In Jersey they are plain copies of "o" and
+ * "a", so "1º" read as "1o". `unicode-range` keeps every other character in Jersey.
+ */
+const ordinals = localFont({
+  src: "./fonts/cantinho-ordinals.woff2",
+  weight: "400",
+  display: "swap",
+  variable: "--font-ordinals",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+AA, U+BA" }],
+});
+
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
@@ -45,7 +58,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${arcade.variable} ${jerseyText.variable}`}>
+    <html lang="pt-BR" className={`${arcade.variable} ${jerseyText.variable} ${ordinals.variable}`}>
       <body className="antialiased">{children}</body>
     </html>
   );

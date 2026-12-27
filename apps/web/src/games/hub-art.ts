@@ -14,6 +14,7 @@ const GAME_ICONS: Readonly<Record<string, string>> = {
   "rei-das-lendas": "/rei-das-lendas/hub-icon.webp",
   tijolinhos: "/tijolinhos/hub-icon.webp",
   bingo: "/bingo/hub-icon.webp",
+  trivia: "/noite-de-trivia/hub-icon.webp",
 };
 
 export function gameIconUrl(gameId: string): string | null {

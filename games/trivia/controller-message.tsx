@@ -1,6 +1,7 @@
-import { Icon, cn, type IconName } from "@party-games/ui";
+import { cn } from "@party-games/ui";
 import type { ReactNode } from "react";
-import { SURFACE } from "./look";
+import type { MascotPose } from "./art";
+import { Mascot, SURFACE } from "./look";
 
 /** Vibração é opcional (não existe no Safari do iPhone). */
 export function vibrate(pattern: number | number[]): void {
@@ -8,26 +9,24 @@ export function vibrate(pattern: number | number[]): void {
 }
 
 export function Message({
-  icon,
+  pose,
   title,
   children,
-  iconClassName,
 }: {
-  icon: IconName;
+  pose: MascotPose;
   title: string;
   children?: ReactNode;
-  iconClassName?: string;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div
         role="status"
         className={cn(
           SURFACE,
-          "m-1 flex flex-col items-center gap-3 p-5 text-center break-words [overflow-wrap:anywhere]",
+          "mx-1 my-auto flex shrink-0 flex-col items-center gap-2 p-6 text-center break-words [overflow-wrap:anywhere]",
         )}
       >
-        <Icon name={icon} className={cn("text-6xl", iconClassName)} />
+        <Mascot pose={pose} className="size-[min(11rem,20dvh)]" />
         <p className="max-w-full text-balance text-2xl font-black">{title}</p>
         {children && <div className="max-w-full text-lg font-bold text-white/85">{children}</div>}
       </div>

@@ -2,6 +2,12 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, "1º" parecia "1o".** A Jersey 15 desenha º e ª iguais a "o" e "a". Nova fonte mínima só com os dois (`cantinho-ordinals.woff2`), pequenos, elevados e com traço, valendo em todos os jogos. Pedido do usuário.
+
+- **2026-12-27, Noite de Trívia: avanço automático.** Depois de começar, as telas entre as perguntas passam sozinhas (antes a TV precisava tocar em "Continuar" em cada uma). Vem ligado; o botão "Automático" na TV desliga e liga a qualquer momento. Pedido do usuário.
+
+- **2026-12-27, Noite de Trívia: arte.** O usuário gerou 3 folhas e o cenário (prompts do Claude, tema biblioteca-observatório à noite, com um vaga-lume de mascote); o Claude recortou 41 `.webp` e refez as telas da TV e do celular, com ícone no seletor. Novo `art.ts` (com teste). Regras não mudaram. Conferido em partidas no Chrome (3 e 12 jogadores, textos no limite, TV 1920x1080 e 1280x720, celulares de 320 a 390 px). **Falta ver na TV e em celulares reais.**
+
 - **2026-12-26, dependências atualizadas.** Next 16.5.3, pnpm 12.31.0 (`package.json` e `Dockerfile`), typescript-eslint 8.77.0 e correções menores (prettier, tsx, globals, eslint-config-prettier, @types/react). `overrides` em `pnpm-workspace.yaml` força o `semver` corrigido dentro do `@pm2/io` (Colyseus), por causa de um aviso do `pnpm audit`; pode sair quando o `@pm2/io` atualizar. Ao subir o typescript-eslint, rode `pnpm dedupe`: com duas versões instaladas o lint da web quebra. Ficaram para depois TypeScript 7, ESLint 10, @types/node 26 e three 0.188. Pedido do usuário. Typecheck, lint, testes e build passaram. **Falta conferir o build da imagem no Render.**
 
 - **2026-12-26, Bingo: sem a voz do navegador.** Só o locutor gravado fala; o nome de quem ganhou e o prêmio ficam na tela. Saíram `speech-text.ts`, a escolha de voz, a velocidade, "Repetir em dígitos" e o aviso de voz não encontrada; as entradas abaixo citam a versão anterior. Pedido do usuário.

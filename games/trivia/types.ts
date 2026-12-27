@@ -67,6 +67,8 @@ export type HostInput =
   | { type: "advance"; step: number }
   /** Pula a pergunta atual sem pontuar. */
   | { type: "skip"; step: number }
+  /** Liga ou desliga o avanço automático entre as telas. Vale em qualquer fase. */
+  | { type: "auto"; on: boolean }
   | { type: "pause" }
   | { type: "resume" }
   /** Encerra a partida agora e vai para o pódio com os pontos atuais. */
@@ -120,16 +122,29 @@ export interface QuestionInfo {
   points: number;
 }
 
+/** Avanço automático ligado? (só a TV precisa saber) */
+interface AutoSetting {
+  auto: boolean;
+}
+
+/** Telas de espera: em quanto tempo avançam sozinhas; null = esperam o "Continuar". */
+interface AutoAdvance extends AutoSetting {
+  autoInMs: number | null;
+}
+
 export type HostView =
-  | {
+  | ({
       phase: "setup";
       quiz: QuizPreview | null;
       /** No máximo MAX_ERRORS_SHOWN; vazio quando o quiz é válido ou nada foi enviado. */
       errors: readonly QuizError[];
       errorTotal: number;
-    }
-  | ({ phase: "round_intro"; questionsInRound: number } & MatchInfo)
-  | ({ phase: "reading"; paused: PauseReason | null } & MatchInfo & QuestionInfo & Timing)
+    } & AutoSetting)
+  | ({ phase: "round_intro"; questionsInRound: number } & MatchInfo & AutoAdvance)
+  | ({ phase: "reading"; paused: PauseReason | null } & MatchInfo &
+      QuestionInfo &
+      Timing &
+      AutoSetting)
   | ({
       phase: "answering";
       paused: PauseReason | null;
@@ -140,7 +155,8 @@ export type HostView =
       expected: number;
     } & MatchInfo &
       QuestionInfo &
-      Timing)
+      Timing &
+      AutoSetting)
   | ({
       phase: "reveal";
       options: OptionTexts;
@@ -151,11 +167,12 @@ export type HostView =
       noAnswer: number;
       explanation: string | null;
     } & MatchInfo &
-      QuestionInfo)
+      QuestionInfo &
+      AutoAdvance)
   /** Top LEADERBOARD_SIZE, entre duas perguntas da mesma rodada. */
-  | ({ phase: "leaderboard"; ranking: readonly RankingEntry[] } & MatchInfo)
+  | ({ phase: "leaderboard"; ranking: readonly RankingEntry[] } & MatchInfo & AutoAdvance)
   /** Classificação completa, no fim de uma rodada que não é a última. */
-  | ({ phase: "round_ranking"; ranking: readonly RankingEntry[] } & MatchInfo)
+  | ({ phase: "round_ranking"; ranking: readonly RankingEntry[] } & MatchInfo & AutoAdvance)
   | {
       phase: "final";
       quizTitle: string;

@@ -53,6 +53,10 @@ export interface State {
   /** Tempo que faltava quando pausou. */
   pausedRemainingMs: number;
   cancelTimer: Cancel | null;
+  /** Telas de espera avançam sozinhas. Escolha da TV: vale até o fim, inclusive nas revanches. */
+  auto: boolean;
+  /** A TV caiu: nada avança sozinho. */
+  hostAway: boolean;
   /** Quem pode responder a pergunta atual. */
   eligible: string[];
   answers: Record<string, Answer>;
@@ -79,6 +83,8 @@ export function createInitialState(): State {
     deadline: 0,
     pausedRemainingMs: 0,
     cancelTimer: null,
+    auto: true,
+    hostAway: false,
     eligible: [],
     answers: {},
     stats: {},
