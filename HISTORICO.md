@@ -2,6 +2,12 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, fechar a sala na TV expulsa os celulares.** O botão "Sair e fechar a sala" só trocava de página: a conexão da TV continuava viva e a sala também. Agora ela sai de verdade (`leaveToHome`) e o servidor encerra a sala na hora. O celular que estava com a tela apagada vê "A sala foi encerrada" ao voltar, em vez de tentar reconectar por 3 minutos. Fechar a aba da TV continua esperando 2 minutos, porque parece uma queda. Pedido do usuário. **Falta conferir em celulares reais.**
+
+- **2026-12-27, "Voltar ao início" não deixa a sala antiga no histórico.** Depois de voltar ao início, o voltar do celular reabria "Entrar na sala" com o último código. Agora o `HomeLink` troca a página da sala pela inicial (`location.replace`), e a tela "Entrar na sala" também ganhou "Voltar ao início". Pedido do usuário. **Falta conferir no celular real.**
+
+- **2026-12-27, Noite de Trívia: tutorial.** O jogo ganhou o tutorial animado antes da partida, como os outros: 5 cenas com a arte e os sons dele (enviar o quiz, ler, responder, rapidez, pódio). As regras não mudaram. Pedido do usuário. **Falta ver na TV e em celulares reais.**
+
 - **2026-12-27, Noite de Trívia: sons gravados.** Os sons sintetizados da TV deram lugar a 14 MP3 que o usuário gerou na ElevenLabs (prompts do Claude), com música de fundo enquanto respondem (a primeira do projeto: novo `useLoopClip` em `packages/ui/src/sound.ts`). A música veio com um corte perto dos 10 s; o jogo repete só o trecho limpo de antes. Novo `sounds.ts` (com teste). Volumes medidos nos arquivos. Pedido do usuário. **Falta ouvir na TV e ajustar os volumes.**
 
 - **2026-12-27, "1º" parecia "1o".** A Jersey 15 desenha º e ª iguais a "o" e "a". Nova fonte mínima só com os dois (`cantinho-ordinals.woff2`), pequenos, elevados e com traço, valendo em todos os jogos. Pedido do usuário.

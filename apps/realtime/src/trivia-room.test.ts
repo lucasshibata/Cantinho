@@ -52,6 +52,8 @@ async function setup() {
   host.send(ClientMessage.SelectGame, { gameId: "trivia" });
   await host.untilState((s) => s.selectedGameId === "trivia");
   host.send(ClientMessage.StartGame, {});
+  await host.untilState((s) => s.phase === "tutorial");
+  host.send(ClientMessage.SkipTutorial, {});
   await until(host, (v) => v.phase === "setup");
   const tv = (input: unknown) => host.send(ClientMessage.HostGameInput, { input });
   return { host, ana, tv };

@@ -337,6 +337,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   maxPlayers: MAX_PLAYERS_PER_ROOM,
   category: "classic",
   acceptsLatePlayers: true,
+  hasTutorial: true,
 
   createState: () => createInitialState(),
   parseInput,

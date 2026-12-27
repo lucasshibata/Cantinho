@@ -19,6 +19,7 @@ import {
 import { getClient } from "./client";
 import { ConnectionMonitor } from "./connection-monitor";
 import { describeJoinError, isErrorCode } from "./errors";
+import { checkRoom } from "./room-check";
 import { sendMessage } from "./send";
 import { shouldToastSendFailure } from "./send-feedback";
 import { strings } from "../strings";
@@ -213,8 +214,11 @@ export class RoomSession<S extends Snapshot> {
     this.finish("left");
   }
 
-  /** Stops every retry, forgets the stored seat and leaves the room, without touching the UI. */
-  dispose(): void {
+  /**
+   * Stops every retry, forgets the stored seat and leaves the room, without touching the UI.
+   * Resolves when the server confirmed the leave.
+   */
+  async dispose(): Promise<void> {
     this.terminal = true;
     this.run++;
     this.stopMonitor();
@@ -222,7 +226,7 @@ export class RoomSession<S extends Snapshot> {
     this.clearSeatKey();
     const room = this.room;
     this.room = null;
-    if (room) room.leave(true).catch(() => undefined);
+    await room?.leave(true).catch(() => undefined);
   }
 
   private finish(reason: ClosedReason): void {
@@ -377,6 +381,11 @@ export class RoomSession<S extends Snapshot> {
       }
       // On a fresh page load, a server that answers "no such seat" means there is nothing to restore.
       if (mode === "restore" && serverRejections >= 3) break;
+      // Woke up after the host closed the room: there is nothing to wait for.
+      if (mode === "drop" && serverRejections > 0 && (await checkRoom(this.code)) === "missing") {
+        if (!this.terminal && run === this.run) this.finish("room_closing");
+        return;
+      }
       if (Date.now() >= deadline) break;
       await sleep(backoffDelay(attempt++));
     }
@@ -440,10 +449,21 @@ export function getPlayerSession(code: string): RoomSession<PlayerSnapshot> {
   return session;
 }
 
-/** Drops every session of this tab (used before going back to the landing page). */
-export function forgetAllSessions(): void {
-  sessions.forEach((session) => session.dispose());
+/** Longest wait for the server to confirm the leave before going home anyway. */
+const LEAVE_TIMEOUT_MS = 1500;
+
+/**
+ * Leaves every room of this tab for good and opens the landing page. When the TV does it, the
+ * server closes the room and every phone is sent away. Waits for the leave to be delivered, since
+ * unloading the page could cut it. It is a full page load (not a client-side navigation) so no
+ * session, retry loop or cached room screen survives, and it replaces the room in the history:
+ * otherwise the phone's back gesture would reopen the join screen with the old code.
+ */
+export async function leaveToHome(): Promise<void> {
+  const leaving = [...sessions.values()].map((session) => session.dispose());
   sessions.clear();
+  await Promise.race([Promise.all(leaving), sleep(LEAVE_TIMEOUT_MS)]);
+  window.location.replace("/");
 }
 
 /** Creates a room as host and registers its session. Returns the 6-letter code. */

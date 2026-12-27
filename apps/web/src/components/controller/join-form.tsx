@@ -9,6 +9,7 @@ import {
 } from "@party-games/protocol";
 import { BigButton, RoomCodeBadge } from "@party-games/ui";
 import { useState, type FormEvent } from "react";
+import { HomeLink } from "@/components/shared/home-link";
 import type { RoomSession } from "@/lib/realtime/session";
 import type { PlayerSnapshot } from "@party-games/protocol";
 import { strings } from "@/lib/strings";
@@ -97,6 +98,7 @@ export function JoinForm({
           </BigButton>
         </div>
       </form>
+      <HomeLink label={strings.closed.home} className="min-h-12 text-lg" />
     </main>
   );
 }

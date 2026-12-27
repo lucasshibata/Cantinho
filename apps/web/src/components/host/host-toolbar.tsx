@@ -2,9 +2,9 @@
 
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { useFullscreen } from "@/lib/device/fullscreen";
 import { MENU_SOUNDS } from "@/lib/menu-sounds";
+import { leaveToHome } from "@/lib/realtime/session";
 import { playClip, unlockAudio, useMuted } from "@/lib/sound";
 import { strings } from "@/lib/strings";
 
@@ -36,7 +36,6 @@ function ToolButton({
 export function HostToolbar() {
   const { isFullscreen, supported, toggle } = useFullscreen();
   const { muted, toggle: toggleMute } = useMuted();
-  const router = useRouter();
 
   return (
     <div className="flex items-center gap-2">
@@ -54,7 +53,7 @@ export function HostToolbar() {
       <ToolButton
         label={strings.host.leave}
         onClick={() => {
-          if (window.confirm(strings.host.leaveConfirm)) router.push("/");
+          if (window.confirm(strings.host.leaveConfirm)) void leaveToHome();
         }}
       >
         <Icon name="exit" />

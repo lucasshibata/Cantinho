@@ -21,7 +21,7 @@ export const OPTION_INDEXES: readonly OptionIndex[] = [0, 1, 2, 3];
 
 /*
  * Molduras em 9-slice; `--f` é a largura da borda. Linhas e tubo só esticam na largura: a altura
- * vem de `--h` e as pontas acompanham.
+ * vem de `--h` e as pontas acompanham. `--p` é a escala das molduras do pódio (o tutorial usa cqw).
  */
 const CSS = `
 .nt-board, .nt-panel, .nt-tube, .nt-a, .nt-b, .nt-c, .nt-d, .nt-row, .nt-gold-row,
@@ -35,9 +35,9 @@ const CSS = `
 .nt-tube { height: var(--h); border-image: url("${FRAME_ART.tube}") 0 46 fill / 0 calc(var(--h) * 0.64) stretch; }
 .nt-row { height: var(--h); border-image: url("${FRAME_ART.row}") 0 24 fill / 0 calc(var(--h) * 0.33) stretch; }
 .nt-gold-row { height: var(--h); border-image: url("${FRAME_ART.goldRow}") 0 32 fill / 0 calc(var(--h) * 0.48) stretch; }
-.nt-gold { border-image: url("${FRAME_ART.gold}") 62 46 32 fill / 3.4rem 2.5rem 1.8rem stretch; }
-.nt-silver { border-image: url("${FRAME_ART.silver}") 62 46 32 fill / 3.4rem 2.5rem 1.8rem stretch; }
-.nt-bronze { border-image: url("${FRAME_ART.bronze}") 62 46 32 fill / 3.4rem 2.5rem 1.8rem stretch; }
+.nt-gold { border-image: url("${FRAME_ART.gold}") 62 46 32 fill / calc(var(--p, 1rem) * 3.4) calc(var(--p, 1rem) * 2.5) calc(var(--p, 1rem) * 1.8) stretch; }
+.nt-silver { border-image: url("${FRAME_ART.silver}") 62 46 32 fill / calc(var(--p, 1rem) * 3.4) calc(var(--p, 1rem) * 2.5) calc(var(--p, 1rem) * 1.8) stretch; }
+.nt-bronze { border-image: url("${FRAME_ART.bronze}") 62 46 32 fill / calc(var(--p, 1rem) * 3.4) calc(var(--p, 1rem) * 2.5) calc(var(--p, 1rem) * 1.8) stretch; }
 @keyframes nt-pop {
   0% { transform: scale(0.3) rotate(-10deg); opacity: 0; }
   60% { transform: scale(1.12) rotate(3deg); opacity: 1; }
@@ -128,10 +128,13 @@ export function OptionShape({ option, className }: { option: OptionIndex; classN
 export function TimeTube({
   pct,
   urgent,
+  fillMs = 100,
   className,
 }: {
   pct: number;
   urgent: boolean;
+  /** Quanto o tempo leva para escorrer até o novo `pct`. */
+  fillMs?: number;
   className?: string;
 }) {
   return (
@@ -139,10 +142,10 @@ export function TimeTube({
       <div className="absolute inset-x-[calc(var(--h)*0.6)] bottom-[22%] top-[22%] overflow-hidden">
         <div
           className={cn(
-            "h-full transition-[width] duration-100 ease-linear",
+            "h-full transition-[width] ease-linear",
             urgent ? "bg-rose-500" : "bg-amber-300",
           )}
-          style={{ width: `${pct}%` }}
+          style={{ width: `${pct}%`, transitionDuration: `${fillMs}ms` }}
         />
       </div>
     </div>
