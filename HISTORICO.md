@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-26, dependências atualizadas.** Next 16.5.3, pnpm 12.31.0 (`package.json` e `Dockerfile`), typescript-eslint 8.77.0 e correções menores (prettier, tsx, globals, eslint-config-prettier, @types/react). `overrides` em `pnpm-workspace.yaml` força o `semver` corrigido dentro do `@pm2/io` (Colyseus), por causa de um aviso do `pnpm audit`; pode sair quando o `@pm2/io` atualizar. Ao subir o typescript-eslint, rode `pnpm dedupe`: com duas versões instaladas o lint da web quebra. Ficaram para depois TypeScript 7, ESLint 10, @types/node 26 e three 0.188. Pedido do usuário. Typecheck, lint, testes e build passaram. **Falta conferir o build da imagem no Render.**
+
 - **2026-12-26, Bingo: sem a voz do navegador.** Só o locutor gravado fala; o nome de quem ganhou e o prêmio ficam na tela. Saíram `speech-text.ts`, a escolha de voz, a velocidade, "Repetir em dígitos" e o aviso de voz não encontrada; as entradas abaixo citam a versão anterior. Pedido do usuário.
 
 - **2026-12-26, Bingo: grito de "BINGO!".** Quando alguém ganha, o locutor gravado grita "BINGO!" e a voz do navegador diz só o nome; antes ela falava tudo. Vários ganhando juntos: um grito e depois os nomes. Pedido do usuário. Conferido numa partida no Chrome. **Falta ouvir na TV.**
