@@ -1,17 +1,29 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { useEventSound } from "@party-games/ui";
+import { playClip, useEventSound, usePreloadClips } from "@party-games/ui";
+import { useEffect, useRef } from "react";
 import { HOST_ART } from "./art";
 import { HostControls } from "./host-controls";
 import { Final } from "./host-final";
-import { cueFor } from "./host-logic";
 import type { Players } from "./host-player";
 import { Answering, Reading, Reveal } from "./host-question";
 import { Ranking, RoundIntro } from "./host-ranking";
 import { HostSetup } from "./host-setup";
 import { LibraryBackdrop, TriviaStyles, usePreloadArt } from "./look";
+import { SOUND_URLS, soundFor, uploadSound } from "./sounds";
 import type { HostInput, HostView } from "./types";
+
+/** Som de cada mudança da view (nada na primeira: recarregar a TV fica mudo). */
+function useViewSounds(view: HostView): void {
+  usePreloadClips(SOUND_URLS);
+  const previous = useRef(view);
+  useEffect(() => {
+    const clip = soundFor(previous.current, view);
+    previous.current = view;
+    if (clip) playClip(clip);
+  }, [view]);
+}
 
 function Screen({ view, players }: { view: HostView; players: Players }) {
   switch (view.phase) {
@@ -39,7 +51,8 @@ export default function TriviaHost({
   sendInput,
   lastEvent,
 }: HostViewProps<HostView, HostInput>) {
-  useEventSound(lastEvent, cueFor);
+  useEventSound(lastEvent, uploadSound);
+  useViewSounds(view);
   usePreloadArt(HOST_ART);
 
   if (view.phase === "setup") {

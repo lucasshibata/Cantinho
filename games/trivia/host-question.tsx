@@ -1,11 +1,12 @@
 "use client";
 
-import { cn, playCue } from "@party-games/ui";
+import { cn, playClip, useLoopClip } from "@party-games/ui";
 import { useEffect } from "react";
 import { ART, answeringPose, revealPose } from "./art";
 import { URGENT_SECONDS, tickSecond } from "./host-logic";
 import { Avatar, type Players } from "./host-player";
 import { Art, Mascot, OPTION_INDEXES, OPTION_LOOK, OptionShape, SURFACE, TimeTube } from "./look";
+import { SOUNDS, THINKING, isThinking } from "./sounds";
 import {
   answeringQuestionSize,
   readingQuestionSize,
@@ -89,8 +90,9 @@ export function Answering({ view, players }: { view: ViewOf<"answering">; player
   const urgent = seconds <= URGENT_SECONDS;
   const tick = tickSecond(view, left);
   useEffect(() => {
-    if (tick !== null) playCue("bounce");
+    if (tick !== null) playClip(SOUNDS.tick);
   }, [tick]);
+  useLoopClip(THINKING, isThinking(view, left));
   const pct = view.durationMs > 0 ? Math.min(100, (left / view.durationMs) * 100) : 0;
   const optionSize = tvOptionSize(view.options);
 

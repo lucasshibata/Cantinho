@@ -309,6 +309,61 @@ export function playClip(clip: SoundClip): void {
   });
 }
 
+/** Background music: repeats the `loopStart`..`loopEnd` stretch of the file until stopped. */
+export interface LoopClip {
+  src: string;
+  volume?: number;
+  loopStart: number;
+  loopEnd: number;
+}
+
+const LOOP_FADE_S = 0.25;
+
+/** Starts a loop and returns how to stop it (also valid before the file has loaded). */
+function startLoop(clip: LoopClip): () => void {
+  const ctx = getContext();
+  if (!ctx || ctx.state === "closed") return () => undefined;
+  let stopped = false;
+  let fadeOut: (() => void) | null = null;
+  // Unlike the short clips, music may start late: it is still welcome after the browser unlocks audio.
+  void Promise.all([loadClip(ctx, clip.src), ctx.resume()])
+    .then(([buffer]) => {
+      if (!buffer || stopped || muted) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.loopStart = clip.loopStart;
+      source.loopEnd = clip.loopEnd;
+      const volume = clip.volume ?? 1;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + LOOP_FADE_S);
+      source.connect(gain).connect(ctx.destination);
+      source.onended = () => activeClips.delete(source);
+      activeClips.set(source, undefined);
+      source.start(ctx.currentTime, clip.loopStart);
+      fadeOut = () => {
+        gain.gain.cancelScheduledValues(ctx.currentTime);
+        gain.gain.setTargetAtTime(0, ctx.currentTime, LOOP_FADE_S / 4);
+        source.stop(ctx.currentTime + LOOP_FADE_S);
+      };
+    })
+    .catch(() => undefined);
+  return () => {
+    stopped = true;
+    fadeOut?.();
+  };
+}
+
+/** Loops `clip` (a constant) while `active`; follows the mute button. */
+export function useLoopClip(clip: LoopClip, active: boolean): void {
+  const { muted: silent } = useMuted();
+  useEffect(() => {
+    if (!active || silent) return;
+    return startLoop(clip);
+  }, [clip, active, silent]);
+}
+
 /**
  * Plays a cue for every new game event. `pick` maps an event to a cue or a clip (or null for silence).
  * Events are deduplicated by `key`, so re-renders never replay a sound.

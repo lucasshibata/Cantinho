@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cueFor, mainAction, podiumSteps, tickSecond } from "./host-logic";
+import { mainAction, podiumSteps, tickSecond } from "./host-logic";
 import type { HostView, RankingEntry } from "./types";
 
 const match = { step: 4, quizTitle: "Q", roundName: "R", round: 1, totalRounds: 2 };
@@ -65,13 +65,7 @@ describe("podiumSteps", () => {
   });
 });
 
-describe("sons", () => {
-  it("ignora eventos desconhecidos", () => {
-    expect(cueFor({ type: "reveal" })).toBe("match");
-    expect(cueFor({ type: "toString" })).toBeNull();
-    expect(cueFor(null)).toBeNull();
-  });
-
+describe("tickSecond", () => {
   it("só tica nos últimos 5 s, sem pausa", () => {
     expect(tickSecond(answering, 4_200)).toBe(5);
     expect(tickSecond(answering, 6_000)).toBeNull();

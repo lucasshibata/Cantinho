@@ -1,5 +1,4 @@
-import type { SoundCue } from "@party-games/ui";
-import type { GameEvent, HostInput, HostView, RankingEntry } from "./types";
+import type { HostInput, HostView, RankingEntry } from "./types";
 
 /** O que a tecla Espaço (e o botão principal) faz em cada tela; null = nada. */
 export function mainAction(view: HostView): HostInput | null {
@@ -28,28 +27,6 @@ export function podiumSteps(ranking: readonly RankingEntry[]): PodiumStep[] {
     const entries = ranking.filter((entry) => entry.rank === rank);
     return entries.length > 0 ? [{ rank, entries }] : [];
   });
-}
-
-const EVENT_CUES: Record<GameEvent["type"], SoundCue> = {
-  quiz_loaded: "plim",
-  quiz_rejected: "wrong",
-  round_intro: "levelUp",
-  question: "turn",
-  options: "whoosh",
-  answered: "tap",
-  reveal: "match",
-  ranking: "scoreboard",
-  paused: "levelDown",
-  resumed: "serve",
-  final: "win",
-};
-
-export function cueFor(event: unknown): SoundCue | null {
-  if (typeof event !== "object" || event === null || !("type" in event)) return null;
-  const { type } = event;
-  return typeof type === "string" && Object.hasOwn(EVENT_CUES, type)
-    ? EVENT_CUES[type as GameEvent["type"]]
-    : null;
 }
 
 export const URGENT_SECONDS = 5;

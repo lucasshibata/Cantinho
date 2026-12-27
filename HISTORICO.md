@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, Noite de Trívia: sons gravados.** Os sons sintetizados da TV deram lugar a 14 MP3 que o usuário gerou na ElevenLabs (prompts do Claude), com música de fundo enquanto respondem (a primeira do projeto: novo `useLoopClip` em `packages/ui/src/sound.ts`). A música veio com um corte perto dos 10 s; o jogo repete só o trecho limpo de antes. Novo `sounds.ts` (com teste). Volumes medidos nos arquivos. Pedido do usuário. **Falta ouvir na TV e ajustar os volumes.**
+
 - **2026-12-27, "1º" parecia "1o".** A Jersey 15 desenha º e ª iguais a "o" e "a". Nova fonte mínima só com os dois (`cantinho-ordinals.woff2`), pequenos, elevados e com traço, valendo em todos os jogos. Pedido do usuário.
 
 - **2026-12-27, Noite de Trívia: avanço automático.** Depois de começar, as telas entre as perguntas passam sozinhas (antes a TV precisava tocar em "Continuar" em cada uma). Vem ligado; o botão "Automático" na TV desliga e liga a qualquer momento. Pedido do usuário.
