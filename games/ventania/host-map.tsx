@@ -1,6 +1,8 @@
 "use client";
 
+import { DICE_THROW_MS } from "@party-games/dice";
 import type { PublicPlayer } from "@party-games/protocol";
+import { useEffect, useState } from "react";
 import { BoardMap } from "./board-map";
 import { AbsentBanner } from "./host-absent";
 import { freshPiece, productionMarks } from "./host-logic";
@@ -8,10 +10,21 @@ import { HOST } from "./host-texts";
 import { ResourceMark, RESOURCE_LOOK, SKY } from "./look";
 import type { HostView } from "./types";
 
+/** The roll whose dice already landed on the TV: the map must not tell the result before them. */
+function useLandedRoll(phaseSeq: number, rolling: boolean): boolean {
+  const [landed, setLanded] = useState<number | null>(null);
+  useEffect(() => {
+    if (!rolling) return;
+    const timer = setTimeout(() => setLanded(phaseSeq), DICE_THROW_MS);
+    return () => clearTimeout(timer);
+  }, [phaseSeq, rolling]);
+  return rolling && landed === phaseSeq;
+}
+
 export function HostMap({ view, players }: { view: HostView; players: readonly PublicPlayer[] }) {
   const colors = Object.fromEntries(players.map((p) => [p.id, p.color]));
   const fresh = freshPiece(view);
-  const harvest = view.phase === "dice";
+  const harvest = useLandedRoll(view.phaseSeq, view.phase === "dice");
   return (
     <div className="relative min-h-0 min-w-0 flex-1">
       <BoardMap
@@ -25,7 +38,7 @@ export function HostMap({ view, players }: { view: HostView; players: readonly P
         {harvest &&
           productionMarks(view).map((m, i) => (
             <g key={`${view.phaseSeq}:${m.key}`} transform={`translate(${m.x} ${m.y})`}>
-              <g className="vt-jump" style={{ animationDelay: `${0.7 + i * 0.06}s` }}>
+              <g className="vt-jump" style={{ animationDelay: `${i * 0.06}s` }}>
                 <rect
                   x={-40}
                   y={-23}

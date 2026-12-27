@@ -1,3 +1,4 @@
+import { DICE_THROW_MS } from "@party-games/dice";
 import type { SoundClip } from "@party-games/ui";
 import { getCardDef } from "./cards";
 import type { GameEvent, Resolution } from "./types";
@@ -48,8 +49,8 @@ export const CREATURE_SOUNDS: readonly SoundClip[] = [
   SOUNDS.chimera,
 ];
 
-/** Segundos até os dados pararem na TV (`ROLLING_MS`, em `host.tsx`). */
-const DICE_STOP_AT = 0.65;
+/** Segundos até os dados pararem na TV (o lançamento em 3D). */
+const DICE_STOP_AT = DICE_THROW_MS / 1000;
 /** Segundos até a miniatura pisar no pedestal (poeira `rdl-land`, em `host-effects.tsx`). */
 const LANDS_AT = 0.75;
 /** O nocaute vem logo depois da pancada que o causou. */

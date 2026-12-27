@@ -1,7 +1,9 @@
 "use client";
 /** One die: the face art (`art.ts`); number faces use the plain face and the number is written here. */
+import { FACE_TEXT_SIZE } from "@party-games/dice";
 import { Icon, cn } from "@party-games/ui";
 import { DIE_FACE_URL } from "./art";
+import { NUMBER_COLOR } from "./dice-skin";
 import type { Face } from "./types";
 
 export interface DieViewProps {
@@ -9,6 +11,10 @@ export interface DieViewProps {
   /** Marked to be rolled again on the next roll ("vai trocar"). */
   marked?: boolean;
   rolling?: boolean;
+  /** Place in the tray, where the 3D die lands. */
+  slot?: number;
+  /** Its 3D die is in the air: keeps the room, shows nothing. */
+  hidden?: boolean;
   /** CSS length; default "var(--die)". */
   size?: string;
   onClick?: () => void;
@@ -45,14 +51,13 @@ function FaceContent({ face }: { face: Face | null }) {
         src={DIE_FACE_URL[face ?? "blank"]}
         alt=""
         draggable={false}
+        decoding="sync"
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
       {number && (
         <span
-          className={cn(
-            "relative font-black leading-none text-[#5a3814]",
-            face === null && "opacity-40",
-          )}
+          className={cn("relative font-black leading-none", face === null && "opacity-40")}
+          style={{ color: NUMBER_COLOR }}
         >
           {number}
         </span>
@@ -78,6 +83,8 @@ export function DieView({
   face,
   marked = false,
   rolling = false,
+  slot,
+  hidden = false,
   size = "var(--die)",
   onClick,
   disabled = false,
@@ -94,7 +101,8 @@ export function DieView({
     height: size,
     minWidth: 44,
     minHeight: 44,
-    fontSize: `calc(${size} * 0.55)`,
+    fontSize: `calc(${size} * ${FACE_TEXT_SIZE})`,
+    visibility: hidden ? ("hidden" as const) : undefined,
   };
   const label = face
     ? `Dado ${FACE_LABEL[face]}${marked ? ", vai trocar" : ""}`
@@ -106,6 +114,7 @@ export function DieView({
         <style>{DIE_CSS}</style>
         <button
           type="button"
+          data-die-slot={slot}
           className={cn(className, "touch-manipulation")}
           style={boxStyle}
           onClick={onClick}
@@ -122,7 +131,13 @@ export function DieView({
   return (
     <>
       <style>{DIE_CSS}</style>
-      <span className={className} style={boxStyle} role="img" aria-label={label}>
+      <span
+        data-die-slot={slot}
+        className={className}
+        style={boxStyle}
+        role="img"
+        aria-label={label}
+      >
         <FaceContent face={face} />
         {marked && <SwapBadge />}
       </span>

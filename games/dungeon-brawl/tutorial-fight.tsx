@@ -1,7 +1,9 @@
 "use client";
 /** Scenes: others meddle (help or boost the monster), and running away. */
-import { Actor, CastFace, Icon, type TutorialStageProps } from "@party-games/ui";
+import { StillDie } from "@party-games/dice";
+import { Actor, CastFace, type TutorialStageProps } from "@party-games/ui";
 import { FLEE_TARGET } from "./constants";
+import { DICE_SKIN } from "./dice-skin";
 import { describeEffects } from "./labels";
 import {
   BOOST,
@@ -104,14 +106,10 @@ export function MeddleStage({ beat }: TutorialStageProps) {
   );
 }
 
-const DIE = ["die1", "die2", "die3", "die4", "die5", "die6"] as const;
-
 function Die({ value, size }: { value: number; size: number }) {
   return (
-    <span className="grid place-items-center rounded-[18%] bg-amber-50 text-[#3b2410] shadow-xl ring-[0.35cqw] ring-[#3b2410]" style={{ width: `${size}cqw`, height: `${size}cqw` }}>
-      <span className="leading-none" style={{ fontSize: `${size * 0.8}cqw` }}>
-        <Icon name={DIE[value - 1] ?? "die1"} />
-      </span>
+    <span className="grid leading-none" style={{ fontSize: `${size}cqw` }}>
+      <StillDie skin={DICE_SKIN} face={value} />
     </span>
   );
 }

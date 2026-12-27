@@ -38,7 +38,7 @@ const entry = (action: object): LogEntry => ({ id: "l1", playerId: "a", ...actio
 
 describe("host logic", () => {
   it("maps events to sounds", () => {
-    expect(cueFor({ type: "rolled", total: 7 })).toBe("curse");
+    expect(cueFor({ type: "rolled", total: 7 })).toBe("dice");
     expect(cueFor({ type: "rolled", total: 8 })).toBe("dice");
     expect(cueFor({ type: "guardian_moved", stole: true })).toBe("death");
     expect(cueFor({ type: "built", playerId: "a", kind: "order" })).toBe("match");

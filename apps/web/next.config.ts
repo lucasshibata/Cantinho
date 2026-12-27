@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "@party-games/game-sdk",
     "@party-games/ui",
     "@party-games/characters",
+    "@party-games/dice",
     "@party-games/game-bowling",
     "@party-games/game-caleidoscopio",
     "@party-games/game-dobradinha",

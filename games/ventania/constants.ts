@@ -73,8 +73,8 @@ export const SEAL_RATE = 1;
 export const INTRO_MS = 60_000;
 /** The active player taps to roll; on timeout the dice roll alone. */
 export const ROLL_MS = 15_000;
-/** Dice and production on the TV. */
-export const DICE_MS = 4_500;
+/** Dice (the 3D throw takes `DICE_THROW_MS` of it) and production on the TV. */
+export const DICE_MS = 5_200;
 export const TRIBUTE_MS = 30_000;
 export const GUARDIAN_MS = 30_000;
 /** Trading and building. */

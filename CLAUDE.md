@@ -31,6 +31,7 @@ party-games/
 │   ├── protocol/         # Tipos e constantes das mensagens (compartilhado)
 │   ├── game-sdk/         # Interface que todo jogo implementa
 │   ├── characters/       # Avatares (ilustrações em apps/web/public/avatars) e helpers three.js do Boliche
+│   ├── dice/             # Dados 3D (three.js) para qualquer jogo
 │   └── ui/               # Componentes visuais comuns
 ├── games/
 │   ├── bingo/            # Bingo de 75 bolinhas (a TV é o globo; prêmios em sequência; cartelas no celular ou no papel)
@@ -107,6 +108,15 @@ Bots são **jogadores da sala** (`PublicPlayer.isBot`), sem celular. O host ou o
 - **Como o bot age** (`game-sdk/src/bots.ts`, `GameSession.startBots`): a cada `botTickMs` (padrão 250 ms) o runtime chama `decideBot(room, bot)`, que devolve `{ input, delayMs, key }` ou `null`. O input só é enviado depois de `delayMs` (tempo de reação humano), passa por `parseInput` e `onInput` como o de um celular (as regras ficam num só lugar) e **não pode espiar segredos** (só a própria mão e o que está na mesa). Enquanto a `key` (a "situação": rodada, carta do centro...) não muda, o plano original e o horário dele são mantidos, mesmo com `decideBot` chamado várias vezes; `rollOnce(room.state, chave, room.random)` sorteia uma vez por situação (decisão e tempo não "piscam"). Os bots só jogam enquanto há um humano conectado.
 - **Cérebros** (funções puras em `games/<id>/bot.ts`, constantes de ajuste no topo): Duelo Elemental (carta por rodada, tende aos números altos), Par Perfeito (acha o símbolo em comum em 3 a 8 s, erra 8%), Quem é mais provável (vota na "favorita da rodada" 60% das vezes, senão aleatório), Ping Pong (`botTickMs` 16; manda a orientação da raquete prevendo onde a bola vai passar, com erro de mira e bolas perdidas sorteadas por rebatida), Boliche (move a bola, depois joga mirando o bolsão com efeito e erro; 7% de jogada ruim). Testes `bot.test.ts` ao lado; `simulateWithBots` (`@party-games/game-sdk/testing`) joga uma partida inteira só com bots num `createTestRoom`.
 - **Para dar bots a um jogo novo:** crie `bot.ts` com uma função pura, ligue `decideBot` no `defineGame` e escreva um teste com `simulateWithBots`. Nada mais muda (nem protocolo, nem front).
+
+## Dados 3D (`packages/dice`)
+
+Os dados do Rei das Lendas, do Ventania e da Masmorra do Rolê são lançados em 3D por cima da página, na TV e nos celulares, e pousam no lugar onde ficam parados. **O servidor sorteia**; o lançamento é só visual e cai sempre na face sorteada (por isso a TV e o celular mostram trajetórias diferentes e o mesmo resultado).
+
+- `useDiceThrow({ rollKey, dice, skin, onMount })` devolve `trayRef` e `flying`: marque cada dado parado com `data-die-slot={i}`, esconda os lançados com `visibility` e **segure o resultado** (textos, sons, prévia) enquanto `flying`. Dura `DICE_THROW_MS` (1,4 s). `StillDie` é o dado parado.
+- **Faces:** cada jogo tem um `dice-skin.ts` com 6 imagens (`DiceSkin`; `numberSkin` para uma imagem por valor, `pipSkin` desenha os pontinhos). A mesma imagem serve ao dado 3D e ao parado.
+- `throw.ts`: física própria, sem dependência nova, calculada de uma vez e testada; `faceTurn` gira o cubo antes do lançamento para a face certa cair para cima. `scene.ts`: um canvas transparente só, compartilhado, carregado sob demanda (nunca importe estático: puxa o three).
+- Sem WebGL, com movimento reduzido no aparelho ou se algo falhar, o dado parado aparece direto. Página de teste só em desenvolvimento: `/dev/dados`.
 
 ## Contrato de um jogo (`game-sdk`)
 

@@ -2,6 +2,7 @@
 
 /* Paths are relative to this file (apps/web/src/app). */
 @source "../../../../packages/ui/src";
+@source "../../../../packages/dice/src";
 @source "../../../../games";
 
 @theme {

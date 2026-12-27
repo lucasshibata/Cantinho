@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@party-games/ui";
+import type { RefObject } from "react";
 import { DieView } from "./die-view";
 import type { DicePreview, Die } from "./types";
 
@@ -20,28 +21,31 @@ export function DiceTray({
   dice,
   rollsUsed,
   rollsMax,
-  rollingIndexes,
+  trayRef,
+  inAir,
   preview,
 }: {
   dice: Die[];
   rollsUsed: number;
   rollsMax: number;
-  rollingIndexes: ReadonlySet<number>;
+  trayRef: RefObject<HTMLDivElement | null>;
+  /** Dice whose 3D version is flying over the TV. */
+  inAir: ReadonlySet<number>;
   preview: DicePreview | null;
 }) {
   const marked = dice.filter((d) => d.reroll).length;
   return (
     <div className="flex flex-col items-center gap-[0.7cqw] rdl-tray relative px-[2.8cqw] pb-[2.4cqw] pt-[2.2cqw] [--frame:2.6cqw]">
-      <div className="flex items-center justify-center gap-[1cqw]">
+      <div ref={trayRef} className="flex items-center justify-center gap-[1cqw]">
         {dice.map((d, i) => (
-          <DieView key={i} face={d.face} marked={d.reroll} rolling={rollingIndexes.has(i)} />
+          <DieView key={i} face={d.face} marked={d.reroll} slot={i} hidden={inAir.has(i)} />
         ))}
       </div>
       <div className="flex items-center justify-center gap-[1cqw] whitespace-nowrap text-[1.6cqw] font-black text-white">
         <span className="inline-flex items-center gap-[0.5cqw] rounded-full bg-black/40 px-[1cqw] py-[0.2cqw]">
           <Icon name="dice" /> Rolagem {Math.min(rollsUsed, rollsMax)}/{rollsMax}
         </span>
-        {marked > 0 ? (
+        {inAir.size > 0 ? null : marked > 0 ? (
           <span className="inline-flex items-center gap-[0.5cqw] rounded-full bg-sky-300 px-[1cqw] py-[0.2cqw] text-ink">
             <Icon name="reroll" /> Vai trocar {marked} {marked === 1 ? "dado" : "dados"}
           </span>

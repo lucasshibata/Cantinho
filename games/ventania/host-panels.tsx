@@ -1,10 +1,11 @@
 "use client";
 
-import { Icon, cn } from "@party-games/ui";
-import type { ReactNode } from "react";
+import { DICE_THROW_MS } from "@party-games/dice";
+import { Icon, cn, playCue } from "@party-games/ui";
+import { useEffect, type ReactNode } from "react";
 import { GuardianIcon, isleLabel } from "./board-map";
 import { GUARDIAN_ROLL } from "./constants";
-import { Die, RollingDice } from "./host-dice";
+import { Die, useThrownDice } from "./host-dice";
 import { fitOffers, gainsByPlayer, logText } from "./host-logic";
 import { PlayerTag, type WhoFn } from "./host-players";
 import { HOST } from "./host-texts";
@@ -83,14 +84,19 @@ function blockedIsle(view: HostView, sum: number): string | null {
 }
 
 function DicePanel({ view, who }: PanelProps) {
+  const { tray, flying } = useThrownDice(view.dice);
+  const sum = view.dice ? view.dice[0] + view.dice[1] : 0;
+  const guardian = sum === GUARDIAN_ROLL && !flying;
+  useEffect(() => {
+    if (guardian) playCue("curse");
+  }, [guardian]);
   if (!view.dice) return null;
-  const sum = view.dice[0] + view.dice[1];
   const rows = gainsByPlayer(view.production, view.turnOrder);
   const blocked = blockedIsle(view, sum);
-  const reveal = { animationDelay: "0.7s" };
+  const reveal = { animationDelay: `${DICE_THROW_MS}ms` };
   return (
     <Sheet className="text-center">
-      <RollingDice key={view.phaseSeq} dice={view.dice} />
+      {tray("gap-[0.25em] text-[7.5em]")}
       <p className="vt-card text-[3em] font-black leading-none tabular-nums" style={reveal}>
         {HOST.diceSum(view.dice[0], view.dice[1])}
       </p>
@@ -255,7 +261,7 @@ export function PhasePanel({ view, who }: PanelProps) {
     case "roll":
       return <RollPanel view={view} who={who} />;
     case "dice":
-      return <DicePanel view={view} who={who} />;
+      return <DicePanel key={view.phaseSeq} view={view} who={who} />;
     case "tribute":
       return (
         <>

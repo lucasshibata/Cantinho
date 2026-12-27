@@ -15,21 +15,23 @@ import { DiceTray } from "./host-tray";
 import { AbsentBanner } from "./host-absent";
 import { YieldBanner } from "./host-yield";
 import type { HostView, Resolution } from "./types";
-import { isGameEvent } from "./types";
 import { useGameSounds } from "./use-game-sounds";
+import { useThrownDice } from "./use-thrown-dice";
 
-/** How long the resolution summary stays on screen, and how long a die shakes. */
+/** How long the resolution summary stays on screen (it only comes after the dice land). */
 const SUMMARY_MS = 2_500;
-const ROLLING_MS = 650;
 
 /** In `cqw` of the board, where the dice are drawn. */
 const SIZE_VARS = { "--die": "5.2cqw" } as CSSProperties;
 
-export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewProps<HostView>) {
+export default function ReiDasLendasHost({
+  view: live,
+  players,
+  lastEvent,
+}: HostViewProps<HostView>) {
+  const { shown: view, trayRef, inAir } = useThrownDice(live, lastEvent);
   const byId = new Map(players.map((p) => [p.id, p]));
-  const [rolling, setRolling] = useState<ReadonlySet<number>>(new Set());
   const [summary, setSummary] = useState<Resolution | null>(null);
-  const seenEvent = useRef<number | null>(null);
   const seenSeq = useRef<number | null>(view.lastResolution?.seq ?? null);
 
   // Load the art once, so creatures, dice and cards do not pop in during the match.
@@ -38,21 +40,6 @@ export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewP
   }, []);
 
   useGameSounds(lastEvent);
-
-  // Start the shake on a new "rolled" event. The stop timer lives in its own effect (keyed by the
-  // shake itself): a following event (e.g. "resolved" right after the last roll) must not cancel it.
-  useEffect(() => {
-    if (!lastEvent || seenEvent.current === lastEvent.key) return;
-    seenEvent.current = lastEvent.key;
-    const event = lastEvent.event;
-    if (!isGameEvent(event) || event.type !== "rolled") return;
-    setRolling(new Set(event.rolledIndexes));
-  }, [lastEvent]);
-  useEffect(() => {
-    if (rolling.size === 0) return;
-    const timer = window.setTimeout(() => setRolling(new Set()), ROLLING_MS);
-    return () => window.clearTimeout(timer);
-  }, [rolling]);
 
   // Every sync brings a new `lastResolution` object: react to its `seq` only.
   const resolution = view.lastResolution;
@@ -110,7 +97,8 @@ export default function ReiDasLendasHost({ view, players, lastEvent }: HostViewP
                 dice={view.dice}
                 rollsUsed={view.rollsUsed}
                 rollsMax={view.rollsMax}
-                rollingIndexes={rolling}
+                trayRef={trayRef}
+                inAir={inAir}
                 preview={view.preview}
               />
             )}

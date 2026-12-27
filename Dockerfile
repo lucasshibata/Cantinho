@@ -19,6 +19,7 @@ COPY packages/protocol/package.json packages/protocol/
 COPY packages/game-sdk/package.json packages/game-sdk/
 COPY packages/ui/package.json packages/ui/
 COPY packages/characters/package.json packages/characters/
+COPY packages/dice/package.json packages/dice/
 COPY games/bowling/package.json games/bowling/
 COPY games/caleidoscopio/package.json games/caleidoscopio/
 COPY games/dobradinha/package.json games/dobradinha/

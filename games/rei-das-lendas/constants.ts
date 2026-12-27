@@ -49,13 +49,13 @@ export const FINAL_MS = 12_000;
 /** A disconnected human on turn (or asked to leave/stay) is played by the bot brain after this wait (the shared grace)... */
 export const AUTOPILOT_AFTER_MS = ABSENT_GRACE_MS;
 /** ...and then each of their steps (roll, mark, buy...) after this delay while disconnected. */
-export const AUTOPILOT_STEP_MS = 1_200;
+export const AUTOPILOT_STEP_MS = 2_200;
 
 /** Bot reaction times (ms). Picking is slow on purpose: people get the first choice. */
 export const BOT_PICK_MIN_MS = 3_500;
 export const BOT_PICK_MAX_MS = 9_000;
-export const BOT_ROLL_MIN_MS = 900;
-export const BOT_ROLL_MAX_MS = 1_800;
+export const BOT_ROLL_MIN_MS = 2_000;
+export const BOT_ROLL_MAX_MS = 2_900;
 /** Time to mark each die to swap. */
 export const BOT_MARK_MS = 450;
 export const BOT_YIELD_MIN_MS = 1_500;

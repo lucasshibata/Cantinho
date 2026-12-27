@@ -35,7 +35,7 @@ export const SOUND_URLS: readonly string[] = Object.values(SOUNDS).map((clip) =>
 const KICK_AT = 0.4;
 const CARD_AT = 1;
 /** Segundos até o dado parar (`DIE_ROLL_MS`, em `anim.tsx`; o teste confere). */
-export const DIE_LANDS_AT = 1.1;
+export const DIE_LANDS_AT = 1.4;
 
 export interface SoundPlan {
   clips: SoundClip[];

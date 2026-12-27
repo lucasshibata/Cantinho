@@ -69,6 +69,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `packages/protocol`     | Tipos e constantes de todas as mensagens entre cliente e servidor   |
 | `packages/game-sdk`     | Contrato `Game` que todo jogo implementa, mais utilitários de teste |
 | `packages/ui`           | Componentes visuais compartilhados                                  |
+| `packages/dice`         | Dados 3D (three.js) usados por vários jogos                         |
 | `packages/characters`   | Avatares ilustrados (imagens) e helpers three.js do Boliche          |
 | `games/bowling`         | Boliche 3D (em standby; movimento: balançar o celular, 1 a 6 jogadores) |
 | `games/caleidoscopio`   | Caleidoscópio (pegue vidros de uma cor e monte seu vitral; 2 a 6 jogadores) |

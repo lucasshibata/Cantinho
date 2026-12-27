@@ -2,7 +2,6 @@
 import type { SoundCue } from "@party-games/ui";
 import { isleLabel } from "./board-map";
 import { add, bundle, total } from "./bundle";
-import { GUARDIAN_ROLL } from "./constants";
 import { HOST } from "./host-texts";
 import { mapOf } from "./map";
 import { INVENTION_TEXT } from "./texts";
@@ -26,7 +25,8 @@ export function cueFor(event: GameEvent): SoundCue | null {
     case "placed":
       return "card";
     case "rolled":
-      return event.total === GUARDIAN_ROLL ? "curse" : "dice";
+      // The Guardian's sound waits for the dice to land (`DicePanel`).
+      return "dice";
     case "trade":
       return "coin";
     case "invention_played":
