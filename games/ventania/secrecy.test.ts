@@ -1,6 +1,5 @@
 /**
- * Two matches that differ only in one player's secrets (hand mix, plan, vote, invention, directed
- * offer) must look exactly the same to the TV, to the other players and in the events.
+ * Two matches that differ only in one player's secrets (hand mix, invention, directed offer) must look exactly the same to the TV, to the other players and in the events.
  */
 import {
   createTestRoom,
@@ -10,7 +9,6 @@ import {
 } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { botInput, decideBotCommand } from "./bot";
-import { SECTORS, type Sector } from "./map";
 import type { Ctx } from "./network";
 import { applyInput, createInitialState, handleTimeout, settle, startMatch } from "./rules";
 import game from "./server";
@@ -32,9 +30,6 @@ function tamper(state: State, id: string): State {
     hand[from] -= 1;
     hand[to] += 1;
   }
-  other.plans[id] = [{ kind: "invention" }];
-  const vote = state.votes[id];
-  if (vote !== undefined) other.votes[id] = SECTORS[(vote + 1) % SECTORS.length] as Sector;
   const mine = other.inventions[id] ?? [];
   const swap = other.inventionDeck[0];
   if (mine[0] && swap) {
@@ -44,23 +39,23 @@ function tamper(state: State, id: string): State {
   other.offers = other.offers.map((o) =>
     o.fromId === id && o.toId !== null ? { ...o, want: { ...o.want, amber: o.want.amber + 1 } } : o,
   );
-  other.windDeck.reverse();
   other.orderDeck.reverse();
   other.notices[id] = { id: 999, tone: "bad", message: "segredo" };
   return other;
 }
 
-const env = { now: 0, paused: false };
+const nameOf = (id: string) => id;
+const env = { now: 0, paused: false, nameOf };
 
 describe("secrets", () => {
   it("never reach the TV or another phone, in whole matches", { timeout: 60_000 }, () => {
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 8; seed++) {
       const random = seededRandom(seed);
       const ids = ["a", "b", "c", "d"];
       const state = createInitialState(ids, random);
-      const ctx: Ctx = { now: 0, random, connected: () => true, paused: false };
+      const ctx: Ctx = { now: 0, random, connected: () => true, nameOf };
       startMatch(state, ctx);
-      for (let step = 0; state.phase !== "final" && step < 3000; step++) {
+      for (let step = 0; state.phase !== "final" && step < 6000; step++) {
         const secretive = ids[step % ids.length] as string;
         const other = tamper(state, secretive);
         expect(buildPublicView(other, env)).toEqual(buildPublicView(state, env));
@@ -73,10 +68,10 @@ describe("secrets", () => {
         }
         let acted = false;
         for (const id of ids) {
-          let command: Command | null = decideBotCommand(state, id, random, () => true);
+          let command: Command | null = decideBotCommand(state, id, () => true);
           if (!command) continue;
           // Some offers are directed, so that there is something private to protect.
-          if (command.type === "create_offer" && step % 2 === 0) {
+          if (command.type === "create_offer" && state.activeId === id && step % 2 === 0) {
             command = { ...command, toId: ids.find((i) => i !== id) ?? null };
           }
           applyInput(state, id, botInput(state, id, command), ctx);
@@ -102,7 +97,9 @@ describe("secrets", () => {
       placed: ["type", "playerId"],
       trade: ["type", "aId", "bId"],
       invention_played: ["type", "playerId", "kind"],
-      resolved: ["type", "kind", "ok"],
+      rolled: ["type", "total"],
+      built: ["type", "playerId", "kind"],
+      guardian_moved: ["type", "stole"],
     };
     for (const event of room.events as { type: string }[]) {
       expect(Object.keys(event)).toEqual(allowed[event.type]);

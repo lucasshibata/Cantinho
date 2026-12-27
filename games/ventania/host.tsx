@@ -5,7 +5,7 @@ import { useEventSound } from "@party-games/ui";
 import { useState } from "react";
 import { Final } from "./host-final";
 import { Intro } from "./host-intro";
-import { cueFor } from "./host-logic";
+import { cueFor, TV_FONT } from "./host-logic";
 import { HostMap } from "./host-map";
 import { PhasePanel } from "./host-panels";
 import { makeWho } from "./host-players";
@@ -25,18 +25,20 @@ export default function VentaniaHost({ view, players, lastEvent }: HostViewProps
     // One screen, no scrolling: the window minus the room header and margins.
     <div className="flex h-[calc(100dvh-10.5rem)] min-h-0 flex-col overflow-hidden">
       <Scenery />
-      {view.phase === "intro" && <Intro view={view} who={who} onRules={openRules} />}
-      {view.phase === "final" && <Final ranking={view.ranking ?? []} who={who} />}
-      {view.phase !== "intro" && view.phase !== "final" && (
-        <div className="flex min-h-0 flex-1 gap-4">
-          <div className="flex min-h-0 w-[25rem] shrink-0 flex-col gap-2 overflow-hidden">
-            <Status view={view} onRules={openRules} />
-            <PhasePanel view={view} who={who} />
+      <div className="flex min-h-0 flex-1 flex-col" style={{ fontSize: TV_FONT }}>
+        {view.phase === "intro" && <Intro view={view} who={who} onRules={openRules} />}
+        {view.phase === "final" && <Final ranking={view.ranking ?? []} who={who} />}
+        {view.phase !== "intro" && view.phase !== "final" && (
+          <div className="flex min-h-0 flex-1 gap-[1em]">
+            <div className="flex min-h-0 w-[24em] shrink-0 flex-col gap-[0.5em] overflow-hidden">
+              <Status view={view} who={who} onRules={openRules} />
+              <PhasePanel view={view} who={who} />
+            </div>
+            <HostMap view={view} players={players} />
+            <Sidebar view={view} who={who} />
           </div>
-          <HostMap view={view} players={players} />
-          <Sidebar view={view} who={who} />
-        </div>
-      )}
+        )}
+      </div>
       {rulesOpen && <RulesSheet tv onClose={() => setRulesOpen(false)} />}
     </div>
   );

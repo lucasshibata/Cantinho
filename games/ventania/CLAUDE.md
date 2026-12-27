@@ -2,16 +2,33 @@
 
 Contexto deste jogo (`games/ventania`). O funcionamento geral (salas, bots, contrato, convenções) está no `CLAUDE.md` da raiz. Mudou algo aqui? Atualize este arquivo e registre em `HISTORICO.md`.
 
-**Resumo:** Estratégia e negociação: o vento define quais ilhotas produzem, as guildas trocam recursos no celular, planejam 2 ações em segredo e constroem pontes, oficinas e ateliês. Até 12 de Prestígio. Aceita bots. Jogadores: 3 a 6.
+**Resumo:** Estratégia e negociação em turnos, inspirado em Catan: ilhas voadoras numeradas, 2 dados por turno, bases e pontes nas nuvens, trocas no celular e um dragão que bloqueia ilhas e rouba. Até 12 de Prestígio. Aceita bots. Jogadores: 3 a 6.
 
-- Estratégia e negociação para 3 a 6 (sozinho: mesa de 4 com bots), categoria `classic`, celular em pé (`orientation: "portrait"`), nome, regras e arte originais (SVG no código, sem imagens). Fluxo, premissas e divisão do trabalho em `PLAN.md`, **a fonte das decisões de regra**; contrato em `types.ts`; **todos os números** em `constants.ts` (os custos das 24 encomendas ficam em `cards.ts`).
-- Mapa (`map.ts`): grafo fixo de 24 ilhotas (`i<anel>-<setor>`, 3 anéis x 8 setores, setor 0 = Norte, sentido horário) + `bazaar`, 48 conexões; por partida só se sorteia o recurso de cada ilhota (nunca repetido no setor). Até 2 oficinas por ilhota e 2 pontes por conexão, de jogadores diferentes.
-- Fases: `intro` (tutorial de até 1 min) -> `placement` (cobra) -> [`wind` -> `fair` (75 s) -> `planning` (45 s) -> `resolution` (um passo a cada `RESOLVE_STEP_MS`) -> `round_end` -> (`storm_vote` -> `storm_result` depois das rodadas 3, 6 e 9)] -> `final`. Relógios por fase; "Pronto" de todos os conectados encerra antes.
-- **Balanceamento:** o pedido original dava 2 (vento forte) e 1 (brisa) por oficina, e só 0,4% das partidas simuladas chegavam a 12 de Prestígio. Ficou `STRONG_YIELD` 3 e `BREEZE_YIELD` 2: 57% acabam pela meta, ~11,6 rodadas, ~32 min com os relógios cheios. Se com gente ainda ficar lento, `CONSOLATION_PICKS` 2 leva a ~97% e ~10 rodadas (nesse caso ajuste também o texto "Escolha 1 recurso" em `controller-texts.ts`).
-- **Sigilo:** `room.emit` chega a todos os aparelhos, então eventos só levam fatos públicos; recusas e avisos pessoais vão em `mine.notice`. Mão, plano, votos, inventos e ofertas dirigidas só saem na `mine` do dono. O total público de recursos inclui o que o plano reservou. `secrecy.test.ts` compara tudo o que sai entre partidas que só diferem nos segredos de um jogador.
-- **Nada é pago antes de resolver:** "reservado" é só a soma dos custos do que falta resolver (`reserved` em `planning.ts`); ação que ficou inválida simplesmente não cobra.
-- Todo input leva `reqId` (um por intenção, `use-request-id.ts`); o servidor ignora repetidos (`seenRequests`).
-- Queda: ninguém joga pelo ausente (diferente dos jogos por turnos): o tempo passa e ele não conta para o "Pronto"; só na preparação o servidor posiciona por ele. Sem nenhum humano conectado, os relógios param. Quem sai de vez deixa as construções no mapa e não pode vencer.
-- Módulos: `network.ts` (rede do jogador), `trade.ts` (Feira, banco, inventos), `planning.ts` (plano e resolução), `rules.ts` (máquina de estados, `parseInput`), `views.ts`, `bot.ts`, `server.ts`. Visual comum em `look.tsx` (ícones dos recursos, símbolos das guildas, papel) e `board-map.tsx` (o mapa em SVG, usado na TV e no celular). TV em `host*.tsx`, celular em `controller*.tsx`.
-- Placar da sala: Prestígio + `WINNER_BONUS`. **Sem ícone no seletor ainda.** Sons sintetizados.
-- Testes: `*.test.ts` ao lado, `simulate.test.ts` (500 partidas de bots com invariantes; para ver o relatório: `npx vitest run simulate.test.ts --silent=false --reporter=verbose`) e `apps/realtime/src/ventania-room.test.ts` (sala real). **Falta testar com humanos, na TV e em celulares reais** (toque no mapa, ritmo da Feira, equilíbrio).
+## Regras
+
+- **Mapa** (`map.ts`): ilhas hexagonais em linhas, com a caverna no centro exato; 23 com 3 ou 4 jogadores (`small`), 31 com 5 ou 6 (`large`). Menos que isso pode faltar nuvem na preparação (as 19 do Catan só garantem 6 bases; 4 jogadores precisam de 8). Cada ilha tem um recurso e um número de 2 a 12, **nunca 7** (com 2 dados, 1 não sai e 7 é o dragão); sorteio por partida, evitando 6 e 8 vizinhos.
+- **Nuvens:** só existem onde **exatamente 3 ilhas** se encontram, então toda base toca 3 ilhas (pedido do usuário; no Catan as bordas tocam 1 ou 2). Uma base por nuvem e nunca em nuvens vizinhas.
+- **Pontes de nuvem:** ligam duas nuvens vizinhas, uma por caminho. Rede = nuvens com base minha + pontas das minhas pontes; base alheia não bloqueia a passagem.
+- **Bases** (3 níveis, melhoradas no lugar): Posto (1 recurso por ilha, 1 Prestígio), Vila (2 e 2), Cidadela (3 e 4).
+- **Preparação** em cobra: 1 Posto + 1 ponte por vez, duas vezes, **sem limite de tempo** para quem está conectado (pedido do usuário; quem cai na vez tem os 20 s de sempre e o servidor posiciona). A TV e o celular dizem em que rodada está (`placementRound`). O segundo Posto rende 1 recurso de cada ilha vizinha.
+- **Turno:** rolar (`roll`) -> `dice` (produção de todos) -> `turn` (90 s; trocar, construir, entregar encomendas, comprar e usar inventos, na ordem que quiser) -> encerrar.
+- **Saiu 7:** quem tem mais de 7 recursos paga metade, arredondada para baixo (`tribute`, todos ao mesmo tempo); quem rolou move o Guardião dos Céus (`guardian`) para outra ilha, que não produz enquanto ele estiver lá, e rouba 1 recurso ao acaso de alguém com base ao lado.
+- **Caverna do Guardião:** a ilha sem recurso (o deserto do Catan; substituiu o Grande Bazar). O Guardião começa ali e pode voltar.
+- **Trocas:** ofertas só entre quem está na vez e os outros. Só quem está na vez oferece para todos. Banco: 3 por 1.
+- **Encomendas:** 3 abertas, 1 a 3 de Prestígio; a entregue é reposta no fim do turno. **Inventos:** 1 por turno, nunca no turno da compra; a Flauta move o Guardião sem tributo.
+- **Fim:** quem chega a 12 de Prestígio vence na hora; no máximo 15 rodadas. Desempate: encomendas, depois recursos.
+
+## Técnica
+
+- Contrato em `types.ts` (leia o bloco SECRETS); **todos os números** em `constants.ts` (custos das encomendas em `cards.ts`).
+- Módulos: `network.ts` (consultas ao mapa), `build.ts` (construir e comprar), `trade.ts` (ofertas, banco, inventos), `rules.ts` (máquina de estados e `parseInput`), `views.ts`, `bot.ts`, `server.ts`. Visual comum em `look.tsx` e `board-map.tsx` (o mapa em SVG, na TV e no celular). TV em `host*.tsx`, celular em `controller*.tsx`.
+- **Sigilo:** `room.emit` chega a todos os aparelhos, então eventos só levam fatos públicos; recusas e avisos pessoais vão em `mine.notice`. Mão, inventos, ofertas dirigidas, o que foi roubado ou pago só saem na `mine` do dono. `secrecy.test.ts` confere.
+- Todo input leva `reqId` (um por intenção, `use-request-id.ts`); o servidor ignora repetidos.
+- **Queda:** se cai quem a mesa espera, vale a tolerância comum (`ABSENT_GRACE_MS`, 20 s; `absent` na view); depois o servidor segue (rola, devolve o Guardião à caverna, encerra) **sem gastar os recursos do ausente**, e os próximos turnos dele passam rápido até ele voltar. Sem nenhum humano conectado, os relógios param. Quem sai de vez deixa bases e pontes no mapa, sem produzir, e não pode vencer.
+- Bot com oferta que uma pessoa ainda pode aceitar espera 12 s antes de encerrar o turno (`BOT_OFFER_WAIT_MS`).
+- Celular em pé (`orientation: "portrait"`), categoria `classic`, sem tutorial da plataforma (decisão do usuário): a fase `intro` mostra as regras. Sons sintetizados.
+- **Desfazer no celular:** tocar de novo no que está escolhido no mapa (nuvem, ponte, ilha) tira a seleção (`toggled`); na preparação, "Trocar nuvem" fica fixo ao lado de "Confirmar".
+- Placar da sala: Prestígio + `WINNER_BONUS`.
+- **Equilíbrio** (240 partidas só de bots): ~10,7 rodadas; com 4 a 6 jogadores, 95% ou mais acabam pela meta; com 3, só 35% (os outros param na rodada 15). Relatório: `npx vitest run simulate.test.ts --silent=false --reporter=verbose` (`SIM_GAMES=n` muda a quantidade; o padrão é 240).
+- **Arte provisória:** os desenhos estão em `board-map.tsx` (nuvem, 3 bases, Guardião, caverna) e `look.tsx` (recursos, guildas). A arte final deve trocar só essas funções. Faltam também o ícone do seletor e sons próprios.
+- Testes: `*.test.ts` ao lado e `apps/realtime/src/ventania-room.test.ts` (sala real). **Falta jogar com gente, na TV e em celulares reais** (toque no mapa, ritmo das trocas, equilíbrio).

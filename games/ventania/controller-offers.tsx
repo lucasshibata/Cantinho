@@ -3,23 +3,9 @@
 import { Icon } from "@party-games/ui";
 import type { PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
-import { Action, Hint, Title, WARN } from "./controller-ui";
-import { BundleLine, GuildEmblem, Paper } from "./look";
+import { Action, Blocked, Hint, Title, Who } from "./controller-ui";
+import { BundleLine, Paper } from "./look";
 import type { Offer } from "./types";
-
-interface Props extends PhaseProps {
-  onCounter(offer: Offer): void;
-}
-
-function Who({ view, players, colors, id }: PhaseProps & { id: string }) {
-  const seat = view.seats.find((s) => s.playerId === id);
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <GuildEmblem guild={seat?.guild ?? 0} color={colors[id] ?? "#94a3b8"} />
-      <span className="truncate">{players.find((p) => p.id === id)?.name}</span>
-    </span>
-  );
-}
 
 function Sides({ offer, mine }: { offer: Offer; mine: boolean }) {
   const rows = [
@@ -40,12 +26,10 @@ function Sides({ offer, mine }: { offer: Offer; mine: boolean }) {
   );
 }
 
-export function Offers({ onCounter, ...props }: Props) {
-  const { view, me, sender } = props;
-  const fair = view.mine?.fair;
-  if (!fair) return null;
+export function Incoming(props: PhaseProps & { onCounter(offer: Offer): void }) {
+  const { view, me, sender, onCounter } = props;
   // Addressed to me first.
-  const incoming = [...fair.incoming].sort(
+  const incoming = [...(view.mine?.trade?.incoming ?? [])].sort(
     (a, b) => Number(b.offer.toId === me.id) - Number(a.offer.toId === me.id),
   );
 
@@ -54,7 +38,7 @@ export function Offers({ onCounter, ...props }: Props) {
       <Title>{T.incoming}</Title>
       {incoming.length === 0 && <Hint className="text-white/85">{T.noIncoming}</Hint>}
       {incoming.map(({ offer, blocked }) => (
-        <Paper key={offer.id} className="flex flex-col gap-1.5 p-2">
+        <Paper key={offer.id} className="vt-in flex shrink-0 flex-col gap-1.5 p-2">
           <div className="flex items-center justify-between gap-2 text-sm font-black">
             <Who {...props} id={offer.fromId} />
             {(offer.toId === me.id || offer.isCounter) && (
@@ -64,11 +48,7 @@ export function Offers({ onCounter, ...props }: Props) {
             )}
           </div>
           <Sides offer={offer} mine={false} />
-          {blocked && (
-            <p className="text-sm font-black" style={{ color: WARN }}>
-              <Icon name="warning" /> {blocked}
-            </p>
-          )}
+          {blocked && <Blocked reason={blocked} />}
           <Action
             tone="good"
             disabled={blocked !== null || sender.locked}
@@ -77,11 +57,12 @@ export function Offers({ onCounter, ...props }: Props) {
             <Icon name="check" /> {T.accept}
           </Action>
           <div className="grid grid-cols-2 gap-2">
-            <Action tone="outline" onClick={() => onCounter(offer)}>
+            <Action tone="outline" className="text-sm!" onClick={() => onCounter(offer)}>
               {T.counter}
             </Action>
             <Action
               tone="outline"
+              className="text-sm!"
               disabled={sender.locked}
               onClick={() => sender.send({ type: "refuse_offer", offerId: offer.id })}
             >
@@ -90,11 +71,19 @@ export function Offers({ onCounter, ...props }: Props) {
           </div>
         </Paper>
       ))}
+    </>
+  );
+}
 
+export function MyOffers(props: PhaseProps) {
+  const { view, sender } = props;
+  const offers = view.mine?.trade?.myOffers ?? [];
+  return (
+    <>
       <Title>{T.myOffers}</Title>
-      {fair.myOffers.length === 0 && <Hint className="text-white/85">{T.noMine}</Hint>}
-      {fair.myOffers.map((offer) => (
-        <Paper key={offer.id} className="flex flex-col gap-1.5 p-2">
+      {offers.length === 0 && <Hint className="text-white/85">{T.noMine}</Hint>}
+      {offers.map((offer) => (
+        <Paper key={offer.id} className="flex shrink-0 flex-col gap-1.5 p-2">
           <div className="flex items-center gap-1.5 text-sm font-black">
             {T.to}: {offer.toId ? <Who {...props} id={offer.toId} /> : T.everyone}
           </div>

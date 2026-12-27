@@ -16,6 +16,26 @@ export interface Match {
   give(playerId: string, hand: Partial<Bundle>): void;
 }
 
+/** A match in the `turn` phase of its first player, with an empty log and empty hands. */
+export function turnOf(seats = 3, seed = 1): Match & { me: string; others: string[] } {
+  const m = match(seats, seed);
+  m.until("turn");
+  const me = m.state.activeId as string;
+  for (const id of m.state.seatIds) m.give(id, {});
+  m.state.log = [];
+  return { ...m, me, others: m.state.seatIds.filter((id) => id !== me) };
+}
+
+/** Makes the next dice come up as given. */
+export function rig(m: Match, a: number, b: number): void {
+  const rest = m.ctx.random;
+  const queue = [a, b];
+  m.ctx.random = () => {
+    const die = queue.shift();
+    return die === undefined ? rest() : (die - 0.5) / 6;
+  };
+}
+
 export function match(seats = 3, seed = 1): Match {
   const random = seededRandom(seed);
   const state = createInitialState(
@@ -23,7 +43,7 @@ export function match(seats = 3, seed = 1): Match {
     random,
   );
   const offline = new Set<string>();
-  const ctx: Ctx = { now: 0, random, connected: (id) => !offline.has(id), paused: false };
+  const ctx: Ctx = { now: 0, random, connected: (id) => !offline.has(id), nameOf: (id) => id };
   startMatch(state, ctx);
   let request = 0;
   return {
@@ -31,7 +51,7 @@ export function match(seats = 3, seed = 1): Match {
     ctx,
     offline,
     send: (playerId, command) =>
-      applyInput(state, playerId, { ...command, reqId: `r${++request}` }, ctx, playerId),
+      applyInput(state, playerId, { ...command, reqId: `r${++request}` }, ctx),
     until(phase) {
       for (let i = 0; state.phase !== phase; i++) {
         if (i > 500) throw new Error(`never reached ${phase}`);

@@ -1,57 +1,58 @@
 /**
- * Pure engine of Ventania: an explicit state machine over `State`. The rule decisions are in
- * PLAN.md. No clocks or randomness of its own: everything comes from `Ctx`.
+ * Pure engine of Ventania: an explicit state machine over `State`. The rules are described in
+ * CLAUDE.md. No clocks or randomness of its own: everything comes from `Ctx`.
  *
- *   intro -> placement -> [wind -> fair -> planning -> resolution -> round_end
- *            -> (storm_vote -> storm_result)?] x rounds -> final
+ *   intro -> placement -> [roll -> dice -> (tribute?) -> (guardian?) -> turn] x turns -> final
+ *                                                turn -> guardian -> turn (flute)
  */
-import { add, bundle, total } from "./bundle";
+import { add, bundle, covers, subtract, total } from "./bundle";
+import { build, missingText, NO_PERKS, refillOrders } from "./build";
 import { INVENTIONS, ORDERS } from "./cards";
 import {
-  BREEZE_YIELD,
-  CONSOLATION_PICKS,
-  FAIR_MS,
+  ABSENT_STEP_MS,
+  BASE_YIELD,
+  DICE_MS,
   FINAL_MS,
+  GUARDIAN_MS,
+  GUARDIAN_ROLL,
   INTRO_MS,
+  ISLE_NUMBERS,
+  ISLE_RESOURCES,
+  LARGE_MAP_FROM,
   MAX_OFFER_UNITS,
   MAX_ROUNDS,
   MIN_ACTIVE_SEATS,
   OPEN_ORDERS,
-  PLACEMENT_ABSENT_MS,
-  PLACEMENT_MS,
-  PLANNING_MS,
   REMEMBERED_REQUESTS,
-  RESOLVE_EMPTY_MS,
-  RESOLVE_STEP_MS,
-  ROUND_END_MS,
-  STORM_RESULT_MS,
-  STORM_ROUNDS,
-  STORM_VOTE_MS,
-  STORM_VOTE_ROUNDS,
-  STRONG_YIELD,
+  ROLL_MS,
   TARGET_PRESTIGE,
-  WIND_CHOICE_MS,
-  WIND_COPIES_PER_SECTOR,
-  WIND_MS,
-  WIND_RESHUFFLE_BELOW,
+  TRIBUTE_ABOVE,
+  TRIBUTE_MS,
+  TURN_MS,
+  TURN_RESUME_MS,
   WINNER_BONUS,
 } from "./constants";
-import { ISLES, SECTORS, getIsle, type Sector } from "./map";
+import { mapOf, type MapSize } from "./map";
 import {
+  absentMs,
   activeIds,
+  awaitedId,
+  baseAt,
   bestPlacement,
+  boardMap,
   done,
   fail,
   notify,
-  placeBridge,
+  pips,
   placementOptions,
   prestigeOf,
-  stormSector,
-  yieldOf,
+  record,
+  shuffle,
+  victimsAt,
   type Ctx,
   type Result,
 } from "./network";
-import { addAction, removeAction, resolveNext, shuffle } from "./planning";
+import { RESOURCE_NAME } from "./texts";
 import {
   acceptOffer,
   bankTrade,
@@ -64,75 +65,86 @@ import {
 } from "./trade";
 import {
   RESOURCES,
+  type BuildAction,
   type Bundle,
   type Command,
   type FinalRow,
   type GameEvent,
   type Input,
+  type Isle,
   type Phase,
-  type PlannedAction,
   type Resource,
   type State,
 } from "./types";
 
 export type { Ctx, Result } from "./network";
 
+const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+
 /* ------------------------------------------------------------------ setup */
 
-/** 5 isles of each resource (4 of amber), never twice the same in a sector. */
-export function drawIsles(random: () => number): Record<string, Resource> {
-  // Each sector leaves out 2 of the 5 resources: the four common ones 3 times, amber 4 times.
-  const omitted: Resource[] = RESOURCES.flatMap((r) =>
-    Array<Resource>(r === "amber" ? 4 : 3).fill(r),
+/** Is a number one of the two that come up most (6 and 8)? */
+const isStrong = (number: number) => pips(number) === 5;
+
+/** Numbers by isle id, with the strong ones apart from each other; null = this try didn't fit. */
+function drawNumbers(size: MapSize, random: () => number): Record<string, number> | null {
+  const map = mapOf(size);
+  const numbers = shuffle(
+    Object.entries(ISLE_NUMBERS[size]).flatMap(([n, count]) =>
+      Array<number>(count).fill(Number(n)),
+    ),
+    random,
   );
-  const distinct = (list: Resource[]) => SECTORS.every((s) => list[s] !== list[s + 8]);
-  // Always valid (pairs i and i + 8), used if every random try fails.
-  let chosen: Resource[] = [
-    "amber",
-    "amber",
-    "amber",
-    "amber",
-    "cloth",
-    "cloth",
-    "cloth",
-    "copper",
-    "copper",
-    "copper",
-    "seeds",
-    "seeds",
-    "seeds",
-    "glass",
-    "glass",
-    "glass",
-  ];
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const list = shuffle(omitted, random);
-    if (distinct(list)) {
-      chosen = list;
-      break;
-    }
+  const strong = numbers.filter(isStrong);
+  const drawn: Record<string, number> = {};
+  const spots = shuffle(
+    map.isles.filter((i) => i.id !== map.lairId),
+    random,
+  );
+  for (const spot of spots) {
+    if (strong.length === 0) break;
+    if (!spot.neighbours.some((id) => id in drawn)) drawn[spot.id] = strong.pop() as number;
   }
-  const isles: Record<string, Resource> = {};
-  for (const sector of SECTORS) {
-    const kept = shuffle(
-      RESOURCES.filter((r) => r !== chosen[sector] && r !== chosen[sector + 8]),
-      random,
-    );
-    ISLES.filter((i) => i.sector === sector).forEach((isle, k) => {
-      isles[isle.id] = kept[k] as Resource;
-    });
+  if (strong.length > 0) return null;
+  const others = numbers.filter((n) => !isStrong(n));
+  for (const spot of spots) drawn[spot.id] ??= others.pop() as number;
+  return drawn;
+}
+
+/** Clouds whose 3 isles have the same resource. */
+function sameResourceClouds(size: MapSize, kinds: Record<string, Resource>): number {
+  return mapOf(size).clouds.filter((c) => new Set(c.isles.map((id) => kinds[id])).size === 1)
+    .length;
+}
+
+/** Resource and number of every isle. */
+export function drawIsles(size: MapSize, random: () => number): Record<string, Isle> {
+  const map = mapOf(size);
+  const resources = RESOURCES.flatMap((r) => Array<Resource>(ISLE_RESOURCES[size][r]).fill(r));
+  const spots = map.isles.filter((i) => i.id !== map.lairId);
+  const drawKinds = () => {
+    const order = shuffle(resources, random);
+    return Object.fromEntries(spots.map((s, i) => [s.id, order[i] as Resource]));
+  };
+  let kinds = drawKinds();
+  for (let i = 0; i < 20 && sameResourceClouds(size, kinds) > 0; i++) {
+    const other = drawKinds();
+    if (sameResourceClouds(size, other) < sameResourceClouds(size, kinds)) kinds = other;
   }
+  let numbers = drawNumbers(size, random);
+  while (!numbers) numbers = drawNumbers(size, random);
+  const isles: Record<string, Isle> = { [map.lairId]: { resource: null, number: null } };
+  for (const { id } of spots)
+    isles[id] = { resource: kinds[id] as Resource, number: numbers[id] as number };
   return isles;
 }
 
-function windCards(): Sector[] {
-  return SECTORS.flatMap((s) => Array<Sector>(WIND_COPIES_PER_SECTOR).fill(s));
-}
-
 export function createInitialState(playerIds: readonly string[], random: () => number): State {
-  const initiative = shuffle(playerIds, random);
+  const turnOrder = shuffle(playerIds, random);
   const orderDeck = shuffle(ORDERS, random);
   const orders = orderDeck.splice(-OPEN_ORDERS).map((card) => ({ card, deliveredBy: null }));
+  const mapSize: MapSize = playerIds.length >= LARGE_MAP_FROM ? "large" : "small";
   const byPlayer = <T>(value: () => T): Record<string, T> =>
     Object.fromEntries(playerIds.map((id) => [id, value()]));
   return {
@@ -140,40 +152,37 @@ export function createInitialState(playerIds: readonly string[], random: () => n
     phaseSeq: 0,
     deadlineAt: null,
     phaseMs: 0,
+    absentClock: false,
     round: 0,
     seatIds: [...playerIds],
     removedIds: [],
-    initiative,
-    isles: drawIsles(random),
-    buildings: [],
+    turnOrder,
+    activeId: null,
+    mapSize,
+    isles: drawIsles(mapSize, random),
+    bases: [],
     bridges: [],
+    guardian: mapOf(mapSize).lairId,
     hands: byPlayer(() => bundle()),
-    bazaarLinked: [],
     ordersDelivered: byPlayer(() => 0),
     orderPrestige: byPlayer(() => 0),
-    placementQueue: [...initiative, ...[...initiative].reverse()],
-    windDeck: shuffle(windCards(), random),
-    windDiscard: [],
-    wind: null,
+    placementQueue: [...turnOrder, ...[...turnOrder].reverse()],
+    dice: null,
     production: [],
-    mustChoose: [],
+    tribute: {},
+    turnLeftMs: null,
     offers: [],
-    trades: [],
-    perks: {},
-    playedInventions: [],
-    gains: {},
+    log: [],
+    perks: { ...NO_PERKS },
     orderDeck,
     orderDiscard: [],
     orders,
     inventionDeck: shuffle(INVENTIONS, random),
     inventionDiscard: [],
     inventions: byPlayer(() => []),
-    plans: {},
+    freshInventions: [],
     readyIds: [],
-    resolutionQueue: [],
-    resolved: [],
-    votes: {},
-    storm: null,
+    goneAt: {},
     notices: {},
     seenRequests: {},
     nextId: 0,
@@ -181,14 +190,23 @@ export function createInitialState(playerIds: readonly string[], random: () => n
   };
 }
 
-/* ------------------------------------------------------------------ phases */
+/* ------------------------------------------------------------------ clocks and phases */
 
-function setClock(state: State, ms: number, ctx: Ctx): void {
-  state.phaseMs = ms;
-  state.deadlineAt = ctx.now + ms;
+/**
+ * Starts the clock (null = none: the placement waits for whoever is here). It is short when the
+ * only player the table waits for is gone.
+ */
+function setClock(state: State, ms: number | null, ctx: Ctx): void {
+  const awaited = awaitedId(state);
+  const gone = awaited === null ? null : absentMs(state, awaited, ctx.now);
+  const absent = gone === null ? null : Math.max(ABSENT_STEP_MS, gone);
+  state.absentClock = absent !== null && (ms === null || absent < ms);
+  const length = state.absentClock ? absent : ms;
+  state.phaseMs = length ?? 0;
+  state.deadlineAt = length === null ? null : ctx.now + length;
 }
 
-function enter(state: State, phase: Phase, ms: number, ctx: Ctx): GameEvent[] {
+function enter(state: State, phase: Phase, ms: number | null, ctx: Ctx): GameEvent[] {
   state.phase = phase;
   state.phaseSeq += 1;
   state.readyIds = [];
@@ -196,193 +214,207 @@ function enter(state: State, phase: Phase, ms: number, ctx: Ctx): GameEvent[] {
   return [{ type: "phase", phase }];
 }
 
+const CLOCK: Partial<Record<Phase, number>> = {
+  roll: ROLL_MS,
+  guardian: GUARDIAN_MS,
+  turn: TURN_MS,
+};
+
 export function startMatch(state: State, ctx: Ctx): GameEvent[] {
   return enter(state, "intro", INTRO_MS, ctx);
 }
 
-function placementClock(state: State, ctx: Ctx): void {
-  const id = state.placementQueue[0];
-  setClock(state, id && ctx.connected(id) ? PLACEMENT_MS : PLACEMENT_ABSENT_MS, ctx);
-}
-
-function startPlacement(state: State, ctx: Ctx): GameEvent[] {
-  const events = enter(state, "placement", PLACEMENT_MS, ctx);
-  placementClock(state, ctx);
-  return events;
-}
-
 function nextPlacement(state: State, ctx: Ctx): GameEvent[] {
-  if (state.placementQueue.length > 0) {
-    state.phaseSeq += 1;
-    placementClock(state, ctx);
-    return [];
-  }
-  for (const b of state.buildings) {
-    const resource = state.isles[b.nodeId];
-    const hand = state.hands[b.playerId];
-    if (resource && hand) hand[resource] += 1;
-  }
-  return startRound(state, ctx);
+  if (state.placementQueue.length === 0) return startTurn(state, state.turnOrder[0], ctx);
+  state.phaseSeq += 1;
+  setClock(state, null, ctx);
+  return [];
 }
 
-function place(state: State, playerId: string, nodeId: string, edgeId: string, ctx: Ctx): Result {
+function place(state: State, playerId: string, cloudId: string, edgeId: string, ctx: Ctx): Result {
   if (state.phase !== "placement" || state.placementQueue[0] !== playerId)
     return fail("Não é a sua vez");
-  const option = placementOptions(state, playerId).find((o) => o.nodeId === nodeId);
+  const option = placementOptions(state).find((o) => o.cloudId === cloudId);
   if (!option?.edgeIds.includes(edgeId)) return fail("Esse lugar não está livre");
-  state.buildings.push({ nodeId, playerId, kind: "workshop" });
-  placeBridge(state, playerId, edgeId);
+  const second = state.bases.some((b) => b.playerId === playerId);
+  state.bases.push({ cloudId, playerId, kind: "outpost" });
+  state.bridges.push({ edgeId, playerId });
+  // The second outpost gives 1 unit of each neighbour isle.
+  const hand = state.hands[playerId];
+  if (second && hand) {
+    for (const isleId of boardMap(state).cloud(cloudId)?.isles ?? []) {
+      const resource = state.isles[isleId]?.resource;
+      if (resource) hand[resource] += 1;
+    }
+  }
   state.placementQueue.shift();
   return done([{ type: "placed", playerId }, ...nextPlacement(state, ctx)]);
 }
 
-/** Two sectors from the wind deck; the second is always different from the first. */
-function drawWind(state: State, ctx: Ctx): { strong: Sector; breeze: Sector } {
-  if (state.windDeck.length < WIND_RESHUFFLE_BELOW) {
-    state.windDeck = shuffle([...state.windDeck, ...state.windDiscard], ctx.random);
-    state.windDiscard = [];
+function startTurn(state: State, playerId: string | undefined, ctx: Ctx): GameEvent[] {
+  if (playerId === undefined) return finish(state, ctx);
+  if (playerId === state.turnOrder[0]) {
+    if (state.round >= MAX_ROUNDS) return finish(state, ctx);
+    state.round += 1;
   }
-  const strong = state.windDeck.pop() as Sector;
-  let breeze = state.windDeck.pop() as Sector;
-  if (breeze === strong) {
-    state.windDeck = shuffle([...state.windDeck, breeze], ctx.random);
-    const at = state.windDeck.map((s) => s !== strong).lastIndexOf(true);
-    breeze = state.windDeck.splice(at, 1)[0] as Sector;
-  }
-  state.windDiscard.push(strong, breeze);
-  return { strong, breeze };
-}
-
-function produce(state: State, wind: { strong: Sector; breeze: Sector }): void {
-  const storm = stormSector(state);
+  state.activeId = playerId;
+  state.dice = null;
   state.production = [];
-  state.gains = Object.fromEntries(activeIds(state).map((id) => [id, bundle()]));
-  for (const b of state.buildings) {
-    const sector = getIsle(b.nodeId)?.sector;
-    const resource = state.isles[b.nodeId];
-    const base = sector === wind.strong ? STRONG_YIELD : sector === wind.breeze ? BREEZE_YIELD : 0;
-    const gain = state.gains[b.playerId];
-    if (!base || sector === storm || !resource || !gain) continue;
-    const amount = yieldOf(b, base);
-    gain[resource] += amount;
-    state.production.push({ nodeId: b.nodeId, playerId: b.playerId, amount });
-  }
-  for (const id of activeIds(state))
-    state.hands[id] = add(state.hands[id] ?? bundle(), state.gains[id] ?? bundle());
-  state.mustChoose = activeIds(state).filter((id) => total(state.gains[id] ?? bundle()) === 0);
-}
-
-function rotate(state: State): void {
-  const [first, ...rest] = state.initiative;
-  if (first !== undefined) state.initiative = [...rest, first];
-}
-
-function startRound(state: State, ctx: Ctx): GameEvent[] {
-  if (state.round > 0) rotate(state);
-  state.round += 1;
-  if (state.storm && state.round > state.storm.untilRound) state.storm = null;
+  state.tribute = {};
+  state.turnLeftMs = null;
   state.offers = [];
-  state.trades = [];
-  state.playedInventions = [];
-  state.perks = {};
-  state.plans = {};
-  state.resolved = [];
-  state.votes = {};
-  state.wind = drawWind(state, ctx);
-  produce(state, state.wind);
-  return enter(state, "wind", state.mustChoose.length ? WIND_CHOICE_MS : WIND_MS, ctx);
+  state.log = [];
+  state.perks = { ...NO_PERKS };
+  state.freshInventions = [];
+  return enter(state, "roll", ROLL_MS, ctx);
 }
 
-function giveResource(state: State, playerId: string, resource: Resource): void {
-  const hand = state.hands[playerId] ?? bundle();
-  state.hands[playerId] = { ...hand, [resource]: hand[resource] + 1 };
-  const gain = state.gains[playerId] ?? bundle();
-  state.gains[playerId] = { ...gain, [resource]: gain[resource] + 1 };
-  if (total(state.gains[playerId] as Bundle) >= CONSOLATION_PICKS) {
-    state.mustChoose = state.mustChoose.filter((id) => id !== playerId);
-  }
-}
-
-/** What someone who didn't pick gets: the resource they have least of. */
-export function scarcest(hand: Bundle): Resource {
-  return RESOURCES.reduce((best, r) => (hand[r] < hand[best] ? r : best), RESOURCES[0] as Resource);
-}
-
-function startFair(state: State, ctx: Ctx): GameEvent[] {
-  while (state.mustChoose.length > 0) {
-    const id = state.mustChoose[0] as string;
-    giveResource(state, id, scarcest(state.hands[id] ?? bundle()));
-  }
-  return enter(state, "fair", FAIR_MS, ctx);
-}
-
-function startPlanning(state: State, ctx: Ctx): GameEvent[] {
-  state.offers = [];
-  state.plans = {};
-  return enter(state, "planning", PLANNING_MS, ctx);
-}
-
-function startResolution(state: State, ctx: Ctx): GameEvent[] {
-  state.resolved = [];
-  state.resolutionQueue = ([1, 2] as const).flatMap((slot) =>
-    state.initiative.flatMap((playerId) => {
-      const action = state.plans[playerId]?.[slot - 1];
-      return action ? [{ playerId, slot, action }] : [];
-    }),
-  );
-  const events = enter(state, "resolution", RESOLVE_STEP_MS, ctx);
-  if (state.resolutionQueue.length === 0) setClock(state, RESOLVE_EMPTY_MS, ctx);
-  return [...events, ...resolveStep(state, ctx)];
-}
-
-function resolveStep(state: State, ctx: Ctx): GameEvent[] {
-  const step = resolveNext(state, ctx);
-  return step ? [{ type: "resolved", kind: step.action.kind, ok: step.ok }] : [];
-}
-
-function advanceResolution(state: State, ctx: Ctx): GameEvent[] {
-  if (state.resolutionQueue.length > 0) {
-    setClock(state, RESOLVE_STEP_MS, ctx);
-    return resolveStep(state, ctx);
-  }
-  state.plans = {};
-  return enter(state, "round_end", ROUND_END_MS, ctx);
-}
-
-function refillOrders(state: State, ctx: Ctx): void {
-  for (const slot of state.orders) {
-    if (slot.deliveredBy === null) continue;
-    state.orderDiscard.push(slot.card);
-    if (state.orderDeck.length === 0) {
-      state.orderDeck = shuffle(state.orderDiscard, ctx.random);
-      state.orderDiscard = [];
-    }
-    slot.card = state.orderDeck.pop() as (typeof ORDERS)[number];
-    slot.deliveredBy = null;
-  }
-}
-
-function endRound(state: State, ctx: Ctx): GameEvent[] {
+function endTurn(state: State, ctx: Ctx): GameEvent[] {
   refillOrders(state, ctx);
-  const reached = activeIds(state).some((id) => prestigeOf(state, id) >= TARGET_PRESTIGE);
-  if (reached || state.round >= MAX_ROUNDS) return finish(state, ctx);
-  if (STORM_VOTE_ROUNDS.includes(state.round)) {
-    state.votes = {};
-    return enter(state, "storm_vote", STORM_VOTE_MS, ctx);
-  }
-  return startRound(state, ctx);
+  const at = state.turnOrder.indexOf(state.activeId ?? "");
+  return startTurn(state, state.turnOrder[(at + 1) % state.turnOrder.length], ctx);
 }
 
-function startStorm(state: State, ctx: Ctx): GameEvent[] {
-  const count = new Map<Sector, number>();
-  for (const sector of Object.values(state.votes)) count.set(sector, (count.get(sector) ?? 0) + 1);
-  const top = Math.max(0, ...count.values());
-  const tied = SECTORS.filter((s) => top === 0 || count.get(s) === top);
-  const sector = tied[Math.floor(ctx.random() * tied.length)] as Sector;
-  state.storm = { sector, untilRound: state.round + STORM_ROUNDS };
-  state.votes = {};
-  return enter(state, "storm_result", STORM_RESULT_MS, ctx);
+/** Gives every base around the isles with this number its units; the Guardian's isle gives none. */
+export function produce(state: State, rolled: number): void {
+  state.production = [];
+  for (const isle of boardMap(state).isles) {
+    const { number, resource } = state.isles[isle.id] ?? { number: null, resource: null };
+    if (number !== rolled || !resource || isle.id === state.guardian) continue;
+    for (const cloudId of isle.clouds) {
+      const base = baseAt(state, cloudId);
+      const hand = base && state.hands[base.playerId];
+      if (!hand || state.removedIds.includes(base.playerId)) continue;
+      const amount = BASE_YIELD[base.kind];
+      hand[resource] += amount;
+      state.production.push({
+        isleId: isle.id,
+        cloudId,
+        playerId: base.playerId,
+        resource,
+        amount,
+      });
+    }
+  }
 }
+
+function roll(state: State, ctx: Ctx): GameEvent[] {
+  const die = () => 1 + Math.floor(ctx.random() * 6);
+  const dice: [number, number] = [die(), die()];
+  const sum = dice[0] + dice[1];
+  state.dice = dice;
+  if (sum !== GUARDIAN_ROLL) produce(state, sum);
+  return [{ type: "rolled", total: sum }, ...enter(state, "dice", DICE_MS, ctx)];
+}
+
+function afterDice(state: State, ctx: Ctx): GameEvent[] {
+  const sum = (state.dice?.[0] ?? 0) + (state.dice?.[1] ?? 0);
+  if (sum !== GUARDIAN_ROLL) return enter(state, "turn", TURN_MS, ctx);
+  state.tribute = Object.fromEntries(
+    activeIds(state)
+      .map((id) => [id, total(state.hands[id] ?? bundle())] as const)
+      .filter(([, units]) => units > TRIBUTE_ABOVE)
+      .map(([id, units]) => [id, Math.floor(units / 2)]),
+  );
+  if (Object.keys(state.tribute).length === 0) return enter(state, "guardian", GUARDIAN_MS, ctx);
+  return [...enter(state, "tribute", TRIBUTE_MS, ctx), ...settle(state, ctx)];
+}
+
+/* ------------------------------------------------------------------ the Guardian */
+
+function payTribute(state: State, playerId: string, give: Bundle, ctx: Ctx): Result {
+  const due = state.tribute[playerId];
+  if (state.phase !== "tribute" || !due) return fail("Você não deve tributo");
+  if (total(give) !== due) return fail(`Escolha ${due} recursos`);
+  const hand = state.hands[playerId] ?? bundle();
+  const missing = missingText(hand, give);
+  if (missing || !covers(hand, give)) return fail(missing ?? "Você não tem isso");
+  state.hands[playerId] = subtract(hand, give);
+  state.tribute = without(state.tribute, playerId);
+  record(state, playerId, { kind: "tribute", count: due });
+  return done(settle(state, ctx));
+}
+
+/** Tribute chosen by the server: always from the biggest pile. */
+export function autoTribute(hand: Bundle, due: number): Bundle {
+  const left = { ...hand };
+  const give = bundle();
+  for (let i = 0; i < due; i++) {
+    const top = RESOURCES.reduce((best, r) => (left[r] > left[best] ? r : best));
+    left[top] -= 1;
+    give[top] += 1;
+  }
+  return give;
+}
+
+function collectTribute(state: State, ctx: Ctx): GameEvent[] {
+  for (const [id, due] of Object.entries(state.tribute)) {
+    const hand = state.hands[id] ?? bundle();
+    state.hands[id] = subtract(hand, autoTribute(hand, due));
+    record(state, id, { kind: "tribute", count: due });
+    notify(state, id, "bad", `O tempo acabou: você pagou ${due} recursos de tributo`);
+  }
+  state.tribute = {};
+  return enter(state, "guardian", GUARDIAN_MS, ctx);
+}
+
+/** Moves 1 random unit from the victim to the thief; only the two of them learn which one. */
+function steal(state: State, thiefId: string, victimId: string, ctx: Ctx): void {
+  const from = state.hands[victimId] ?? bundle();
+  const units = RESOURCES.flatMap((r) => Array<Resource>(from[r]).fill(r));
+  const taken = units[Math.floor(ctx.random() * units.length)];
+  if (!taken) return;
+  const one = bundle({ [taken]: 1 });
+  state.hands[victimId] = subtract(from, one);
+  state.hands[thiefId] = add(state.hands[thiefId] ?? bundle(), one);
+  const what = `1 ${RESOURCE_NAME[taken]}`;
+  notify(state, thiefId, "good", `Você roubou ${what} de ${ctx.nameOf(victimId)}`);
+  notify(state, victimId, "bad", `${ctx.nameOf(thiefId)} roubou ${what} de você`);
+}
+
+function moveGuardian(
+  state: State,
+  playerId: string,
+  isleId: string,
+  victimId: string | null,
+  ctx: Ctx,
+): Result {
+  if (state.phase !== "guardian" || state.activeId !== playerId) return fail("Não é a sua vez");
+  if (!boardMap(state).isle(isleId)) return fail("Essa ilha não existe");
+  if (isleId === state.guardian) return fail("O Guardião já está nessa ilha");
+  const victims = victimsAt(state, isleId, playerId);
+  if (victims.length > 0 && !victims.includes(victimId ?? "")) return fail("Escolha quem roubar");
+  const robbed = victims.length > 0 ? victimId : null;
+  state.guardian = isleId;
+  if (robbed) steal(state, playerId, robbed, ctx);
+  record(state, playerId, { kind: "guardian", isleId, victimId: robbed });
+  const resumed = state.turnLeftMs;
+  state.turnLeftMs = null;
+  const ms = resumed === null ? TURN_MS : Math.max(TURN_RESUME_MS, resumed);
+  pruneOffers(state);
+  return done([
+    { type: "guardian_moved", stole: robbed !== null },
+    ...enter(state, "turn", ms, ctx),
+  ]);
+}
+
+/** The Guardian goes home when the active player doesn't choose (or away, if it is there). */
+function autoGuardian(state: State, ctx: Ctx): GameEvent[] {
+  const map = boardMap(state);
+  const quiet = map.isles.filter(
+    (i) => i.id !== state.guardian && i.clouds.every((c) => !baseAt(state, c)),
+  );
+  const target =
+    state.guardian !== map.lairId
+      ? map.lairId
+      : (quiet[0] ?? map.isles.find((i) => i.id !== state.guardian))?.id;
+  const thief = state.activeId ?? "";
+  const victim = target ? (victimsAt(state, target, thief)[0] ?? null) : null;
+  const result = moveGuardian(state, thief, target ?? "", victim, ctx);
+  return result.ok ? result.events : enter(state, "turn", TURN_MS, ctx);
+}
+
+/* ------------------------------------------------------------------ end */
 
 /** Prestige, then orders delivered, then resources; a full tie shares the place (and the win). */
 export function computeRanking(state: State): FinalRow[] {
@@ -406,10 +438,9 @@ export function computeRanking(state: State): FinalRow[] {
 }
 
 function finish(state: State, ctx: Ctx): GameEvent[] {
+  state.activeId = null;
   state.offers = [];
-  state.plans = {};
-  state.resolutionQueue = [];
-  state.mustChoose = [];
+  state.tribute = {};
   state.ranking = computeRanking(state);
   return enter(state, "final", FINAL_MS, ctx);
 }
@@ -429,104 +460,105 @@ export function finalScores(state: State, playerIds: readonly string[]): Record<
 export function handleTimeout(state: State, ctx: Ctx): GameEvent[] {
   switch (state.phase) {
     case "intro":
-      return startPlacement(state, ctx);
+      return enter(state, "placement", null, ctx);
     case "placement": {
       const id = state.placementQueue[0];
       const spot = id ? bestPlacement(state, id) : null;
-      if (!id || !spot) return startRound(state, ctx);
-      const result = place(state, id, spot.nodeId, spot.edgeId, ctx);
+      if (!id || !spot) return startTurn(state, state.turnOrder[0], ctx);
+      const result = place(state, id, spot.cloudId, spot.edgeId, ctx);
       return result.ok ? result.events : [];
     }
-    case "wind":
-      return startFair(state, ctx);
-    case "fair":
-      return startPlanning(state, ctx);
-    case "planning":
-      return startResolution(state, ctx);
-    case "resolution":
-      return advanceResolution(state, ctx);
-    case "round_end":
-      return endRound(state, ctx);
-    case "storm_vote":
-      return startStorm(state, ctx);
-    case "storm_result":
-      return startRound(state, ctx);
+    case "roll":
+      return roll(state, ctx);
+    case "dice":
+      return afterDice(state, ctx);
+    case "tribute":
+      return collectTribute(state, ctx);
+    case "guardian":
+      return autoGuardian(state, ctx);
+    case "turn":
+      return endTurn(state, ctx);
     case "final":
       return [];
   }
 }
 
-/** Ends the phase early when everyone who is here has done their part. */
+/** Ends the phases with several players as soon as everyone who is here has done their part. */
 export function settle(state: State, ctx: Ctx): GameEvent[] {
-  if (ctx.paused) return [];
-  const here = activeIds(state).filter((id) => ctx.connected(id));
-  const everyone = (check: (id: string) => boolean) => here.length > 0 && here.every(check);
-  switch (state.phase) {
-    case "intro":
-    case "fair":
-    case "planning":
-      return everyone((id) => state.readyIds.includes(id)) ? handleTimeout(state, ctx) : [];
-    case "storm_vote":
-      return everyone((id) => state.votes[id] !== undefined) ? handleTimeout(state, ctx) : [];
-    case "wind": {
-      if (state.deadlineAt === null || state.phaseMs === WIND_MS) return [];
-      if (here.some((id) => state.mustChoose.includes(id))) return [];
-      const elapsed = state.phaseMs - (state.deadlineAt - ctx.now);
-      state.phaseMs = Math.max(WIND_MS, elapsed);
-      state.deadlineAt = ctx.now + state.phaseMs - elapsed;
-      return [];
-    }
-    default:
-      return [];
+  if (state.phase === "intro") {
+    const here = activeIds(state).filter((id) => ctx.connected(id));
+    const ready = here.length > 0 && here.every((id) => state.readyIds.includes(id));
+    return ready ? handleTimeout(state, ctx) : [];
   }
+  if (state.phase === "tribute") {
+    // Someone gone for longer than the grace period is not waited for.
+    const waiting = Object.keys(state.tribute).some((id) => absentMs(state, id, ctx.now) !== 0);
+    return waiting ? [] : collectTribute(state, ctx);
+  }
+  return [];
 }
 
 /* ------------------------------------------------------------------ commands */
 
-function setReady(state: State, playerId: string, value: boolean): Result {
-  if (state.phase !== "intro" && state.phase !== "fair" && state.phase !== "planning") {
-    return fail("Agora não dá para isso");
-  }
+function setReady(state: State, playerId: string, value: boolean, ctx: Ctx): Result {
+  if (state.phase !== "intro") return fail(NOT_NOW);
   state.readyIds = state.readyIds.filter((id) => id !== playerId);
   if (value) state.readyIds.push(playerId);
-  return done();
+  return done(settle(state, ctx));
 }
 
-function choose(state: State, playerId: string, resource: Resource): Result {
-  if (state.phase !== "wind" || !state.mustChoose.includes(playerId))
-    return fail("Você já recebeu recursos");
-  giveResource(state, playerId, resource);
-  return done();
+const NOT_NOW = "Agora não dá para isso";
+
+function openFlute(state: State, ctx: Ctx): GameEvent[] {
+  state.turnLeftMs = Math.max(0, (state.deadlineAt ?? ctx.now) - ctx.now);
+  return enter(state, "guardian", GUARDIAN_MS, ctx);
 }
 
-function vote(state: State, playerId: string, sector: Sector): Result {
-  if (state.phase !== "storm_vote") return fail("A votação já acabou");
-  state.votes[playerId] = sector;
-  return done();
+/** Commands of the active player during `turn`. */
+function runTurn(state: State, playerId: string, command: Command, ctx: Ctx): Result {
+  if (state.activeId !== playerId) return fail("Não é a sua vez");
+  switch (command.type) {
+    case "bank_trade":
+      return bankTrade(state, playerId, command.give, command.get);
+    case "play_invention": {
+      const result = playInvention(state, playerId, command.cardId, command.picks);
+      const flute =
+        result.ok && result.events.some((e) => e.type === "invention_played" && e.kind === "flute");
+      return result.ok && flute ? done([...result.events, ...openFlute(state, ctx)]) : result;
+    }
+    case "build": {
+      const result = build(state, playerId, command.action, ctx);
+      if (!result.ok) return result;
+      pruneOffers(state);
+      const won = prestigeOf(state, playerId) >= TARGET_PRESTIGE;
+      return won ? done([...result.events, ...finish(state, ctx)]) : result;
+    }
+    case "end_turn":
+      return done(endTurn(state, ctx));
+    default:
+      return fail(NOT_NOW);
+  }
 }
 
-const PHASE_OF: Partial<Record<Command["type"], Phase>> = {
-  create_offer: "fair",
-  cancel_offer: "fair",
-  accept_offer: "fair",
-  refuse_offer: "fair",
-  counter_offer: "fair",
-  bank_trade: "fair",
-  play_invention: "fair",
-  add_action: "planning",
-  remove_action: "planning",
-};
-
-function run(state: State, playerId: string, command: Command, name: string, ctx: Ctx): Result {
-  const phase = PHASE_OF[command.type];
-  if (phase && state.phase !== phase) return fail("Agora não dá para isso");
+function run(state: State, playerId: string, command: Command, ctx: Ctx): Result {
+  const name = ctx.nameOf(playerId);
   switch (command.type) {
     case "ready":
-      return setReady(state, playerId, command.value);
+      return setReady(state, playerId, command.value, ctx);
     case "place":
-      return place(state, playerId, command.nodeId, command.edgeId, ctx);
-    case "choose_resource":
-      return choose(state, playerId, command.resource);
+      return place(state, playerId, command.cloudId, command.edgeId, ctx);
+    case "roll":
+      return state.phase === "roll" && state.activeId === playerId
+        ? done(roll(state, ctx))
+        : fail("Não é a sua vez");
+    case "pay_tribute":
+      return payTribute(state, playerId, command.give, ctx);
+    case "move_guardian":
+      return moveGuardian(state, playerId, command.isleId, command.victimId, ctx);
+    default:
+      if (state.phase !== "turn") return fail(NOT_NOW);
+  }
+  switch (command.type) {
     case "create_offer":
       return createOffer(state, playerId, command.toId, command.give, command.want);
     case "cancel_offer":
@@ -537,79 +569,78 @@ function run(state: State, playerId: string, command: Command, name: string, ctx
       return refuseOffer(state, playerId, command.offerId, name);
     case "counter_offer":
       return counterOffer(state, playerId, command.offerId, command.give, command.want, name);
-    case "bank_trade":
-      return bankTrade(state, playerId, command.give, command.get);
-    case "play_invention":
-      return playInvention(state, playerId, command.cardId, command.picks, command.sector);
-    case "add_action":
-      return addAction(state, playerId, command.action);
-    case "remove_action":
-      return removeAction(state, playerId, command.index);
-    case "vote":
-      return vote(state, playerId, command.sector);
+    default:
+      return runTurn(state, playerId, command, ctx);
   }
 }
 
 /**
  * Applies one command of one player. A repeated `reqId` does nothing. A refusal becomes a private
- * notice. `name` is used in the notices sent to other players.
+ * notice.
  */
-export function applyInput(
-  state: State,
-  playerId: string,
-  input: Input,
-  ctx: Ctx,
-  name = "Alguém",
-): Result {
+export function applyInput(state: State, playerId: string, input: Input, ctx: Ctx): Result {
   if (!activeIds(state).includes(playerId)) return fail("Você não está na mesa");
   const seen = state.seenRequests[playerId] ?? [];
   if (seen.includes(input.reqId)) return done();
   state.seenRequests[playerId] = [...seen, input.reqId].slice(-REMEMBERED_REQUESTS);
-  const result = run(state, playerId, input, name, ctx);
-  if (!result.ok) {
-    notify(state, playerId, "bad", result.error);
-    return result;
-  }
-  if (input.type !== "ready") state.readyIds = state.readyIds.filter((id) => id !== playerId);
-  return done([...result.events, ...settle(state, ctx)]);
+  const result = run(state, playerId, input, ctx);
+  if (!result.ok) notify(state, playerId, "bad", result.error);
+  return result;
 }
 
-/** A player dropped: a placement turn gets shorter and the others may be all done. */
+/* ------------------------------------------------------------------ connections */
+
+/** A human dropped: if the table waits for them, the clock becomes the common grace period. */
 export function playerDropped(state: State, playerId: string, ctx: Ctx): GameEvent[] {
-  if (
-    state.phase === "placement" &&
-    state.placementQueue[0] === playerId &&
-    state.deadlineAt !== null
-  ) {
-    if (state.deadlineAt - ctx.now > PLACEMENT_ABSENT_MS) setClock(state, PLACEMENT_ABSENT_MS, ctx);
+  if (!activeIds(state).includes(playerId)) return [];
+  state.goneAt[playerId] ??= ctx.now;
+  if (awaitedId(state) === playerId) {
+    if (state.deadlineAt !== null) setClock(state, Math.max(0, state.deadlineAt - ctx.now), ctx);
+    else if (state.phase === "placement") setClock(state, null, ctx);
   }
   return settle(state, ctx);
 }
 
-/** A player left for good: buildings stay on the map, everything else of theirs goes. */
+/** Back: whoever had their clock cut gets a full one. */
+export function playerReturned(state: State, playerId: string, ctx: Ctx): void {
+  if (state.goneAt[playerId] === undefined) return;
+  state.goneAt = without(state.goneAt, playerId);
+  if (awaitedId(state) !== playerId || !state.absentClock || state.deadlineAt === null) return;
+  setClock(state, state.phase === "placement" ? null : (CLOCK[state.phase] ?? TURN_MS), ctx);
+}
+
+/** A player left for good: bases and bridges stay on the map, everything else of theirs goes. */
 export function removeSeat(state: State, playerId: string, ctx: Ctx): GameEvent[] {
   if (!activeIds(state).includes(playerId) || state.phase === "final") return [];
-  const onTurn = state.phase === "placement" && state.placementQueue[0] === playerId;
+  const wasAwaited = awaitedId(state) === playerId;
+  const wasActive = state.activeId === playerId;
+  const at = state.turnOrder.indexOf(playerId);
+  const next = state.turnOrder[at + 1];
   state.removedIds.push(playerId);
-  const others = <T>(list: T[], idOf: (item: T) => string) =>
-    list.filter((i) => idOf(i) !== playerId);
-  state.initiative = others(state.initiative, (id) => id);
-  state.placementQueue = others(state.placementQueue, (id) => id);
-  state.mustChoose = others(state.mustChoose, (id) => id);
-  state.readyIds = others(state.readyIds, (id) => id);
-  state.resolutionQueue = others(state.resolutionQueue, (s) => s.playerId);
+  state.goneAt = without(state.goneAt, playerId);
+  state.tribute = without(state.tribute, playerId);
+  const others = (list: string[]) => list.filter((id) => id !== playerId);
+  state.turnOrder = others(state.turnOrder);
+  state.placementQueue = others(state.placementQueue);
+  state.readyIds = others(state.readyIds);
   state.offers = state.offers.filter((o) => o.fromId !== playerId && o.toId !== playerId);
   state.inventionDiscard.push(...(state.inventions[playerId] ?? []));
   state.inventions[playerId] = [];
-  state.plans[playerId] = [];
-  state.votes = Object.fromEntries(Object.entries(state.votes).filter(([id]) => id !== playerId));
-  pruneOffers(state);
   if (activeIds(state).length < MIN_ACTIVE_SEATS) return finish(state, ctx);
-  if (onTurn) return nextPlacement(state, ctx);
+  if (state.phase === "placement") return wasAwaited ? nextPlacement(state, ctx) : [];
+  if (wasActive) {
+    refillOrders(state, ctx);
+    // The first of the order left: the next one opens the same round, not a new one.
+    if (at === 0) state.round -= 1;
+    return startTurn(state, next ?? state.turnOrder[0], ctx);
+  }
   return settle(state, ctx);
 }
 
 /* ------------------------------------------------------------------ parsing */
+
+/** Sanity limit only: the rules check what the player holds. */
+const MAX_TRIBUTE_UNITS = 999;
 
 type Raw = Record<string, unknown>;
 
@@ -628,17 +659,17 @@ function integer(value: unknown, min: number, max: number): number | null {
 function resource(value: unknown): Resource | null {
   return RESOURCES.find((r) => r === value) ?? null;
 }
-function parseBundle(value: unknown): Bundle | null {
+function parseBundle(value: unknown, max = MAX_OFFER_UNITS): Bundle | null {
   if (!isRecord(value)) return null;
   const result = bundle();
   for (const r of RESOURCES) {
-    const units = integer(own(value, r), 0, MAX_OFFER_UNITS);
+    const units = integer(own(value, r), 0, max);
     if (units === null) return null;
     result[r] = units;
   }
   return result;
 }
-function parseAction(value: unknown): PlannedAction | null {
+function parseAction(value: unknown): BuildAction | null {
   if (!isRecord(value)) return null;
   const kind = own(value, "kind");
   if (kind === "invention") return { kind };
@@ -650,9 +681,9 @@ function parseAction(value: unknown): PlannedAction | null {
     const edgeId = text(own(value, "edgeId"));
     return edgeId ? { kind, edgeId } : null;
   }
-  if (kind === "workshop" || kind === "atelier") {
-    const nodeId = text(own(value, "nodeId"));
-    return nodeId ? { kind, nodeId } : null;
+  if (kind === "outpost" || kind === "village" || kind === "citadel") {
+    const cloudId = text(own(value, "cloudId"));
+    return cloudId ? { kind, cloudId } : null;
   }
   return null;
 }
@@ -660,21 +691,11 @@ function parseAction(value: unknown): PlannedAction | null {
 function parseInvention(raw: Raw): Command | null {
   const cardId = text(own(raw, "cardId"));
   if (!cardId) return null;
-  const command: Command = { type: "play_invention", cardId };
   const picks = own(raw, "picks");
-  if (picks !== undefined) {
-    if (!Array.isArray(picks) || picks.length > 8) return null;
-    const list = picks.map(resource);
-    if (list.some((r) => r === null)) return null;
-    command.picks = list as Resource[];
-  }
-  const sector = own(raw, "sector");
-  if (sector !== undefined) {
-    const value = integer(sector, 0, 7);
-    if (value === null) return null;
-    command.sector = value as Sector;
-  }
-  return command;
+  if (picks === undefined) return { type: "play_invention", cardId };
+  if (!Array.isArray(picks) || picks.length > 8) return null;
+  const list = picks.map(resource).filter((r) => r !== null);
+  return list.length === picks.length ? { type: "play_invention", cardId, picks: list } : null;
 }
 
 function parseCommand(raw: Raw): Command | null {
@@ -685,13 +706,22 @@ function parseCommand(raw: Raw): Command | null {
       return typeof value === "boolean" ? { type, value } : null;
     }
     case "place": {
-      const nodeId = text(own(raw, "nodeId"));
+      const cloudId = text(own(raw, "cloudId"));
       const edgeId = text(own(raw, "edgeId"));
-      return nodeId && edgeId ? { type, nodeId, edgeId } : null;
+      return cloudId && edgeId ? { type, cloudId, edgeId } : null;
     }
-    case "choose_resource": {
-      const picked = resource(own(raw, "resource"));
-      return picked ? { type, resource: picked } : null;
+    case "roll":
+    case "end_turn":
+      return { type };
+    case "pay_tribute": {
+      const give = parseBundle(own(raw, "give"), MAX_TRIBUTE_UNITS);
+      return give ? { type, give } : null;
+    }
+    case "move_guardian": {
+      const isleId = text(own(raw, "isleId"));
+      const victim = own(raw, "victimId");
+      const victimId = victim === null ? null : text(victim);
+      return isleId && (victim === null || victimId) ? { type, isleId, victimId } : null;
     }
     case "create_offer": {
       const to = own(raw, "toId");
@@ -719,17 +749,9 @@ function parseCommand(raw: Raw): Command | null {
     }
     case "play_invention":
       return parseInvention(raw);
-    case "add_action": {
+    case "build": {
       const action = parseAction(own(raw, "action"));
       return action ? { type, action } : null;
-    }
-    case "remove_action": {
-      const index = integer(own(raw, "index"), 0, 7);
-      return index === null ? null : { type, index };
-    }
-    case "vote": {
-      const sector = integer(own(raw, "sector"), 0, 7);
-      return sector === null ? null : { type, sector: sector as Sector };
     }
     default:
       return null;

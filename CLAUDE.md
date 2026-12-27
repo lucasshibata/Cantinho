@@ -45,7 +45,7 @@ party-games/
 │   ├── table-tennis/     # Ping Pong (movimento; em standby)
 │   ├── tijolinhos/       # Tijolinhos (peças numeradas: grupos e sequências, reorganizar a mesa)
 │   ├── trivia/           # Noite de Trívia (quiz ao vivo montado de um arquivo .txt)
-│   ├── ventania/         # Ventania (ilhotas no céu: vento, trocas, pontes e encomendas)
+│   ├── ventania/         # Ventania (ilhas voadoras no estilo Catan: dados, bases nas nuvens, trocas e um dragão)
 │   └── <nome-do-jogo>/
 │       ├── CLAUDE.md     # Contexto do jogo
 │       ├── server.ts     # Regras e estado (roda no Colyseus)
@@ -230,7 +230,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | [`games/tijolinhos/CLAUDE.md`](games/tijolinhos/CLAUDE.md) | Tijolinhos | 2 a 4 | Peças numeradas: grupos e sequências |
 | [`games/rei-das-lendas/CLAUDE.md`](games/rei-das-lendas/CLAUDE.md) | Rei das Lendas | 2 a 6 | Dados, criaturas brigando pelo Olimpo |
 | [`games/trivia/CLAUDE.md`](games/trivia/CLAUDE.md) | Noite de Trívia | 1 a 12 | Quiz montado de um `.txt`; sem bots |
-| [`games/ventania/CLAUDE.md`](games/ventania/CLAUDE.md) | Ventania | 3 a 6 | Estratégia e negociação nas ilhotas |
+| [`games/ventania/CLAUDE.md`](games/ventania/CLAUDE.md) | Ventania | 3 a 6 | Ilhas voadoras no estilo Catan: dados, bases nas nuvens, trocas |
 
 ## Como adicionar ou remover um jogo
 

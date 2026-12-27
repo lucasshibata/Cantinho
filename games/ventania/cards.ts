@@ -28,7 +28,7 @@ export const ORDERS: readonly OrderCard[] = [
   order("pomar", "Pomar na corda", 2, { seeds: 3, cloth: 1, copper: 1 }),
   order("balao", "Balão da prefeita", 3, { cloth: 3, copper: 2, seeds: 1 }),
   order("relogio", "Relógio da torre", 3, { copper: 3, glass: 2, amber: 1 }),
-  order("farol", "Farol das ilhotas", 3, { glass: 3, amber: 2, copper: 1 }),
+  order("farol", "Farol das ilhas", 3, { glass: 3, amber: 2, copper: 1 }),
   order("banquete", "Banquete do solstício", 3, { seeds: 3, cloth: 2, glass: 1 }),
   order("carrossel", "Carrossel voador", 3, { cloth: 2, copper: 2, glass: 1, amber: 1 }),
   order("jardim", "Jardim do entardecer", 3, { seeds: 3, glass: 2, amber: 1 }),
@@ -38,7 +38,7 @@ export const INVENTION_KINDS: readonly InventionKind[] = [
   "bellows",
   "rope",
   "seal",
-  "vane",
+  "flute",
   "voucher",
 ];
 

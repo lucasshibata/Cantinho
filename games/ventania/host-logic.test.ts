@@ -4,11 +4,14 @@ import {
   cueFor,
   fitOffers,
   freshPiece,
+  gainsByPlayer,
   introStep,
+  logText,
   productionMarks,
-  roundSummary,
+  seatsInOrder,
 } from "./host-logic";
-import type { Offer, ResolvedAction } from "./types";
+import { mapOf } from "./map";
+import type { LogEntry, Offer, Production, SeatView } from "./types";
 
 const offer = (id: string, kinds = 1): Offer => ({
   id,
@@ -20,22 +23,25 @@ const offer = (id: string, kinds = 1): Offer => ({
   isCounter: false,
 });
 
-const action = (over: Partial<ResolvedAction>): ResolvedAction => ({
+const cloudId = mapOf("small").clouds[0]?.id ?? "";
+
+const harvest = (over: Partial<Production> = {}): Production => ({
+  isleId: "i0-0",
+  cloudId,
   playerId: "a",
-  slot: 1,
-  action: { kind: "bridge", edgeId: "bazaar~i0-0" },
-  ok: true,
-  reason: null,
-  order: null,
-  prestigeGained: 0,
+  resource: "cloth",
+  amount: 1,
   ...over,
 });
 
+const entry = (action: object): LogEntry => ({ id: "l1", playerId: "a", ...action }) as LogEntry;
+
 describe("host logic", () => {
   it("maps events to sounds", () => {
-    expect(cueFor({ type: "resolved", kind: "order", ok: false })).toBe("wrong");
-    expect(cueFor({ type: "resolved", kind: "order", ok: true })).toBe("match");
-    expect(cueFor({ type: "phase", phase: "wind" })).toBe("whoosh");
+    expect(cueFor({ type: "rolled", total: 7 })).toBe("curse");
+    expect(cueFor({ type: "rolled", total: 8 })).toBe("dice");
+    expect(cueFor({ type: "guardian_moved", stole: true })).toBe("death");
+    expect(cueFor({ type: "built", playerId: "a", kind: "order" })).toBe("match");
     expect(cueFor({ type: "phase", phase: "intro" })).toBeNull();
   });
 
@@ -52,31 +58,56 @@ describe("host logic", () => {
     expect(hidden).toBe(1);
   });
 
-  it("places production labels only for existing buildings", () => {
-    const marks = productionMarks({
-      isles: { "i0-0": "cloth" },
-      buildings: [{ nodeId: "i0-0", playerId: "a", kind: "workshop" }],
-      production: [
-        { nodeId: "i0-0", playerId: "a", amount: 2 },
-        { nodeId: "i0-0", playerId: "b", amount: 2 },
-      ],
-    });
-    expect(marks).toHaveLength(1);
-    expect(marks[0]).toMatchObject({ amount: 2, resource: "cloth" });
-  });
-
-  it("animates only what was really built", () => {
-    expect(freshPiece(action({})).bridge).toEqual({ edgeId: "bazaar~i0-0", playerId: "a" });
-    expect(freshPiece(action({ ok: false })).bridge).toBeNull();
-    expect(freshPiece(null).node).toBeNull();
-  });
-
-  it("sums the round by player", () => {
-    const rows = roundSummary(
-      [action({ prestigeGained: 1 }), action({ ok: false, prestigeGained: 0 })],
-      ["a", "b"],
+  it("adds up the harvest by player, in turn order", () => {
+    const rows = gainsByPlayer(
+      [harvest(), harvest({ amount: 2 }), harvest({ playerId: "b", resource: "glass" })],
+      ["b", "c", "a"],
     );
-    expect(rows[0]).toEqual({ playerId: "a", prestige: 1, done: 1, orders: 0 });
-    expect(rows[1]).toMatchObject({ playerId: "b", done: 0 });
+    expect(rows).toEqual([
+      { playerId: "b", gains: bundle({ glass: 1 }) },
+      { playerId: "a", gains: bundle({ cloth: 3 }) },
+    ]);
+  });
+
+  it("merges the same resource of a cloud and stacks different ones", () => {
+    const marks = productionMarks({
+      mapSize: "small",
+      production: [harvest(), harvest({ amount: 2 }), harvest({ resource: "glass" })],
+    });
+    expect(marks.map((m) => m.amount)).toEqual([3, 1]);
+    expect(marks[1]?.y).toBeLessThan(marks[0]?.y ?? 0);
+  });
+
+  it("finds what was built last", () => {
+    const view = { bases: [], bridges: [], log: [] };
+    expect(freshPiece({ ...view, phase: "turn" })).toEqual({ cloud: null, edge: null });
+    expect(
+      freshPiece({ ...view, phase: "turn", log: [entry({ kind: "village", cloudId: "c1" })] }),
+    ).toEqual({ cloud: "c1", edge: null });
+    expect(
+      freshPiece({
+        ...view,
+        phase: "placement",
+        bases: [{ cloudId: "c2", playerId: "a", kind: "outpost" }],
+      }).cloud,
+    ).toBe("c2");
+  });
+
+  it("tells the log without private contents", () => {
+    const isles = { x: { resource: "glass" as const, number: 8 } };
+    const name = (id: string) => id.toUpperCase();
+    expect(logText(entry({ kind: "trade", withId: "b" }), name, isles)).toBe("trocou com B");
+    expect(logText(entry({ kind: "trade", withId: null }), name, isles)).toBe("trocou com o banco");
+    expect(logText(entry({ kind: "guardian", isleId: "x", victimId: "b" }), name, isles)).toBe(
+      "moveu o Guardião para Vidro 8 e roubou de B",
+    );
+    expect(logText(entry({ kind: "tribute", count: 1 }), name, isles)).toBe(
+      "pagou 1 recurso de tributo",
+    );
+  });
+
+  it("puts the seats out of the turn order last", () => {
+    const seats = ["a", "b", "c"].map((playerId) => ({ playerId }) as SeatView);
+    expect(seatsInOrder(seats, ["c", "a"]).map((s) => s.playerId)).toEqual(["c", "a", "b"]);
   });
 });

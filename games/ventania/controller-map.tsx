@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
 import { useLayoutEffect, useRef, useState } from "react";
 import { BoardMap, type BoardMapProps } from "./board-map";
 import { ZOOMS, focusRatio, scrollFor, stepZoom, type Focus } from "./controller-logic";
@@ -20,20 +19,21 @@ interface Props extends BoardMapProps {
 export function MiniMap({ focus, initialZoom = 1, ...board }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(initialZoom);
-  const center = useRef(focusRatio(focus));
+  const center = useRef(focusRatio(board.view.mapSize, focus));
   const focusKey = JSON.stringify(focus);
   const lastFocus = useRef(focusKey);
+  const size = board.view.mapSize;
 
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     if (lastFocus.current !== focusKey) {
       lastFocus.current = focusKey;
-      center.current = focusRatio(JSON.parse(focusKey) as Focus);
+      center.current = focusRatio(size, JSON.parse(focusKey) as Focus);
     }
     el.scrollLeft = scrollFor(center.current.x, el.scrollWidth, el.clientWidth);
     el.scrollTop = scrollFor(center.current.y, el.scrollHeight, el.clientHeight);
-  }, [zoom, focusKey]);
+  }, [zoom, focusKey, size]);
 
   const rememberCenter = () => {
     const el = box.current;
@@ -49,7 +49,7 @@ export function MiniMap({ focus, initialZoom = 1, ...board }: Props) {
       <div
         ref={box}
         onScroll={rememberCenter}
-        className="aspect-square max-h-[max(15rem,calc(100dvh-21.5rem))] w-full touch-manipulation overflow-auto rounded-2xl bg-[#2b2350] ring-2 ring-[#fff3dc]/40"
+        className="aspect-square max-h-[max(15rem,calc(100dvh-24rem))] w-full touch-manipulation overflow-auto rounded-2xl bg-[#2b2350] ring-2 ring-[#fff3dc]/40"
       >
         <div style={{ width: `${(ZOOMS[zoom] ?? 1) * 100}%` }}>
           <BoardMap {...board} className="h-auto w-full" />
@@ -76,38 +76,5 @@ export function MiniMap({ focus, initialZoom = 1, ...board }: Props) {
         </button>
       </div>
     </div>
-  );
-}
-
-/** Text twin of the highlighted places: easier to hit and readable by screen readers. */
-export function TargetList({
-  items,
-  selected,
-  onPick,
-}: {
-  items: readonly { id: string; label: string }[];
-  selected: string | null;
-  onPick(id: string): void;
-}) {
-  return (
-    <ul className="flex flex-col gap-1.5">
-      {items.map(({ id, label }) => (
-        <li key={id}>
-          <button
-            type="button"
-            aria-pressed={selected === id}
-            onClick={() => onPick(id)}
-            className={`flex min-h-11 w-full touch-manipulation items-center justify-center gap-1 rounded-xl px-3 text-sm font-black ring-2 ${
-              selected === id
-                ? "bg-amber-300 text-[#2a1b3d] ring-[#fff3dc]"
-                : "bg-[#5b3a78] text-white ring-[#fff3dc]/30"
-            }`}
-          >
-            {selected === id && <Icon name="check" />}
-            {label}
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }

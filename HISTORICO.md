@@ -2,6 +2,14 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, Ventania: preparação sem relógio e com textos por rodada.** Quem está conectado escolhe as duas primeiras bases sem pressa (eram 60 s, e o servidor posicionava sozinho); quem cai na vez ainda tem 20 s. A TV e o celular dizem se é a 1ª ou a 2ª rodada, que a ordem volta e que a segunda base rende recursos. Pedido do usuário.
+
+- **2026-12-27, Ventania: dá para tirar a seleção no mapa.** Tocar de novo na nuvem, ponte ou ilha escolhida desfaz, e "Trocar nuvem" saiu de baixo do mapa (ficava fora da tela) para o rodapé. Pedido do usuário.
+
+- **2026-12-27, Ventania: mapa menor e centralizado.** De 30 para 23 ilhas (3 ou 4 jogadores) e de 37 para 31 (5 ou 6), maiores na tela e com a Caverna do Guardião no centro exato. Pedido do usuário. As 19 do Catan não cabem: toda base toca 3 ilhas, e na preparação poderia faltar nuvem (há teste).
+
+- **2026-12-27, Ventania refeito no estilo Catan.** Saíram o vento, a votação da tempestade, o planejamento secreto e o Grande Bazar; entraram turnos com 2 dados, ilhas numeradas de 2 a 12 (sem 7), bases de 3 níveis em nuvens que sempre tocam 3 ilhas, pontes de nuvem, o Guardião dos Céus (bloqueia, rouba e cobra tributo no 7) e a Caverna dele no lugar do Bazar. Encomendas e inventos ficaram, adaptados. Nas quedas passou a valer a tolerância comum de 20 s. Pedido do usuário. Motor novo com testes (nas simulações com bots, cerca de 10 rodadas); telas conferidas no Chrome (TV 1920x1080 e 1280x720, celulares de 320 a 390 px). Desenhos provisórios até a arte chegar. **Falta jogar com gente, na TV e em celulares reais.**
+
 - **2026-12-27, fechar a sala na TV expulsa os celulares.** O botão "Sair e fechar a sala" só trocava de página: a conexão da TV continuava viva e a sala também. Agora ela sai de verdade (`leaveToHome`) e o servidor encerra a sala na hora. O celular que estava com a tela apagada vê "A sala foi encerrada" ao voltar, em vez de tentar reconectar por 3 minutos. Fechar a aba da TV continua esperando 2 minutos, porque parece uma queda. Pedido do usuário. **Falta conferir em celulares reais.**
 
 - **2026-12-27, "Voltar ao início" não deixa a sala antiga no histórico.** Depois de voltar ao início, o voltar do celular reabria "Entrar na sala" com o último código. Agora o `HomeLink` troca a página da sala pela inicial (`location.replace`), e a tela "Entrar na sala" também ganhou "Voltar ao início". Pedido do usuário. **Falta conferir no celular real.**

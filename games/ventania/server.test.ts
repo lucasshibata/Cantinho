@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- o teste falha se faltar */
+import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 import {
   createTestRoom,
   makeBot,
@@ -7,6 +8,7 @@ import {
 } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
 import * as config from "./constants";
+import { bestPlacement } from "./network";
 import game from "./server";
 
 function start() {
@@ -25,14 +27,27 @@ const back = (room: Room, id: string) => {
   game.onPlayerJoin(room, room.getPlayer(id)!);
 };
 
+/** Every seat places where a bot would. */
+function placeAll(room: Room) {
+  for (let i = 0; room.state.phase === "placement"; i++) {
+    const id = room.state.placementQueue[0]!;
+    const spot = bestPlacement(room.state, id)!;
+    game.onInput(room, room.getPlayer(id)!, { type: "place", ...spot, reqId: `place-${i}` });
+  }
+}
+
 describe("server", () => {
   it("runs the clocks and follows the phases", () => {
     const { room } = start();
     expect(room.state.phase).toBe("intro");
     room.advance(config.INTRO_MS);
     expect(room.state.phase).toBe("placement");
-    room.advance(config.PLACEMENT_MS * 6);
-    expect(room.state.phase).toBe("wind");
+    room.advance(60 * 60_000);
+    expect(room.state.phase).toBe("placement");
+    placeAll(room);
+    expect(room.state.phase).toBe("roll");
+    room.advance(config.ROLL_MS);
+    expect(room.state.phase).toBe("dice");
   });
 
   it("stops the clocks while no human is connected and resumes them", () => {
@@ -48,11 +63,49 @@ describe("server", () => {
     expect(room.state.phase).toBe("placement");
   });
 
-  it("shortens the turn of who drops during placement", () => {
+  it("waits the common grace period for who drops on their turn, then moves on fast", () => {
     const { room } = start();
     room.advance(config.INTRO_MS);
-    drop(room, room.state.placementQueue[0]!);
-    expect(game.getHostView(room).remainingMs).toBe(config.PLACEMENT_ABSENT_MS);
+    placeAll(room);
+    room.advance(config.ROLL_MS + config.DICE_MS);
+    while (room.state.phase !== "turn") room.advance(config.GUARDIAN_MS);
+    const id = room.state.activeId!;
+    const hand = { ...room.state.hands[id]! };
+    drop(room, id);
+    expect(game.getHostView(room)).toMatchObject({
+      remainingMs: ABSENT_GRACE_MS,
+      absent: { playerId: id, inMs: ABSENT_GRACE_MS },
+    });
+    room.advance(ABSENT_GRACE_MS);
+    expect(room.state.activeId).not.toBe(id);
+    expect(room.state.hands[id]).toEqual(hand);
+    expect(game.getHostView(room).absent).toBeNull();
+  });
+
+  it("gives the clock back to who returns in time", () => {
+    const { room } = start();
+    room.advance(config.INTRO_MS);
+    const id = room.state.placementQueue[0]!;
+    drop(room, id);
+    room.advance(5_000);
+    back(room, id);
+    expect(game.getHostView(room)).toMatchObject({
+      remainingMs: null,
+      absent: null,
+    });
+  });
+
+  it("places for who dropped on their placement, after the grace period, and only then", () => {
+    const { room } = start();
+    room.advance(config.INTRO_MS);
+    const [first, second] = room.state.placementQueue as [string, string];
+    drop(room, first);
+    room.advance(ABSENT_GRACE_MS);
+    expect(room.state.bases).toMatchObject([{ playerId: first }]);
+    expect(room.state.placementQueue[0]).toBe(second);
+    room.advance(10 * 60_000);
+    expect(room.state.bases).toHaveLength(1);
+    expect(game.getHostView(room)).toMatchObject({ remainingMs: null, placementRound: 1 });
   });
 
   it("gives each phone only its own private view, and none to a spectator", () => {
@@ -73,7 +126,9 @@ describe("server", () => {
 
   it("announces the scoreboard and adds the winner bonus", () => {
     const { room } = start();
-    room.advance(60 * 60_000);
+    room.advance(config.INTRO_MS);
+    placeAll(room);
+    room.advance(180 * 60_000);
     expect(room.state.phase).toBe("final");
     expect(room.announcedEndMs).toBe(config.FINAL_MS);
     const winner = room.state.ranking![0]!;
@@ -87,11 +142,11 @@ describe("server", () => {
       let refused = 0;
       let last = 0;
       simulateWithBots(game, room, {
-        maxMs: 90 * 60_000,
+        maxMs: 180 * 60_000,
         onStep: () => {
           for (const notice of Object.values(room.state.notices)) {
-            // A bot's offer being turned down is a normal "bad" notice.
-            if (notice.id > last && notice.tone === "bad" && !notice.message.includes("recusou"))
+            // A bot's offer being turned down and a theft are normal "bad" notices.
+            if (notice.id > last && notice.tone === "bad" && !/recusou|roubou/.test(notice.message))
               refused += 1;
           }
           last = room.state.nextId;

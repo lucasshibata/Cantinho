@@ -1,7 +1,7 @@
 "use client";
 
 import { canIncrement, stepDraft, type Draft, type Side } from "./controller-logic";
-import type { PhaseProps } from "./controller-props";
+import { nameOf, type PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Action, Choice, Title } from "./controller-ui";
 import { GuildEmblem, Paper, ResourceIcon } from "./look";
@@ -27,7 +27,7 @@ function Stepper({
 }: Props & { side: Side; resource: Resource }) {
   const label = side === "give" ? T.give : T.want;
   return (
-    <div className="flex items-center justify-center gap-1">
+    <div className="flex items-center justify-center">
       <button
         type="button"
         className={STEP}
@@ -54,57 +54,56 @@ function Stepper({
 }
 
 export function OfferForm(props: Props) {
-  const { view, me, players, colors, draft, onDraft, onDrop } = props;
-  const others = view.seats.filter((s) => s.playerId !== me.id && !s.removed);
-  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "";
+  const { view, players, colors, draft, onDraft, onDrop } = props;
+  const trade = view.mine?.trade;
+  const partners = trade?.partners ?? [];
 
   return (
     <>
       {draft.counterOf ? (
         <div className="flex shrink-0 items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Title>{T.countering(nameOf(draft.toId ?? ""))}</Title>
+          <div className="min-w-0 flex-1 truncate">
+            <Title>{T.countering(nameOf(players, draft.toId))}</Title>
           </div>
           <Action tone="quiet" block={false} onClick={onDrop}>
             {T.dropCounter}
           </Action>
         </div>
       ) : (
-        // One row, whatever the table size: the form below must fit a 360 x 640 phone.
-        <div
-          role="group"
-          aria-label={T.to}
-          className="grid shrink-0 auto-cols-fr grid-flow-col gap-1"
-        >
-          <Choice
-            selected={draft.toId === null}
-            className="min-h-11!"
-            onClick={() => onDraft({ ...draft, toId: null })}
-          >
-            {T.everyone}
-          </Choice>
-          {others.map((s) => (
+        trade?.canOfferAll && (
+          // Three per row, so names stay readable on any table size.
+          <div role="group" aria-label={T.to} className="grid shrink-0 grid-cols-3 gap-1">
             <Choice
-              key={s.playerId}
-              className="min-h-11!"
-              selected={draft.toId === s.playerId}
-              aria-label={`${T.to} ${nameOf(s.playerId)}`}
-              onClick={() => onDraft({ ...draft, toId: s.playerId })}
+              selected={draft.toId === null}
+              onClick={() => onDraft({ ...draft, toId: null })}
             >
-              <GuildEmblem guild={s.guild} color={colors[s.playerId] ?? "#94a3b8"} />
-              <span className="max-w-full truncate text-[0.65rem]">{nameOf(s.playerId)}</span>
+              {T.everyone}
             </Choice>
-          ))}
-        </div>
+            {partners.map((id) => (
+              <Choice
+                key={id}
+                selected={draft.toId === id}
+                aria-label={`${T.to} ${nameOf(players, id)}`}
+                onClick={() => onDraft({ ...draft, toId: id })}
+              >
+                <GuildEmblem
+                  guild={view.seats.find((s) => s.playerId === id)?.guild ?? 0}
+                  color={colors[id] ?? "#94a3b8"}
+                />
+                <span className="max-w-full truncate text-xs">{nameOf(players, id)}</span>
+              </Choice>
+            ))}
+          </div>
+        )
       )}
-      <Paper className="flex shrink-0 flex-col gap-px px-1 py-0.5">
-        <div className="grid grid-cols-[1fr_3.75rem_1fr] text-center text-xs font-black uppercase">
+      <Paper className="flex shrink-0 flex-col gap-0.5 px-0.5 py-1">
+        <div className="grid grid-cols-[1fr_3.5rem_1fr] text-center text-xs font-black uppercase">
           <span>{T.give}</span>
           <span />
           <span>{T.want}</span>
         </div>
         {RESOURCES.map((r) => (
-          <div key={r} className="grid grid-cols-[1fr_3.75rem_1fr] items-center">
+          <div key={r} className="grid grid-cols-[1fr_3.5rem_1fr] items-center">
             <Stepper {...props} side="give" resource={r} />
             <span className="flex flex-col items-center text-[0.65rem] font-black leading-tight">
               <ResourceIcon resource={r} className="h-7! w-7!" />

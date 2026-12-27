@@ -3,16 +3,14 @@
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { Toast } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Fair } from "./controller-fair";
+import { Dice, Roll } from "./controller-dice";
+import { Guardian, Tribute } from "./controller-guardian";
 import { Header } from "./controller-header";
-import { newDirected } from "./controller-logic";
-import { Planning } from "./controller-planning";
+import { newIncoming } from "./controller-logic";
 import type { PhaseProps } from "./controller-props";
-import { Final, Resolution } from "./controller-results";
-import { Intro, Placement, Wind } from "./controller-setup";
-import { StormResult, StormVote } from "./controller-storm";
-import { T } from "./controller-texts";
-import { Hint, Screen } from "./controller-ui";
+import { Final } from "./controller-results";
+import { Intro, Placement } from "./controller-setup";
+import { Turn } from "./controller-turn";
 import { SKY } from "./look";
 import { RulesSheet } from "./rules-sheet";
 import type { Input, PlayerView } from "./types";
@@ -32,28 +30,23 @@ function vibrate(pattern: number | number[]): void {
   }
 }
 
-/** Buzz on a new offer to me, a new phase and my placement turn (never on the first render). */
-function useBuzz(view: PlayerView, meId: string): void {
-  const incoming = view.mine?.fair?.incoming;
+/** Buzz on a new offer and when the game waits for me (never on the first render). */
+function useBuzz(view: PlayerView): void {
+  const mine = view.mine;
+  const incoming = mine?.trade?.incoming;
   const seen = useRef(new Set(incoming?.map((i) => i.offer.id)));
   useEffect(() => {
-    const fresh = newDirected(seen.current, incoming ?? [], meId);
-    for (const { offer } of incoming ?? []) seen.current.add(offer.id);
+    const fresh = newIncoming(seen.current, incoming ?? []);
+    for (const id of fresh) seen.current.add(id);
     if (fresh.length > 0) vibrate([80, 60, 80]);
-  }, [incoming, meId]);
+  }, [incoming]);
 
-  const phase = useRef(view.phase);
+  const awaited = Boolean(mine?.placement || mine?.canRoll || mine?.tribute || mine?.guardian);
+  const wasAwaited = useRef(awaited);
   useEffect(() => {
-    if (phase.current !== view.phase) vibrate(60);
-    phase.current = view.phase;
-  }, [view.phase]);
-
-  const myTurn = Boolean(view.mine?.placement);
-  const wasMyTurn = useRef(myTurn);
-  useEffect(() => {
-    if (myTurn && !wasMyTurn.current) vibrate([120, 60, 120]);
-    wasMyTurn.current = myTurn;
-  }, [myTurn]);
+    if (awaited && !wasAwaited.current) vibrate([120, 60, 120]);
+    wasAwaited.current = awaited;
+  }, [awaited]);
 }
 
 function PhaseScreen(props: PhaseProps) {
@@ -62,29 +55,19 @@ function PhaseScreen(props: PhaseProps) {
       return <Intro {...props} />;
     case "placement":
       return <Placement {...props} />;
-    case "wind":
-      return <Wind {...props} />;
-    case "fair":
-      if (props.view.mine) return <Fair {...props} />;
-      break;
-    case "planning":
-      if (props.view.mine) return <Planning {...props} />;
-      break;
-    case "resolution":
-    case "round_end":
-      return <Resolution {...props} />;
-    case "storm_vote":
-      return <StormVote {...props} />;
-    case "storm_result":
-      return <StormResult {...props} />;
+    case "roll":
+      return <Roll {...props} />;
+    case "dice":
+      return <Dice {...props} />;
+    case "tribute":
+      return <Tribute {...props} />;
+    case "guardian":
+      return <Guardian {...props} />;
+    case "turn":
+      return <Turn {...props} />;
     case "final":
       return <Final {...props} />;
   }
-  return (
-    <Screen>
-      <Hint>{T.lookAtTv}</Hint>
-    </Screen>
-  );
 }
 
 export default function VentaniaController({ view, me, players, sendInput }: Props) {
@@ -92,7 +75,7 @@ export default function VentaniaController({ view, me, players, sendInput }: Pro
   // What the server answers to: my private part and the phase.
   const sender = useRequestId(`${view.phaseSeq}|${JSON.stringify(view.mine)}`, sendInput);
   const colors = Object.fromEntries(players.map((p) => [p.id, p.color]));
-  useBuzz(view, me.id);
+  useBuzz(view);
 
   // A notice that was already there when the page loaded is not shown again.
   const notice = view.mine?.notice ?? null;
@@ -113,7 +96,7 @@ export default function VentaniaController({ view, me, players, sendInput }: Pro
         className="pointer-events-none fixed inset-0"
         style={{ zIndex: -1, background: SKY.night }}
       />
-      <Header view={view} me={me} onRules={onRules} />
+      <Header view={view} me={me} players={players} onRules={onRules} />
       {/* A new phase starts with a clean local state. */}
       <PhaseScreen
         key={`${view.phaseSeq}-${view.phase}`}

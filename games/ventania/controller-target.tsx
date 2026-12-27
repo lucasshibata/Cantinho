@@ -1,57 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import { bridgeLine } from "./board-map";
-import { edgeName, isleName } from "./controller-labels";
-import { MiniMap, TargetList } from "./controller-map";
+import { isleLabel } from "./board-map";
+import { sidesOfEdge, toggled } from "./controller-logic";
+import { MiniMap } from "./controller-map";
 import type { PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
-import { Action, Screen, Title } from "./controller-ui";
-import { getEdge } from "./map";
-import { ACTION_NAME } from "./texts";
-import type { PlannedAction } from "./types";
+import { Action, Hint, IsleChips, Screen, Title } from "./controller-ui";
+import { mapOf } from "./map";
+import { BUILD_NAME } from "./texts";
+import type { BaseKind } from "./types";
 
-export type TargetKind = "bridge" | "workshop" | "atelier";
+export type MapKind = "bridge" | BaseKind;
 
 interface Props extends PhaseProps {
-  kind: TargetKind;
+  kind: MapKind;
   targets: readonly string[];
-  onAdd(action: PlannedAction): void;
   onBack(): void;
 }
 
-/** Dashed rope for a bridge that is only planned. */
-function PlannedBridges({ view, me }: PhaseProps) {
-  return (
-    <>
-      {view.mine?.planning?.plan.map(({ action }) => {
-        const edge = action.kind === "bridge" ? getEdge(action.edgeId) : undefined;
-        if (!edge) return null;
-        const [p, q] = bridgeLine(edge.a, edge.b, 0, 1);
-        return (
-          <line
-            key={edge.id}
-            x1={p.x}
-            y1={p.y}
-            x2={q.x}
-            y2={q.y}
-            stroke={me.color}
-            strokeWidth={14}
-            strokeDasharray="18 12"
-          />
-        );
-      })}
-    </>
-  );
-}
-
-export function TargetPicker(props: Props) {
-  const { view, colors, kind, targets, sender, onAdd, onBack } = props;
+/** Choosing on the map where to build. */
+export function TargetPicker({ view, colors, sender, kind, targets, onBack }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const selected = picked && targets.includes(picked) ? picked : null;
   const isBridge = kind === "bridge";
-  const action = (id: string): PlannedAction =>
-    kind === "bridge" ? { kind, edgeId: id } : { kind, nodeId: id };
+  const pick = (id: string) => setPicked(toggled(selected, id));
+
+  const confirm = () => {
+    if (!selected) return;
+    sender.send({
+      type: "build",
+      action: kind === "bridge" ? { kind, edgeId: selected } : { kind, cloudId: selected },
+    });
+    onBack();
+  };
+
+  const [a, b] = isBridge && selected ? sidesOfEdge(view.mapSize, selected) : [];
 
   return (
     <Screen
@@ -60,35 +44,27 @@ export function TargetPicker(props: Props) {
           <Action tone="quiet" onClick={onBack}>
             {T.back}
           </Action>
-          <Action
-            disabled={!selected || sender.locked}
-            onClick={() => selected && onAdd(action(selected))}
-          >
-            {T.add}
+          <Action disabled={!selected || sender.locked} onClick={confirm}>
+            {T.confirm}
           </Action>
         </div>
       }
     >
-      <Title>
-        {ACTION_NAME[kind]}: {T.pickTarget}
-      </Title>
+      <Title>{BUILD_NAME[kind]}</Title>
+      {a && b ? (
+        <Hint>{T.bridgeBetween(isleLabel(a, view.isles), isleLabel(b, view.isles))}</Hint>
+      ) : !selected ? (
+        <Hint>{T.pickOnMap}</Hint>
+      ) : (
+        <IsleChips ids={mapOf(view.mapSize).cloud(selected)?.isles ?? []} isles={view.isles} />
+      )}
       <MiniMap
         view={view}
         colors={colors}
-        focus={isBridge ? { edges: targets } : { nodes: targets }}
+        focus={isBridge ? { edges: targets } : { clouds: targets }}
         {...(isBridge
-          ? { validEdges: targets, selectedEdge: selected, onEdge: setPicked }
-          : { validNodes: targets, selectedNode: selected, onNode: setPicked })}
-      >
-        <PlannedBridges {...props} />
-      </MiniMap>
-      <TargetList
-        items={targets.map((id) => ({
-          id,
-          label: isBridge ? edgeName(id, view.isles) : isleName(id, view.isles),
-        }))}
-        selected={selected}
-        onPick={setPicked}
+          ? { validEdges: targets, selectedEdge: selected, onEdge: pick }
+          : { validClouds: targets, selectedCloud: selected, onCloud: pick })}
       />
     </Screen>
   );

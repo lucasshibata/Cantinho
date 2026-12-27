@@ -9,28 +9,28 @@ import type { FinalRow } from "./types";
 export function Final({ ranking, who }: { ranking: readonly FinalRow[]; who: WhoFn }) {
   const winners = ranking.filter((r) => r.winner);
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
-      <h2 className="flex items-center gap-3 text-[3.5rem] font-black leading-tight text-white">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[1em]">
+      <h2 className="flex items-center gap-3 text-[3.5em] font-black leading-tight text-white">
         <Icon name="trophy" /> {winners.length > 1 ? HOST.sharedWinner : HOST.winner}
       </h2>
-      <ul className="flex max-w-full flex-wrap justify-center gap-3">
+      <ul className="flex max-w-full flex-wrap justify-center gap-[0.7em]">
         {winners.map((w) => (
           <li key={w.playerId}>
-            <Paper className="vt-card max-w-[34rem] px-6 py-2 text-[2.25rem]">
+            <Paper className="vt-card max-w-[16em] px-[0.7em] py-[0.2em] text-[2.25em]">
               <PlayerTag who={who(w.playerId)} />
             </Paper>
           </li>
         ))}
       </ul>
-      <Paper className="w-full max-w-[60rem] px-6 py-3">
-        <table className="w-full table-fixed text-left text-[1.4rem]">
-          <thead className="text-[1.15rem]">
+      <Paper className="w-full max-w-[60em] px-[1.5em] py-[0.7em]">
+        <table className="w-full table-fixed text-left text-[1.4em]">
+          <thead className="text-[0.85em]">
             <tr>
-              <th className="w-[6rem]">{HOST.place}</th>
+              <th className="w-[6em]">{HOST.place}</th>
               <th>{HOST.guild}</th>
-              <th className="w-[9rem] text-center">{HOST.prestige}</th>
-              <th className="w-[10rem] text-center">{HOST.ordersColumn}</th>
-              <th className="w-[9rem] text-center">{HOST.resourcesColumn}</th>
+              <th className="w-[9em] text-center">{HOST.prestige}</th>
+              <th className="w-[10em] text-center">{HOST.ordersColumn}</th>
+              <th className="w-[9em] text-center">{HOST.resourcesColumn}</th>
             </tr>
           </thead>
           <tbody>
@@ -40,11 +40,11 @@ export function Final({ ranking, who }: { ranking: readonly FinalRow[]; who: Who
                 className="border-t-2"
                 style={{ borderColor: SKY.ink, background: row.winner ? "#ffe39a" : undefined }}
               >
-                <td className="py-1 text-[1.75rem] font-black">{row.place}º</td>
+                <td className="py-1 text-[1.25em] font-black">{row.place}º</td>
                 <td>
                   <PlayerTag who={who(row.playerId)} />
                 </td>
-                <td className="text-center text-[2rem] font-black tabular-nums">{row.prestige}</td>
+                <td className="text-center text-[1.4em] font-black tabular-nums">{row.prestige}</td>
                 <td className="text-center tabular-nums">{row.ordersDelivered}</td>
                 <td className="text-center tabular-nums">{row.resourceCount}</td>
               </tr>
@@ -52,7 +52,7 @@ export function Final({ ranking, who }: { ranking: readonly FinalRow[]; who: Who
           </tbody>
         </table>
       </Paper>
-      <p className="text-[1.2rem] text-white">{HOST.tieBreak}</p>
+      <p className="text-[1.2em] text-white">{HOST.tieBreak}</p>
     </div>
   );
 }

@@ -1,7 +1,14 @@
 import { defineGame, rollOnce, between } from "@party-games/game-sdk";
 import type { Cancel, Room } from "@party-games/game-sdk";
 import { botInput, decideBotCommand } from "./bot";
-import { BOT_MAX_MS, BOT_MIN_MS, MAX_SEATS, MIN_SEATS, SOLO_SEATS } from "./constants";
+import {
+  BOT_MAX_MS,
+  BOT_MIN_MS,
+  BOT_OFFER_WAIT_MS,
+  MAX_SEATS,
+  MIN_SEATS,
+  SOLO_SEATS,
+} from "./constants";
 import {
   applyInput,
   createInitialState,
@@ -9,11 +16,13 @@ import {
   handleTimeout,
   parseInput,
   playerDropped,
+  playerReturned,
   removeSeat,
   settle,
   startMatch,
 } from "./rules";
 import type { Ctx } from "./network";
+import { incomingOffer } from "./trade";
 import type { GameEvent, HostView, Input, PlayerView, State } from "./types";
 import { buildPlayerView, buildPublicView } from "./views";
 
@@ -45,6 +54,8 @@ function isPaused(room: Room<State>): boolean {
   return humans.length > 0 && !humans.some((p) => p.connected);
 }
 
+const nameOf = (room: Room<State>) => (id: string) => room.getPlayer(id)?.name ?? "Alguém";
+
 function makeCtx(room: Room<State>): Ctx {
   return {
     now: room.now(),
@@ -53,7 +64,7 @@ function makeCtx(room: Room<State>): Ctx {
       const p = room.getPlayer(id);
       return p ? p.isBot || p.connected : false;
     },
-    paused: isPaused(room),
+    nameOf: nameOf(room),
   };
 }
 
@@ -100,7 +111,11 @@ function reconcile(room: Room<State>): void {
     state.deadlineAt = room.now() + clock.pausedLeft;
     clock.pausedLeft = null;
   }
-  if (state.deadlineAt === null) return;
+  if (state.deadlineAt === null) {
+    // No clock (placement): a timer left from before must not fire.
+    stopClock(clock);
+    return;
+  }
   const key = `${state.phaseSeq}:${state.deadlineAt}`;
   if (clock.key === key) return;
   stopClock(clock);
@@ -113,13 +128,28 @@ function reconcile(room: Room<State>): void {
   }
 }
 
-const viewEnv = (room: Room<State>) => ({ now: room.now(), paused: isPaused(room) });
+const viewEnv = (room: Room<State>) => ({
+  now: room.now(),
+  paused: isPaused(room),
+  nameOf: nameOf(room),
+});
+
+/** A connected person can still accept an offer of this bot. */
+function personMayAnswer(room: Room<State>, botId: string): boolean {
+  return room.state.offers.some(
+    (o) =>
+      o.fromId === botId &&
+      room.players.some(
+        (p) => !p.isBot && p.connected && incomingOffer(room.state, p.id, o.id) !== null,
+      ),
+  );
+}
 
 export default defineGame<State, Input, HostView, PlayerView>({
   id: "ventania",
   name: "Ventania",
   description:
-    "Guildas em ilhotas flutuantes: o vento produz, vocês negociam, constroem pontes e atendem encomendas.",
+    "Ilhas voadoras: role os dados, colha recursos, negocie e erga bases nas nuvens. Cuidado com o Guardião dos Céus!",
   category: "classic",
   minPlayers: MIN_SEATS,
   maxPlayers: MAX_SEATS,
@@ -135,14 +165,17 @@ export default defineGame<State, Input, HostView, PlayerView>({
   decideBot(room, bot) {
     const state = room.state;
     const isBot = (id: string) => room.getPlayer(id)?.isBot === true;
-    const command = decideBotCommand(state, bot.id, () => room.random(), isBot);
+    const command = decideBotCommand(state, bot.id, isBot);
     if (!command) return null;
     const key = `${state.phaseSeq}:${JSON.stringify(command)}`;
     const roll = rollOnce(state, `delay:${bot.id}:${key}`, () => room.random());
     return {
       input: botInput(state, bot.id, command),
       key,
-      delayMs: between(BOT_MIN_MS, BOT_MAX_MS, roll),
+      delayMs:
+        command.type === "end_turn" && personMayAnswer(room, bot.id)
+          ? BOT_OFFER_WAIT_MS
+          : between(BOT_MIN_MS, BOT_MAX_MS, roll),
     };
   },
 
@@ -151,8 +184,9 @@ export default defineGame<State, Input, HostView, PlayerView>({
     reconcile(room);
   },
 
-  onPlayerJoin(room) {
+  onPlayerJoin(room, player) {
     reconcile(room);
+    playerReturned(room.state, player.id, makeCtx(room));
     emitAll(room, settle(room.state, makeCtx(room)));
     reconcile(room);
   },
@@ -173,7 +207,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   },
 
   onInput(room, player, input) {
-    const result = applyInput(room.state, player.id, input, makeCtx(room), player.name);
+    const result = applyInput(room.state, player.id, input, makeCtx(room));
     if (result.ok) emitAll(room, result.events);
     reconcile(room);
   },

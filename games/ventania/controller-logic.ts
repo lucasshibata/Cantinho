@@ -1,6 +1,6 @@
 import { total } from "./bundle";
 import { MAX_OFFER_UNITS } from "./constants";
-import { MAP_HALF, getEdge, nodePoint, polar, type Point, type Sector } from "./map";
+import { MAP_HALF, edgePoint, mapOf, type MapSize, type Point } from "./map";
 import { T } from "./controller-texts";
 import { RESOURCES, type Bundle, type Offer, type Resource } from "./types";
 
@@ -57,33 +57,76 @@ export function draftProblem(draft: Draft, have: Bundle, blocked: string | null)
   return short ? T.missing(draft.give[short] - have[short], short) : null;
 }
 
-/** Offers addressed to me that were not in `seen`. */
-export function newDirected(
+/** A target the server no longer offers falls back to everyone, or to the only partner. */
+export function normalizeDraft(
+  draft: Draft,
+  partners: readonly string[],
+  canOfferAll: boolean,
+): Draft {
+  if (draft.counterOf !== null) return draft;
+  if (draft.toId !== null && partners.includes(draft.toId)) return draft;
+  const toId = canOfferAll ? null : (partners[0] ?? null);
+  return toId === draft.toId ? draft : { ...draft, toId };
+}
+
+/** Offers (to me or to everyone) that were not in `seen`. */
+export function newIncoming(
   seen: ReadonlySet<string>,
   incoming: readonly { offer: Offer }[],
-  meId: string,
 ): string[] {
-  return incoming
-    .filter(({ offer }) => offer.toId === meId && !seen.has(offer.id))
-    .map(({ offer }) => offer.id);
+  return incoming.map(({ offer }) => offer.id).filter((id) => !seen.has(id));
+}
+
+/** One step of the tribute choice: never above what I hold, never above what I owe. */
+export function stepTribute(
+  give: Bundle,
+  resource: Resource,
+  delta: 1 | -1,
+  have: Bundle,
+  due: number,
+): Bundle {
+  if (delta === 1 && (total(give) >= due || give[resource] >= have[resource])) return give;
+  return { ...give, [resource]: Math.max(0, give[resource] + delta) };
+}
+
+/** The only victim is picked already; a pick the isle does not offer is dropped. */
+export function chosenVictim(victims: readonly string[], picked: string | null): string | null {
+  if (victims.length === 1) return victims[0] ?? null;
+  return picked !== null && victims.includes(picked) ? picked : null;
+}
+
+/** The isles on both sides of a bridge. */
+export function sidesOfEdge(size: MapSize, edgeId: string): string[] {
+  const map = mapOf(size);
+  const edge = map.edge(edgeId);
+  const other = new Set(edge ? map.cloud(edge.b)?.isles : []);
+  return (edge ? (map.cloud(edge.a)?.isles ?? []) : []).filter((id) => other.has(id));
+}
+
+/** The isle a bridge leaving `cloudId` heads to (the one the cloud does not touch yet). */
+export function isleAhead(size: MapSize, cloudId: string, edgeId: string): string | null {
+  const map = mapOf(size);
+  const edge = map.edge(edgeId);
+  if (!edge || (edge.a !== cloudId && edge.b !== cloudId)) return null;
+  const here = map.cloud(cloudId)?.isles ?? [];
+  const there = map.cloud(edge.a === cloudId ? edge.b : edge.a)?.isles ?? [];
+  return there.find((id) => !here.includes(id)) ?? null;
 }
 
 export interface Focus {
-  nodes?: readonly string[];
+  clouds?: readonly string[];
   edges?: readonly string[];
-  sectors?: readonly Sector[];
+  isles?: readonly string[];
 }
 
 /** Middle of the box around the targets, as fractions (0..1) of the map. */
-export function focusRatio({ nodes = [], edges = [], sectors = [] }: Focus): Point {
-  const points: Point[] = [
-    ...nodes.map(nodePoint),
-    ...edges.flatMap((id) => {
-      const edge = getEdge(id);
-      return edge ? [nodePoint(edge.a), nodePoint(edge.b)] : [];
-    }),
-    ...sectors.map((s) => polar(300, s)),
-  ];
+export function focusRatio(size: MapSize, { clouds = [], edges = [], isles = [] }: Focus): Point {
+  const map = mapOf(size);
+  const points = [
+    ...clouds.map((id) => map.cloud(id)),
+    ...edges.map((id) => edgePoint(map, id)),
+    ...isles.map((id) => map.isle(id)),
+  ].filter((p) => p !== undefined && p !== null);
   if (points.length === 0) return { x: 0.5, y: 0.5 };
   const middle = (values: number[]) =>
     ((Math.min(...values) + Math.max(...values)) / 2 + MAP_HALF) / (MAP_HALF * 2);
@@ -132,4 +175,9 @@ export function makeRequestId(): string {
   }
   counter += 1;
   return `${(bytes[0] ?? 0).toString(36)}${(bytes[1] ?? 0).toString(36)}-${counter.toString(36)}`;
+}
+
+/** Tapping what is already chosen undoes the choice. */
+export function toggled(current: string | null, tapped: string): string | null {
+  return current === tapped ? null : tapped;
 }

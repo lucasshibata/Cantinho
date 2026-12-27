@@ -1,366 +1,315 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- o teste falha se faltar */
-import { seededRandom } from "@party-games/game-sdk/testing";
+import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 import { describe, expect, it } from "vitest";
 import { bundle, total } from "./bundle";
-import * as config from "./constants";
-import { ISLES, SECTORS, edgesOf, getIsle, type Sector } from "./map";
-import { placementOptions, prestigeOf } from "./network";
+import { ABSENT_STEP_MS, BASE_COST, MAX_ROUNDS, TURN_MS, TURN_RESUME_MS } from "./constants";
+import { baseAt, boardMap, cloudIsFree, prestigeOf, victimsAt } from "./network";
 import {
   applyInput,
-  computeRanking,
-  drawIsles,
   handleTimeout,
   parseInput,
+  playerDropped,
+  playerReturned,
+  produce,
   removeSeat,
-  settle,
 } from "./rules";
-import { match, type Match } from "./test-helpers";
-import { RESOURCES, type Command } from "./types";
+import { match, rig, turnOf, type Match } from "./test-helpers";
+import { RESOURCES } from "./types";
 
-/** Puts buildings on chosen isles and goes to a wind with the given cards. */
-function windWith(m: Match, strong: Sector, breeze: Sector, rest: Sector[] = [0, 1, 2, 3]) {
-  m.until("planning");
-  m.state.plans = {};
-  // Deck is drawn from the end.
-  m.state.windDeck = [...rest, breeze, strong];
-  for (const id of m.state.seatIds) m.give(id, {});
-  m.until("wind");
+/** An isle with a base of `owner`, and its number. */
+function isleOf(m: Match, owner: string) {
+  const map = boardMap(m.state);
+  const base = m.state.bases.find((b) => b.playerId === owner)!;
+  const isleId = map.cloud(base.cloudId)!.isles.find((id) => m.state.isles[id]?.number)!;
+  return { base, isleId, isle: m.state.isles[isleId]! };
 }
 
-describe("setup", () => {
-  it("draws 5 isles of each resource and 4 of amber, never repeated in a sector", () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const isles = drawIsles(seededRandom(seed));
-      const count = (r: string) => Object.values(isles).filter((x) => x === r).length;
-      expect(RESOURCES.map(count)).toEqual([5, 5, 5, 5, 4]);
-      for (const sector of SECTORS) {
-        const here = ISLES.filter((i) => i.sector === sector).map((i) => isles[i.id]);
-        expect(new Set(here).size).toBe(3);
-      }
-    }
-  });
-
-  it("falls back to a valid draw when chance never helps", () => {
-    const isles = drawIsles(() => 0.999999);
-    for (const sector of SECTORS) {
-      expect(new Set(ISLES.filter((i) => i.sector === sector).map((i) => isles[i.id])).size).toBe(
-        3,
-      );
-    }
-  });
-
-  it("places in snake order, then pays one resource per workshop", () => {
+describe("placement", () => {
+  it("goes around and back, and only the second outpost gives resources", () => {
     const m = match(3);
     m.until("placement");
-    const [a, b, c] = m.state.initiative;
+    const [a, b, c] = m.state.turnOrder as [string, string, string];
     expect(m.state.placementQueue).toEqual([a, b, c, c, b, a]);
-    m.until("wind");
-    expect(m.state.buildings).toHaveLength(6);
-    expect(m.state.bridges).toHaveLength(6);
-    for (const id of m.state.seatIds) {
-      const gained = total(m.state.gains[id]!);
-      expect(total(m.state.hands[id]!)).toBe(2 + gained);
-      expect(prestigeOf(m.state, id)).toBeGreaterThanOrEqual(2);
+    for (let turn = 0; turn < 6; turn++) {
+      const id = m.state.placementQueue[0]!;
+      const cloud = boardMap(m.state).clouds.find((x) => cloudIsFree(m.state, x.id))!;
+      const result = m.send(id, { type: "place", cloudId: cloud.id, edgeId: cloud.edges[0]! });
+      expect(result.ok).toBe(true);
+      const touching = cloud.isles.filter((i) => m.state.isles[i]?.resource).length;
+      expect(total(m.state.hands[id]!)).toBe(turn < 3 ? 0 : touching);
     }
+    expect(m.state).toMatchObject({ phase: "roll", activeId: a, round: 1 });
   });
 
-  it("refuses a placement out of turn or on a taken spot", () => {
+  it("refuses a cloud next to another base and a bridge that doesn't leave the cloud", () => {
     const m = match(3);
     m.until("placement");
-    const [first, second] = m.state.initiative as [string, string];
-    const spot = placementOptions(m.state, first)[0]!;
-    const command: Command = { type: "place", nodeId: spot.nodeId, edgeId: spot.edgeIds[0]! };
-    expect(m.send(second, command).ok).toBe(false);
-    expect(m.send(first, command).ok).toBe(true);
-    // Same isle is free for another guild, but not the same edge twice by the same one.
-    expect(m.send(second, command).ok).toBe(true);
-    expect(m.state.buildings).toHaveLength(2);
-    expect(m.send(m.state.placementQueue[0]!, command).ok).toBe(false);
-  });
-
-  it("gives the Bazar prestige for the first bridge that reaches it", () => {
-    const m = match(3);
-    m.until("placement");
-    const first = m.state.initiative[0]!;
-    const inner = "i0-0";
-    const edge = edgesOf(inner).find((e) => e.a === "bazaar")!;
-    expect(m.send(first, { type: "place", nodeId: inner, edgeId: edge.id }).ok).toBe(true);
-    expect(prestigeOf(m.state, first)).toBe(2);
-    expect(m.state.bazaarLinked).toEqual([first]);
+    const [first, second] = m.state.placementQueue as [string, string];
+    const map = boardMap(m.state);
+    const cloud = map.cloud("c10")!;
+    const far = map.edges.find((e) => e.a !== "c10" && e.b !== "c10")!;
+    expect(m.send(first, { type: "place", cloudId: "c10", edgeId: far.id }).ok).toBe(false);
+    expect(m.send(first, { type: "place", cloudId: "c10", edgeId: cloud.edges[0]! }).ok).toBe(true);
+    const near = map.cloud(cloud.neighbours[0]!)!;
+    const edge = near.edges.find((e) => e !== cloud.edges[0])!;
+    expect(m.send(second, { type: "place", cloudId: near.id, edgeId: edge }).ok).toBe(false);
   });
 });
 
-describe("wind", () => {
-  it("gives 2 per workshop in the strong sector, 1 in the breeze, and doubles ateliers", () => {
-    const m = match(3);
-    windWith(m, 0, 4);
-    m.state.buildings = [
-      { nodeId: "i0-0", playerId: "p0", kind: "workshop" },
-      { nodeId: "i1-4", playerId: "p0", kind: "atelier" },
-      { nodeId: "i1-0", playerId: "p1", kind: "atelier" },
-      { nodeId: "i2-4", playerId: "p1", kind: "workshop" },
-    ];
-    m.until("round_end");
-    m.state.windDeck = [1, 2, 4, 0];
-    for (const id of m.state.seatIds) m.give(id, {});
-    m.until("wind");
-    expect(m.state.wind).toEqual({ strong: 0, breeze: 4 });
-    const s = config.STRONG_YIELD;
-    const b = config.BREEZE_YIELD;
-    const units = m.state.production.map((p) => p.amount).sort((x, y) => x - y);
-    expect(units).toEqual([s, 2 * b, 2 * s, b].sort((x, y) => x - y));
-    expect(total(m.state.hands.p0!)).toBe(config.STRONG_YIELD + 2 * config.BREEZE_YIELD);
-    expect(total(m.state.hands.p1!)).toBe(2 * config.STRONG_YIELD + config.BREEZE_YIELD);
-    expect(m.state.mustChoose).toEqual(["p2"]);
-  });
-
-  it("never draws the same sector twice", () => {
-    for (let seed = 1; seed <= 100; seed++) {
-      const m = match(3, seed);
-      m.until("planning");
-      m.state.windDeck = [1, 2, 3, 5, 5];
-      m.until("wind");
-      expect(m.state.wind!.strong).toBe(5);
-      expect(m.state.wind!.breeze).not.toBe(5);
-      expect(m.state.windDeck).toContain(5);
-    }
-  });
-
-  it("reshuffles all 16 cards when fewer than 4 are left", () => {
-    const m = match(3);
-    m.until("planning");
-    m.state.windDiscard = [...m.state.windDeck.splice(3), ...m.state.windDiscard];
-    const cards = m.state.windDeck.length + m.state.windDiscard.length;
-    m.until("wind");
-    expect(m.state.windDeck.length).toBe(cards - 2);
-  });
-
-  it("lets whoever got nothing pick, and fills in for the slow ones", () => {
-    const m = match(3);
-    windWith(m, 0, 4);
-    m.until("round_end");
-    m.state.buildings = [];
-    m.state.windDeck = [1, 2, 4, 0];
-    for (const id of m.state.seatIds) m.give(id, {});
-    m.until("wind");
-    expect(m.state.mustChoose).toHaveLength(3);
-    for (let i = 0; i < config.CONSOLATION_PICKS; i++) {
-      expect(m.send("p0", { type: "choose_resource", resource: "amber" }).ok).toBe(true);
-    }
-    expect(m.send("p0", { type: "choose_resource", resource: "amber" }).ok).toBe(false);
-    m.until("fair");
-    expect(m.state.hands.p0!.amber).toBe(config.CONSOLATION_PICKS);
-    expect(total(m.state.hands.p1!)).toBe(config.CONSOLATION_PICKS);
-  });
-
-  it("shortens the phase once everyone here picked, never below the animation", () => {
-    const m = match(3);
-    m.until("planning");
-    m.state.buildings = [];
-    m.until("wind");
-    m.offline.add("p2");
-    for (const id of ["p0", "p1"]) {
-      for (let i = 0; i < config.CONSOLATION_PICKS; i++)
-        m.send(id, { type: "choose_resource", resource: "glass" });
-    }
-    expect(m.state.phase).toBe("wind");
-    expect(m.state.deadlineAt).toBe(m.ctx.now + config.WIND_MS);
-  });
-
-  it("produces nothing in the storm sector, not even with the Cata-vento", () => {
-    const m = match(3);
-    m.until("planning");
-    m.state.buildings = [{ nodeId: "i0-0", playerId: "p0", kind: "workshop" }];
-    m.state.storm = { sector: 0, untilRound: m.state.round + 2 };
-    m.state.windDeck = [1, 2, 4, 0];
-    m.give("p0", {});
-    m.until("wind");
-    expect(m.state.production).toEqual([]);
-    expect(m.state.mustChoose).toContain("p0");
-    m.until("fair");
-    m.state.inventions.p0 = [{ id: "vane-1", kind: "vane" }];
-    expect(m.send("p0", { type: "play_invention", cardId: "vane-1", sector: 0 }).ok).toBe(false);
-  });
-});
-
-describe("storm vote", () => {
-  const toVote = (seed = 1) => {
-    const m = match(3, seed);
-    m.until("storm_vote");
-    return m;
-  };
-
-  it("happens after round 3 and the most voted sector wins", () => {
-    const m = toVote();
-    expect(m.state.round).toBe(3);
-    m.send("p0", { type: "vote", sector: 2 });
-    m.send("p1", { type: "vote", sector: 5 });
-    m.send("p1", { type: "vote", sector: 2 });
-    m.send("p2", { type: "vote", sector: 7 });
-    expect(m.state.phase).toBe("storm_result");
-    expect(m.state.storm).toEqual({ sector: 2, untilRound: 5 });
-  });
-
-  it("draws among the tied sectors, or among all without votes", () => {
-    const tied = new Set<number>();
-    const empty = new Set<number>();
-    for (let seed = 1; seed <= 60; seed++) {
-      const m = toVote(seed);
-      m.send("p0", { type: "vote", sector: 1 });
-      m.send("p1", { type: "vote", sector: 6 });
-      m.until("storm_result");
-      tied.add(m.state.storm!.sector);
-      const n = toVote(seed);
-      n.until("storm_result");
-      empty.add(n.state.storm!.sector);
-    }
-    expect([...tied].sort()).toEqual([1, 6]);
-    expect(empty.size).toBeGreaterThan(5);
-  });
-
-  it("lasts two rounds", () => {
-    const m = toVote();
-    m.send("p0", { type: "vote", sector: 3 });
-    m.until("wind");
-    expect(m.state.storm).not.toBeNull();
-    m.until("round_end");
-    m.until("wind");
-    expect(m.state.round).toBe(5);
-    expect(m.state.storm).not.toBeNull();
-    m.until("round_end");
-    m.until("wind");
-    expect(m.state.storm).toBeNull();
-  });
-});
-
-describe("end of the match", () => {
-  it("breaks ties by orders, then resources, and shares a full tie", () => {
-    const m = match(4);
-    m.state.orderPrestige = { p0: 5, p1: 5, p2: 5, p3: 5 };
-    m.state.ordersDelivered = { p0: 2, p1: 3, p2: 2, p3: 2 };
-    m.give("p0", { cloth: 4 });
-    m.give("p2", { cloth: 1 });
-    m.give("p3", { glass: 4 });
-    expect(computeRanking(m.state).map((r) => [r.playerId, r.place, r.winner])).toEqual([
-      ["p1", 1, true],
-      ["p0", 2, false],
-      ["p3", 2, false],
-      ["p2", 4, false],
-    ]);
-    m.state.ordersDelivered.p1 = 2;
-    m.give("p1", { cloth: 4 });
-    expect(
-      computeRanking(m.state)
-        .filter((r) => r.winner)
-        .map((r) => r.playerId),
-    ).toEqual(["p0", "p1", "p3"]);
-  });
-
-  it("ends at the close of the round where someone reaches the target", () => {
-    const m = match(3);
-    m.until("planning");
-    m.state.orderPrestige.p1 = config.TARGET_PRESTIGE;
-    m.until("round_end");
-    m.until("final");
-    expect(m.state.ranking![0]).toMatchObject({ playerId: "p1", winner: true });
-  });
-
-  it("ends after the last round", () => {
-    const m = match(3);
-    m.until("final");
-    expect(m.state.round).toBeLessThanOrEqual(config.MAX_ROUNDS);
-  });
-});
-
-describe("absent players", () => {
-  it("does not wait for someone disconnected and never plays for them", () => {
-    const m = match(3);
-    m.until("planning");
-    m.offline.add("p2");
-    m.send("p0", { type: "ready", value: true });
-    m.send("p1", { type: "ready", value: true });
-    expect(m.state.phase).toBe("resolution");
-    expect(m.state.resolved.filter((r) => r.playerId === "p2")).toEqual([]);
-  });
-
-  it("places for the absent one when the clock ends", () => {
-    const m = match(3);
-    m.until("placement");
-    const first = m.state.placementQueue[0]!;
-    m.offline.add(first);
-    handleTimeout(m.state, m.ctx);
-    expect(m.state.buildings.filter((b) => b.playerId === first)).toHaveLength(1);
-  });
-
-  it("does nothing while nobody is connected", () => {
-    const m = match(3);
-    m.ctx.paused = true;
-    for (const id of m.state.seatIds) m.offline.add(id);
-    settle(m.state, m.ctx);
-    expect(m.state.phase).toBe("intro");
-  });
-
-  it("removes a seat: buildings stay, offers go, the turn moves on", () => {
-    const m = match(3);
-    m.until("placement");
-    const [first, second] = m.state.initiative as [string, string];
-    handleTimeout(m.state, m.ctx);
-    removeSeat(m.state, second, m.ctx);
-    expect(m.state.placementQueue).not.toContain(second);
-    expect(m.state.phase).toBe("placement");
-    m.until("fair");
-    m.give(first, { cloth: 1 });
-    m.send(first, {
-      type: "create_offer",
-      toId: null,
-      give: bundle({ cloth: 1 }),
-      want: bundle({ glass: 1 }),
+describe("dice", () => {
+  it("only the active player rolls, and everyone around the isle produces by level", () => {
+    const m = turnOf();
+    const owner = m.others[0]!;
+    const { base, isleId, isle } = isleOf(m, owner);
+    base.kind = "citadel";
+    m.state.guardian = boardMap(m.state).lairId;
+    produce(m.state, isle.number!);
+    expect(m.state.production).toContainEqual({
+      isleId,
+      cloudId: base.cloudId,
+      playerId: owner,
+      resource: isle.resource,
+      amount: 3,
     });
-    removeSeat(m.state, first, m.ctx);
-    expect(m.state.offers).toEqual([]);
-    expect(m.state.buildings.some((b) => b.playerId === first)).toBe(true);
-    // Only one left: the match ends and they can't lose to who left.
-    expect(m.state.phase).toBe("final");
-    expect(m.state.ranking!.filter((r) => r.winner)).toHaveLength(1);
+    expect(m.state.hands[owner]![isle.resource!]).toBeGreaterThanOrEqual(3);
+    expect(m.send(m.others[0]!, { type: "roll" }).ok).toBe(false);
+  });
+
+  it("the Guardian's isle gives nothing", () => {
+    const m = turnOf();
+    const { isleId, isle } = isleOf(m, m.others[0]!);
+    m.state.guardian = isleId;
+    produce(m.state, isle.number!);
+    expect(m.state.production.some((p) => p.isleId === isleId)).toBe(false);
   });
 });
 
-describe("requests", () => {
-  it("ignores a repeated reqId", () => {
+describe("a 7", () => {
+  function seven(hands: Record<number, Parameters<Match["give"]>[1]>) {
     const m = match(3);
-    m.until("fair");
-    m.give("p0", { cloth: 9 });
-    const input = { type: "bank_trade", give: "cloth", get: "glass", reqId: "same" } as const;
-    m.state.bazaarLinked = [];
-    applyInput(m.state, "p0", input, m.ctx);
-    applyInput(m.state, "p0", input, m.ctx);
-    expect(m.state.hands.p0).toEqual(bundle({ cloth: 6, glass: 1 }));
+    m.until("roll");
+    const me = m.state.activeId!;
+    const others = m.state.seatIds.filter((id) => id !== me);
+    [me, ...others].forEach((id, i) => m.give(id, hands[i] ?? {}));
+    rig(m, 3, 4);
+    m.send(me, { type: "roll" });
+    expect(m.state).toMatchObject({ phase: "dice", dice: [3, 4], production: [] });
+    handleTimeout(m.state, m.ctx);
+    return { ...m, me, others };
+  }
+
+  it("charges half of the hands above 7, then the Guardian moves", () => {
+    const m = seven({ 0: { cloth: 7 }, 1: { cloth: 5, amber: 4 } });
+    const rich = m.others[0]!;
+    expect(m.state.tribute).toEqual({ [rich]: 4 });
+    expect(m.send(rich, { type: "pay_tribute", give: bundle({ cloth: 3 }) }).ok).toBe(false);
+    expect(m.send(rich, { type: "pay_tribute", give: bundle({ glass: 4 }) }).ok).toBe(false);
+    expect(m.send(rich, { type: "pay_tribute", give: bundle({ cloth: 4 }) }).ok).toBe(true);
+    expect(m.state.hands[rich]).toEqual(bundle({ cloth: 1, amber: 4 }));
+    expect(m.state.phase).toBe("guardian");
   });
 
-  it("validates everything that comes from outside", () => {
-    const ok = bundle({ cloth: 1 });
-    const offer = { type: "create_offer", toId: null, give: ok, want: ok, reqId: "a" };
-    expect(parseInput(offer)).toEqual(offer);
-    for (const bad of [
-      null,
-      7,
-      [],
-      { type: "ready", value: true },
-      { type: "ready", value: true, reqId: "x".repeat(65) },
-      { type: "ready", value: 1, reqId: "a" },
-      { ...offer, give: { ...ok, cloth: -1 } },
-      { ...offer, give: { ...ok, cloth: 1.5 } },
-      { ...offer, give: { ...ok, cloth: config.MAX_OFFER_UNITS + 1 } },
-      { ...offer, give: { cloth: 1 } },
-      { ...offer, toId: 3 },
-      { type: "vote", sector: 8, reqId: "a" },
-      { type: "bank_trade", give: "__proto__", get: "cloth", reqId: "a" },
-      { type: "add_action", action: { kind: "nope" }, reqId: "a" },
-      { type: "remove_action", index: -1, reqId: "a" },
-      JSON.parse('{"__proto__": {"type": "ready", "value": true, "reqId": "a"}}'),
-    ]) {
-      expect(parseInput(bad)).toBeNull();
+  it("collects from who doesn't choose, by the clock", () => {
+    const m = seven({ 1: { cloth: 9 } });
+    handleTimeout(m.state, m.ctx);
+    expect(m.state.hands[m.others[0]!]).toEqual(bundle({ cloth: 5 }));
+    expect(m.state.phase).toBe("guardian");
+  });
+
+  it("skips the tribute when nobody has too much; steals 1 and tells only the two", () => {
+    const m = seven({ 1: { glass: 2 } });
+    expect(m.state.phase).toBe("guardian");
+    const victim = m.others[0]!;
+    const { isleId } = isleOf(m, victim);
+    const move = { type: "move_guardian", isleId } as const;
+    expect(m.send(m.me, { ...move, victimId: null }).ok).toBe(false);
+    expect(m.send(m.me, { ...move, victimId: m.others[1]! }).ok).toBe(false);
+    m.state.notices = {};
+    expect(m.send(m.me, { ...move, victimId: victim }).ok).toBe(true);
+    expect(m.state).toMatchObject({ phase: "turn", guardian: isleId });
+    expect(m.state.hands[m.me]).toEqual(bundle({ glass: 1 }));
+    expect(m.state.hands[victim]).toEqual(bundle({ glass: 1 }));
+    expect(Object.keys(m.state.notices).sort()).toEqual([m.me, victim].sort());
+  });
+
+  it("must leave the isle where it is, and may go to an isle with nobody", () => {
+    const m = seven({});
+    const { guardian } = m.state;
+    expect(m.send(m.me, { type: "move_guardian", isleId: guardian, victimId: null }).ok).toBe(
+      false,
+    );
+    const quiet = boardMap(m.state).isles.find(
+      (i) => i.id !== guardian && victimsAt(m.state, i.id, m.me).length === 0,
+    )!;
+    expect(m.send(m.me, { type: "move_guardian", isleId: quiet.id, victimId: null }).ok).toBe(true);
+  });
+
+  it("goes home alone when the clock runs out", () => {
+    const m = seven({});
+    m.state.guardian = "i0-0";
+    handleTimeout(m.state, m.ctx);
+    expect(m.state).toMatchObject({ phase: "turn", guardian: boardMap(m.state).lairId });
+  });
+});
+
+describe("building", () => {
+  const rich = { cloth: 9, copper: 9, seeds: 9, glass: 9, amber: 9 };
+
+  it("upgrades outpost, village and citadel in order, paying each cost", () => {
+    const m = turnOf();
+    const { cloudId } = m.state.bases.find((b) => b.playerId === m.me)!;
+    m.give(m.me, rich);
+    const up = (kind: "village" | "citadel") =>
+      m.send(m.me, { type: "build", action: { kind, cloudId } }).ok;
+    const before = prestigeOf(m.state, m.me);
+    expect(up("citadel")).toBe(false);
+    expect(up("village")).toBe(true);
+    expect(m.state.hands[m.me]!.amber).toBe(9 - BASE_COST.village.amber);
+    expect(up("village")).toBe(false);
+    expect(up("citadel")).toBe(true);
+    expect(baseAt(m.state, cloudId)?.kind).toBe("citadel");
+    expect(prestigeOf(m.state, m.me)).toBe(before + 3);
+  });
+
+  it("needs the network for bridges and outposts, and the money", () => {
+    const m = turnOf();
+    const map = boardMap(m.state);
+    const mine = m.state.bridges.find((b) => b.playerId === m.me)!;
+    const theirs = m.state.bridges.find((b) => b.playerId !== m.me)!;
+    const end = [map.edge(mine.edgeId)!.a, map.edge(mine.edgeId)!.b].find(
+      (c) => !baseAt(m.state, c),
+    )!;
+    const edgeId = map.cloud(end)!.edges.find((e) => !m.state.bridges.some((b) => b.edgeId === e))!;
+    const bridge = (id: string) =>
+      m.send(m.me, { type: "build", action: { kind: "bridge", edgeId: id } });
+    expect(bridge(edgeId)).toEqual({ ok: false, error: "Falta 1 Tecido e 1 Cobre" });
+    m.give(m.me, rich);
+    expect(bridge(theirs.edgeId).ok).toBe(false);
+    expect(bridge(edgeId).ok).toBe(true);
+    // The end of my bridge is next to my own base: too close for an outpost.
+    expect(m.send(m.me, { type: "build", action: { kind: "outpost", cloudId: end } }).ok).toBe(
+      false,
+    );
+  });
+
+  it("only the active player builds", () => {
+    const m = turnOf();
+    m.give(m.others[0]!, rich);
+    expect(m.send(m.others[0]!, { type: "build", action: { kind: "invention" } }).ok).toBe(false);
+  });
+
+  it("delivers an order once and replaces it at the end of the turn", () => {
+    const m = turnOf();
+    m.give(m.me, rich);
+    const { card } = m.state.orders[0]!;
+    const deliver = () =>
+      m.send(m.me, { type: "build", action: { kind: "order", orderId: card.id } }).ok;
+    const before = prestigeOf(m.state, m.me);
+    expect(deliver()).toBe(true);
+    expect(prestigeOf(m.state, m.me)).toBe(before + card.prestige);
+    expect(deliver()).toBe(false);
+    m.send(m.me, { type: "end_turn" });
+    expect(m.state.orders.every((o) => o.deliveredBy === null)).toBe(true);
+    expect(m.state.orders[0]!.card.id).not.toBe(card.id);
+  });
+
+  it("reaching the target ends the match at once", () => {
+    const m = turnOf();
+    m.give(m.me, rich);
+    m.state.orderPrestige[m.me] = 9;
+    const orderId = m.state.orders[0]!.card.id;
+    m.send(m.me, { type: "build", action: { kind: "order", orderId } });
+    expect(m.state.phase).toBe("final");
+    expect(m.state.ranking![0]).toMatchObject({ playerId: m.me, winner: true });
+  });
+});
+
+describe("turns", () => {
+  it("follow the order, count rounds and stop at the last one", () => {
+    const m = turnOf();
+    const [a, b] = m.state.turnOrder;
+    m.send(a!, { type: "end_turn" });
+    expect(m.state).toMatchObject({ phase: "roll", activeId: b, round: 1, dice: null });
+    m.until("final");
+    expect(m.state.round).toBe(MAX_ROUNDS);
+  });
+
+  it("the flute opens the Guardian and gives the rest of the turn back", () => {
+    const m = turnOf();
+    m.state.inventions[m.me] = [{ id: "flute-1", kind: "flute" }];
+    m.ctx.now += TURN_MS - 5_000;
+    m.send(m.me, { type: "play_invention", cardId: "flute-1" });
+    expect(m.state.phase).toBe("guardian");
+    handleTimeout(m.state, m.ctx);
+    expect(m.state).toMatchObject({ phase: "turn", phaseMs: TURN_RESUME_MS, activeId: m.me });
+  });
+
+  it("a repeated request does nothing", () => {
+    const m = turnOf();
+    m.give(m.me, { seeds: 2, glass: 2, amber: 2 });
+    const input = { type: "build", action: { kind: "invention" }, reqId: "same" } as const;
+    expect(applyInput(m.state, m.me, input, m.ctx).ok).toBe(true);
+    expect(applyInput(m.state, m.me, input, m.ctx).ok).toBe(true);
+    expect(m.state.inventions[m.me]).toHaveLength(1);
+    expect(total(m.state.hands[m.me]!)).toBe(3);
+  });
+});
+
+describe("connections", () => {
+  it("waits the grace period once, then passes quickly until they are back", () => {
+    const m = turnOf();
+    playerDropped(m.state, m.me, m.ctx);
+    expect(m.state.phaseMs).toBe(ABSENT_GRACE_MS);
+    m.ctx.now = m.state.deadlineAt!;
+    handleTimeout(m.state, m.ctx);
+    while (m.state.activeId !== m.me || m.state.phase !== "roll") {
+      m.ctx.now = m.state.deadlineAt!;
+      handleTimeout(m.state, m.ctx);
     }
-    expect(getIsle("__proto__")).toBeUndefined();
+    expect(m.state.phaseMs).toBe(ABSENT_STEP_MS);
+    playerReturned(m.state, m.me, m.ctx);
+    expect(m.state.phaseMs).toBeGreaterThan(ABSENT_STEP_MS);
+  });
+
+  it("who leaves for good passes the turn, keeps the pieces on the map and can't win", () => {
+    const m = turnOf(4);
+    const bases = m.state.bases.length;
+    const next = m.state.turnOrder[1];
+    m.state.orderPrestige[m.me] = 20;
+    removeSeat(m.state, m.me, m.ctx);
+    expect(m.state).toMatchObject({ phase: "roll", activeId: next, round: 1 });
+    expect(m.state.bases).toHaveLength(bases);
+    m.until("final");
+    expect(m.state.ranking!.find((r) => r.playerId === m.me)!.winner).toBe(false);
+  });
+
+  it("ends when a single seat is left", () => {
+    const m = turnOf(3);
+    for (const id of m.others) removeSeat(m.state, id, m.ctx);
+    expect(m.state.phase).toBe("final");
+  });
+});
+
+describe("parseInput", () => {
+  const reqId = "r1";
+  it("accepts well formed commands and drops extra fields", () => {
+    expect(parseInput({ reqId, type: "roll", x: 1 })).toEqual({ reqId, type: "roll" });
+    const move = { reqId, type: "move_guardian", isleId: "i0-0", victimId: null };
+    expect(parseInput(move)).toEqual(move);
+    const action = { kind: "village", cloudId: "c1" };
+    expect(parseInput({ reqId, type: "build", action })).toEqual({ reqId, type: "build", action });
+  });
+  it.each([
+    null,
+    { type: "roll" },
+    { reqId, type: "wind" },
+    { reqId, type: "place", cloudId: 3, edgeId: "e" },
+    { reqId, type: "move_guardian", isleId: "i0-0" },
+    { reqId, type: "build", action: { kind: "castle", cloudId: "c1" } },
+    { reqId, type: "pay_tribute", give: { cloth: -1 } },
+    { reqId, type: "pay_tribute", give: Object.fromEntries(RESOURCES.map((r) => [r, 0.5])) },
+    { reqId, type: "play_invention", cardId: "a", picks: ["gold"] },
+  ])("rejects %j", (raw) => {
+    expect(parseInput(raw)).toBeNull();
   });
 });

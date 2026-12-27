@@ -1,5 +1,5 @@
-import { RESOURCE_NAME, SECTOR_NAME } from "./texts";
-import type { Sector } from "./map";
+import { TARGET_PRESTIGE, TRIBUTE_ABOVE } from "./constants";
+import { GUARDIAN_NAME, RESOURCE_NAME } from "./texts";
 import type { Resource } from "./types";
 
 /** Sentences of the phone screen only (pt-BR). Shared names live in `texts.ts`. */
@@ -7,8 +7,9 @@ export const T = {
   spectator: "Você está assistindo",
   lookAtTv: "Olhe para a TV",
   paused: "Jogo pausado. Esperando alguém voltar.",
+  waitingBack: (name: string) => `Esperando ${name} voltar`,
+  someone: "Alguém",
   prestige: "Prestígio",
-  reserved: (n: number) => `${n} reserv.`,
   round: (n: number) => `Rodada ${n}`,
   rules: "Como jogar",
   ready: "Pronto",
@@ -16,30 +17,68 @@ export const T = {
   readyCount: (done: number, all: number) => `${done} de ${all} prontos`,
 
   intro: [
-    "O vento faz as ilhotas com oficina produzirem recursos.",
-    "Na Feira, troque com as outras guildas ou com o banco.",
-    "Planeje até 2 ações em segredo: pontes, oficinas, ateliês, encomendas e inventos.",
+    "Os dados sorteiam as ilhas que produzem. Suas bases nas nuvens ao lado coletam.",
+    "Na sua vez: troque, construa pontes e bases, entregue encomendas e use inventos.",
+    `No 7 o ${GUARDIAN_NAME} acorda: quem tem mais de ${TRIBUTE_ABOVE} recursos paga metade.`,
+    `Chegue a ${TARGET_PRESTIGE} de Prestígio para vencer.`,
   ],
 
-  placeIsle: "Toque numa ilhota livre.",
-  placeEdge: "Agora toque na ponte grátis.",
-  placeConfirm: "Tudo certo? Confirme.",
-  placeButton: "Confirmar",
   turnOf: (name: string) => `Vez de ${name}`,
   yourTurn: "Sua vez!",
+  placeCloud: {
+    1: "1ª rodada: escolha a nuvem da sua primeira base",
+    2: "2ª rodada: escolha a nuvem da sua segunda base",
+  },
+  placementRound: {
+    1: "1ª rodada: cada jogador escolhe a primeira base",
+    2: "2ª rodada: a ordem volta, para a segunda base",
+  },
+  secondGives: "Você vai receber 1 de cada ilha",
+  placeBridge: "Agora escolha a ponte grátis.",
+  placeConfirm: "Tudo certo? Confirme.",
+  confirm: "Confirmar",
+  towards: (isle: string) => `Rumo a ${isle}`,
+  changeCloud: "Trocar nuvem",
+  touches: "Essa nuvem toca",
   turnsLeft: (n: number) => (n === 1 ? "1 posicionamento" : `${n} posicionamentos`),
-  changeIsle: "Trocar ilhota",
   zoomIn: "Aproximar o mapa",
   zoomOut: "Afastar o mapa",
 
-  strongWind: "Vento forte",
-  breeze: "Brisa",
+  roll: "Rolar os dados",
+  dice: (a: number, b: number) => `Dados: ${a} e ${b}`,
+  guardianWoke: `O ${GUARDIAN_NAME} acordou!`,
   yourGains: "Você ganhou",
   nothingGained: "nada",
-  chooseResource: "Nada produziu para você. Escolha 1 recurso:",
-  waitingChoice: (names: string) => `Escolhendo recurso: ${names}`,
 
-  tabs: { offers: "Ofertas", create: "Criar", bank: "Banco", inventions: "Inventos" },
+  payTitle: (n: number) => `Pague ${n} ${n === 1 ? "recurso" : "recursos"} de tributo`,
+  chosen: (n: number, due: number) => `${n} de ${due} escolhidos`,
+  pay: "Pagar tributo",
+  youHave: (n: number) => `você tem ${n}`,
+  stillPaying: "Ainda pagando o tributo",
+  owes: (n: number) => (n === 1 ? "1 recurso" : `${n} recursos`),
+  addOne: (side: string, resource: Resource) => `${side}: mais 1 ${RESOURCE_NAME[resource]}`,
+  removeOne: (side: string, resource: Resource) => `${side}: menos 1 ${RESOURCE_NAME[resource]}`,
+  tribute: "Tributo",
+
+  pickIsle: `Toque na ilha para onde vai o ${GUARDIAN_NAME}.`,
+  victim: "Quem vai perder 1 recurso?",
+  noVictim: "Ninguém para roubar nessa ilha.",
+  moveGuardian: "Mover o Guardião",
+  guardianWait: (name: string) => `${name} está movendo o ${GUARDIAN_NAME}`,
+
+  tabs: { build: "Construir", trade: "Trocar", inventions: "Inventos" },
+  tradeTabs: { offers: "Ofertas", create: "Criar", bank: "Banco" },
+  endTurn: "Encerrar turno",
+  endTurnAgain: "Toque de novo para encerrar",
+  tapAgain: "Toque de novo para confirmar",
+  free: "grátis",
+  varies: "3 abertas",
+  pickOnMap: "Toque num local destacado.",
+  bridgeBetween: (a: string, b: string) => `Ponte entre ${a} e ${b}`,
+  back: "Voltar",
+  delivered: "Já entregue",
+  prestigeValue: (n: number) => `+${n} Prestígio`,
+
   incoming: "Para você",
   noIncoming: "Nenhuma oferta para você agora.",
   myOffers: "Minhas ofertas",
@@ -56,6 +95,8 @@ export const T = {
   to: "Para",
   give: "Dou",
   want: "Quero",
+  offerTo: (name: string) => `Fazer oferta a ${name}`,
+  closeForm: "Fechar oferta",
   send: "Enviar oferta",
   sendCounter: "Enviar contraproposta",
   dropCounter: "Desistir",
@@ -64,56 +105,21 @@ export const T = {
   needGive: "Escolha o que você dá.",
   needWant: "Escolha o que você quer.",
   missing: (n: number, resource: Resource) => `Falta ${n} ${RESOURCE_NAME[resource]}`,
-  addOne: (side: string, resource: Resource) => `${side}: mais 1 ${RESOURCE_NAME[resource]}`,
-  removeOne: (side: string, resource: Resource) => `${side}: menos 1 ${RESOURCE_NAME[resource]}`,
 
   bankRate: (rate: number) => `Banco: ${rate} por 1`,
-  seal: (n: number) => `Selo do Bazar: ${n === 1 ? "1 troca" : `${n} trocas`} nessa taxa.`,
+  seal: (n: number) => `Selo do Mercador: ${n === 1 ? "1 troca" : `${n} trocas`} nessa taxa.`,
   bankGive: "Eu dou",
   bankGet: "Eu recebo",
-  bankPick: "Escolha o que dar e o que receber",
+  bankPick: "Escolha o que dar e receber",
   bankTrade: (rate: number, give: Resource, get: Resource) =>
     `Trocar ${rate} ${RESOURCE_NAME[give]} por 1 ${RESOURCE_NAME[get]}`,
 
-  noInventions: "Você não tem inventos. Programe um no Planejamento.",
+  myInventions: "Meus inventos",
+  noInventions: "Você não tem inventos. Compre um na aba Construir.",
+  noInventionsWaiting: "Você não tem inventos.",
   play: "Jogar",
   pickTwo: (n: number, max: number) => `Escolha ${max} recursos (${n} de ${max})`,
   clear: "Limpar",
-  pickSector: "Escolha o setor:",
-
-  plan: "Seu plano",
-  emptySlot: (n: number) => `${n}ª ação: livre`,
-  remove: "Remover",
-  actions: "Ações",
-  back: "Voltar",
-  add: "Adicionar",
-  pickTarget: "Toque num local destacado.",
-  orders: "Encomendas",
-  delivered: "Já entregue",
-  prestigeValue: (n: number) => `+${n} Prestígio`,
-
-  yourResults: "Suas ações",
-  resultsSoon: "Suas ações aparecem aqui quando a TV mostrar.",
-  noActions: "Nenhuma ação sua nesta rodada.",
-  done: "Deu certo",
-  failed: "Não deu",
-
-  voteTitle: "Onde vai cair a tempestade? O voto é secreto.",
-  vote: (sector: Sector) => `Votar no ${SECTOR_NAME[sector]}`,
-  voted: (sector: Sector) => `Voto confirmado: ${SECTOR_NAME[sector]}`,
-  changeVote: (sector: Sector) => `Trocar para ${SECTOR_NAME[sector]}`,
-  pickVote: "Escolha um setor",
-  stormAt: (sector: Sector) => `Tempestade no ${SECTOR_NAME[sector]}`,
-  stormRounds: (n: number) =>
-    n === 1
-      ? "Esse setor não produz na próxima rodada."
-      : `Esse setor não produz por ${n} rodadas.`,
-  stormYours: (n: number) =>
-    n === 0
-      ? "Você não tem construções ali."
-      : n === 1
-        ? "Você tem 1 construção ali."
-        : `Você tem ${n} construções ali.`,
 
   youWon: "Você venceu!",
   yourPlace: (place: number) => `Você ficou em ${place}º lugar`,

@@ -2,19 +2,19 @@
 
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
-import { fitOffers, roundSummary } from "./host-logic";
+import { GuardianIcon, isleLabel } from "./board-map";
+import { GUARDIAN_ROLL } from "./constants";
+import { Die, RollingDice } from "./host-dice";
+import { fitOffers, gainsByPlayer, logText } from "./host-logic";
 import { PlayerTag, type WhoFn } from "./host-players";
 import { HOST } from "./host-texts";
-import { BREEZE_YIELD, STRONG_YIELD } from "./constants";
 import { BundleLine, GuildEmblem, Paper, SKY } from "./look";
-import { INVENTION_TEXT, SECTOR_NAME } from "./texts";
-import type { HostView, ResolvedAction } from "./types";
+import { mapOf } from "./map";
+import type { HostView, LogEntry } from "./types";
 
-/** Lines the offer wall has room for, below trades and inventions. */
-const OFFER_LINES = 7;
-const SHOWN_TRADES = 3;
-const SHOWN_INVENTIONS = 2;
-const SHOWN_HISTORY = 4;
+/** Lines the offer wall and the log have room for. */
+const OFFER_LINES = 4;
+const LOG_LINES = 6;
 
 export interface PanelProps {
   view: HostView;
@@ -31,273 +31,218 @@ function Sheet({
   className?: string;
 }) {
   return (
-    <Paper className={cn("flex min-h-0 flex-col gap-2 overflow-hidden px-4 py-3", className)}>
-      {title && <h3 className="text-[1.4rem] font-black leading-tight">{title}</h3>}
+    <Paper
+      className={cn(
+        "flex min-h-0 flex-col gap-[0.5em] overflow-hidden px-[1em] py-[0.6em]",
+        className,
+      )}
+    >
+      {title && <h3 className="text-[1.35em] font-black leading-tight">{title}</h3>}
       {children}
     </Paper>
   );
 }
 
-/** One row per active player with a mark on the ones already done. */
-function Waiting({ view, who, done, todo }: PanelProps & { done: string; todo: string }) {
-  return (
-    <ul className="flex flex-col gap-1 text-[1.25rem]">
-      {view.seats
-        .filter((s) => !s.removed)
-        .map((seat) => (
-          <li key={seat.playerId} className="flex items-center justify-between gap-2">
-            <PlayerTag who={who(seat.playerId)} />
-            <span
-              className="shrink-0 rounded-full px-3 font-black"
-              style={
-                seat.ready
-                  ? { background: "#1f6b3a", color: SKY.cream }
-                  : { border: `2px solid ${SKY.ink}` }
-              }
-            >
-              {seat.ready && <Icon name="check" />} {seat.ready ? done : todo}
-            </span>
-          </li>
-        ))}
-    </ul>
-  );
-}
-
 function PlacementPanel({ view, who }: PanelProps) {
-  const turn = view.placement;
+  const round = view.placementRound;
+  if (view.activeId === null || round === null) return null;
   return (
     <Sheet>
-      {turn && (
-        <>
-          <p className="text-[1.3rem] font-bold">{HOST.placementTurn}</p>
-          <PlayerTag key={turn.playerId} who={who(turn.playerId)} className="vt-card text-[2rem]" />
-          <p className="text-[1.2rem] leading-snug">{HOST.placementHint}</p>
-          <p className="text-[1.2rem] font-bold">{HOST.placementLeft(turn.turnsLeft)}</p>
-        </>
+      <p className="text-[1.5em] font-black leading-tight">{HOST.placementRound[round]}</p>
+      <PlayerTag key={view.activeId} who={who(view.activeId)} className="vt-card text-[1.9em]" />
+      <p className="text-[1.35em] leading-snug">{HOST.placementHint[round]}</p>
+      {view.placementsLeft !== null && (
+        <p className="text-[1.2em] font-bold">{HOST.placementLeft(view.placementsLeft)}</p>
       )}
     </Sheet>
   );
 }
 
-function WindRow({
-  view,
-  sector,
-  name,
-  amount,
-  color,
-}: {
-  view: HostView;
-  sector: number;
-  name: string;
-  amount: number;
-  color: string;
-}) {
-  const blocked = view.storm?.sector === sector;
+function RollPanel({ view, who }: PanelProps) {
+  if (view.activeId === null) return null;
   return (
-    <div className="vt-card rounded-xl px-3 py-2 text-white" style={{ background: color }}>
-      <p className="text-[1.2rem] font-bold">{name}</p>
-      <p className="text-[2rem] font-black leading-tight">{SECTOR_NAME[sector]}</p>
-      <p className="text-[1.2rem] font-bold">{blocked ? HOST.stormBlocks : HOST.yields(amount)}</p>
-    </div>
-  );
-}
-
-function WindPanel({ view, who }: PanelProps) {
-  if (!view.wind) return null;
-  return (
-    <Sheet>
-      <WindRow
-        view={view}
-        sector={view.wind.strong}
-        name={HOST.strong}
-        amount={STRONG_YIELD}
-        color="#2c6590"
-      />
-      <WindRow
-        view={view}
-        sector={view.wind.breeze}
-        name={HOST.breeze}
-        amount={BREEZE_YIELD}
-        color="#5b4d99"
-      />
-      <p className="text-[1.15rem] font-bold">{HOST.atelierDouble}</p>
-      {view.choosingIds.length > 0 ? (
-        <>
-          <h3 className="text-[1.25rem] font-black leading-tight">{HOST.choosing}</h3>
-          <ul className="grid grid-cols-2 gap-x-2 gap-y-1 text-[1.15rem]">
-            {view.choosingIds.map((id) => (
-              <li key={id} className="min-w-0">
-                <PlayerTag who={who(id)} />
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p className="text-[1.2rem]">{HOST.everyoneProduced}</p>
-      )}
-    </Sheet>
-  );
-}
-
-function FairPanel({ view, who }: PanelProps) {
-  const { shown, hidden } = fitOffers(view.publicOffers, OFFER_LINES);
-  const trades = view.trades.slice(-SHOWN_TRADES).reverse();
-  const inventions = view.playedInventions.slice(-SHOWN_INVENTIONS);
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <Sheet title={HOST.offers} className="shrink-0">
-        {shown.length === 0 && <p className="text-[1.2rem]">{HOST.noOffers}</p>}
-        <ul className="flex flex-col gap-1">
-          {shown.map((offer) => (
-            <li
-              key={offer.id}
-              className="vt-card flex flex-wrap items-center gap-x-[0.4em] rounded-lg border-l-[0.5rem] px-2 text-[1.15rem] leading-[1.7]"
-              style={{ borderColor: who(offer.fromId).color, background: "#fbe8c2" }}
-            >
-              <span className="flex w-[8.5rem] min-w-0 items-center gap-1 font-black">
-                <GuildEmblem
-                  guild={who(offer.fromId).guild}
-                  color={who(offer.fromId).color}
-                  className="align-middle"
-                />
-                <span className="truncate">{who(offer.fromId).name}</span>
-              </span>
-              <span className="sr-only">{HOST.gives}</span>
-              <BundleLine value={offer.give} />
-              <span className="font-black" aria-hidden>
-                →
-              </span>
-              <span className="sr-only">{HOST.wants}</span>
-              <BundleLine value={offer.want} />
-            </li>
-          ))}
-        </ul>
-        {hidden > 0 && <p className="text-[1.1rem] font-bold">{HOST.moreOffers(hidden)}</p>}
-      </Sheet>
-      {(trades.length > 0 || inventions.length > 0) && (
-        <ul className="flex min-h-0 flex-col gap-1 overflow-hidden text-[1.15rem] font-bold">
-          {trades.map((t) => (
-            <li
-              key={t.id}
-              className="vt-card flex min-w-0 items-center gap-2 rounded-xl px-3 py-1"
-              style={{ background: "#1f6b3a", color: SKY.cream }}
-            >
-              <Icon name="handshake" />
-              <span className="truncate">
-                {t.bId === null
-                  ? HOST.bankTraded(who(t.aId).name)
-                  : HOST.traded(who(t.aId).name, who(t.bId).name)}
-              </span>
-            </li>
-          ))}
-          {inventions.map((p, i) => (
-            <li
-              key={`${view.playedInventions.length - inventions.length + i}`}
-              className="vt-card flex min-w-0 items-center gap-2 rounded-xl px-3 py-1"
-              style={{ background: SKY.peach, color: SKY.ink }}
-            >
-              <Icon name="sparkles" />
-              <span className="truncate">
-                {HOST.invented(who(p.playerId).name, INVENTION_TEXT[p.kind].name)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function ResolvedCard({ item, who }: { item: ResolvedAction; who: WhoFn }) {
-  const kind = item.action.kind;
-  return (
-    <Sheet className="vt-card">
-      <PlayerTag who={who(item.playerId)} className="text-[1.75rem]" />
-      <p className="text-[1.4rem] font-bold leading-snug">
-        {item.ok ? HOST.did[kind] : HOST.tried[kind]}
+    <Sheet className="items-center text-center">
+      <p className="vt-card line-clamp-3 text-[2.1em] font-black leading-tight [overflow-wrap:anywhere]">
+        {HOST.rollNow(who(view.activeId).name)}
       </p>
-      {item.order && (
+      <div className="vt-shake flex gap-[0.25em] text-[6em]">
+        <Die value={5} />
+        <Die value={2} />
+      </div>
+      <p className="text-[1.3em] font-bold">{HOST.rollHint}</p>
+    </Sheet>
+  );
+}
+
+/** The isle with the rolled number that the Guardian kept from producing. */
+function blockedIsle(view: HostView, sum: number): string | null {
+  const isle = view.isles[view.guardian];
+  return isle?.number === sum && mapOf(view.mapSize).isle(view.guardian)
+    ? isleLabel(view.guardian, view.isles)
+    : null;
+}
+
+function DicePanel({ view, who }: PanelProps) {
+  if (!view.dice) return null;
+  const sum = view.dice[0] + view.dice[1];
+  const rows = gainsByPlayer(view.production, view.turnOrder);
+  const blocked = blockedIsle(view, sum);
+  const reveal = { animationDelay: "0.7s" };
+  return (
+    <Sheet className="text-center">
+      <RollingDice key={view.phaseSeq} dice={view.dice} />
+      <p className="vt-card text-[3em] font-black leading-none tabular-nums" style={reveal}>
+        {HOST.diceSum(view.dice[0], view.dice[1])}
+      </p>
+      {sum === GUARDIAN_ROLL ? (
         <div
-          className="rounded-xl border-4 border-dashed px-3 py-2"
-          style={{ borderColor: SKY.rose }}
+          className="vt-card flex flex-col items-center gap-[0.3em] rounded-xl px-[0.6em] py-[0.5em]"
+          style={{ ...reveal, background: "#1c1633", color: SKY.cream }}
         >
-          <p className="text-[1.35rem] font-black leading-tight">{item.order.name}</p>
-          <p className="flex items-center justify-between gap-2">
-            <BundleLine value={item.order.cost} className="text-[1.5rem]" />
-            <span className="flex items-center gap-1 text-[1.5rem] font-black">
-              <Icon name="star" />
-              {item.order.prestige}
-            </span>
+          <GuardianIcon className="h-[6em] w-[7em]" />
+          <p className="text-[1.8em] font-black leading-tight" style={{ color: "#ffc93c" }}>
+            {HOST.woke}
           </p>
+          <p className="text-[1.2em] leading-snug">{HOST.wokeHint}</p>
+        </div>
+      ) : (
+        <div className="vt-card flex min-h-0 flex-col gap-[0.3em] text-left" style={reveal}>
+          {rows.length === 0 && (
+            <p className="text-center text-[1.6em] font-black">{HOST.nobody}</p>
+          )}
+          {rows.map((row) => (
+            <div key={row.playerId} className="flex items-center justify-between gap-2">
+              <PlayerTag who={who(row.playerId)} className="text-[1.25em]" />
+              <BundleLine value={row.gains} className="shrink-0 justify-end text-[1.4em]" />
+            </div>
+          ))}
+          {blocked && (
+            <p className="flex items-center justify-center gap-2 text-[1.15em] font-bold">
+              <GuardianIcon /> {HOST.blockedByGuardian(blocked)}
+            </p>
+          )}
         </div>
       )}
-      <p
-        className="flex items-center gap-2 rounded-xl px-3 py-1 text-[1.35rem] font-black leading-snug"
-        style={{ background: item.ok ? "#1f6b3a" : "#b3261e", color: SKY.cream }}
-      >
-        <Icon name={item.ok ? "checkCircle" : "cross"} />
-        <span>{item.ok ? HOST.worked : (item.reason ?? HOST.cancelled)}</span>
-      </p>
-      {item.prestigeGained > 0 && (
-        <p className="text-center text-[2rem] font-black" style={{ color: "#8a4b00" }}>
-          <Icon name="star" /> {HOST.prestigeGain(item.prestigeGained)}
-        </p>
-      )}
     </Sheet>
   );
 }
 
-function ResolutionPanel({ view, who }: PanelProps) {
-  const last = view.resolved.at(-1);
-  if (!last) {
-    return (
-      <Sheet>
-        <p className="text-[1.75rem] font-black leading-snug">{HOST.nothingPlanned}</p>
-      </Sheet>
-    );
-  }
-  const history = view.resolved.slice(0, -1).slice(-SHOWN_HISTORY).reverse();
+/** The roll of this turn, small, above what happens next. */
+function RollResult({ dice }: { dice: HostView["dice"] }) {
+  if (!dice) return null;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div key={view.resolved.length} className="shrink-0">
-        <ResolvedCard item={last} who={who} />
-      </div>
-      <ul className="flex min-h-0 flex-col gap-1 overflow-hidden text-[1.1rem]">
-        {history.map((item, i) => (
-          <li
-            key={view.resolved.length - i}
-            className="flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-[0.1rem]"
-            style={{ background: SKY.night, color: SKY.cream }}
-          >
-            <PlayerTag who={who(item.playerId)} />
-            <span className="shrink-0">
-              {HOST.did[item.action.kind].split(" ").at(-1)}{" "}
-              <Icon name={item.ok ? "check" : "cross"} />
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Paper className="flex shrink-0 items-center justify-center gap-[0.6em] py-[0.3em]">
+      <Die value={dice[0]} className="text-[3em]" />
+      <Die value={dice[1]} className="text-[3em]" />
+      <span className="text-[2.6em] font-black leading-none tabular-nums">
+        = {dice[0] + dice[1]}
+      </span>
+    </Paper>
   );
 }
 
-function RoundEndPanel({ view, who }: PanelProps) {
-  const rows = roundSummary(view.resolved, view.initiative);
+function Log({ view, who }: PanelProps) {
+  const entries = view.log.slice(-LOG_LINES).reverse();
+  const nameOf = (id: string) => who(id).name;
+  const line = (entry: LogEntry) => logText(entry, nameOf, view.isles);
   return (
-    <Sheet title={HOST.summary}>
-      <ul className="flex flex-col gap-2 text-[1.2rem]">
-        {rows.map((row) => (
-          <li key={row.playerId} className="vt-card flex items-center justify-between gap-2">
-            <PlayerTag who={who(row.playerId)} />
-            <span className="shrink-0 text-right font-bold">
-              {HOST.summaryDone(row.done)}
-              {row.prestige > 0 && (
-                <b className="ml-2 text-[1.4rem]">{HOST.prestigeGain(row.prestige)}</b>
-              )}
+    <Sheet title={HOST.logTitle} className="flex-1">
+      {entries.length === 0 && <p className="text-[1.2em]">{HOST.logEmpty}</p>}
+      <ul className="flex min-h-0 flex-col gap-[0.3em] overflow-hidden">
+        {entries.map((entry) => (
+          <li key={entry.id} className="vt-card flex shrink-0 items-start gap-[0.4em]">
+            <GuildEmblem
+              guild={who(entry.playerId).guild}
+              color={who(entry.playerId).color}
+              className="text-[1.15em]"
+            />
+            <span className="line-clamp-2 min-w-0 text-[1.15em] leading-tight [overflow-wrap:anywhere]">
+              <b>{nameOf(entry.playerId)}</b> {line(entry)}
             </span>
           </li>
         ))}
       </ul>
+    </Sheet>
+  );
+}
+
+function Offers({ view, who }: PanelProps) {
+  const { shown, hidden } = fitOffers(view.publicOffers, OFFER_LINES);
+  return (
+    <Sheet title={HOST.offers} className="shrink-0">
+      {shown.length === 0 && <p className="text-[1.15em] leading-snug">{HOST.noOffers}</p>}
+      <ul className="flex flex-col gap-[0.3em]">
+        {shown.map((offer) => (
+          <li
+            key={offer.id}
+            className="vt-card flex flex-wrap items-center gap-x-[0.5em] rounded-lg border-l-[0.5em] px-[0.5em] leading-[1.7]"
+            style={{ borderColor: who(offer.fromId).color, background: "#fbe8c2" }}
+          >
+            <span className="flex w-[8em] min-w-0 items-center gap-1 text-[1.15em] font-black">
+              <GuildEmblem
+                guild={who(offer.fromId).guild}
+                color={who(offer.fromId).color}
+                className="align-middle"
+              />
+              <span className="truncate">{who(offer.fromId).name}</span>
+            </span>
+            <span className="sr-only">{HOST.gives}</span>
+            <BundleLine value={offer.give} className="text-[1.2em]" />
+            <span className="font-black" aria-hidden>
+              →
+            </span>
+            <span className="sr-only">{HOST.wants}</span>
+            <BundleLine value={offer.want} className="text-[1.2em]" />
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && <p className="text-[1.05em] font-bold">{HOST.moreOffers(hidden)}</p>}
+    </Sheet>
+  );
+}
+
+function TributePanel({ view, who }: PanelProps) {
+  const paid = view.log.flatMap((e) => (e.kind === "tribute" ? [e] : []));
+  return (
+    <Sheet title={HOST.tributeTitle}>
+      <p className="text-[1.2em] leading-snug">{HOST.tributeHint}</p>
+      <ul className="flex flex-col gap-[0.4em]">
+        {view.tribute.map((t) => (
+          <li key={t.playerId} className="flex items-center justify-between gap-2">
+            <PlayerTag who={who(t.playerId)} className="text-[1.35em]" />
+            <span
+              className="shrink-0 rounded-full px-[0.7em] text-[1.35em] font-black"
+              style={{ background: "#b3261e", color: SKY.cream }}
+            >
+              {HOST.owes(t.count)}
+            </span>
+          </li>
+        ))}
+        {paid.map((e) => (
+          <li key={e.id} className="flex items-center justify-between gap-2">
+            <PlayerTag who={who(e.playerId)} className="text-[1.25em]" />
+            <span className="shrink-0 text-[1.2em] font-bold" style={{ color: "#1f6b3a" }}>
+              <Icon name="check" /> {HOST.paid(e.count)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+function GuardianPanel({ view, who }: PanelProps) {
+  if (view.activeId === null) return null;
+  return (
+    <Sheet className="items-center text-center">
+      <GuardianIcon className="h-[8em] w-[9em]" />
+      <p className="line-clamp-3 text-[1.8em] font-black leading-tight [overflow-wrap:anywhere]">
+        {HOST.guardianMoving(who(view.activeId).name)}
+      </p>
+      <p className="text-[1.25em] font-bold">
+        {HOST.guardianAt(isleLabel(view.guardian, view.isles))}
+      </p>
+      <p className="text-[1.2em] leading-snug">{HOST.guardianHint}</p>
     </Sheet>
   );
 }
@@ -307,37 +252,32 @@ export function PhasePanel({ view, who }: PanelProps) {
   switch (view.phase) {
     case "placement":
       return <PlacementPanel view={view} who={who} />;
-    case "wind":
-      return <WindPanel view={view} who={who} />;
-    case "fair":
-      return <FairPanel view={view} who={who} />;
-    case "planning":
+    case "roll":
+      return <RollPanel view={view} who={who} />;
+    case "dice":
+      return <DicePanel view={view} who={who} />;
+    case "tribute":
       return (
-        <Sheet title={HOST.planningTitle}>
-          <p className="text-[1.2rem]">{HOST.planningHint}</p>
-          <Waiting view={view} who={who} done={HOST.ready} todo={HOST.thinking} />
-        </Sheet>
+        <>
+          <RollResult dice={view.dice} />
+          <TributePanel view={view} who={who} />
+        </>
       );
-    case "resolution":
-      return <ResolutionPanel view={view} who={who} />;
-    case "round_end":
-      return <RoundEndPanel view={view} who={who} />;
-    case "storm_vote":
+    case "guardian":
       return (
-        <Sheet title={HOST.voteTitle}>
-          <p className="text-[1.2rem]">{HOST.voteHint}</p>
-          <Waiting view={view} who={who} done={HOST.voted} todo={HOST.thinking} />
-        </Sheet>
+        <>
+          <RollResult dice={view.dice} />
+          <GuardianPanel view={view} who={who} />
+        </>
       );
-    case "storm_result":
-      return view.storm ? (
-        <Sheet>
-          <p className="text-[1.75rem] font-black leading-snug">
-            {HOST.stormResult(view.storm.sector)}
-          </p>
-          <p className="text-[1.3rem]">{HOST.stormEffect(view.storm.roundsLeft)}</p>
-        </Sheet>
-      ) : null;
+    case "turn":
+      return (
+        <>
+          <RollResult dice={view.dice} />
+          <Offers view={view} who={who} />
+          <Log view={view} who={who} />
+        </>
+      );
     case "intro":
     case "final":
       return null;

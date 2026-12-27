@@ -4,16 +4,18 @@ import { SKY } from "./look";
 
 /* Own animations of the TV; the map's ones live in `board-map.tsx`. */
 const CSS = `
-@keyframes vt-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes vt-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 @keyframes vt-drift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
 @keyframes vt-card { from { opacity: 0; transform: translateY(1.2rem) rotate(-2deg) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes vt-shake { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-6px); } }
 @keyframes vt-jump { 0% { opacity: 0; transform: translateY(34px) scale(.3); } 60% { opacity: 1; transform: translateY(-16px) scale(1.2); } 100% { opacity: 1; transform: none; } }
-.vt-float { animation: vt-float 7s ease-in-out infinite; }
+.vt-bob { animation: vt-bob 7s ease-in-out infinite; }
+.vt-shake { animation: vt-shake .35s ease-in-out infinite; }
 .vt-drift { animation: vt-drift 18s ease-in-out infinite alternate; }
 .vt-card { animation: vt-card .45s ease-out both; }
 .vt-jump { animation: vt-jump .8s ease-out both; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: reduce) {
-  .vt-float, .vt-drift, .vt-card, .vt-jump { animation: none; }
+  .vt-bob, .vt-shake, .vt-drift, .vt-card, .vt-jump { animation: none; }
 }
 `;
 
@@ -32,7 +34,7 @@ function Balloon({
 }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${size})`}>
-      <g className="vt-float" style={{ animationDelay: `${delay}s` }}>
+      <g className="vt-bob" style={{ animationDelay: `${delay}s` }}>
         <path
           d="M0-60C34-60 46-34 40-12 34 10 14 26 8 40H-8C-14 26-34 10-40-12-46-34-34-60 0-60Z"
           fill={color}

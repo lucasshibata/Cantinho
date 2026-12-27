@@ -16,12 +16,12 @@ afterEach(async () => {
 
 interface View {
   phase: string;
-  buildings: unknown[];
-  placement: { playerId: string } | null;
+  bases: unknown[];
+  activeId: string | null;
   mine?: {
     ready: boolean;
     resources: unknown;
-    placement: { nodeId: string; edgeIds: string[] }[] | null;
+    placement: { cloudId: string; edgeIds: string[] }[] | null;
   } | null;
 }
 
@@ -49,13 +49,18 @@ describe("ventania in a real room", () => {
     }
     await until(host, (v) => v.phase === "placement");
 
-    const onTurn = () => players.find((p) => p.id === view(host).placement!.playerId)!;
+    const onTurn = () => players.find((p) => p.id === view(host).activeId)!;
     const first = onTurn();
     await until(first, (v) => !!v.mine?.placement);
     const spot = view(first).mine!.placement![0]!;
-    first.input({ type: "place", nodeId: spot.nodeId, edgeId: spot.edgeIds[0], reqId: "place-1" });
-    await until(host, (v) => v.buildings.length === 1);
-    await until(first, (v) => v.buildings.length === 1);
+    first.input({
+      type: "place",
+      cloudId: spot.cloudId,
+      edgeId: spot.edgeIds[0],
+      reqId: "place-1",
+    });
+    await until(host, (v) => v.bases.length === 1);
+    await until(first, (v) => v.bases.length === 1);
 
     const before = view(first);
     const id = first.id;
@@ -68,7 +73,7 @@ describe("ventania in a real room", () => {
     await until(first, (v) => v.phase === "placement");
     expect(first.id).toBe(id);
     expect(view(first).mine).toEqual(before.mine);
-    expect(view(first).buildings).toEqual(before.buildings);
+    expect(view(first).bases).toEqual(before.bases);
 
     for (const snapshot of host.states) {
       if (snapshot.game) expect(snapshot.game.view).not.toHaveProperty("mine");

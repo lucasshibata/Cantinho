@@ -1,17 +1,18 @@
 /**
- * Shared contract of Ventania. Safe to import from host and controller. Owned by the coordinator:
- * the engine produces these shapes, the UI and the bots only read them.
+ * Shared contract of Ventania. Safe to import from host and controller: the engine produces these
+ * shapes, the UI and the bots only read them.
  *
- * Vocabulary (pt-BR on screen): isle = "ilhota", bridge = "ponte", workshop = "oficina",
- * atelier = "ateliê", order = "encomenda", invention = "invento", fair = "Feira",
- * bazaar = "Grande Bazar", prestige = "Prestígio", guild = "guilda", bank = "banco".
+ * Vocabulary (pt-BR on screen): isle = "ilha", cloud = "nuvem", bridge = "ponte de nuvem",
+ * base = "base" (outpost = "posto", village = "vila", citadel = "cidadela"), guardian =
+ * "Guardião dos Céus" (a sky dragon), lair = "Caverna do Guardião", tribute = "tributo",
+ * order = "encomenda", invention = "invento", prestige = "Prestígio", guild = "guilda", bank = "banco".
  *
  * SECRETS. Everything in `PublicView` and in `GameEvent` reaches every device in the room. The
- * content of hands, invention cards, plans, votes, who picked which resource, directed offers, the
- * order of any deck and the reasons why an input was refused may only appear in the `PrivateView`
- * of the player they belong to. `room.emit` is a BROADCAST: never put any of that in an event.
+ * content of hands, invention cards, directed offers, what was stolen or paid as tribute, the order
+ * of any deck and the reasons why an input was refused may only appear in the `PrivateView` of the
+ * player they belong to. `room.emit` is a BROADCAST: never put any of that in an event.
  */
-import type { Sector } from "./map";
+import type { MapSize } from "./map";
 
 export type Resource = "cloth" | "copper" | "seeds" | "glass" | "amber";
 export const RESOURCES: readonly Resource[] = ["cloth", "copper", "seeds", "glass", "amber"];
@@ -30,13 +31,13 @@ export interface OrderCard {
 export type InventionKind =
   /** Fole de Bolso: take 2 resources of your choice. */
   | "bellows"
-  /** Corda Encantada: your next bridge this round is free. */
+  /** Novelo de Nuvem: your next bridge this turn is free. */
   | "rope"
-  /** Selo do Bazar: your next 2 bank trades this round are 1 for 1. */
+  /** Selo do Mercador: your next 2 bank trades this turn are 1 for 1. */
   | "seal"
-  /** Cata-vento: your buildings in one sector (not in the storm) produce as a breeze now. */
-  | "vane"
-  /** Vale-Encomenda: your next order this round needs 1 unit less of its most demanded resource. */
+  /** Flauta do Guardião: move the Guardian now (and steal), without tribute. */
+  | "flute"
+  /** Vale-Encomenda: your next order this turn needs 1 unit less of its most demanded resource. */
   | "voucher";
 
 export interface InventionCard {
@@ -48,43 +49,56 @@ export interface InventionCard {
 /* ---------------------------------- state ---------------------------------- */
 
 export type Phase =
-  /** Quick tutorial on the TV; ends when everyone is ready or by the clock. */
+  /** Quick rules on the TV; ends when everyone is ready or by the clock. */
   | "intro"
-  /** Snake order: each turn is one free workshop plus one free adjacent bridge. */
+  /** Snake order: each turn is one free outpost plus one free bridge that leaves it. */
   | "placement"
-  /** Wind revealed and production done; those who got nothing pick 1 resource. */
-  | "wind"
-  | "fair"
-  | "planning"
-  /** The TV shows one action every RESOLVE_STEP_MS. */
-  | "resolution"
-  | "round_end"
-  | "storm_vote"
-  | "storm_result"
+  /** The active player taps to roll the 2 dice. */
+  | "roll"
+  /** Dice, and what they produced, on the TV. */
+  | "dice"
+  /** After a 7: whoever holds too much chooses what to pay. Several players at the same time. */
+  | "tribute"
+  /** The active player moves the Guardian (after a 7, or with the flute). */
+  | "guardian"
+  /** The active player trades, builds, delivers and plays inventions, in any order. */
+  | "turn"
   | "final";
 
-export interface Building {
-  nodeId: string;
-  playerId: string;
-  kind: "workshop" | "atelier";
+/** Level 1, 2 and 3 of a base. */
+export type BaseKind = "outpost" | "village" | "citadel";
+
+export interface Isle {
+  /** null = the Guardian's cave. */
+  resource: Resource | null;
+  /** 2 to 12, never 7; null = the cave. */
+  number: number | null;
 }
+/** One per cloud at most. */
+export interface Base {
+  cloudId: string;
+  playerId: string;
+  kind: BaseKind;
+}
+/** One per edge at most. */
 export interface Bridge {
   edgeId: string;
   playerId: string;
 }
 
-export type PlannedAction =
+export type BuildAction =
   | { kind: "bridge"; edgeId: string }
-  | { kind: "workshop"; nodeId: string }
-  | { kind: "atelier"; nodeId: string }
+  /** outpost: an empty cloud. village: over my outpost. citadel: over my village. */
+  | { kind: BaseKind; cloudId: string }
   | { kind: "order"; orderId: string }
+  /** Buys a card from the deck (it can be played from the next turn on). */
   | { kind: "invention" };
-export type ActionKind = PlannedAction["kind"];
+export type BuildKind = BuildAction["kind"];
 
 export interface Offer {
   id: string;
   fromId: string;
-  /** null = to everyone. */
+  /** null = to everyone (only from the active player). Otherwise one of the two is the active one. */
   toId: string | null;
   /** What `fromId` gives. */
   give: Bundle;
@@ -96,22 +110,26 @@ export interface Offer {
   isCounter: boolean;
 }
 
-/** An action already shown on the TV. */
-export interface ResolvedAction {
+/** Public record of what happened in the current turn. */
+export type LogAction =
+  | { kind: "bridge"; edgeId: string }
+  | { kind: BaseKind; cloudId: string }
+  | { kind: "order"; card: OrderCard }
+  /** Bought. */
+  | { kind: "invention" }
+  | { kind: "played"; invention: InventionKind }
+  /** null = the bank. No contents: they are private. */
+  | { kind: "trade"; withId: string | null }
+  | { kind: "tribute"; count: number }
+  /** `victimId`: who lost 1 resource (null = nobody to steal from). */
+  | { kind: "guardian"; isleId: string; victimId: string | null };
+export type LogEntry = LogAction & {
+  id: string;
   playerId: string;
-  /** 1st or 2nd action of the plan. */
-  slot: 1 | 2;
-  action: PlannedAction;
-  ok: boolean;
-  /** pt-BR, public (e.g. "A ilhota já está cheia"), null when ok. Never says what someone holds. */
-  reason: string | null;
-  /** Filled for orders, so that the TV can draw the card. */
-  order: OrderCard | null;
-  prestigeGained: number;
-}
+};
 
-/** What a played invention still gives this round; reset at the start of every round. */
-export interface RoundPerks {
+/** What a played invention still gives this turn; reset at the start of every turn. */
+export interface TurnPerks {
   inventionsPlayed: number;
   freeBridge: boolean;
   sealTrades: number;
@@ -120,21 +138,16 @@ export interface RoundPerks {
 
 export interface OrderSlot {
   card: OrderCard;
-  /** Delivered this round; replaced at the end of the round. */
+  /** Delivered this turn; replaced when the turn ends. */
   deliveredBy: string | null;
 }
 
-export interface TradeRecord {
-  id: string;
-  aId: string;
-  /** null = the bank. */
-  bId: string | null;
-}
-
-export interface Storm {
-  sector: Sector;
-  /** Last round in which the sector does not produce. */
-  untilRound: number;
+export interface Production {
+  isleId: string;
+  cloudId: string;
+  playerId: string;
+  resource: Resource;
+  amount: number;
 }
 
 export interface FinalRow {
@@ -155,41 +168,43 @@ export interface State {
   deadlineAt: number | null;
   /** Length of the running clock. */
   phaseMs: number;
-  /** 0 before the first wind. */
+  /** The running clock was cut because the awaited player is gone. */
+  absentClock: boolean;
+  /** 0 during intro and placement. */
   round: number;
   /** Seat order never changes (it defines the guild); removed seats stay here. */
   seatIds: string[];
   removedIds: string[];
-  /** Initiative of the current round (active seats). The drawn order at the start. */
-  initiative: string[];
-  /** Resource of every isle by node id. */
-  isles: Record<string, Resource>;
-  buildings: Building[];
+  /** Active seats in turn order (drawn at the start). */
+  turnOrder: string[];
+  /** Whose turn it is; null outside the turns. */
+  activeId: string | null;
+  mapSize: MapSize;
+  /** By isle id. */
+  isles: Record<string, Isle>;
+  bases: Base[];
   bridges: Bridge[];
-  /** Everything a player holds, including what a plan reserved. SECRET. */
+  /** Isle where the Guardian is: it produces nothing. */
+  guardian: string;
+  /** SECRET. */
   hands: Record<string, Bundle>;
-  /** Got the one-time prestige for linking to the Bazar. */
-  bazaarLinked: string[];
   ordersDelivered: Record<string, number>;
   /** Prestige earned with orders. */
   orderPrestige: Record<string, number>;
   /** Player ids still to place, in order (snake); [0] is on turn. */
   placementQueue: string[];
-  /** SECRET order; draw from the end. */
-  windDeck: Sector[];
-  windDiscard: Sector[];
-  wind: { strong: Sector; breeze: Sector } | null;
-  /** Units produced this round (`wind`), by building. */
-  production: { nodeId: string; playerId: string; amount: number }[];
-  /** Must still pick a resource in `wind`. */
-  mustChoose: string[];
+  dice: [number, number] | null;
+  /** What the last roll produced. */
+  production: Production[];
+  /** Units each player still has to pay. */
+  tribute: Record<string, number>;
+  /** Time left of the turn interrupted by the flute; null = the Guardian came from a 7. */
+  turnLeftMs: number | null;
   offers: Offer[];
-  trades: TradeRecord[];
-  perks: Record<string, RoundPerks>;
-  /** Played this fair. */
-  playedInventions: { playerId: string; kind: InventionKind }[];
-  /** What each player got from the wind this round. SECRET (it includes picked resources). */
-  gains: Record<string, Bundle>;
+  /** Current turn, oldest first. */
+  log: LogEntry[];
+  /** Of the active player. */
+  perks: TurnPerks;
   orderDeck: OrderCard[];
   orderDiscard: OrderCard[];
   /** Always OPEN_ORDERS slots. */
@@ -198,20 +213,16 @@ export interface State {
   inventionDiscard: InventionCard[];
   /** SECRET. */
   inventions: Record<string, InventionCard[]>;
-  /** SECRET until resolved. Nothing is paid before the action resolves: reserved = sum of costs. */
-  plans: Record<string, PlannedAction[]>;
+  /** Card ids bought in this turn: not playable yet. SECRET. */
+  freshInventions: string[];
   readyIds: string[];
-  /** Steps still to show, in order. SECRET. */
-  resolutionQueue: { playerId: string; slot: 1 | 2; action: PlannedAction }[];
-  resolved: ResolvedAction[];
-  /** SECRET. */
-  votes: Record<string, Sector>;
-  storm: Storm | null;
-  /** Last private message per player (refusals, "Fulano aceitou sua oferta"...). SECRET. */
+  /** When each disconnected human dropped. */
+  goneAt: Record<string, number>;
+  /** Last private message per player. SECRET. */
   notices: Record<string, Notice>;
   /** Last request ids per player (idempotency). */
   seenRequests: Record<string, string[]>;
-  /** Counter behind offer, trade and notice ids. */
+  /** Counter behind offer, log and notice ids. */
   nextId: number;
   ranking: FinalRow[] | null;
 }
@@ -226,29 +237,30 @@ export interface Notice {
 /* ---------------------------------- inputs ---------------------------------- */
 
 export type Command =
-  /** intro, fair, planning. Any other command of the same player sets their ready back to false. */
+  /** intro */
   | { type: "ready"; value: boolean }
-  /** placement, on turn. */
-  | { type: "place"; nodeId: string; edgeId: string }
-  /** wind, when `mustChoose`. */
-  | { type: "choose_resource"; resource: Resource }
-  /* fair */
+  /** placement, on turn */
+  | { type: "place"; cloudId: string; edgeId: string }
+  /** roll, on turn */
+  | { type: "roll" }
+  /** tribute, when I owe: exactly `mine.tribute` units */
+  | { type: "pay_tribute"; give: Bundle }
+  /** guardian, on turn. `victimId` is required when the isle has victims. */
+  | { type: "move_guardian"; isleId: string; victimId: string | null }
+  /* turn, any player (one of the two sides must be the active player) */
   | { type: "create_offer"; toId: string | null; give: Bundle; want: Bundle }
   | { type: "cancel_offer"; offerId: string }
   | { type: "accept_offer"; offerId: string }
   | { type: "refuse_offer"; offerId: string }
   /** Sends a new offer back to the author; `give` is what the sender of this command gives. */
   | { type: "counter_offer"; offerId: string; give: Bundle; want: Bundle }
+  /* turn, active player only */
   /** One trade: pays the current rate of `give` and gets 1 `get`. */
   | { type: "bank_trade"; give: Resource; get: Resource }
-  /** `picks`: only bellows (exactly BELLOWS_PICKS, repeats allowed). `sector`: only vane. */
-  | { type: "play_invention"; cardId: string; picks?: Resource[]; sector?: Sector }
-  /* planning */
-  | { type: "add_action"; action: PlannedAction }
-  /** Also drops the later action if it is not possible without this one. */
-  | { type: "remove_action"; index: number }
-  /** storm_vote; may be changed until the end (ends when every connected player voted). */
-  | { type: "vote"; sector: Sector };
+  /** `picks`: only bellows (exactly BELLOWS_PICKS, repeats allowed). */
+  | { type: "play_invention"; cardId: string; picks?: Resource[] }
+  | { type: "build"; action: BuildAction }
+  | { type: "end_turn" };
 
 /** `reqId` is made by the client once per intention; a repeated id is ignored by the server. */
 export type Input = Command & { reqId: string };
@@ -260,12 +272,10 @@ export interface SeatView {
   /** Index in `GUILDS` (texts.ts): name and symbol. The color is the player's room color. */
   guild: number;
   prestige: number;
-  /** Total held, INCLUDING what a plan reserved (so that it gives no hint about the plan). */
   resourceCount: number;
   inventionCount: number;
   ordersDelivered: number;
-  bazaarLinked: boolean;
-  /** Ready (intro/fair/planning) or voted (storm_vote). */
+  /** intro only. */
   ready: boolean;
   removed: boolean;
 }
@@ -279,42 +289,48 @@ export interface PublicView {
   /** Clocks are stopped because no human is connected. */
   paused: boolean;
   round: number;
-  isles: Record<string, Resource>;
-  buildings: Building[];
+  /** Which board (`mapOf`). */
+  mapSize: MapSize;
+  isles: Record<string, Isle>;
+  bases: Base[];
   bridges: Bridge[];
+  /** Isle id. */
+  guardian: string;
   /** Seat order. */
   seats: SeatView[];
-  /** Active seats in the initiative order of this round. */
-  initiative: string[];
-  /** `turnsLeft` counts the current one. */
-  placement: { playerId: string; turnsLeft: number } | null;
-  wind: { strong: Sector; breeze: Sector } | null;
-  /** Filled during `wind` only. */
-  production: { nodeId: string; playerId: string; amount: number }[];
-  choosingIds: string[];
-  /** Offers to everyone (fair only). */
+  /** Active seats in turn order. */
+  turnOrder: string[];
+  /** Whose turn it is (placement included); null in intro and final. */
+  activeId: string | null;
+  /** Placements still to do, counting the current one; null outside placement. */
+  placementsLeft: number | null;
+  /** 2 = the order is coming back, and this outpost gives resources; null outside placement. */
+  placementRound: 1 | 2 | null;
+  /** From `dice` until the end of the turn; null in `roll`. */
+  dice: [number, number] | null;
+  /** What this roll produced (same lifetime as `dice`). */
+  production: Production[];
+  /** Who still owes tribute, and how much. */
+  tribute: { playerId: string; count: number }[];
+  /** Offers to everyone. */
   publicOffers: Offer[];
-  /** Trades of this fair, oldest first; no contents. */
-  trades: TradeRecord[];
-  /** Inventions played this fair, oldest first. */
-  playedInventions: { playerId: string; kind: InventionKind }[];
+  /** This turn, oldest first. */
+  log: LogEntry[];
   orders: OrderSlot[];
-  /** Actions shown so far in this round, oldest first (last = the one on screen). Kept in round_end. */
-  resolved: ResolvedAction[];
-  /** `roundsLeft` counts the current round while it is being played. */
-  storm: { sector: Sector; roundsLeft: number } | null;
+  /** The player everyone waits for is disconnected; `inMs` until the server moves on (0 = now). */
+  absent: { playerId: string; name: string; inMs: number } | null;
   ranking: FinalRow[] | null;
 }
 
 export type HostView = PublicView;
 
-/** An action type in the planning screen, given the actions already in the plan. */
-export interface ActionOption {
-  kind: ActionKind;
+export interface BuildOption {
+  kind: BuildKind;
+  /** null for orders (each one has its own). */
   cost: Bundle | null;
-  /** pt-BR reason ("Falta 1 Cobre", "Nenhuma ilhota livre ligada à sua rede"); null = possible. */
+  /** pt-BR reason ("Falta 1 Cobre", "Nenhuma nuvem livre na sua rede"); null = possible. */
   blocked: string | null;
-  /** Valid edge ids (bridge) or node ids (workshop, atelier); empty for the others. */
+  /** Valid edge ids (bridge) or cloud ids (bases); empty for the others and when blocked. */
   targets: string[];
 }
 
@@ -326,25 +342,36 @@ export interface OrderOption {
 }
 
 export interface PrivateView {
-  /** Everything I hold. */
   resources: Bundle;
-  /** `resources` minus what my plan reserved. */
-  available: Bundle;
+  /** intro */
   ready: boolean;
-  canReady: boolean;
-  /** Placement on my turn: free isles, each with its free edges. */
-  placement: { nodeId: string; edgeIds: string[] }[] | null;
-  mustChoose: boolean;
-  /** What I got from the wind this round (incl. the picked resource); null outside `wind`. */
+  /** placement on my turn: free clouds, each with its free edges. */
+  placement: { cloudId: string; edgeIds: string[] }[] | null;
+  /** `roll` phase and it is my turn. */
+  canRoll: boolean;
+  /** What the dice gave me; null outside `dice`. */
   gains: Bundle | null;
-  /** Fair only. */
-  fair: {
+  /** Units I still have to pay; 0 = nothing. */
+  tribute: number;
+  /** `guardian` phase on my turn: where it may go, and who can be robbed there. */
+  guardian: { isleId: string; victims: string[] }[] | null;
+  /** `turn` phase only, for every player at the table. */
+  trade: {
     /** Mine, any target. */
     myOffers: Offer[];
     /** To me or to everyone, not refused by me, from others. `blocked`: why I can't accept. */
     incoming: { offer: Offer; blocked: string | null }[];
     /** Why I can't create another offer; null = can. */
     offerBlocked: string | null;
+    /** Who I may address an offer to (the active player: everyone; the others: only the active one). */
+    partners: string[];
+    /** I may offer to everyone at once (active player). */
+    canOfferAll: boolean;
+  } | null;
+  /** `turn` phase on my turn. */
+  build: {
+    options: BuildOption[];
+    orders: OrderOption[];
     /** Units I pay for 1 at the bank now. */
     bankRate: number;
     /** Trades left at the seal rate (0 = none). */
@@ -352,16 +379,6 @@ export interface PrivateView {
   } | null;
   /** My cards, always visible. `blocked`: why I can't play it now. */
   inventions: { card: InventionCard; blocked: string | null }[];
-  /** Sectors where the "vane" would produce something for me. */
-  vaneSectors: Sector[];
-  /** Planning only. */
-  planning: {
-    plan: { action: PlannedAction; cost: Bundle }[];
-    options: ActionOption[];
-    orders: OrderOption[];
-  } | null;
-  /** storm_vote only. */
-  vote: Sector | null;
   /** Last message for me; show it when `id` changes. */
   notice: Notice | null;
 }
@@ -377,16 +394,20 @@ export interface PlayerView extends PublicView {
 export type GameEvent =
   | { type: "phase"; phase: Phase }
   | { type: "placed"; playerId: string }
+  | { type: "rolled"; total: number }
   | { type: "trade"; aId: string; bId: string | null }
   | { type: "invention_played"; playerId: string; kind: InventionKind }
-  | { type: "resolved"; kind: ActionKind; ok: boolean };
+  | { type: "built"; playerId: string; kind: BuildKind }
+  | { type: "guardian_moved"; stole: boolean };
 
 const EVENT_TYPES: ReadonlySet<string> = new Set([
   "phase",
   "placed",
+  "rolled",
   "trade",
   "invention_played",
-  "resolved",
+  "built",
+  "guardian_moved",
 ]);
 export function isGameEvent(value: unknown): value is GameEvent {
   if (typeof value !== "object" || value === null) return false;

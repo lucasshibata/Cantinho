@@ -1,14 +1,8 @@
 /** Pure queries over the board and the seats of a match, plus the small types the engine shares. */
-import {
-  ATELIER_MULTIPLIER,
-  ATELIER_PRESTIGE,
-  BAZAAR_PRESTIGE,
-  BRIDGES_PER_EDGE,
-  WORKSHOPS_PER_ISLE,
-  WORKSHOP_PRESTIGE,
-} from "./constants";
-import { BAZAAR, EDGES, ISLES, edgesOf, getEdge, getIsle, type Edge, type Sector } from "./map";
-import type { Bridge, Building, GameEvent, Notice, State } from "./types";
+import { ABSENT_GRACE_MS, graceRemainingMs } from "@party-games/game-sdk";
+import { BASE_PRESTIGE } from "./constants";
+import { mapOf, type GameMap } from "./map";
+import type { Base, BaseKind, GameEvent, LogAction, Notice, State } from "./types";
 
 /** What the engine needs from the outside world (no clocks or randomness of its own). */
 export interface Ctx {
@@ -16,8 +10,7 @@ export interface Ctx {
   random: () => number;
   /** Bots count as connected. */
   connected: (playerId: string) => boolean;
-  /** There are humans in the match and none of them is connected: nothing moves. */
-  paused: boolean;
+  nameOf: (playerId: string) => string;
 }
 
 export type Result = { ok: true; events: GameEvent[] } | { ok: false; error: string };
@@ -25,10 +18,35 @@ export type Result = { ok: true; events: GameEvent[] } | { ok: false; error: str
 export const fail = (error: string): Result => ({ ok: false, error });
 export const done = (events: GameEvent[] = []): Result => ({ ok: true, events });
 
-export type Board = Pick<State, "buildings" | "bridges">;
+export type Board = Pick<State, "mapSize" | "bases" | "bridges">;
+
+export const boardMap = (board: Pick<State, "mapSize">): GameMap => mapOf(board.mapSize);
+
+export function shuffle<T>(items: readonly T[], random: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j] as T, copy[i] as T];
+  }
+  return copy;
+}
 
 export function activeIds(state: State): string[] {
   return state.seatIds.filter((id) => !state.removedIds.includes(id));
+}
+
+/** Who the table is waiting for alone (nobody in intro, tribute and final). */
+export function awaitedId(state: State): string | null {
+  if (state.phase === "placement") return state.placementQueue[0] ?? null;
+  return state.phase === "roll" || state.phase === "guardian" || state.phase === "turn"
+    ? state.activeId
+    : null;
+}
+
+/** Ms until the server moves on without this player; null = they are here. */
+export function absentMs(state: State, playerId: string, now: number): number | null {
+  const since = state.goneAt[playerId];
+  return since === undefined ? null : graceRemainingMs(since, now, ABSENT_GRACE_MS);
 }
 
 export function notify(
@@ -41,139 +59,122 @@ export function notify(
   state.notices[playerId] = { id: state.nextId, tone, message };
 }
 
-export function buildingsAt(board: Board, nodeId: string): Building[] {
-  return board.buildings.filter((b) => b.nodeId === nodeId);
-}
-export function bridgesAt(board: Board, edgeId: string): Bridge[] {
-  return board.bridges.filter((b) => b.edgeId === edgeId);
-}
-export function ownBuilding(board: Board, playerId: string, nodeId: string): Building | undefined {
-  return board.buildings.find((b) => b.nodeId === nodeId && b.playerId === playerId);
+export function record(state: State, playerId: string, action: LogAction): void {
+  state.nextId += 1;
+  state.log.push({ ...action, id: `l${state.nextId}`, playerId });
 }
 
-/** Isles with a building of the player plus both ends of their bridges (the Bazar included). */
+export function baseAt(board: Board, cloudId: string): Base | undefined {
+  return board.bases.find((b) => b.cloudId === cloudId);
+}
+export function bridgeTaken(board: Board, edgeId: string): boolean {
+  return board.bridges.some((b) => b.edgeId === edgeId);
+}
+
+/** Clouds with a base of the player plus both ends of their bridges. */
 export function networkOf(board: Board, playerId: string): Set<string> {
-  const nodes = new Set<string>();
-  for (const b of board.buildings) if (b.playerId === playerId) nodes.add(b.nodeId);
+  const clouds = new Set<string>();
+  for (const b of board.bases) if (b.playerId === playerId) clouds.add(b.cloudId);
   for (const b of board.bridges) {
-    const edge = b.playerId === playerId ? getEdge(b.edgeId) : undefined;
+    const edge = b.playerId === playerId ? boardMap(board).edge(b.edgeId) : undefined;
     if (edge) {
-      nodes.add(edge.a);
-      nodes.add(edge.b);
+      clouds.add(edge.a);
+      clouds.add(edge.b);
     }
   }
-  return nodes;
+  return clouds;
 }
 
-export function edgeHasRoom(board: Board, playerId: string, edgeId: string): boolean {
-  const there = bridgesAt(board, edgeId);
-  return there.length < BRIDGES_PER_EDGE && !there.some((b) => b.playerId === playerId);
-}
-export function isleHasRoom(board: Board, playerId: string, nodeId: string): boolean {
-  const there = buildingsAt(board, nodeId);
-  return there.length < WORKSHOPS_PER_ISLE && !there.some((b) => b.playerId === playerId);
+/** Empty, and with no base on any neighbour cloud (the distance rule). */
+export function cloudIsFree(board: Board, cloudId: string): boolean {
+  const cloud = boardMap(board).cloud(cloudId);
+  return !!cloud && ![cloudId, ...cloud.neighbours].some((id) => baseAt(board, id));
 }
 
 export function validBridges(board: Board, playerId: string): string[] {
   const network = networkOf(board, playerId);
-  return EDGES.filter(
-    (e) => (network.has(e.a) || network.has(e.b)) && edgeHasRoom(board, playerId, e.id),
-  ).map((e) => e.id);
+  return boardMap(board)
+    .edges.filter((e) => (network.has(e.a) || network.has(e.b)) && !bridgeTaken(board, e.id))
+    .map((e) => e.id);
 }
-export function validWorkshops(board: Board, playerId: string): string[] {
-  const network = networkOf(board, playerId);
-  return ISLES.filter((i) => network.has(i.id) && isleHasRoom(board, playerId, i.id)).map(
-    (i) => i.id,
-  );
+export function validOutposts(board: Board, playerId: string): string[] {
+  return [...networkOf(board, playerId)].filter((id) => cloudIsFree(board, id));
 }
-export function validAteliers(board: Board, playerId: string): string[] {
-  return board.buildings
-    .filter((b) => b.playerId === playerId && b.kind === "workshop")
-    .map((b) => b.nodeId);
+/** Own bases of `kind` (to upgrade). */
+export function ownBases(board: Board, playerId: string, kind: BaseKind): string[] {
+  return board.bases
+    .filter((b) => b.playerId === playerId && b.kind === kind)
+    .map((b) => b.cloudId);
 }
 
-export function otherEnd(edge: Edge, nodeId: string): string {
-  return edge.a === nodeId ? edge.b : edge.a;
-}
-
-/** Free isles with their free edges, for the initial placement. */
-export function placementOptions(
-  board: Board,
-  playerId: string,
-): { nodeId: string; edgeIds: string[] }[] {
-  return ISLES.filter((i) => isleHasRoom(board, playerId, i.id))
-    .map((i) => ({
-      nodeId: i.id,
-      edgeIds: edgesOf(i.id)
-        .filter((e) => edgeHasRoom(board, playerId, e.id))
-        .map((e) => e.id),
-    }))
+/** Free clouds with their free edges, for the initial placement. */
+export function placementOptions(board: Board): { cloudId: string; edgeIds: string[] }[] {
+  return boardMap(board)
+    .clouds.filter((c) => cloudIsFree(board, c.id))
+    .map((c) => ({ cloudId: c.id, edgeIds: c.edges.filter((e) => !bridgeTaken(board, e)) }))
     .filter((o) => o.edgeIds.length > 0);
 }
 
+/** In how many of the 36 rolls of 2 dice a number comes up. */
+export function pips(number: number | null): number {
+  return number === null ? 0 : 6 - Math.abs(7 - number);
+}
+
+/** How good a cloud is to build on, from public information: luck of its isles and new resources. */
+export function cloudValue(state: State, playerId: string, cloudId: string): number {
+  const map = boardMap(state);
+  const mine = new Set(
+    state.bases
+      .filter((b) => b.playerId === playerId)
+      .flatMap((b) => map.cloud(b.cloudId)?.isles ?? [])
+      .map((id) => state.isles[id]?.resource),
+  );
+  const isles = (map.cloud(cloudId)?.isles ?? []).map((id) => state.isles[id]);
+  const resources = new Set(isles.map((i) => i?.resource).filter((r) => r));
+  let value = isles.reduce((sum, i) => sum + pips(i?.number ?? null), 0);
+  for (const r of resources) value += mine.has(r) ? 0.5 : 2;
+  return value;
+}
+
 /**
- * A sensible initial placement from public information only: new sectors and resources first,
- * not crowded, and the bridge to the Bazar when the isle touches it. Used by the bots and by the
- * server when the clock of a placement runs out.
+ * A sensible initial placement, from public information only. Used by the bots and by the server
+ * when the clock of a placement runs out.
  */
 export function bestPlacement(
   state: State,
   playerId: string,
-): { nodeId: string; edgeId: string } | null {
-  const mine = state.buildings.filter((b) => b.playerId === playerId).map((b) => getIsle(b.nodeId));
-  const sectors = new Set(mine.map((i) => i?.sector));
-  const resources = new Set(mine.map((i) => i && state.isles[i.id]));
-  const score = (nodeId: string): number => {
-    const isle = getIsle(nodeId);
-    if (!isle) return 0;
-    const resource = state.isles[nodeId];
-    let value = sectors.has(isle.sector) ? 0 : 4;
-    value += resources.has(resource) ? 0 : 3;
-    value += resource === "amber" ? 0 : 1;
-    value +=
-      isle.ring === 0 && !state.bazaarLinked.includes(playerId) ? 2.5 : isle.ring === 1 ? 1 : 0;
-    value -= buildingsAt(state, nodeId).length;
-    return value;
-  };
-  const options = placementOptions(state, playerId);
-  let best: (typeof options)[number] | undefined;
-  for (const option of options)
-    if (!best || score(option.nodeId) > score(best.nodeId)) best = option;
+): { cloudId: string; edgeId: string } | null {
+  const map = boardMap(state);
+  const value = (cloudId: string) => cloudValue(state, playerId, cloudId);
+  const best = placementOptions(state).sort((a, b) => value(b.cloudId) - value(a.cloudId))[0];
   if (!best) return null;
-  const toBazaar = best.edgeIds.find((id) => getEdge(id)?.a === BAZAAR);
-  const nodeId = best.nodeId;
-  const outward = [...best.edgeIds].sort((a, b) => neighbourScore(b) - neighbourScore(a));
-  function neighbourScore(edgeId: string): number {
-    const edge = getEdge(edgeId);
-    if (!edge) return 0;
-    const next = otherEnd(edge, nodeId);
-    return next === BAZAAR ? 0 : score(next);
-  }
-  const edgeId = (!state.bazaarLinked.includes(playerId) ? toBazaar : undefined) ?? outward[0];
-  return edgeId ? { nodeId, edgeId } : null;
+  // The bridge that points to the best cloud two steps away.
+  const promise = (edgeId: string): number => {
+    const edge = map.edge(edgeId);
+    const next = map.cloud(edge?.a === best.cloudId ? edge.b : (edge?.a ?? ""));
+    const beyond = (next?.neighbours ?? []).filter(
+      (id) => id !== best.cloudId && cloudIsFree(state, id),
+    );
+    return Math.max(0, ...beyond.map(value));
+  };
+  const edgeId = [...best.edgeIds].sort((a, b) => promise(b) - promise(a))[0];
+  return edgeId ? { cloudId: best.cloudId, edgeId } : null;
 }
 
-export function stormSector(state: State): Sector | null {
-  return state.storm && state.round <= state.storm.untilRound ? state.storm.sector : null;
-}
-
-/** Units a building gives for a wind of `base` units. */
-export function yieldOf(building: Building, base: number): number {
-  return base * (building.kind === "atelier" ? ATELIER_MULTIPLIER : 1);
+/** Who can be robbed around an isle: owners of bases there, holding something, except `thiefId`. */
+export function victimsAt(state: State, isleId: string, thiefId: string): string[] {
+  const clouds = boardMap(state).isle(isleId)?.clouds ?? [];
+  const owners = state.bases.filter((b) => clouds.includes(b.cloudId)).map((b) => b.playerId);
+  return activeIds(state).filter(
+    (id) =>
+      id !== thiefId &&
+      owners.includes(id) &&
+      Object.values(state.hands[id] ?? {}).some((units) => units > 0),
+  );
 }
 
 export function prestigeOf(state: State, playerId: string): number {
-  const built = state.buildings
+  return state.bases
     .filter((b) => b.playerId === playerId)
-    .reduce((sum, b) => sum + (b.kind === "atelier" ? ATELIER_PRESTIGE : WORKSHOP_PRESTIGE), 0);
-  const bazaar = state.bazaarLinked.includes(playerId) ? BAZAAR_PRESTIGE : 0;
-  return built + bazaar + (state.orderPrestige[playerId] ?? 0);
-}
-
-/** Adds a bridge and awards the one-time Bazar link. */
-export function placeBridge(state: State, playerId: string, edgeId: string): void {
-  state.bridges.push({ edgeId, playerId });
-  if (getEdge(edgeId)?.a === BAZAAR && !state.bazaarLinked.includes(playerId)) {
-    state.bazaarLinked.push(playerId);
-  }
+    .reduce((sum, b) => sum + BASE_PRESTIGE[b.kind], state.orderPrestige[playerId] ?? 0);
 }

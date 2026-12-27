@@ -2,18 +2,23 @@ import { describe, expect, it } from "vitest";
 import { bundle } from "./bundle";
 import {
   canIncrement,
+  chosenVictim,
   counterDraft,
   draftProblem,
   emptyDraft,
   focusRatio,
+  isleAhead,
   makeRequestId,
-  newDirected,
+  newIncoming,
   nextRequest,
+  normalizeDraft,
   scrollFor,
+  sidesOfEdge,
   stepDraft,
+  stepTribute,
   stepZoom,
 } from "./controller-logic";
-import { BAZAAR, isleId } from "./map";
+import { mapOf } from "./map";
 import type { Offer } from "./types";
 
 const offer: Offer = {
@@ -62,17 +67,57 @@ describe("offer draft", () => {
   });
 });
 
-describe("notices and map", () => {
-  it("spots only new offers addressed to me", () => {
+describe("choices the server no longer offers", () => {
+  it("retargets an offer", () => {
+    const draft = { ...emptyDraft(), toId: "p-3" };
+    expect(normalizeDraft(draft, ["p-2"], false).toId).toBe("p-2");
+    expect(normalizeDraft(draft, ["p-2"], true).toId).toBeNull();
+    expect(normalizeDraft(draft, ["p-3"], false)).toBe(draft);
+    expect(normalizeDraft({ ...draft, counterOf: "o1" }, [], false).toId).toBe("p-3");
+  });
+
+  it("picks the only victim and drops an unknown one", () => {
+    expect(chosenVictim(["p-2"], null)).toBe("p-2");
+    expect(chosenVictim(["p-2", "p-3"], null)).toBeNull();
+    expect(chosenVictim(["p-2", "p-3"], "p-3")).toBe("p-3");
+    expect(chosenVictim([], "p-3")).toBeNull();
+  });
+
+  it("limits the tribute to what I hold and owe", () => {
+    const have = bundle({ cloth: 1, copper: 5 });
+    let give = bundle();
+    give = stepTribute(give, "cloth", 1, have, 3);
+    expect(stepTribute(give, "cloth", 1, have, 3)).toBe(give);
+    give = stepTribute(stepTribute(give, "copper", 1, have, 3), "copper", 1, have, 3);
+    expect(stepTribute(give, "copper", 1, have, 3)).toBe(give);
+    expect(stepTribute(give, "amber", -1, have, 3).amber).toBe(0);
+  });
+
+  it("spots new offers, directed or public", () => {
     const open = { ...offer, id: "o2", toId: null };
-    expect(newDirected(new Set(), [{ offer }, { offer: open }], "p-1")).toEqual(["o1"]);
-    expect(newDirected(new Set(["o1"]), [{ offer }], "p-1")).toEqual([]);
+    expect(newIncoming(new Set(["o1"]), [{ offer }, { offer: open }])).toEqual(["o2"]);
+  });
+});
+
+describe("map", () => {
+  const map = mapOf("small");
+  const cloud = map.clouds[0];
+  const edgeId = cloud?.edges[0] ?? "";
+
+  it("names a bridge by the isles around it", () => {
+    const sides = sidesOfEdge("small", edgeId);
+    expect(sides).toHaveLength(2);
+    const ahead = isleAhead("small", cloud?.id ?? "", edgeId);
+    expect(ahead).not.toBeNull();
+    expect(cloud?.isles).not.toContain(ahead);
+    expect(isleAhead("small", "nowhere", edgeId)).toBeNull();
   });
 
   it("centers on the targets", () => {
-    expect(focusRatio({})).toEqual({ x: 0.5, y: 0.5 });
-    expect(focusRatio({ nodes: [BAZAAR] })).toEqual({ x: 0.5, y: 0.5 });
-    expect(focusRatio({ nodes: [isleId(2, 2)] }).x).toBeGreaterThan(0.9);
+    expect(focusRatio("small", {})).toEqual({ x: 0.5, y: 0.5 });
+    expect(focusRatio("small", { isles: [map.lairId] }).y).toBeCloseTo(0.5);
+    expect(focusRatio("large", { clouds: ["c0"] }).y).toBeLessThan(0.3);
+    expect(focusRatio("small", { edges: [edgeId] }).y).toBeLessThan(0.5);
   });
 
   it("keeps scroll and zoom inside their limits", () => {

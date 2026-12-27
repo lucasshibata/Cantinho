@@ -1,221 +1,166 @@
 "use client";
 
-import { ATELIER_MULTIPLIER, STRONG_YIELD } from "./constants";
+import { Icon } from "@party-games/ui";
 import type { ReactNode } from "react";
-import { BRIDGE_COST, WORKSHOP_COST, ATELIER_COST } from "./constants";
-import { BundleLine, EmblemMark, ResourceIcon, ResourceMark, SKY } from "./look";
-import { ACTION_NAME } from "./texts";
-import { RESOURCES } from "./types";
+import { BaseIcon, GuardianIcon } from "./board-map";
+import {
+  BASE_COST,
+  BASE_KINDS,
+  BRIDGE_COST,
+  GUARDIAN_ROLL,
+  INVENTION_COST,
+  TARGET_PRESTIGE,
+} from "./constants";
+import { Die } from "./host-dice";
+import { BundleLine, RESOURCE_LOOK, ResourceIcon, ResourceMark, SKY } from "./look";
+import { BUILD_NAME } from "./texts";
+import { RESOURCES, type Resource } from "./types";
 
-const DEMO_COLORS = ["#ff5d73", "#ffd23f", "#3ecf8e", "#4cc9f0", "#b98cff", "#ff9f45"];
+/** Height shared by the drawings, so the card never jumps. */
+const BOX = "flex h-[15em] w-full shrink-0 items-center justify-center gap-[3em]";
 
 function Scene({ children }: { children: ReactNode }) {
   return (
-    <svg viewBox="0 0 600 200" className="h-[30vh] max-h-[18rem] w-full" aria-hidden>
+    <svg viewBox="0 0 600 220" className="h-full w-full" aria-hidden>
       {children}
     </svg>
   );
 }
 
-function Island({ x, y }: { x: number; y: number }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <path
-        d="M-60 0H60L38 24 10 34-28 26Z"
-        fill="#8a5a34"
-        stroke={SKY.ink}
-        strokeWidth={4}
-        strokeLinejoin="round"
-      />
-      <path
-        d="M-66 0C-46-18 46-18 66 0Z"
-        fill="#8cc65a"
-        stroke={SKY.ink}
-        strokeWidth={4}
-        strokeLinejoin="round"
-      />
-    </g>
-  );
-}
-
-function House({
+/** A small isle of the board: hexagon, resource and number. */
+function Isle({
   x,
   y,
-  guild,
-  tall = false,
+  resource,
+  number,
 }: {
   x: number;
   y: number;
-  guild: number;
-  tall?: boolean;
+  resource: Resource;
+  number: number;
 }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <path
-        d={tall ? "M-30 0V-52L-15-70 0-54 15-70 30-52V0Z" : "M-26 0V-34L0-56 26-34V0Z"}
-        fill={tall ? "#ffc93c" : SKY.cream}
+        d="M0-62 54-31V31L0 62-54 31V-31Z"
+        fill={RESOURCE_LOOK[resource].fill}
         stroke={SKY.ink}
-        strokeWidth={4}
+        strokeWidth={5}
         strokeLinejoin="round"
       />
-      <EmblemMark guild={guild} color={DEMO_COLORS[guild] ?? SKY.rose} x={0} y={-22} r={17} />
+      <ResourceMark resource={resource} x={0} y={-18} size={44} />
+      <circle cy={25} r={19} fill={SKY.cream} stroke={SKY.ink} strokeWidth={3} />
+      <text y={25} textAnchor="middle" dominantBaseline="central" fontSize={26} fill={SKY.ink}>
+        {number}
+      </text>
     </g>
   );
 }
 
-export function GuildsArt() {
+export function IslesArt() {
   return (
-    <Scene>
-      {DEMO_COLORS.map((color, i) => (
-        <g key={color} transform={`translate(${55 + i * 98} ${i % 2 ? 145 : 110})`}>
-          <Island x={0} y={0} />
-          <House x={0} y={-6} guild={i} />
-        </g>
-      ))}
-    </Scene>
-  );
-}
-
-export function WindArt() {
-  return (
-    <Scene>
-      <Island x={170} y={140} />
-      <House x={170} y={134} guild={0} />
-      <Island x={430} y={140} />
-      <House x={430} y={134} guild={1} tall />
-      <path
-        d="M30 40H110a16 16 0 1 0-16-16M50 68H140M230 30h60"
-        fill="none"
-        stroke={SKY.dusk}
-        strokeWidth={8}
-        strokeLinecap="round"
-      />
-      {[
-        { x: 232, label: `+${STRONG_YIELD}`, resource: "cloth" },
-        { x: 492, label: `+${STRONG_YIELD * ATELIER_MULTIPLIER}`, resource: "glass" },
-      ].map((m) => (
-        <g key={m.label} transform={`translate(${m.x} 60)`}>
-          <text
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={46}
-            fontWeight={900}
-            fill={SKY.ink}
-          >
-            {m.label}
-          </text>
-          <ResourceMark resource={m.resource as "cloth" | "glass"} x={60} y={0} size={60} />
-        </g>
-      ))}
-    </Scene>
-  );
-}
-
-export function BankArt() {
-  return (
-    <div className="flex h-[30vh] max-h-[18rem] flex-col items-center justify-center gap-6">
-      <div className="flex gap-6">
+    <div className={BOX}>
+      <div className="flex gap-[1em]">
         {RESOURCES.map((r) => (
-          <ResourceIcon key={r} resource={r} className="h-[5rem] w-[5rem]" />
+          <ResourceIcon key={r} resource={r} className="h-[5em] w-[5em]" />
         ))}
       </div>
-      <div className="flex items-center gap-6 text-[3rem] font-black">
-        <span className="flex">
-          {[0, 1, 2].map((i) => (
-            <ResourceIcon key={i} resource="copper" className="h-[4rem] w-[4rem]" />
-          ))}
-        </span>
-        <span>→</span>
-        <ResourceIcon resource="amber" className="h-[4rem] w-[4rem]" />
-      </div>
+      <p className="flex items-center gap-[0.2em] text-[5em] font-black">
+        <Icon name="star" /> {TARGET_PRESTIGE}
+      </p>
     </div>
   );
 }
 
-export function PlanArt() {
+export function CloudArt() {
   return (
-    <Scene>
-      {[1, 2].map((n) => (
-        <g key={n} transform={`translate(${n * 200} 100) rotate(${n === 1 ? -5 : 5})`}>
-          <rect
-            x={-70}
-            y={-85}
-            width={140}
-            height={170}
-            rx={14}
-            fill={SKY.dusk}
-            stroke={SKY.ink}
-            strokeWidth={5}
-          />
-          <rect
-            x={-55}
-            y={-70}
-            width={110}
-            height={140}
-            rx={8}
-            fill="none"
-            stroke={SKY.cream}
-            strokeWidth={3}
-            strokeDasharray="8 8"
-          />
-          <text
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={84}
-            fontWeight={900}
-            fill={SKY.cream}
-          >
-            {n}
-          </text>
-        </g>
-      ))}
-    </Scene>
+    <div className={BOX}>
+      <Scene>
+        <Isle x={246} y={79} resource="cloth" number={5} />
+        <Isle x={354} y={79} resource="glass" number={9} />
+        <Isle x={300} y={173} resource="seeds" number={4} />
+        <circle cx={300} cy={110} r={33} fill="#dfe9ff" stroke={SKY.ink} strokeWidth={4} />
+        <foreignObject x={274} y={82} width={52} height={52}>
+          <BaseIcon kind="outpost" className="block h-full w-full" />
+        </foreignObject>
+      </Scene>
+    </div>
+  );
+}
+
+export function DiceArt() {
+  return (
+    <div className={BOX}>
+      <span className="flex gap-[0.2em] text-[6em]">
+        <Die value={3} />
+        <Die value={5} />
+      </span>
+      <span className="text-[4em] font-black">→</span>
+      <svg viewBox="-60 -66 120 132" className="h-[11em] w-[10em]" aria-hidden>
+        <Isle x={0} y={0} resource="amber" number={8} />
+      </svg>
+    </div>
   );
 }
 
 export function BuildArt() {
+  const items = [
+    { key: "bridge", cost: BRIDGE_COST, art: <Puffs /> },
+    ...BASE_KINDS.map((kind) => ({
+      key: kind,
+      cost: BASE_COST[kind],
+      art: <BaseIcon kind={kind} className="h-[5em] w-[5em]" />,
+    })),
+  ] as const;
   return (
-    <div className="flex h-[30vh] max-h-[18rem] items-center justify-center gap-[3rem] text-[1.75rem] font-black">
-      {(
-        [
-          [ACTION_NAME.bridge, BRIDGE_COST],
-          [ACTION_NAME.workshop, WORKSHOP_COST],
-          [ACTION_NAME.atelier, ATELIER_COST],
-        ] as const
-      ).map(([name, cost]) => (
-        <div
-          key={name}
-          className="flex flex-col items-center gap-3 rounded-2xl border-4 px-6 py-4"
-          style={{ borderColor: SKY.dusk }}
-        >
-          {name}
-          <BundleLine value={cost} className="text-[2rem]" />
+    <div className={BOX}>
+      {items.map((item) => (
+        <div key={item.key} className="flex flex-col items-center gap-[0.5em]">
+          {item.art}
+          <span className="text-[1.5em] font-black">{BUILD_NAME[item.key]}</span>
+          <BundleLine value={item.cost} className="text-[1.6em]" />
         </div>
       ))}
     </div>
   );
 }
 
-export function StormArt() {
+function Puffs() {
   return (
-    <Scene>
-      <Island x={300} y={170} />
-      <House x={300} y={164} guild={2} />
-      <g transform="translate(300 50)">
-        <path
-          d="M-120 34a40 40 0 0 1 12-76 56 56 0 0 1 104-14 46 46 0 0 1 78 34 32 32 0 0 1-6 56Z"
-          fill="#7b86a8"
-          stroke={SKY.ink}
-          strokeWidth={5}
-        />
-        <path
-          d="M0 34-22 68H0L-12 96 30 54H8L22 34Z"
-          fill="#ffc93c"
-          stroke={SKY.ink}
-          strokeWidth={4}
-          strokeLinejoin="round"
-        />
-      </g>
-    </Scene>
+    <svg viewBox="0 0 100 40" className="h-[5em] w-[7em]" aria-hidden>
+      {[14, 38, 62, 86].map((x) => (
+        <circle key={x} cx={x} cy={20} r={12} fill="#dfe9ff" stroke={SKY.ink} strokeWidth={3} />
+      ))}
+    </svg>
+  );
+}
+
+export function TradeArt() {
+  return (
+    <div className={BOX}>
+      <span className="flex items-center gap-[0.3em] text-[4em] font-black">
+        <ResourceIcon resource="copper" />
+        <Icon name="handshake" />
+        <ResourceIcon resource="amber" />
+      </span>
+      <span className="flex flex-col items-center gap-[0.3em]">
+        <Icon name="scroll" className="text-[5em]" />
+        <span className="text-[1.5em] font-black">{BUILD_NAME.order}</span>
+      </span>
+      <span className="flex flex-col items-center gap-[0.3em]">
+        <Icon name="magic" className="text-[5em]" />
+        <span className="text-[1.5em] font-black">{BUILD_NAME.invention}</span>
+        <BundleLine value={INVENTION_COST} className="text-[1.6em]" />
+      </span>
+    </div>
+  );
+}
+
+export function GuardianArt() {
+  return (
+    <div className={BOX}>
+      <span className="flex items-center gap-[0.2em] text-[6em] font-black">{GUARDIAN_ROLL}</span>
+      <GuardianIcon className="h-[13em] w-[15em]" />
+    </div>
   );
 }

@@ -1,43 +1,40 @@
 /** Bot brain: pure, reads only what a human in that seat would see. */
-import { rollOnce } from "@party-games/game-sdk";
 import { add, bundle, missing, subtract, total } from "./bundle";
-import { BELLOWS_PICKS } from "./constants";
-import { BAZAAR, SECTORS, edgesOf, getEdge, getIsle, type Sector } from "./map";
+import { buildBlocked, canPay, costOf, targetsOf } from "./build";
+import { BASE_YIELD, BELLOWS_PICKS } from "./constants";
 import {
   activeIds,
+  baseAt,
   bestPlacement,
-  isleHasRoom,
-  otherEnd,
+  boardMap,
+  cloudIsFree,
+  cloudValue,
+  networkOf,
+  pips,
   prestigeOf,
-  validAteliers,
-  validBridges,
-  validWorkshops,
+  victimsAt,
 } from "./network";
-import { addBlocked, boardAfter, perksOf, planCosts } from "./planning";
 import {
   acceptBlocked,
   bankRate,
   incomingOffer,
   inventionBlocked,
   offerLimitBlocked,
-  vaneSectors,
 } from "./trade";
 import {
   RESOURCES,
+  type BuildAction,
   type Bundle,
   type Command,
   type Input,
-  type PlannedAction,
   type Resource,
   type State,
 } from "./types";
 
-/** Offers a bot creates in one fair. */
+/** Offers a bot creates in one turn. */
 const BOT_OFFERS = 2;
 /** How much each missing unit lowers the appeal of a goal. */
 const MISSING_WEIGHT = 0.7;
-
-export type Random = () => number;
 
 const handOf = (state: State, id: string): Bundle => state.hands[id] ?? bundle();
 
@@ -60,64 +57,46 @@ function sentThisPhase(state: State, botId: string, type: Command["type"]): numb
 /* ------------------------------------------------------------------ goals */
 
 interface Goal {
-  action: PlannedAction;
+  action: BuildAction;
   cost: Bundle;
   value: number;
 }
 
-/** How good an isle is to build on: a sector and a resource I don't have yet. */
-function isleValue(state: State, botId: string, nodeId: string): number {
-  const mine = state.buildings.filter((b) => b.playerId === botId);
-  const sector = getIsle(nodeId)?.sector;
-  let value = mine.some((b) => getIsle(b.nodeId)?.sector === sector) ? 0 : 0.6;
-  if (!mine.some((b) => state.isles[b.nodeId] === state.isles[nodeId])) value += 0.6;
-  return value;
-}
-
-/** A bridge is worth it to reach the Bazar or to open a spot for a workshop. */
-function bridgeValue(state: State, botId: string, edgeId: string, spots: number): number {
-  const edge = getEdge(edgeId);
+/** A bridge is only worth it to reach a cloud where an outpost fits, one or two steps away. */
+function bridgeValue(state: State, botId: string, edgeId: string): number {
+  const map = boardMap(state);
+  const edge = map.edge(edgeId);
   if (!edge) return 0;
-  if (edge.a === BAZAAR && !state.bazaarLinked.includes(botId)) return 3.2;
-  if (spots > 0) return 0;
-  const reach = [edge.a, edge.b].filter((n) => n !== BAZAAR && isleHasRoom(state, botId, n));
-  if (reach.length > 0) return 2 + Math.max(...reach.map((n) => isleValue(state, botId, n)));
-  const further = [edge.a, edge.b].some((n) =>
-    edgesOf(n).some((e) => {
-      const next = otherEnd(e, n);
-      return next !== BAZAAR && isleHasRoom(state, botId, next);
-    }),
-  );
-  return further ? 0.8 : 0;
+  const network = networkOf(state, botId);
+  const reach = [edge.a, edge.b].filter((c) => !network.has(c));
+  const near = reach.filter((c) => cloudIsFree(state, c));
+  if (near.length > 0) return 3 + 0.1 * Math.max(...near.map((c) => cloudValue(state, botId, c)));
+  const far = reach
+    .flatMap((c) => map.cloud(c)?.neighbours ?? [])
+    .filter((c) => !network.has(c) && cloudIsFree(state, c));
+  return far.length > 0 ? 2.2 + 0.1 * Math.max(...far.map((c) => cloudValue(state, botId, c))) : 0;
 }
 
-function goals(state: State, botId: string, plan: readonly PlannedAction[]): Goal[] {
-  const board = boardAfter(state, botId, plan);
-  const spots = validWorkshops(board, botId);
-  const perks = perksOf(state, botId);
+/** Everything the board allows the bot to do, no matter the money. */
+function goals(state: State, botId: string): Goal[] {
   const list: Goal[] = [];
-  const push = (action: PlannedAction, value: number) => {
-    if (value <= 0) return;
-    const costs = planCosts(state, botId, [...plan, action]);
-    list.push({ action, value, cost: costs[costs.length - 1] ?? bundle() });
+  const push = (action: BuildAction, value: number) => {
+    if (value > 0) list.push({ action, value, cost: costOf(state, action) });
   };
-  for (const { card, deliveredBy } of state.orders) {
-    if (deliveredBy !== null) continue;
-    if (plan.some((p) => p.kind === "order" && p.orderId === card.id)) continue;
-    push({ kind: "order", orderId: card.id }, 1.5 + card.prestige * 1.7);
+  for (const { card, deliveredBy } of state.orders)
+    if (deliveredBy === null) push({ kind: "order", orderId: card.id }, 1.5 + card.prestige * 1.7);
+  const spots = targetsOf(state, botId, "outpost");
+  for (const cloudId of spots)
+    push({ kind: "outpost", cloudId }, 4.6 + 0.12 * cloudValue(state, botId, cloudId));
+  for (const cloudId of targetsOf(state, botId, "village"))
+    push({ kind: "village", cloudId }, 4 + 0.08 * cloudValue(state, botId, cloudId));
+  for (const cloudId of targetsOf(state, botId, "citadel"))
+    push({ kind: "citadel", cloudId }, 6 + 0.08 * cloudValue(state, botId, cloudId));
+  if (spots.length === 0 || state.perks.freeBridge) {
+    for (const edgeId of targetsOf(state, botId, "bridge"))
+      push({ kind: "bridge", edgeId }, bridgeValue(state, botId, edgeId));
   }
-  for (const nodeId of spots)
-    push({ kind: "workshop", nodeId }, 4 + isleValue(state, botId, nodeId));
-  for (const nodeId of validAteliers(board, botId)) push({ kind: "atelier", nodeId }, 4.2);
-  for (const edgeId of validBridges(board, botId)) {
-    push(
-      { kind: "bridge", edgeId },
-      perks.freeBridge
-        ? 1 + bridgeValue(state, botId, edgeId, 0)
-        : bridgeValue(state, botId, edgeId, spots.length),
-    );
-  }
-  if ((state.inventions[botId]?.length ?? 0) < 2) push({ kind: "invention" }, 1.1);
+  if ((state.inventions[botId]?.length ?? 0) < 2) push({ kind: "invention" }, 2.8);
   return list;
 }
 
@@ -126,7 +105,7 @@ const appeal = (goal: Goal, hand: Bundle): number =>
 
 /** The two goals the bot is saving for, best first. */
 function targets(state: State, botId: string, hand: Bundle): Goal[] {
-  const sorted = goals(state, botId, []).sort((a, b) => appeal(b, hand) - appeal(a, hand));
+  const sorted = goals(state, botId).sort((a, b) => appeal(b, hand) - appeal(a, hand));
   const first = sorted[0];
   if (!first) return [];
   const rest = subtract(add(hand, missing(hand, first.cost)), first.cost);
@@ -163,7 +142,7 @@ function wanted(state: State, botId: string, hand: Bundle): Resource {
   return [...RESOURCES].sort((a, b) => hand[a] - hand[b])[0] as Resource;
 }
 
-/* ------------------------------------------------------------------ fair */
+/* ------------------------------------------------------------------ trades and inventions */
 
 function bellowsPicks(state: State, botId: string): Resource[] {
   let hand = handOf(state, botId);
@@ -180,10 +159,8 @@ function inventionCommand(state: State, botId: string): Command | null {
     if (inventionBlocked(state, botId, card)) continue;
     const base = { type: "play_invention" as const, cardId: card.id };
     if (card.kind === "bellows") return { ...base, picks: bellowsPicks(state, botId) };
-    if (card.kind === "vane") {
-      const sector = vaneSectors(state, botId)[0];
-      if (sector !== undefined) return { ...base, sector };
-    }
+    if (card.kind === "flute" && blockedPips(state, botId) + bestTarget(state, botId).score > 6)
+      return base;
     if (card.kind === "rope" && goalList.some((g) => g.action.kind === "bridge")) return base;
     if (card.kind === "voucher" && goalList.some((g) => g.action.kind === "order")) return base;
     if (card.kind === "seal" && total(surplus(goalList, handOf(state, botId))) >= 2) return base;
@@ -208,7 +185,7 @@ function bankCommand(state: State, botId: string): Command | null {
   const hand = handOf(state, botId);
   const goalList = targets(state, botId, hand);
   const spare = surplus(goalList, hand);
-  const rate = bankRate(state, botId);
+  const rate = bankRate(state);
   const get = wanted(state, botId, hand);
   const give = RESOURCES.filter((r) => r !== get && spare[r] >= rate).sort(
     (a, b) => spare[b] - spare[a],
@@ -255,60 +232,92 @@ function awaitingBots(state: State, botId: string, others: (id: string) => boole
   );
 }
 
-function fairCommand(state: State, botId: string, isBot: (id: string) => boolean): Command | null {
-  const command =
-    answerCommand(state, botId) ??
-    inventionCommand(state, botId) ??
-    bankCommand(state, botId) ??
-    offerCommand(state, botId);
-  if (command) return command;
-  if (state.readyIds.includes(botId) || awaitingBots(state, botId, isBot)) return null;
-  return { type: "ready", value: true };
+/* ------------------------------------------------------------------ the Guardian */
+
+/** How much an isle gives to the rivals (weighted by their prestige) minus what it gives me. */
+function isleScore(state: State, botId: string, isleId: string): number {
+  const isle = boardMap(state).isle(isleId);
+  const luck = pips(state.isles[isleId]?.number ?? null);
+  return (isle?.clouds ?? []).reduce((sum, cloudId) => {
+    const base = baseAt(state, cloudId);
+    if (!base || state.removedIds.includes(base.playerId)) return sum;
+    const worth = luck * BASE_YIELD[base.kind];
+    if (base.playerId === botId) return sum - 2 * worth;
+    return sum + worth * (0.5 + prestigeOf(state, base.playerId) / 10);
+  }, 0);
 }
 
-/* ------------------------------------------------------------------ planning and storm */
+/** What the Guardian costs me where it is now. */
+const blockedPips = (state: State, botId: string): number =>
+  Math.max(0, -isleScore(state, botId, state.guardian));
 
-function planCommand(state: State, botId: string): Command | null {
-  if (state.readyIds.includes(botId)) return null;
-  const plan = state.plans[botId] ?? [];
+function bestTarget(state: State, botId: string): { isleId: string; score: number } {
+  return boardMap(state)
+    .isles.filter((i) => i.id !== state.guardian)
+    .map((i) => ({ isleId: i.id, score: isleScore(state, botId, i.id) }))
+    .reduce((best, i) => (i.score > best.score ? i : best));
+}
+
+function guardianCommand(state: State, botId: string): Command {
+  const { isleId } = bestTarget(state, botId);
+  const victims = victimsAt(state, isleId, botId).sort(
+    (a, b) => prestigeOf(state, b) - prestigeOf(state, a),
+  );
+  return { type: "move_guardian", isleId, victimId: victims[0] ?? null };
+}
+
+/** Pays with what no goal needs, then with the biggest piles. */
+function tributeCommand(state: State, botId: string, due: number): Command {
   const hand = handOf(state, botId);
-  const affordable = goals(state, botId, plan)
-    .filter((g) => addBlocked(state, botId, plan, g.action) === null)
+  const spare = surplus(targets(state, botId, hand), hand);
+  const left = { ...hand };
+  const give = bundle();
+  for (let i = 0; i < due; i++) {
+    const weight = (r: Resource) =>
+      left[r] === 0 ? -1 : left[r] + (spare[r] - give[r] > 0 ? 100 : 0);
+    const top = RESOURCES.reduce((best, r) => (weight(r) > weight(best) ? r : best));
+    left[top] -= 1;
+    give[top] += 1;
+  }
+  return { type: "pay_tribute", give };
+}
+
+/* ------------------------------------------------------------------ the turn */
+
+function buildCommand(state: State, botId: string): Command | null {
+  const hand = handOf(state, botId);
+  const affordable = goals(state, botId)
+    .filter((g) => canPay(state, botId, g.cost) && !buildBlocked(state, botId, g.action))
     .sort((a, b) => b.value - a.value);
   // Keeps saving for something much better instead of spending on a small thing.
   const dream = targets(state, botId, hand)[0];
-  const spent = planCosts(state, botId, plan).reduce(add, bundle());
-  const lackFor = (extra: Bundle) =>
-    dream ? total(missing(subtract(hand, add(spent, extra)), dream.cost)) : 0;
+  const lackAfter = (cost: Bundle) =>
+    dream ? total(missing(subtract(hand, cost), dream.cost)) : 0;
   const best = affordable.find(
-    (g) => !dream || g.value >= dream.value * 0.6 || lackFor(g.cost) <= lackFor(bundle()),
+    (g) => !dream || g.value >= dream.value * 0.6 || lackAfter(g.cost) <= lackAfter(bundle()),
   );
-  return best ? { type: "add_action", action: best.action } : { type: "ready", value: true };
+  return best ? { type: "build", action: best.action } : null;
 }
 
-/** The sector whose storm hurts the leading rivals the most (and me the least). */
-function stormChoice(state: State, botId: string, random: Random): Sector {
-  const score = (sector: Sector): number =>
-    state.buildings
-      .filter((b) => getIsle(b.nodeId)?.sector === sector)
-      .reduce((sum, b) => {
-        const weight = b.kind === "atelier" ? 2 : 1;
-        if (b.playerId === botId) return sum - weight * 15;
-        return sum + weight * prestigeOf(state, b.playerId);
-      }, 0);
-  const tie = rollOnce(state, `storm:${botId}:${state.round}`, random);
-  const start = Math.floor(tie * SECTORS.length);
-  const rotated = SECTORS.map((_, i) => SECTORS[(start + i) % SECTORS.length] as Sector);
-  return rotated.reduce((best, s) => (score(s) > score(best) ? s : best));
+function turnCommand(state: State, botId: string, isBot: (id: string) => boolean): Command | null {
+  const answer = answerCommand(state, botId);
+  if (answer || state.activeId !== botId) return answer;
+  return (
+    inventionCommand(state, botId) ??
+    buildCommand(state, botId) ??
+    bankCommand(state, botId) ??
+    offerCommand(state, botId) ??
+    (awaitingBots(state, botId, isBot) ? null : { type: "end_turn" })
+  );
 }
 
 export function decideBotCommand(
   state: State,
   botId: string,
-  random: Random,
   isBot: (id: string) => boolean,
 ): Command | null {
   if (!activeIds(state).includes(botId)) return null;
+  const active = state.activeId === botId;
   switch (state.phase) {
     case "intro":
       return state.readyIds.includes(botId) ? null : { type: "ready", value: true };
@@ -317,18 +326,16 @@ export function decideBotCommand(
       const spot = bestPlacement(state, botId);
       return spot ? { type: "place", ...spot } : null;
     }
-    case "wind":
-      return state.mustChoose.includes(botId)
-        ? { type: "choose_resource", resource: wanted(state, botId, handOf(state, botId)) }
-        : null;
-    case "fair":
-      return fairCommand(state, botId, isBot);
-    case "planning":
-      return planCommand(state, botId);
-    case "storm_vote":
-      return state.votes[botId] === undefined
-        ? { type: "vote", sector: stormChoice(state, botId, random) }
-        : null;
+    case "roll":
+      return active ? { type: "roll" } : null;
+    case "tribute": {
+      const due = state.tribute[botId];
+      return due ? tributeCommand(state, botId, due) : null;
+    }
+    case "guardian":
+      return active ? guardianCommand(state, botId) : null;
+    case "turn":
+      return turnCommand(state, botId, isBot);
     default:
       return null;
   }
