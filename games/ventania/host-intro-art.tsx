@@ -2,6 +2,7 @@
 
 import { Icon } from "@party-games/ui";
 import type { ReactNode } from "react";
+import { CLOUD_ART, ISLE_ART, ISLE_RATIO, OBJECT_ART, PUFF_ART, TOKEN_ART } from "./art";
 import { BaseIcon, GuardianIcon } from "./board-map";
 import {
   BASE_COST,
@@ -12,7 +13,7 @@ import {
   TARGET_PRESTIGE,
 } from "./constants";
 import { Die } from "./host-dice";
-import { BundleLine, RESOURCE_LOOK, ResourceIcon, ResourceMark, SKY } from "./look";
+import { Art, BundleLine, ResourceIcon, ResourceMark, SKY } from "./look";
 import { BUILD_NAME } from "./texts";
 import { RESOURCES, type Resource } from "./types";
 
@@ -27,7 +28,7 @@ function Scene({ children }: { children: ReactNode }) {
   );
 }
 
-/** A small isle of the board: hexagon, resource and number. */
+/** A small isle of the board: land, resource and number. */
 function Isle({
   x,
   y,
@@ -41,16 +42,16 @@ function Isle({
 }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <path
-        d="M0-62 54-31V31L0 62-54 31V-31Z"
-        fill={RESOURCE_LOOK[resource].fill}
-        stroke={SKY.ink}
-        strokeWidth={5}
-        strokeLinejoin="round"
+      <image
+        href={ISLE_ART[resource]}
+        x={-62}
+        y={-62 * ISLE_RATIO}
+        width={124}
+        height={124 * ISLE_RATIO}
       />
-      <ResourceMark resource={resource} x={0} y={-18} size={44} />
-      <circle cy={25} r={19} fill={SKY.cream} stroke={SKY.ink} strokeWidth={3} />
-      <text y={25} textAnchor="middle" dominantBaseline="central" fontSize={26} fill={SKY.ink}>
+      <ResourceMark resource={resource} x={0} y={-26} size={34} />
+      <image href={TOKEN_ART} x={-21} y={-9} width={42} height={42} />
+      <text y={12} textAnchor="middle" dominantBaseline="central" fontSize={26} fill={SKY.ink}>
         {number}
       </text>
     </g>
@@ -66,7 +67,7 @@ export function IslesArt() {
         ))}
       </div>
       <p className="flex items-center gap-[0.2em] text-[5em] font-black">
-        <Icon name="star" /> {TARGET_PRESTIGE}
+        <Art src={OBJECT_ART.prestige} className="h-[1.3em] w-[1.3em]" /> {TARGET_PRESTIGE}
       </p>
     </div>
   );
@@ -79,7 +80,7 @@ export function CloudArt() {
         <Isle x={246} y={79} resource="cloth" number={5} />
         <Isle x={354} y={79} resource="glass" number={9} />
         <Isle x={300} y={173} resource="seeds" number={4} />
-        <circle cx={300} cy={110} r={33} fill="#dfe9ff" stroke={SKY.ink} strokeWidth={4} />
+        <image href={CLOUD_ART} x={255} y={96} width={90} height={54} />
         <foreignObject x={274} y={82} width={52} height={52}>
           <BaseIcon kind="outpost" className="block h-full w-full" />
         </foreignObject>
@@ -105,7 +106,7 @@ export function DiceArt() {
 
 export function BuildArt() {
   const items = [
-    { key: "bridge", cost: BRIDGE_COST, art: <Puffs /> },
+    { key: "bridge", cost: BRIDGE_COST, art: <Art src={PUFF_ART} className="h-[5em] w-[7em]" /> },
     ...BASE_KINDS.map((kind) => ({
       key: kind,
       cost: BASE_COST[kind],
@@ -125,16 +126,6 @@ export function BuildArt() {
   );
 }
 
-function Puffs() {
-  return (
-    <svg viewBox="0 0 100 40" className="h-[5em] w-[7em]" aria-hidden>
-      {[14, 38, 62, 86].map((x) => (
-        <circle key={x} cx={x} cy={20} r={12} fill="#dfe9ff" stroke={SKY.ink} strokeWidth={3} />
-      ))}
-    </svg>
-  );
-}
-
 export function TradeArt() {
   return (
     <div className={BOX}>
@@ -144,11 +135,11 @@ export function TradeArt() {
         <ResourceIcon resource="amber" />
       </span>
       <span className="flex flex-col items-center gap-[0.3em]">
-        <Icon name="scroll" className="text-[5em]" />
+        <Art src={OBJECT_ART.order} className="h-[5em] w-[5em]" />
         <span className="text-[1.5em] font-black">{BUILD_NAME.order}</span>
       </span>
       <span className="flex flex-col items-center gap-[0.3em]">
-        <Icon name="magic" className="text-[5em]" />
+        <Art src={OBJECT_ART.invention} className="h-[5em] w-[5em]" />
         <span className="text-[1.5em] font-black">{BUILD_NAME.invention}</span>
         <BundleLine value={INVENTION_COST} className="text-[1.6em]" />
       </span>

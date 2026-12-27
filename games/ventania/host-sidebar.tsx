@@ -5,13 +5,15 @@ import { TARGET_PRESTIGE, TRIBUTE_ABOVE } from "./constants";
 import { seatsInOrder } from "./host-logic";
 import type { Who, WhoFn } from "./host-players";
 import { HOST } from "./host-texts";
-import { BundleLine, GuildEmblem, Paper, SKY } from "./look";
+import { OBJECT_ART, orderArt } from "./art";
+import { Art, BundleLine, GuildEmblem, Paper, SKY } from "./look";
 import type { HostView, OrderSlot, SeatView } from "./types";
 
 function OrderRow({ slot, who }: { slot: OrderSlot; who: WhoFn }) {
   const { card, deliveredBy } = slot;
   return (
-    <Paper className="vt-card flex shrink-0 items-center gap-[0.8em] px-[0.8em] py-[0.25em]">
+    <Paper className="vt-card flex shrink-0 items-center gap-[0.6em] px-[0.6em] py-[0.25em]">
+      <Art src={orderArt(card.id)} className="h-[3.6em] w-[3.6em]" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[1.2em] font-black leading-tight">{card.name}</p>
         {deliveredBy ? (
@@ -30,7 +32,7 @@ function OrderRow({ slot, who }: { slot: OrderSlot; who: WhoFn }) {
         className="flex shrink-0 items-center gap-1 text-[1.8em] font-black"
         aria-label={`${card.prestige} ${HOST.prestige}`}
       >
-        <Icon name="star" />
+        <Art src={OBJECT_ART.prestige} className="h-[1.1em] w-[1.1em]" />
         {card.prestige}
       </span>
     </Paper>
@@ -39,11 +41,13 @@ function OrderRow({ slot, who }: { slot: OrderSlot; who: WhoFn }) {
 
 function Stat({
   icon,
+  art,
   value,
   label,
   warn = false,
 }: {
-  icon: IconName;
+  icon?: IconName;
+  art?: string;
   value: number;
   label: string;
   warn?: boolean;
@@ -54,7 +58,8 @@ function Stat({
       style={warn ? { background: "#b3261e", color: SKY.cream } : undefined}
       aria-label={`${value} ${label}`}
     >
-      <Icon name={icon} />
+      {icon && <Icon name={icon} />}
+      {art && <Art src={art} className="h-[1.3em] w-[1.3em]" />}
       {value}
       {warn && <Icon name="warning" />}
     </span>
@@ -87,8 +92,12 @@ function SeatRow({ seat, who, active }: { seat: SeatView; who: Who; active: bool
             label={HOST.legendResources}
             warn={seat.resourceCount > TRIBUTE_ABOVE}
           />
-          <Stat icon="magic" value={seat.inventionCount} label={HOST.legendInventions} />
-          <Stat icon="scroll" value={seat.ordersDelivered} label={HOST.legendOrders} />
+          <Stat
+            art={OBJECT_ART.invention}
+            value={seat.inventionCount}
+            label={HOST.legendInventions}
+          />
+          <Stat art={OBJECT_ART.order} value={seat.ordersDelivered} label={HOST.legendOrders} />
           {status && (
             <span
               className="flex min-w-0 items-center gap-1 rounded-full px-[0.5em]"
@@ -128,10 +137,11 @@ export function Sidebar({ view, who }: { view: HostView; who: WhoFn }) {
             <Icon name="backpack" /> {HOST.legendResources}
           </span>
           <span>
-            <Icon name="magic" /> {HOST.legendInventions}
+            <Art src={OBJECT_ART.invention} className="h-[1.3em] w-[1.3em]" />{" "}
+            {HOST.legendInventions}
           </span>
           <span>
-            <Icon name="scroll" /> {HOST.legendOrders}
+            <Art src={OBJECT_ART.order} className="h-[1.3em] w-[1.3em]" /> {HOST.legendOrders}
           </span>
         </p>
       </div>

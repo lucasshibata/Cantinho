@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, Ventania: arte.** O usuário gerou 5 imagens em pixel art (prompts do Claude); o Claude recortou 58 `.webp` e trocou os desenhos provisórios na TV e no celular: mapa, recursos, guildas, inventos, encomendas, cenário e ícone do seletor. Novo `art.ts` (com teste). O Tecido passou de rosa para vermelho. Regras não mudaram. Conferido no Chrome com partidas simuladas (TV 1920x1080 e 1280x720, celulares de 320 e 360 px). **Faltam a folha do Guardião e das molduras e ver na TV e em celulares reais.**
+
 - **2026-12-27, Ventania: preparação sem relógio e com textos por rodada.** Quem está conectado escolhe as duas primeiras bases sem pressa (eram 60 s, e o servidor posicionava sozinho); quem cai na vez ainda tem 20 s. A TV e o celular dizem se é a 1ª ou a 2ª rodada, que a ordem volta e que a segunda base rende recursos. Pedido do usuário.
 
 - **2026-12-27, Ventania: dá para tirar a seleção no mapa.** Tocar de novo na nuvem, ponte ou ilha escolhida desfaz, e "Trocar nuvem" saiu de baixo do mapa (ficava fora da tela) para o rodapé. Pedido do usuário.

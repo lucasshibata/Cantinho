@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { OBJECT_ART } from "./art";
 import type { PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Action, Choice, Hint, Title } from "./controller-ui";
-import { ResourceIcon } from "./look";
+import { Art, ResourceIcon } from "./look";
 import { RESOURCE_NAME } from "./texts";
 import { RESOURCES, type Resource } from "./types";
 
@@ -40,7 +41,9 @@ export function Bank({ view, sender }: PhaseProps) {
 
   return (
     <>
-      <Title>{T.bankRate(bankRate)}</Title>
+      <Title>
+        <Art src={OBJECT_ART.bank} className="size-10" /> {T.bankRate(bankRate)}
+      </Title>
       {sealTrades > 0 && <Hint className="text-amber-200">{T.seal(sealTrades)}</Hint>}
       <Hint>{T.bankGive}</Hint>
       {row(give, setGive, get)}

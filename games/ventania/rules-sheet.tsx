@@ -2,6 +2,7 @@
 
 import { Icon, cn } from "@party-games/ui";
 import { useEffect, useRef } from "react";
+import { OBJECT_ART } from "./art";
 import { BaseIcon } from "./board-map";
 import {
   BASE_COST,
@@ -12,7 +13,7 @@ import {
   INVENTION_COST,
 } from "./constants";
 import { HOST, RULES } from "./host-texts";
-import { BundleLine, SKY } from "./look";
+import { Art, BundleLine, SKY } from "./look";
 import { BUILD_NAME } from "./texts";
 
 const ROWS = [
@@ -30,7 +31,7 @@ function CostTable() {
           <th className="pr-2">Custo</th>
           <th className="px-1 text-center">Rende</th>
           <th className="px-1 text-center" aria-label={HOST.prestige}>
-            <Icon name="star" />
+            <Art src={OBJECT_ART.prestige} className="h-[1.3em] w-[1.3em]" />
           </th>
         </tr>
       </thead>

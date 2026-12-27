@@ -1,17 +1,17 @@
 "use client";
 
 import { cn } from "@party-games/ui";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { BASE_ART, CLOUD_ART, ISLE_ART, ISLE_RATIO, LAIR_ART, PUFF_ART, TOKEN_ART } from "./art";
 import { edgePoint, mapOf, MAP_HALF, type GameMap, type MapSize, type Point } from "./map";
-import { EmblemMark, RESOURCE_LOOK, ResourceMark, SKY } from "./look";
+import { Art, EmblemMark, RESOURCE_LOOK, ResourceMark, SKY } from "./look";
 import { BUILD_NAME, GUARDIAN_NAME, LAIR_NAME, RESOURCE_NAME } from "./texts";
 import type { BaseKind, PublicView } from "./types";
 
 /*
  * The map, shared by the TV and the phones: one SVG of 1000 x 1000 units centered on (0, 0). It
- * only draws; what is valid to tap comes from the server. Placeholder drawings: the final art will
- * replace `IsleShape`, `CloudShape`, `BaseShape`, `GuardianShape` and `Lair`. Animations use CSS
- * classes `vt-*` (all off with prefers-reduced-motion).
+ * only draws; what is valid to tap comes from the server. The pieces come from `art.ts`; only the
+ * Guardian (`GuardianShape`) is still a placeholder. Animations use CSS classes `vt-*` (all off with prefers-reduced-motion).
  */
 const CSS = `
 @keyframes vt-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
@@ -29,14 +29,10 @@ const CSS = `
 
 const CLOUD = "#dfe9ff";
 
-/** Outline of an isle: a wobbly paper cut, one of 4 so that neighbours differ. */
-function islePath(seed: number, radius: number): string {
-  const points = Array.from({ length: 12 }, (_, i) => {
-    const wobble = 1 + 0.06 * Math.sin(i * 2.4 + seed * 1.7) + 0.04 * Math.cos(i * 4.1 + seed);
-    const angle = (i / 12) * Math.PI * 2;
-    return [Math.cos(angle) * radius * wobble, Math.sin(angle) * radius * wobble * 0.94] as const;
-  });
-  return `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
+/** "#rrggbb" as the matrix that multiplies a white drawing by that color. */
+function tintMatrix(color: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255).toFixed(3));
+  return `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`;
 }
 
 /** The four puffs of a cloud bridge, between the clouds of its ends. */
@@ -82,6 +78,8 @@ export function BoardMap(props: BoardMapProps) {
   const guildOf = (id: string) => view.seats.find((s) => s.playerId === id)?.guild ?? 0;
   const colorOf = (id: string) => colors[id] ?? "#94a3b8";
   const guardianAt = map.isle(view.guardian);
+  // One filter per seat; ids are global to the page, so they need a prefix.
+  const tintId = `vt-tint-${useId().replace(/[^\w-]/g, "")}`;
 
   return (
     <svg
@@ -91,28 +89,45 @@ export function BoardMap(props: BoardMapProps) {
       aria-label="Mapa das ilhas voadoras"
     >
       <style>{CSS}</style>
+      <defs>
+        {view.seats.map((s) => (
+          <filter
+            key={s.playerId}
+            id={`${tintId}-${s.guild}`}
+            x="0"
+            y="0"
+            width="1"
+            height="1"
+            colorInterpolationFilters="sRGB"
+          >
+            <feColorMatrix values={tintMatrix(colorOf(s.playerId))} />
+          </filter>
+        ))}
+      </defs>
 
-      {map.isles.map((isle, i) => {
+      {map.isles.map((isle) => {
         const { resource, number } = view.isles[isle.id] ?? { resource: null, number: null };
-        const outline = islePath(i % 4, r * 0.8);
-        const lit = litIsles.includes(isle.id);
+        const width = r * 1.66;
+        const height = width * ISLE_RATIO;
         return (
           <g key={isle.id} transform={`translate(${isle.x.toFixed(1)} ${isle.y.toFixed(1)})`}>
-            <path d={outline} transform="translate(0 9)" fill={SKY.ink} />
-            <path d={outline} fill={lit ? RESOURCE_LOOK.amber.fill : SKY.cream} />
-            <path
-              d={outline}
-              transform={lit ? "scale(.84)" : "scale(.9)"}
-              fill={resource ? RESOURCE_LOOK[resource].fill : "#6d6a86"}
-              fillOpacity={resource ? 0.6 : 1}
+            {litIsles.includes(isle.id) && (
+              <ellipse rx={r * 0.95} ry={r * 0.89} fill={RESOURCE_LOOK.amber.fill} />
+            )}
+            <image
+              href={resource ? ISLE_ART[resource] : LAIR_ART}
+              x={-width / 2}
+              y={-height / 2}
+              width={width}
+              height={height}
+              role={resource ? undefined : "img"}
+              aria-label={resource ? undefined : LAIR_NAME}
             />
-            {resource ? (
+            {resource && (
               <>
-                <ResourceMark resource={resource} x={0} y={-r * 0.27} size={r * 0.52} />
-                <NumberToken number={number} y={r * 0.29} />
+                <ResourceMark resource={resource} x={0} y={-r * 0.36} size={r * 0.42} />
+                <NumberToken number={number} y={r * 0.16} />
               </>
-            ) : (
-              <Lair />
             )}
           </g>
         );
@@ -146,12 +161,11 @@ export function BoardMap(props: BoardMapProps) {
         const mid = edgePoint(map, b.edgeId);
         return (
           <g key={b.edgeId} className={props.freshEdge === b.edgeId ? "vt-pop" : undefined}>
-            {puffs.map((p, i) => (
-              <circle key={i} cx={p.x} cy={p.y} r={15} fill={SKY.ink} />
-            ))}
-            {puffs.map((p, i) => (
-              <circle key={i} cx={p.x} cy={p.y} r={11.5} fill={colorOf(b.playerId)} />
-            ))}
+            <g filter={`url(#${tintId}-${guildOf(b.playerId)})`}>
+              {puffs.map((p, i) => (
+                <image key={i} href={PUFF_ART} x={p.x - 19} y={p.y - 14} width={38} height={28} />
+              ))}
+            </g>
             {mid && (
               <EmblemMark
                 guild={guildOf(b.playerId)}
@@ -179,8 +193,8 @@ export function BoardMap(props: BoardMapProps) {
                 guild={guildOf(b.playerId)}
                 color={colorOf(b.playerId)}
                 x={0}
-                y={4}
-                r={16}
+                y={15}
+                r={14}
               />
             </g>
           </g>
@@ -306,7 +320,7 @@ function NumberToken({ number, y }: { number: number | null; y: number }) {
   const luck = 6 - Math.abs(7 - number);
   return (
     <g transform={`translate(0 ${y})`}>
-      <circle r={25} fill={SKY.cream} stroke={SKY.ink} strokeWidth={4} />
+      <image href={TOKEN_ART} x={-29} y={-29} width={58} height={58} />
       <text
         y={-3}
         textAnchor="middle"
@@ -330,35 +344,22 @@ function NumberToken({ number, y }: { number: number | null; y: number }) {
 }
 
 function CloudShape({ x, y }: Point) {
-  return (
-    <path
-      transform={`translate(${x} ${y})`}
-      d="M-17 10a9 9 0 0 1 1-18 12 12 0 0 1 22-4 10 10 0 0 1 12 10 7 7 0 0 1-2 12Z"
-      fill={CLOUD}
-      stroke={SKY.ink}
-      strokeWidth={3}
-      strokeLinejoin="round"
-    />
-  );
+  return <image href={CLOUD_ART} x={x - 30} y={y - 18} width={60} height={36} />;
 }
 
-const BASE_PATH: Record<BaseKind, string> = {
-  /** Tent. */
-  outpost: "M-25 22 0-26 25 22Z",
-  /** House with a chimney. */
-  village: "M-26 24V-8L0-31 12-20V-29H20V-13L26-8V24Z",
-  /** Castle with three towers. */
-  citadel: "M-32 26V-26H-20V-14H-8V-38H8V-14H20V-26H32V26Z",
-};
+/** Width on the map; the drawings stand on the cloud. */
+const BASE_SIZE: Record<BaseKind, number> = { outpost: 56, village: 62, citadel: 72 };
 
 function BaseShape({ kind }: { kind: BaseKind }) {
+  const size = BASE_SIZE[kind];
   return (
-    <path
-      d={BASE_PATH[kind]}
-      fill={kind === "citadel" ? RESOURCE_LOOK.amber.fill : SKY.cream}
-      stroke={SKY.ink}
-      strokeWidth={4}
-      strokeLinejoin="round"
+    <image
+      href={BASE_ART[kind]}
+      x={-size / 2}
+      y={20 - size}
+      width={size}
+      height={size}
+      preserveAspectRatio="xMidYMax meet"
     />
   );
 }
@@ -366,29 +367,11 @@ function BaseShape({ kind }: { kind: BaseKind }) {
 /** A base alone, for menus and legends. */
 export function BaseIcon({ kind, className }: { kind: BaseKind; className?: string }) {
   return (
-    <svg
-      viewBox="-38 -42 76 72"
-      className={cn("inline-block h-[1.4em] w-[1.4em] shrink-0 align-[-0.3em]", className)}
-      role="img"
-      aria-label={BUILD_NAME[kind]}
-    >
-      <BaseShape kind={kind} />
-    </svg>
-  );
-}
-
-function Lair() {
-  return (
-    <g aria-label={LAIR_NAME} role="img">
-      <path
-        d="M-46 34C-46-8-24-36 0-36S46-8 46 34Z"
-        fill="#8c89a6"
-        stroke={SKY.ink}
-        strokeWidth={4}
-        strokeLinejoin="round"
-      />
-      <path d="M-24 34C-24 8-14-8 0-8S24 8 24 34Z" fill={SKY.ink} />
-    </g>
+    <Art
+      src={BASE_ART[kind]}
+      label={BUILD_NAME[kind]}
+      className={cn("h-[1.4em] w-[1.4em] align-[-0.3em]", className)}
+    />
   );
 }
 

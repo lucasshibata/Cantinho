@@ -3,10 +3,11 @@
 import { Icon, cn } from "@party-games/ui";
 import type { PublicPlayer } from "@party-games/protocol";
 import { SILENT_PHASES, TARGET_PRESTIGE, TIMER_WARNING_MS } from "./constants";
+import { OBJECT_ART } from "./art";
 import { useClock } from "./controller-clock";
 import { nameOf } from "./controller-props";
 import { T } from "./controller-texts";
-import { GuildEmblem, Paper, ResourceIcon } from "./look";
+import { Art, GuildEmblem, Paper, ResourceIcon } from "./look";
 import { GUILDS, PHASE_NAME, RESOURCE_NAME } from "./texts";
 import { RESOURCES, type PlayerView } from "./types";
 
@@ -68,7 +69,7 @@ export function Header({ view, me, players, onRules }: Props) {
             <GuildEmblem guild={seat.guild} color={me.color} />
             <span className="min-w-0 flex-1 truncate">{GUILDS[seat.guild]?.name}</span>
             <span className="flex items-center gap-1 whitespace-nowrap">
-              <Icon name="star" />
+              <Art src={OBJECT_ART.prestige} className="h-[1.3em] w-[1.3em]" />
               <span className="text-lg tabular-nums">{seat.prestige}</span>/{TARGET_PRESTIGE}{" "}
               {T.prestige}
             </span>

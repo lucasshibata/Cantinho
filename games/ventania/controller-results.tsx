@@ -4,7 +4,8 @@ import { Icon } from "@party-games/ui";
 import { nameOf, type PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Screen, Title } from "./controller-ui";
-import { GuildEmblem, Paper } from "./look";
+import { OBJECT_ART } from "./art";
+import { Art, GuildEmblem, Paper } from "./look";
 
 export function Final({ view, me, players, colors }: PhaseProps) {
   const ranking = view.ranking ?? [];
@@ -35,7 +36,7 @@ export function Final({ view, me, players, colors }: PhaseProps) {
                 </span>
               </span>
               <span className="text-lg font-black whitespace-nowrap">
-                <Icon name="star" /> {row.prestige}
+                <Art src={OBJECT_ART.prestige} className="h-[1.3em] w-[1.3em]" /> {row.prestige}
               </span>
             </Paper>
           </li>

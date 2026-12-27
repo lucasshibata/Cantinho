@@ -11,7 +11,7 @@ import type { PhaseProps } from "./controller-props";
 import { Final } from "./controller-results";
 import { Intro, Placement } from "./controller-setup";
 import { Turn } from "./controller-turn";
-import { SKY } from "./look";
+import { SkyBackdrop } from "./host-scenery";
 import { RulesSheet } from "./rules-sheet";
 import type { Input, PlayerView } from "./types";
 import { useRequestId } from "./use-request-id";
@@ -90,12 +90,7 @@ export default function VentaniaController({ view, me, players, sendInput }: Pro
     // The shell has px-5: take part of it back, 360 px phones need the width.
     <div className="vt-ctl -mx-3 flex min-h-0 flex-1 touch-manipulation flex-col gap-1.5 text-white">
       <style>{CSS}</style>
-      {/* Flat full-screen backdrop above `body::before`. */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0"
-        style={{ zIndex: -1, background: SKY.night }}
-      />
+      <SkyBackdrop veil={0.6} />
       <Header view={view} me={me} players={players} onRules={onRules} />
       {/* A new phase starts with a clean local state. */}
       <PhaseScreen

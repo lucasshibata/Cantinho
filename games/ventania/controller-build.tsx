@@ -1,13 +1,14 @@
 "use client";
 
-import { Icon, cn } from "@party-games/ui";
+import { cn } from "@party-games/ui";
 import { useState } from "react";
+import { OBJECT_ART, PUFF_ART, orderArt } from "./art";
 import { total } from "./bundle";
 import { BaseIcon } from "./board-map";
 import type { PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Blocked, useArmed } from "./controller-ui";
-import { BundleLine, Paper } from "./look";
+import { Art, BundleLine, Paper } from "./look";
 import { BUILD_NAME } from "./texts";
 import type { BuildKind, BuildOption, Bundle } from "./types";
 import type { MapKind } from "./controller-target";
@@ -20,12 +21,7 @@ function KindIcon({ kind }: { kind: BuildKind }) {
   if (kind === "outpost" || kind === "village" || kind === "citadel") {
     return <BaseIcon kind={kind} className="h-8! w-8!" />;
   }
-  const name = kind === "bridge" ? "walk" : kind === "order" ? "scroll" : "sparkles";
-  return (
-    <span className="flex size-8 shrink-0 items-center justify-center text-2xl">
-      <Icon name={name} />
-    </span>
-  );
+  return <Art src={kind === "bridge" ? PUFF_ART : OBJECT_ART[kind]} className="size-8" />;
 }
 
 function Row({
@@ -81,6 +77,7 @@ function Orders({ view, sender }: PhaseProps) {
                 )
               }
             >
+              <Art src={orderArt(card.id)} className="size-11" />
               <span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2 text-sm font-black">
                   <span className="truncate">{card.name}</span>

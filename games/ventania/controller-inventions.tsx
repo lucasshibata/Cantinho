@@ -1,12 +1,12 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
 import { useState } from "react";
+import { INVENTION_ART } from "./art";
 import { BELLOWS_PICKS } from "./constants";
 import type { PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Action, Blocked, Choice, Hint } from "./controller-ui";
-import { Paper, ResourceIcon } from "./look";
+import { Art, Paper, ResourceIcon } from "./look";
 import { INVENTION_TEXT, RESOURCE_NAME } from "./texts";
 import { RESOURCES, type InventionCard, type Resource } from "./types";
 
@@ -30,8 +30,8 @@ function Card({
 
   return (
     <Paper className="flex shrink-0 flex-col gap-2 p-3">
-      <h3 className="text-lg font-black leading-tight">
-        <Icon name="sparkles" /> {name}
+      <h3 className="flex items-center gap-2 text-lg font-black leading-tight">
+        <Art src={INVENTION_ART[card.kind]} className="size-12" /> {name}
       </h3>
       <p className="text-sm font-bold leading-snug">{effect}</p>
       {!readOnly && !blocked && bellows && (
