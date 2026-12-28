@@ -2,6 +2,10 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, Ventania: X nas nuvens onde não dá para construir.** O mapa do celular marca as nuvens vizinhas de uma base (de qualquer jogador), com legenda, na preparação e ao escolher Posto ou ponte. Regras não mudaram. Pedido do usuário. **Falta ver em celulares reais.**
+
+- **2026-12-27, dados 3D nos tutoriais.** As cenas em que se rola (Rei das Lendas, Ventania e Masmorra do Rolê) lançam os mesmos dados 3D da partida, no lugar do giro simples. As cenas ficaram até 1,5 s mais longas, para o resultado esperar os dados pousarem. Pedido do usuário. **Falta ver na TV.**
+
 - **2026-12-27, Ventania: tutorial, tempo à escolha e correções.** Ganhou o tutorial animado (6 cenas), no lugar da fase de regras com relógio. O VIP escolhe o tempo de cada turno antes de começar, e o padrão passou a ser sem limite (90 s era pouco para decidir). O Posto bloqueado agora diz o motivo (perto demais de outra base) em vez de "Nenhuma nuvem livre na sua rede"; a regra não mudou. As imagens tentam carregar de novo quando a rede falha: a de um invento sumiu numa partida. Pedido do usuário. **Falta ver na TV e em celulares reais.**
 
 - **2026-12-27, Ventania: novos sons de troca e ponte.** Os dois tinham vindo quase inaudíveis e precisavam de muita amplificação; o usuário gerou outros (a ponte agora soa como nuvem) e os volumes foram medidos de novo. **Falta ouvir na TV.**

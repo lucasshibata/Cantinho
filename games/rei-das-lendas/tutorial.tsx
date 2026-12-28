@@ -16,8 +16,8 @@ const tutorial: GameTutorial = {
       id: "roll",
       title: "Role os dados",
       caption: `São ${BASE_DICE} dados e até ${BASE_ROLLS} rolagens. Toque nos que quer TROCAR: os outros ficam.`,
-      beats: [0, 600, 1900, 2600, 3300, 4300, 5000],
-      durationMs: 8000,
+      beats: [0, 900, 2500, 3200, 3900, 4800, 5400, 6900],
+      durationMs: 9500,
       Stage: RollStage,
       sounds: [
         { beat: 1, sound: SOUNDS.dice },

@@ -61,8 +61,8 @@ const tutorial: GameTutorial = {
       id: "flee",
       title: "Perdeu? Fuja!",
       caption: `Role o dado: ${FLEE_TARGET} ou mais escapa. Senão, o monstro faz a Coisa Ruim dele.`,
-      beats: [0, 900, 2100, 3500, 5400],
-      durationMs: 8500,
+      beats: [0, 900, 2400, 3800, 5700],
+      durationMs: 8800,
       Stage: FleeStage,
       sounds: [
         { beat: 1, sound: SOUNDS.dice },

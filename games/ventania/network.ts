@@ -93,6 +93,13 @@ export function cloudIsFree(board: Board, cloudId: string): boolean {
   return !!cloud && ![cloudId, ...cloud.neighbours].some((id) => baseAt(board, id));
 }
 
+/** Empty clouds that nobody can build on: next to a base (the distance rule). */
+export function crowdedClouds(board: Board): string[] {
+  return boardMap(board)
+    .clouds.filter((c) => !baseAt(board, c.id) && !cloudIsFree(board, c.id))
+    .map((c) => c.id);
+}
+
 export function validBridges(board: Board, playerId: string): string[] {
   const network = networkOf(board, playerId);
   return boardMap(board)

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ALL_ART, OBJECT_ART, SKY_ART } from "./art";
 import { BoardMap, type BoardMapProps } from "./board-map";
 import { DICE_SKIN } from "./dice-skin";
-import { StillDie } from "@party-games/dice";
+import { StillDie, useDiceThrow } from "@party-games/dice";
 import { Art, GuildEmblem, Paper, SKY } from "./look";
 import { mapOf, type Point } from "./map";
 import type { Base, Bridge, Isle, Resource } from "./types";
@@ -183,7 +183,7 @@ export function Person({ who }: { who: CastId }) {
   );
 }
 
-/** Two dice that fall from above into (x, y); `size` in cqw. */
+/** Two dice thrown in 3D that land around (x, y); `size` in cqw. Nothing shows before the throw. */
 export function Dice({
   values,
   x,
@@ -197,19 +197,26 @@ export function Dice({
   size: number;
   thrown: boolean;
 }) {
-  return values.map((value, i) => (
-    <Actor
-      key={i}
-      x={thrown ? x + (i - 0.5) * size * 1.2 : x + 10}
-      y={thrown ? y : -25}
-      rotate={thrown ? 0 : 400 - i * 90}
-      ms={800}
-      delay={i * 90}
-      z={5}
-    >
-      <span className="block leading-none" style={{ fontSize: `${size}cqw` }}>
-        <StillDie skin={DICE_SKIN} face={value} className="block" />
-      </span>
-    </Actor>
-  ));
+  const { trayRef, flying } = useDiceThrow({
+    rollKey: thrown ? "roll" : null,
+    dice: values.map((value, slot) => ({ slot, face: String(value) })),
+    skin: DICE_SKIN,
+  });
+  return (
+    <div ref={trayRef}>
+      {values.map((value, i) => (
+        <Actor key={i} x={x + (i - 0.5) * size * 1.2} y={y} z={5}>
+          <span className="block leading-none" style={{ fontSize: `${size}cqw` }}>
+            <StillDie
+              skin={DICE_SKIN}
+              face={value}
+              slot={i}
+              hidden={!thrown || flying}
+              className="block"
+            />
+          </span>
+        </Actor>
+      ))}
+    </div>
+  );
 }

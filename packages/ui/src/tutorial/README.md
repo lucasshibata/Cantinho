@@ -27,6 +27,14 @@ Os limites (tamanho dos textos, duração, 55 s no total) estão em `check.ts`.
 - `Finger`: a mão que toca (`x`, `y` = ponta do dedo; `down` aperta).
 - `Tag`: etiqueta ("+2", "Dobrou!"). `CAST`/`CastFace`: os quatro jogadores de mentira.
 
+## Dados
+
+Dados que rolam usam o lançamento 3D do jogo (`useDiceThrow` de `@party-games/dice`), a única exceção
+ao "nada de estado": a `rollKey` sai do `beat` (`null` antes de rolar) e nunca use `onMount`, senão a
+folha de `/dev/tutoriais` lança tudo de uma vez. O primeiro lançamento de uma cena começa em 900 ms ou
+mais (dá tempo de baixar a cena 3D), e o passo que mostra o resultado vem pelo menos 1,5 s depois
+(`DICE_THROW_MS` e uma folga).
+
 ## Regras de desenho
 
 - Medidas só em `cqw`, `cqh`, `%` e `em`. **Nunca `rem` nem `px`** (a TV muda o `rem`). Componentes do

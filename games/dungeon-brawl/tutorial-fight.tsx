@@ -1,6 +1,6 @@
 "use client";
 /** Scenes: others meddle (help or boost the monster), and running away. */
-import { StillDie } from "@party-games/dice";
+import { StillDie, useDiceThrow } from "@party-games/dice";
 import { Actor, CastFace, type TutorialStageProps } from "@party-games/ui";
 import { FLEE_TARGET } from "./constants";
 import { DICE_SKIN } from "./dice-skin";
@@ -114,6 +114,20 @@ function Die({ value, size }: { value: number; size: number }) {
   );
 }
 
+/** The die of the escape, thrown in 3D; nothing shows before the throw. */
+function FleeDie({ value, size, thrown }: { value: number; size: number; thrown: boolean }) {
+  const { trayRef, flying } = useDiceThrow<HTMLSpanElement>({
+    rollKey: thrown ? "roll" : null,
+    dice: [{ slot: 0, face: String(value) }],
+    skin: DICE_SKIN,
+  });
+  return (
+    <span ref={trayRef} className="grid leading-none" style={{ fontSize: `${size}cqw` }}>
+      <StillDie skin={DICE_SKIN} face={value} slot={0} hidden={!thrown || flying} />
+    </span>
+  );
+}
+
 const LOW = 2;
 
 export function FleeStage({ beat }: TutorialStageProps) {
@@ -133,8 +147,8 @@ export function FleeStage({ beat }: TutorialStageProps) {
       <Actor x={46} y={43} show={caught} ease="pop">
         <Goblin pose="beaten" width={20} />
       </Actor>
-      <Actor x={65} y={43} rotate={beat >= 1 ? 720 : 0} scale={beat === 1 ? 1.15 : 1} opacity={caught ? 0 : 1} ms={900}>
-        <Die value={beat >= 2 ? LOW : 6} size={14} />
+      <Actor x={65} y={43} opacity={caught ? 0 : 1}>
+        <FleeDie value={LOW} size={14} thrown={beat >= 1} />
       </Actor>
       <Actor x={47} y={72} show={beat >= 2} ease="pop">
         <Note className="text-[1.9em]">Tirou {LOW}: pegou!</Note>

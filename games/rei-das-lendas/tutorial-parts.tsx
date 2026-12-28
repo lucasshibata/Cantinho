@@ -35,16 +35,28 @@ export function Die({
   size,
   marked = false,
   rolling = false,
+  slot,
+  hidden,
 }: {
   face: Face | null;
   /** Width in cqw of the screen it is in. */
   size: number;
   marked?: boolean;
   rolling?: boolean;
+  /** Where its 3D die lands, and whether that one is in the air (`useDiceThrow`). */
+  slot?: number;
+  hidden?: boolean;
 }) {
   return (
     <span className="block leading-none [&_[role=img]]:!min-h-0 [&_[role=img]]:!min-w-0">
-      <DieView face={face} size={`${size}cqw`} marked={marked} rolling={rolling} />
+      <DieView
+        face={face}
+        size={`${size}cqw`}
+        marked={marked}
+        rolling={rolling}
+        slot={slot}
+        hidden={hidden}
+      />
     </span>
   );
 }

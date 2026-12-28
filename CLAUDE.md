@@ -117,6 +117,7 @@ Os dados do Rei das Lendas, do Ventania e da Masmorra do Rolê são lançados em
 - `useDiceThrow({ rollKey, dice, skin, onMount })` devolve `trayRef` e `flying`: marque cada dado parado com `data-die-slot={i}`, esconda os lançados com `visibility` e **segure o resultado** (textos, sons, prévia) enquanto `flying`. Dura `DICE_THROW_MS` (1,4 s). `StillDie` é o dado parado.
 - **Faces:** cada jogo tem um `dice-skin.ts` com 6 imagens (`DiceSkin`; `numberSkin` para uma imagem por valor, `pipSkin` desenha os pontinhos). A mesma imagem serve ao dado 3D e ao parado.
 - `throw.ts`: física própria, sem dependência nova, calculada de uma vez e testada; `faceTurn` gira o cubo antes do lançamento para a face certa cair para cima. `scene.ts`: um canvas transparente só, compartilhado, carregado sob demanda (nunca importe estático: puxa o three).
+- Os tutoriais dos três jogos também lançam os dados em 3D (como escrever: `packages/ui/src/tutorial/README.md`, "Dados").
 - Sem WebGL, com movimento reduzido no aparelho ou se algo falhar, o dado parado aparece direto. Página de teste só em desenvolvimento: `/dev/dados`.
 
 ## Contrato de um jogo (`game-sdk`)

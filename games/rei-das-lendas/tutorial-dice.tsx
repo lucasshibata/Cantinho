@@ -1,10 +1,12 @@
 "use client";
 /** Scenes about the dice: rolling and swapping, and what each face does. */
+import { useDiceThrow } from "@party-games/dice";
 import { Actor, Finger, Icon, Phone, cn, type TutorialStageProps } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { ART } from "./art";
 import { BASE_DICE, BASE_ROLLS, EXTRA_DIE_FAME, TRIPLE_SIZE } from "./constants";
 import { numberFame } from "./dice";
+import { DICE_SKIN } from "./dice-skin";
 import {
   Coin,
   CREATURE,
@@ -24,12 +26,21 @@ const FIRST: readonly Face[] = ["2", "heart", "2", "1", "smash", "3"];
 /** Heart, 1 and 3 are swapped; the other three stay. */
 const SWAP = [1, 3, 5];
 const SECOND: readonly Face[] = ["2", "2", "2", "energy", "smash", "smash"];
+const EVERY = FIRST.map((_, i) => i);
 const dieX = (i: number) => 13.5 + i * (73 / (BASE_DICE - 1));
 const DICE_Y = 41;
 
 export function RollStage({ beat }: TutorialStageProps) {
   const rerolled = beat >= 6;
   const faces = rerolled ? SECOND : FIRST;
+  const thrown = rerolled ? SWAP : EVERY;
+  const { trayRef, flying } = useDiceThrow({
+    rollKey: rerolled ? 2 : beat >= 1 ? 1 : null,
+    dice: thrown.map((slot) => ({ slot, face: faces[slot] ?? "1" })),
+    skin: DICE_SKIN,
+  });
+  const shaking = beat === 1 || beat === 6;
+  const swapped = beat >= 7;
   const marks = rerolled ? 0 : Math.max(0, Math.min(SWAP.length, beat - 1));
   const marked = SWAP.slice(0, marks);
   const left = BASE_ROLLS - (rerolled ? 2 : beat >= 1 ? 1 : 0);
@@ -50,8 +61,8 @@ export function RollStage({ beat }: TutorialStageProps) {
     <>
       <Scenery />
       <Actor x={50} y={10.5}>
-        <Plaque kind={rerolled ? "gold" : "sign"} className="text-[1.7em]">
-          {rerolled
+        <Plaque kind={swapped ? "gold" : "sign"} className="text-[1.7em]">
+          {swapped
             ? "Trocou só os marcados!"
             : beat >= 2
               ? "Marque os que quer TROCAR"
@@ -70,17 +81,20 @@ export function RollStage({ beat }: TutorialStageProps) {
               style={{ width: "95cqw", height: "20cqw" }}
             />
           </Actor>
-          {faces.map((face, i) => (
-            <Actor key={i} x={dieX(i)} y={DICE_Y - 1}>
-              <Die
-                face={beat >= 1 ? face : null}
-                size={11.2}
-                marked={marked.includes(i)}
-                rolling={beat === 1 || (rerolled && SWAP.includes(i))}
-              />
-            </Actor>
-          ))}
-          <Actor x={18} y={beat === 1 ? 74 : 80} rotate={beat === 1 ? 24 : 0} ease="pop">
+          <div ref={trayRef}>
+            {faces.map((face, i) => (
+              <Actor key={i} x={dieX(i)} y={DICE_Y - 1}>
+                <Die
+                  face={beat >= 1 ? face : null}
+                  size={11.2}
+                  marked={marked.includes(i)}
+                  slot={i}
+                  hidden={flying && thrown.includes(i)}
+                />
+              </Actor>
+            ))}
+          </div>
+          <Actor x={18} y={shaking ? 74 : 80} rotate={shaking ? 24 : 0} ease="pop">
             <Pic src={ART.cup} width={12} />
           </Actor>
           <Actor x={60} y={81} scale={beat === 5 ? 0.92 : 1}>

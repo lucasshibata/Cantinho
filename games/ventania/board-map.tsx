@@ -67,6 +67,8 @@ export interface BoardMapProps {
   validClouds?: readonly string[];
   validEdges?: readonly string[];
   validIsles?: readonly string[];
+  /** Marked with a red X: too close to a base to build. */
+  crowdedClouds?: readonly string[];
   selectedCloud?: string | null;
   selectedEdge?: string | null;
   selectedIsle?: string | null;
@@ -209,6 +211,11 @@ export function BoardMap(props: BoardMapProps) {
             </g>
           </g>
         );
+      })}
+
+      {props.crowdedClouds?.map((id) => {
+        const cloud = map.cloud(id);
+        return cloud && <CrowdedMark key={id} x={cloud.x} y={cloud.y} r={17} />;
       })}
 
       {guardianAt && (
@@ -362,6 +369,31 @@ function NumberToken({ number, y }: { number: number | null; y: number }) {
 
 function CloudShape({ x, y }: Point) {
   return <ArtMark href={CLOUD_ART} x={x - 30} y={y - 18} width={60} height={36} />;
+}
+
+/** "Nobody builds here": a red disc with an X. */
+function CrowdedMark({ x, y, r }: Point & { r: number }) {
+  const arm = r * 0.42;
+  return (
+    <g transform={`translate(${x} ${y})`} pointerEvents="none">
+      <circle r={r} fill="#b3261e" stroke="#fff" strokeWidth={r * 0.2} />
+      <path
+        d={`M${-arm} ${-arm}L${arm} ${arm}M${arm} ${-arm}L${-arm} ${arm}`}
+        stroke="#fff"
+        strokeWidth={r * 0.28}
+        strokeLinecap="round"
+      />
+    </g>
+  );
+}
+
+/** The mark alone, for the legend of the map. */
+export function CrowdedIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="-11 -11 22 22" className={className} aria-hidden>
+      <CrowdedMark x={0} y={0} r={10} />
+    </svg>
+  );
 }
 
 /** Width on the map; the drawings stand on the cloud. */

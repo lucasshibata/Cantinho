@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { isleLabel } from "./board-map";
 import { sidesOfEdge, toggled } from "./controller-logic";
-import { MiniMap } from "./controller-map";
+import { CrowdedLegend, MiniMap } from "./controller-map";
 import type { PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Action, Hint, IsleChips, Screen, Title } from "./controller-ui";
@@ -24,6 +24,8 @@ export function TargetPicker({ view, colors, sender, kind, targets, onBack }: Pr
   const [picked, setPicked] = useState<string | null>(null);
   const selected = picked && targets.includes(picked) ? picked : null;
   const isBridge = kind === "bridge";
+  // Upgrades stay where they are: only bridges and new bases care about the distance.
+  const crowded = isBridge || kind === "outpost" ? view.crowdedClouds : [];
   const pick = (id: string) => setPicked(toggled(selected, id));
 
   const confirm = () => {
@@ -61,11 +63,13 @@ export function TargetPicker({ view, colors, sender, kind, targets, onBack }: Pr
       <MiniMap
         view={view}
         colors={colors}
+        crowdedClouds={crowded}
         focus={isBridge ? { edges: targets } : { clouds: targets }}
         {...(isBridge
           ? { validEdges: targets, selectedEdge: selected, onEdge: pick }
           : { validClouds: targets, selectedCloud: selected, onCloud: pick })}
       />
+      <CrowdedLegend clouds={crowded} />
     </Screen>
   );
 }

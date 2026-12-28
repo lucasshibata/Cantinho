@@ -300,6 +300,8 @@ export interface PublicView {
   isles: Record<string, Isle>;
   bases: Base[];
   bridges: Bridge[];
+  /** Empty clouds too close to a base: nobody can build there. */
+  crowdedClouds: string[];
   /** Isle id. */
   guardian: string;
   /** Seat order. */

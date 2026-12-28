@@ -1,9 +1,10 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { BoardMap, type BoardMapProps } from "./board-map";
+import { BoardMap, CrowdedIcon, type BoardMapProps } from "./board-map";
 import { ZOOMS, focusRatio, scrollFor, stepZoom, type Focus } from "./controller-logic";
 import { T } from "./controller-texts";
+import { Hint } from "./controller-ui";
 
 const ZOOM_BUTTON =
   "flex size-11 touch-manipulation items-center justify-center rounded-full bg-[#2b2350] text-2xl font-black text-white ring-2 ring-[#fff3dc] disabled:opacity-40";
@@ -13,6 +14,17 @@ interface Props extends BoardMapProps {
   focus: Focus;
   /** Index in ZOOMS. */
   initialZoom?: number;
+}
+
+/** What the red X on the clouds means; nothing when the map has none. */
+export function CrowdedLegend({ clouds }: { clouds: readonly string[] }) {
+  if (clouds.length === 0) return null;
+  return (
+    <Hint className="flex shrink-0 items-center justify-center gap-1.5">
+      <CrowdedIcon className="size-5 shrink-0" />
+      {T.tooClose}
+    </Hint>
+  );
 }
 
 /** The map with native scrolling and zoom: a tap picks, a dragging finger only scrolls. */

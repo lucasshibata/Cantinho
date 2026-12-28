@@ -68,6 +68,7 @@ export const T = {
   tapAgain: "Toque de novo para confirmar",
   free: "grátis",
   varies: "3 abertas",
+  tooClose: "Perto demais de uma base: ninguém constrói",
   pickOnMap: "Toque num local destacado.",
   bridgeBetween: (a: string, b: string) => `Ponte entre ${a} e ${b}`,
   back: "Voltar",

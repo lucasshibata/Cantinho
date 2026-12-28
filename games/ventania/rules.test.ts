@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildOptions } from "./build";
 import { bundle, total } from "./bundle";
 import { ABSENT_STEP_MS, BASE_COST, MAX_ROUNDS, TURN_CHOICES, TURN_RESUME_MS } from "./constants";
-import { baseAt, boardMap, cloudIsFree, prestigeOf, victimsAt } from "./network";
+import { baseAt, boardMap, cloudIsFree, crowdedClouds, prestigeOf, victimsAt } from "./network";
 import {
   applyInput,
   handleTimeout,
@@ -128,6 +128,19 @@ describe("placement", () => {
     const near = map.cloud(cloud.neighbours[0]!)!;
     const edge = near.edges.find((e) => e !== cloud.edges[0])!;
     expect(m.send(second, { type: "place", cloudId: near.id, edgeId: edge }).ok).toBe(false);
+  });
+
+  it("marks the neighbours of a base, and only them, as too close", () => {
+    const m = match(3);
+    m.until("placement");
+    expect(crowdedClouds(m.state)).toEqual([]);
+    const cloud = boardMap(m.state).cloud("c10")!;
+    m.send(m.state.placementQueue[0]!, {
+      type: "place",
+      cloudId: cloud.id,
+      edgeId: cloud.edges[0]!,
+    });
+    expect(crowdedClouds(m.state).sort()).toEqual([...cloud.neighbours].sort());
   });
 });
 

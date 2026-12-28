@@ -22,8 +22,8 @@ const tutorial: GameTutorial = {
       title: "Os dados dão recursos",
       caption:
         "A soma escolhe as ilhas. Quem tem base numa nuvem ao lado colhe, mesmo fora da sua vez.",
-      beats: [0, 500, 1900, 3000, 4400],
-      durationMs: 8500,
+      beats: [0, 900, 2400, 3400, 4800],
+      durationMs: 9000,
       Stage: HarvestStage,
       sounds: [
         { beat: 1, sound: SOUNDS.dice },
@@ -74,8 +74,8 @@ const tutorial: GameTutorial = {
       id: "guardian",
       title: `Saiu ${GUARDIAN_ROLL}? O Guardião acorda`,
       caption: `Com mais de ${TRIBUTE_ABOVE} recursos, você paga metade. Quem rolou move o dragão: bloqueia e rouba.`,
-      beats: [0, 500, 1700, 3400, 5400, 7000],
-      durationMs: 9500,
+      beats: [0, 900, 2400, 4000, 5900, 7500],
+      durationMs: 10000,
       Stage: GuardianStage,
       sounds: [
         { beat: 1, sound: SOUNDS.dice },

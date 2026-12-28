@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { isleLabel } from "./board-map";
 import { isleAhead, toggled } from "./controller-logic";
-import { MiniMap } from "./controller-map";
+import { CrowdedLegend, MiniMap } from "./controller-map";
 import { nameOf, type PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Action, Choice, Hint, IsleChips, Screen, Title } from "./controller-ui";
@@ -21,7 +21,14 @@ export function Placement({ view, players, colors, sender }: PhaseProps) {
       <Screen>
         <Title>{T.turnOf(nameOf(players, view.activeId))}</Title>
         <Hint>{T.placementRound[round]}</Hint>
-        <MiniMap view={view} colors={colors} focus={{}} initialZoom={0} />
+        <MiniMap
+          view={view}
+          colors={colors}
+          focus={{}}
+          initialZoom={0}
+          crowdedClouds={view.crowdedClouds}
+        />
+        <CrowdedLegend clouds={view.crowdedClouds} />
         {left !== null && <Hint className="text-white/85">{T.turnsLeft(left)}</Hint>}
       </Screen>
     );
@@ -75,11 +82,13 @@ export function Placement({ view, players, colors, sender }: PhaseProps) {
         // Once a cloud is chosen the others would cover its bridges.
         validClouds={cloud ? [cloud.cloudId] : options.map((o) => o.cloudId)}
         validEdges={cloud?.edgeIds ?? []}
+        crowdedClouds={view.crowdedClouds}
         selectedCloud={cloud?.cloudId ?? null}
         selectedEdge={edge}
         onCloud={(id) => pickCloud(toggled(cloud?.cloudId ?? null, id))}
         onEdge={(id) => setEdge(toggled(edge, id))}
       />
+      <CrowdedLegend clouds={view.crowdedClouds} />
       {cloud && (
         <>
           <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-1.5">
