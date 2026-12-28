@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, Ventania: sons gravados.** Os sons sintetizados da TV deram lugar a 16 MP3 que o usuário gerou na ElevenLabs (prompts do Claude): abertura, vez, dados, colheita, construções, encomenda, inventos, troca, Guardião, tributo, roubo e vitória. Novos `sounds.ts` (com teste) e `use-game-sounds.ts`; saíram os 5 sintetizados que só este jogo usava. Volumes medidos nos arquivos. Pedido do usuário. **Falta ouvir na TV e ajustar os volumes.**
+
 - **2026-12-27, o VIP pode passar o VIP.** Novo botão "Passar o VIP" no celular do VIP, no lobby e no placar: escolhe uma pessoa conectada e ela assume os controles da sala. Nova mensagem `TransferVip`. Pedido do usuário. **Falta conferir em celulares reais.**
 
 - **2026-12-27, Rei das Lendas: pausa depois da última rolagem.** O resultado era aplicado na hora e mal dava para ver os dados. Agora eles ficam na mesa por 5 s (`LAST_ROLL_MS`, contando o lançamento 3D) com o resumo do resultado, e só então valem; quem tem pressa toca em "Continuar". Vale também para bots e ausentes. Pedido do usuário. **Falta conferir na TV e em celulares reais.**

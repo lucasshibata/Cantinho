@@ -1,5 +1,4 @@
 /** Pure presentation helpers of the TV (no rule is computed here: it only reads the view). */
-import type { SoundCue } from "@party-games/ui";
 import { isleLabel } from "./board-map";
 import { add, bundle, total } from "./bundle";
 import { HOST } from "./host-texts";
@@ -8,7 +7,6 @@ import { INVENTION_TEXT } from "./texts";
 import {
   RESOURCES,
   type Bundle,
-  type GameEvent,
   type LogEntry,
   type Offer,
   type Production,
@@ -19,55 +17,6 @@ import {
 
 /** Base font size of the TV columns: everything inside is in `em`, so it scales with the screen. */
 export const TV_FONT = "clamp(10px, min(1.48vh, 0.84vw), 26px)";
-
-export function cueFor(event: GameEvent): SoundCue | null {
-  switch (event.type) {
-    case "placed":
-      return "card";
-    case "rolled":
-      // The Guardian's sound waits for the dice to land (`DicePanel`).
-      return "dice";
-    case "trade":
-      return "coin";
-    case "invention_played":
-      return "levelUp";
-    case "guardian_moved":
-      return event.stole ? "death" : "curse";
-    case "built":
-      switch (event.kind) {
-        case "bridge":
-          return "whoosh";
-        case "order":
-          return "match";
-        case "invention":
-          return "card";
-        case "outpost":
-        case "village":
-        case "citadel":
-          return "hit";
-      }
-      break;
-    case "phase":
-      switch (event.phase) {
-        case "placement":
-          return "start";
-        case "roll":
-          return "turn";
-        case "tribute":
-          return "levelDown";
-        case "turn":
-          return "door";
-        case "final":
-          return "win";
-        // The dice and the Guardian already have their own events.
-        case "intro":
-        case "dice":
-        case "guardian":
-          return null;
-      }
-  }
-  return null;
-}
 
 /** Index of the tutorial step on screen; each one gets the same share of the clock. */
 export function introStep(phaseMs: number, remainingMs: number | null, steps: number): number {

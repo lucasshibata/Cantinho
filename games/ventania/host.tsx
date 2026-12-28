@@ -1,11 +1,10 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
-import { useEventSound } from "@party-games/ui";
 import { useState, type CSSProperties } from "react";
 import { Final } from "./host-final";
 import { Intro } from "./host-intro";
-import { cueFor, TV_FONT } from "./host-logic";
+import { TV_FONT } from "./host-logic";
 import { HostMap } from "./host-map";
 import { PhasePanel } from "./host-panels";
 import { makeWho } from "./host-players";
@@ -13,13 +12,14 @@ import { Scenery } from "./host-scenery";
 import { Sidebar } from "./host-sidebar";
 import { Status } from "./host-status";
 import { RulesSheet } from "./rules-sheet";
-import { isGameEvent, type HostView, type Input } from "./types";
+import type { HostView, Input } from "./types";
+import { useGameSounds } from "./use-game-sounds";
 
 /** Corners of the frames on the TV, read from the sofa. */
 const TV_FRAME = { "--vt-frame": "1.7vh" } as CSSProperties;
 
 export default function VentaniaHost({ view, players, lastEvent }: HostViewProps<HostView, Input>) {
-  useEventSound(lastEvent, (event) => (isGameEvent(event) ? cueFor(event) : null));
+  useGameSounds(lastEvent);
   const [rulesOpen, setRulesOpen] = useState(false);
   const openRules = () => setRulesOpen(true);
   const who = makeWho(view.seats, players);

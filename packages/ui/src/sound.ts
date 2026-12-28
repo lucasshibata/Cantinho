@@ -17,14 +17,9 @@ export type SoundCue =
   | "wrong"
   | "win"
   | "lose"
-  | "dice"
-  | "levelUp"
-  | "levelDown"
   | "death"
   | "coin"
   | "turn"
-  | "curse"
-  | "door"
   | "hit"
   | "point"
   | "serve"
@@ -78,15 +73,6 @@ export const cues: Record<SoundCue, readonly Note[]> = {
     { freq: 784, start: 0.42, duration: 0.5, type: "triangle", volume: 0.09 },
   ],
   lose: rise([392, 349, 311, 262], 0.2, "triangle", 0.5),
-  dice: Array.from({ length: 6 }, (_, i) => ({
-    freq: 1500 + (i % 3) * 400,
-    start: i * 0.06,
-    duration: 0.04,
-    noise: true,
-    volume: 0.16,
-  })),
-  levelUp: rise([523, 659, 784, 1046, 1318], 0.08, "triangle", 0.35),
-  levelDown: [{ freq: 520, start: 0, duration: 0.4, type: "triangle", slideTo: 200 }],
   death: [
     { freq: 330, start: 0, duration: 0.7, type: "sawtooth", slideTo: 60, volume: 0.16 },
     { freq: 120, start: 0.1, duration: 0.6, noise: true, volume: 0.12 },
@@ -98,15 +84,6 @@ export const cues: Record<SoundCue, readonly Note[]> = {
   turn: [
     { freq: 880, start: 0, duration: 0.12, type: "sine" },
     { freq: 1175, start: 0.12, duration: 0.25, type: "sine" },
-  ],
-  curse: [
-    { freq: 196, start: 0, duration: 0.5, type: "sawtooth", slideTo: 147, volume: 0.12 },
-    { freq: 208, start: 0, duration: 0.5, type: "sawtooth", slideTo: 156, volume: 0.12 },
-  ],
-  door: [
-    { freq: 140, start: 0, duration: 0.45, type: "sawtooth", slideTo: 260, volume: 0.1 },
-    { freq: 600, start: 0, duration: 0.45, noise: true, volume: 0.08 },
-    { freq: 110, start: 0.45, duration: 0.12, type: "square", slideTo: 70, volume: 0.2 },
   ],
   hit: [
     { freq: 1200, start: 0, duration: 0.04, noise: true, volume: 0.25 },

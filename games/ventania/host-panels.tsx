@@ -1,7 +1,7 @@
 "use client";
 
 import { DICE_THROW_MS } from "@party-games/dice";
-import { Icon, cn, playCue } from "@party-games/ui";
+import { Icon, cn, playClip } from "@party-games/ui";
 import { useEffect, type ReactNode } from "react";
 import { GuardianIcon, isleLabel } from "./board-map";
 import { GUARDIAN_ROLL } from "./constants";
@@ -11,6 +11,7 @@ import { PlayerTag, type WhoFn } from "./host-players";
 import { HOST } from "./host-texts";
 import { BundleLine, GuildEmblem, Paper, SKY, frameStyle } from "./look";
 import { mapOf } from "./map";
+import { landedSound } from "./sounds";
 import type { HostView, LogEntry } from "./types";
 
 /** Lines the offer wall and the log have room for. */
@@ -86,10 +87,11 @@ function blockedIsle(view: HostView, sum: number): string | null {
 function DicePanel({ view, who }: PanelProps) {
   const { tray, flying } = useThrownDice(view.dice);
   const sum = view.dice ? view.dice[0] + view.dice[1] : 0;
-  const guardian = sum === GUARDIAN_ROLL && !flying;
+  // The panel is new on every roll: this runs once, when the dice land.
+  const landed = flying ? null : landedSound(view);
   useEffect(() => {
-    if (guardian) playCue("curse");
-  }, [guardian]);
+    if (landed) playClip(landed);
+  }, [landed]);
   if (!view.dice) return null;
   const rows = gainsByPlayer(view.production, view.turnOrder);
   const blocked = blockedIsle(view, sum);

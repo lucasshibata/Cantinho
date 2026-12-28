@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bundle } from "./bundle";
 import {
-  cueFor,
   fitOffers,
   freshPiece,
   gainsByPlayer,
@@ -37,14 +36,6 @@ const harvest = (over: Partial<Production> = {}): Production => ({
 const entry = (action: object): LogEntry => ({ id: "l1", playerId: "a", ...action }) as LogEntry;
 
 describe("host logic", () => {
-  it("maps events to sounds", () => {
-    expect(cueFor({ type: "rolled", total: 7 })).toBe("dice");
-    expect(cueFor({ type: "rolled", total: 8 })).toBe("dice");
-    expect(cueFor({ type: "guardian_moved", stole: true })).toBe("death");
-    expect(cueFor({ type: "built", playerId: "a", kind: "order" })).toBe("match");
-    expect(cueFor({ type: "phase", phase: "intro" })).toBeNull();
-  });
-
   it("splits the intro clock between the steps", () => {
     expect(introStep(60_000, 60_000, 6)).toBe(0);
     expect(introStep(60_000, 49_000, 6)).toBe(1);

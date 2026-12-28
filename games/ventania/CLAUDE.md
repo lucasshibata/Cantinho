@@ -26,7 +26,7 @@ Contexto deste jogo (`games/ventania`). O funcionamento geral (salas, bots, cont
 - Todo input leva `reqId` (um por intenção, `use-request-id.ts`); o servidor ignora repetidos.
 - **Queda:** se cai quem a mesa espera, vale a tolerância comum (`ABSENT_GRACE_MS`, 20 s; `absent` na view); depois o servidor segue (rola, devolve o Guardião à caverna, encerra) **sem gastar os recursos do ausente**, e os próximos turnos dele passam rápido até ele voltar. Sem nenhum humano conectado, os relógios param. Quem sai de vez deixa bases e pontes no mapa, sem produzir, e não pode vencer.
 - Bot com oferta que uma pessoa ainda pode aceitar espera 12 s antes de encerrar o turno (`BOT_OFFER_WAIT_MS`).
-- Celular em pé (`orientation: "portrait"`), categoria `classic`, sem tutorial da plataforma (decisão do usuário): a fase `intro` mostra as regras. Sons sintetizados.
+- Celular em pé (`orientation: "portrait"`), categoria `classic`, sem tutorial da plataforma (decisão do usuário): a fase `intro` mostra as regras.
 - **Desfazer no celular:** tocar de novo no que está escolhido no mapa (nuvem, ponte, ilha) tira a seleção (`toggled`); na preparação, "Trocar nuvem" fica fixo ao lado de "Confirmar".
 - Placar da sala: Prestígio + `WINNER_BONUS`.
 - **Equilíbrio** (240 partidas só de bots): ~10,7 rodadas; com 4 a 6 jogadores, 95% ou mais acabam pela meta; com 3, só 35% (os outros param na rodada 15). Relatório: `npx vitest run simulate.test.ts --silent=false --reporter=verbose` (`SIM_GAMES=n` muda a quantidade; o padrão é 240).
@@ -34,5 +34,5 @@ Contexto deste jogo (`games/ventania`). O funcionamento geral (salas, bots, cont
 - **Dados em 3D** (`packages/dice`, seção "Dados 3D" do `CLAUDE.md` da raiz): lançados na TV e nos celulares; a soma, a produção, o brilho das ilhas e o som do Guardião esperam eles pousarem. Faces em `dice-skin.ts`.
 - **Molduras** (`frameStyle`, em `look.tsx`): `border-image` em 9-slice sobre borda de largura 0, então a moldura **não ocupa espaço** e o `padding` é que afasta o texto dela. `Paper` usa o pergaminho (`gold` destaca), `Action` usa os botões. O tamanho dos cantos vem de `--vt-frame` (a TV define o seu em `host.tsx`).
 - **Céu da TV** (`host-scenery.tsx`): balão, dirigível e uma nuvem de vento passam atrás dos painéis; parados com movimento reduzido.
-- **Faltam** sons próprios (hoje são sintetizados).
+- **Sons** (`sounds.ts`, puro, com teste): 16 MP3 em `apps/web/public/ventania/sons/`, gerados pelo usuário na ElevenLabs (prompts do Claude), só na TV. `soundsFor(event, wait)` devolve os sons e o `hold`: a vez e a vitória esperam o som da jogada que as trouxe (`use-game-sounds.ts`). O que a rolagem traz (`landedSound`: rugido no 7, colheita) toca quando os dados pousam, em `DicePanel`. `volume` e `offset` foram medidos em cada arquivo: ao trocar um MP3, confira os dois. `troca` e `ponte` vieram muito baixos e são os mais amplificados.
 - Testes: `*.test.ts` ao lado e `apps/realtime/src/ventania-room.test.ts` (sala real). **Falta jogar com gente, na TV e em celulares reais** (toque no mapa, ritmo das trocas, equilíbrio).
