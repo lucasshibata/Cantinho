@@ -11,6 +11,7 @@ import tijolinhos from "@party-games/game-tijolinhos/server";
 import bingo from "@party-games/game-bingo/server";
 import reiDasLendas from "@party-games/game-rei-das-lendas/server";
 import dungeonBrawl from "@party-games/game-dungeon-brawl/server";
+import lastOne from "@party-games/game-last-one/server";
 import mostLikely from "@party-games/game-most-likely/server";
 import trivia from "@party-games/game-trivia/server";
 import ventania from "@party-games/game-ventania/server";
@@ -29,6 +30,7 @@ const servers: readonly AnyGame[] = [
   mostLikely,
   trivia,
   ventania,
+  lastOne,
 ];
 
 describe("tutoriais", () => {

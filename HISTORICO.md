@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-28, novo jogo: Last One.** Cartas de descarte para 2 a 8: combine cor, número ou símbolo, avise "Last!" com 1 carta e fique sem nenhuma primeiro. Partida rápida ou por pontos, duas regras opcionais (acumular compras e comprar até conseguir jogar), bots e tutorial. Regras do documento do usuário, com 8 cenários em teste; três pontos em aberto foram decididos por ele (`games/last-one/CLAUDE.md`). Conferido no Chrome (TV 1920x1080 e 1280x720, celulares de 320 e 360 px). Visual e sons são provisórios. Pedido do usuário. **Faltam a arte, os sons, o ícone do lobby e jogar em celulares reais.**
+
 - **2026-12-27, Ventania: X nas nuvens onde não dá para construir.** O mapa do celular marca as nuvens vizinhas de uma base (de qualquer jogador), com legenda, na preparação e ao escolher Posto ou ponte. Regras não mudaram. Pedido do usuário. **Falta ver em celulares reais.**
 
 - **2026-12-27, dados 3D nos tutoriais.** As cenas em que se rola (Rei das Lendas, Ventania e Masmorra do Rolê) lançam os mesmos dados 3D da partida, no lugar do giro simples. As cenas ficaram até 1,5 s mais longas, para o resultado esperar os dados pousarem. Pedido do usuário. **Falta ver na TV.**
