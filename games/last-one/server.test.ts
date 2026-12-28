@@ -1,6 +1,6 @@
 import { createTestRoom, makeBot, makePlayer, simulateWithBots } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { FINAL_MS, LAST_WINDOW_MS, ROUND_RESULT_MS, TURN_MS } from "./constants";
+import { FINAL_MS, LAST_WINDOW_MS, RACE_MS, ROUND_RESULT_MS, TURN_MS } from "./constants";
 import { roomScores } from "./scoring";
 import game from "./server";
 import { allCards, cards } from "./test-helpers";
@@ -129,12 +129,32 @@ describe("servidor", () => {
   });
 });
 
+describe("corrida do 9 no servidor", () => {
+  it("o relógio do turno espera, e quem não toca em 5 s compra 2", () => {
+    const r = room(3, { nines: true });
+    const s = r.state;
+    s.turnId = "a";
+    s.discard = cards("coral-5-0");
+    s.activeColor = "coral";
+    s.hands = { a: cards("coral-9-0", "teal-1-0", "teal-2-0"), b: cards("teal-3-0"), c: cards("teal-4-0") };
+    send(r, "a", { type: "play", cardId: "coral-9-0" });
+    expect(view(r, "b")).toMatchObject({ canTap: true, turnId: null, race: { remainingMs: RACE_MS } });
+    send(r, "b", { type: "tap" });
+    expect(view(r, "b").canTap).toBe(false);
+    r.advance(RACE_MS);
+    expect([s.race, s.turnId, s.hands.a?.length, s.hands.b?.length, s.hands.c?.length]).toEqual([null, "b", 4, 1, 3]);
+    expect(game.getHostView(r).turnRemainingMs).toBe(TURN_MS);
+  });
+});
+
 describe("simulação só com bots", () => {
   const combos: Partial<MatchOptions>[] = [
     {},
     { stack: true },
     { drawUntil: true },
     { stack: true, drawUntil: true, mode: "points", target: 200 },
+    { nines: true, cut: true, block: true, swapZero: true, mass: "number" },
+    { nines: true, cut: true, block: true, swapZero: true, mass: "color", stack: true, mode: "points", target: 300 },
   ];
   it("termina sempre, sem perder nem duplicar cartas", () => {
     for (let seed = 1; seed <= 120; seed++) {

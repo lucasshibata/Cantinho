@@ -5,9 +5,11 @@ import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CardView } from "./card-view";
+import { canGroup } from "./deck";
 import { MAX_MISSED_TURNS } from "./constants";
 import { Actions } from "./controller-actions";
 import { Hand } from "./controller-hand";
+import { RacePile } from "./controller-race";
 import { Result } from "./controller-result";
 import { Setup } from "./controller-setup";
 import { RulesSheet } from "./rules-sheet";
@@ -16,6 +18,15 @@ import { COLOR_THEME, ColorShape } from "./theme";
 import { TurnClock } from "./turn-clock";
 import { isGameEvent, type Input, type PlayerView } from "./types";
 
+/*
+ * Phone lying down (required, see `orientation` in the web registry): two rows of cards fit between
+ * the shell's bar and the buttons (~11rem in all). Standing up (tablets, windows): 5 per row.
+ */
+const CSS = `
+.lo-ctl { --lo-aside: clamp(11.5rem, 30vw, 17rem); --lo-card: clamp(3.25rem, calc((100dvh - 11.5rem) / 2.9), 6.5rem); }
+@media (orientation: portrait) { .lo-ctl { --lo-card: min(16.5vw, 4.5rem); } }
+`;
+
 type Props = ControllerViewProps<PlayerView, Input>;
 
 function vibrate(pattern: number[]): void {
@@ -23,12 +34,13 @@ function vibrate(pattern: number[]): void {
 }
 
 /**
- * Everybody in seat order, me included, always in one row (8 fit in 320 px): cards left, "Last!",
+ * Everybody in seat order, me included: one row standing up (8 fit in 320 px), four per row lying
+ * down. Cards left, "Last!",
  * points and whose turn it is. The names are on the TV.
  */
 function Seats({ view, players }: { view: PlayerView; players: readonly PublicPlayer[] }) {
   return (
-    <ul className="flex shrink-0 gap-1" aria-label="Jogadores">
+    <ul className="flex shrink-0 gap-1 landscape:grid landscape:grid-cols-4 landscape:gap-y-2 landscape:pt-1" aria-label="Jogadores">
       {view.seats
         .filter((s) => !s.removed)
         .map((seat) => {
@@ -38,7 +50,7 @@ function Seats({ view, players }: { view: PlayerView; players: readonly PublicPl
               key={seat.playerId}
               aria-label={`${player?.name ?? "Jogador"}: ${seat.cardCount} cartas${seat.called ? ", avisou Last!" : ""}`}
               className={cn(
-                "relative flex min-w-0 flex-1 flex-col items-center rounded-xl pb-0.5 pt-1.5 text-xl font-black leading-tight tabular-nums",
+                "relative flex min-w-0 flex-1 flex-col items-center rounded-xl pb-0.5 pt-1.5 text-xl font-black leading-tight tabular-nums landscape:flex-row landscape:justify-center landscape:gap-1 landscape:pb-1",
                 seat.isTurn ? "bg-pop-yellow text-ink" : "bg-ink-3",
                 player && !player.connected && "opacity-50",
               )}
@@ -68,7 +80,9 @@ function Table({ view, log }: { view: PlayerView; log: string | null }) {
       <div className="min-w-0 flex-1 leading-tight">
         <p className="flex items-center gap-2 text-xl font-black">
           <span className="min-w-0 truncate">
-            <ColorShape color={view.activeColor} /> {theme.name}
+            <ColorShape color={view.activeColor} />{" "}
+            {/* No room for the name on the smallest phones lying down. */}
+            <span className="max-[699px]:landscape:sr-only">{theme.name}</span>
           </span>
           {view.pending && (
             <span className="rounded-full bg-rose-700 px-2 text-white ring-2 ring-white">+{view.pending.count}</span>
@@ -92,12 +106,29 @@ function Table({ view, log }: { view: PlayerView; log: string | null }) {
 }
 
 function Playing({ view, me, players, sendInput, onHelp }: Omit<Props, "lastEvent"> & { onHelp: () => void }) {
-  const [picked, setPicked] = useState<{ seq: number; id: string } | null>(null);
+  const [picked, setPicked] = useState<{ seq: number; ids: string[] } | null>(null);
   const nameOf = (id: string) => (id === me.id ? "Você" : (players.find((p) => p.id === id)?.name ?? "Jogador"));
-  const pickedId = picked?.seq === view.turnSeq ? picked.id : null;
-  const selected = view.hand.find((c) => c.id === pickedId && view.playableIds.includes(c.id)) ?? null;
+  // The first chosen card has to match the table; the others only have to match the first one.
+  const [firstId, ...restIds] = view.myTurn && picked?.seq === view.turnSeq ? picked.ids : [];
+  const selected = view.hand.find((c) => c.id === firstId && view.playableIds.includes(c.id)) ?? null;
+  const group = selected && view.canMass ? view.hand.filter((c) => canGroup(view.options.mass, selected, c)).map((c) => c.id) : [];
+  const extraIds = restIds.filter((id) => group.includes(id));
+  const selectedIds = selected ? [selected.id, ...extraIds] : [];
+  const canCut = !view.myTurn && view.playableIds.length > 0;
+  const tapCard = (id: string) => {
+    // Out of turn only a cut is possible, and it is a race: one tap plays it.
+    if (canCut) return sendInput({ type: "play", cardId: id });
+    const pick = (ids: string[]) => setPicked({ seq: view.turnSeq, ids });
+    if (id === selected?.id) pick([]);
+    else if (extraIds.includes(id)) pick(selectedIds.filter((x) => x !== id));
+    else pick(group.includes(id) ? [...selectedIds, id] : [id]);
+  };
   const logText = view.log.map((l) => describeEvent(l.event, nameOf)).filter((t) => t !== null);
-  const status = view.spectator
+  const status = view.race
+    ? "Regra do 9!"
+    : canCut
+      ? "Pode cortar!"
+      : view.spectator
     ? `Assistindo: vez de ${nameOf(view.turnId ?? "")}`
     : view.myTurn
       ? view.drawnId
@@ -107,13 +138,14 @@ function Playing({ view, me, players, sendInput, onHelp }: Omit<Props, "lastEven
           : "Sua vez!"
       : `Vez de ${nameOf(view.turnId ?? "")}`;
   return (
-    <>
-      <div className={cn("flex shrink-0 items-center gap-2 rounded-2xl py-1 pl-3 pr-1", view.myTurn ? "bg-pop-yellow text-ink" : "bg-ink-3")}>
+    <div className="flex min-h-0 flex-1 flex-col gap-2 landscape:flex-row landscape:gap-3">
+      <aside className="flex shrink-0 flex-col gap-2 landscape:min-h-0 landscape:w-[var(--lo-aside)] landscape:overflow-y-auto">
+      <div className={cn("flex shrink-0 items-center gap-2 rounded-2xl py-1 pl-3 pr-1", view.myTurn || canCut ? "bg-pop-yellow text-ink" : "bg-ink-3")}>
         <div className="min-w-0 flex-1">
           <p className="truncate text-xl font-black leading-tight" role="status">
             {status}
           </p>
-          <TurnClock remainingMs={view.turnRemainingMs} turnSeq={view.turnSeq} onYellow={view.myTurn} className="text-lg" />
+          <TurnClock remainingMs={view.turnRemainingMs} turnSeq={view.turnSeq} onYellow={view.myTurn || canCut} className="text-lg" />
         </div>
         <button type="button" aria-label="Como jogar" onClick={onHelp} className="grid size-11 shrink-0 place-items-center text-2xl">
           <Icon name="question" />
@@ -121,17 +153,18 @@ function Playing({ view, me, players, sendInput, onHelp }: Omit<Props, "lastEven
       </div>
       <Seats view={view} players={players} />
       <Table view={view} log={logText.slice(-2).join(". ") || null} />
-      {!view.spectator && (
-        <>
-          <Hand
-            view={view}
-            selectedId={selected?.id ?? null}
-            onSelect={(id) => setPicked(id === null ? null : { seq: view.turnSeq, id })}
-          />
-          <Actions view={view} selected={selected} sendInput={sendInput} />
-        </>
+      </aside>
+      {(!view.spectator || view.race) && (
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2" aria-label="Jogada">
+          {view.race ? (
+            <RacePile view={view} sendInput={sendInput} />
+          ) : (
+            <Hand view={view} selectedIds={selectedIds} groupIds={group} onTap={tapCard} />
+          )}
+          {!view.spectator && <Actions view={view} selected={selected} extraIds={extraIds} sendInput={sendInput} />}
+        </section>
       )}
-    </>
+    </div>
   );
 }
 
@@ -145,6 +178,11 @@ export default function LastOneController({ view, me, players, sendInput, lastEv
     wasMyTurn.current = view.myTurn;
   }, [view.myTurn]);
 
+  const canTap = view.canTap;
+  useEffect(() => {
+    if (canTap) vibrate([200]);
+  }, [canTap]);
+
   const event = lastEvent && isGameEvent(lastEvent.event) ? lastEvent.event : null;
   const rejected = event?.type === "rejected" && event.playerId === me.id && lastEvent?.key !== dismissedKey;
   const toastKey = lastEvent?.key ?? 0;
@@ -152,11 +190,12 @@ export default function LastOneController({ view, me, players, sendInput, lastEv
   const closeRules = useCallback(() => setRulesOpen(false), []);
 
   return (
-    <div className="flex min-h-0 flex-1 touch-manipulation flex-col gap-2 text-white">
+    <div className="lo-ctl flex min-h-0 flex-1 touch-manipulation flex-col gap-2 text-white">
+      <style>{CSS}</style>
       {/* Flat backdrop over the forest photo, right above `body::before`. */}
       <div aria-hidden className="pointer-events-none fixed inset-0 bg-ink-2" style={{ zIndex: -1 }} />
-      {/* While playing, the turn bar carries the help button: every pixel goes to the hand. */}
-      {view.phase !== "playing" && (
+      {/* While playing, the turn bar carries the help button: every pixel goes to the hand. The VIP's setup has its own. */}
+      {view.phase !== "playing" && !(view.phase === "setup" && view.canConfigure) && (
         <header className="flex shrink-0 items-center justify-between gap-2">
           <p className="truncate text-lg font-black leading-none">Last One</p>
           <button
@@ -174,7 +213,7 @@ export default function LastOneController({ view, me, players, sendInput, lastEv
           Você saiu desta partida por perder {MAX_MISSED_TURNS} turnos seguidos.
         </p>
       )}
-      {view.phase === "setup" && <Setup view={view} sendInput={sendInput} />}
+      {view.phase === "setup" && <Setup view={view} sendInput={sendInput} onHelp={() => setRulesOpen(true)} />}
       {view.phase === "playing" && <Playing view={view} me={me} players={players} sendInput={sendInput} onHelp={() => setRulesOpen(true)} />}
       {(view.phase === "round_end" || view.phase === "final") && (
         <Result view={view} meId={me.id} players={players} sendInput={sendInput} />

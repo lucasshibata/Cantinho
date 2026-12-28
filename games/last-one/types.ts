@@ -28,14 +28,35 @@ export interface MatchOptions {
   stack: boolean;
   /** "Comprar até conseguir jogar". */
   drawUntil: boolean;
+  /** "Corrida do 9": after a 9 everybody taps the pile; the last one draws. */
+  nines: boolean;
+  /** "Corte": a card identical to the top may be played out of turn. */
+  cut: boolean;
+  /** "Bloquear +2 e +4": a Skip of any color cancels the draw. */
+  block: boolean;
+  /** "Troca de mãos no 0": every hand goes to the next player. */
+  swapZero: boolean;
+  /** "Descarte em massa": number cards that may go down together. */
+  mass: MassMode;
 }
+
+export const MASS_MODES = ["off", "number", "color"] as const;
+export type MassMode = (typeof MASS_MODES)[number];
 
 export type Phase = "setup" | "playing" | "round_end" | "final";
 
-/** Accumulated draw waiting for an answer (only with `stack`). */
+/** Draw waiting for an answer (only with `stack` or `block`). */
 export interface Pending {
   kind: "draw2" | "wild4";
   count: number;
+}
+
+/** Everybody tapping the pile after a 9. The turn waits. */
+export interface Race {
+  /** Room time. */
+  endsAt: number;
+  /** In the order they tapped. */
+  tappedIds: string[];
 }
 
 export interface ResultLine {
@@ -83,6 +104,8 @@ export interface State {
   /** Playable card drawn in this turn: the only one that may be played now. */
   drawnId: string | null;
   pending: Pending | null;
+  /** While it is open nobody plays; `turnId` is still who played the 9. */
+  race: Race | null;
   /** Players who passed in a row with no card left to draw. */
   passedIds: string[];
   /** Turns in a row lost to the clock. */
@@ -102,8 +125,14 @@ export type Input =
   /** VIP, `setup`. Only what changed, so two quick taps never undo each other. */
   | { type: "set_options"; options: Partial<MatchOptions> }
   | { type: "start" }
-  /** Player on turn. `color` is required for wild cards, unless it is the last card. */
-  | { type: "play"; cardId: string; color?: Color }
+  /**
+   * Player on turn, or anybody with an identical card when `cut` is on. `color` is required for
+   * wild cards, unless it is the last card. `extraIds` (only with `mass`) go down with the first
+   * card, in this order: the last one stays on top.
+   */
+  | { type: "play"; cardId: string; color?: Color; extraIds?: string[] }
+  /** Race of the 9: tapped the pile. */
+  | { type: "tap" }
   /** Player on turn: draws (or takes the whole accumulated draw). */
   | { type: "draw" }
   /** Player on turn: after drawing, or when there is no card to draw. */
@@ -115,12 +144,18 @@ export type Input =
   /** VIP, `round_end`. */
   | { type: "next_round" };
 
-export type DrawReason = "choice" | "effect" | "forgot" | "timeout";
+export type DrawReason = "choice" | "effect" | "forgot" | "timeout" | "nine";
 
 /** Public events: never carry a hidden card, only counts. */
 export type GameEvent =
   | { type: "round_start"; round: number }
-  | { type: "played"; playerId: string; card: Card; color: Color }
+  | { type: "played"; playerId: string; card: Card; color: Color; count: number; cut: boolean }
+  /** A Skip canceled a draw of `count` cards. */
+  | { type: "blocked"; playerId: string; count: number }
+  /** A 0 made every hand go to the next player. */
+  | { type: "swapped" }
+  /** A 9 opened the race. */
+  | { type: "race" }
   | { type: "skipped"; playerId: string }
   | { type: "drew"; playerId: string; count: number; reason: DrawReason }
   | { type: "passed"; playerId: string; timeout: boolean }
@@ -158,6 +193,8 @@ export interface HostView {
   direction: 1 | -1;
   drawCount: number;
   pending: Pending | null;
+  race: { tappedIds: string[]; remainingMs: number } | null;
+  /** Null during the race of the 9. */
   turnId: string | null;
   turnSeq: number;
   /** Duration, not a timestamp. Null outside `playing`. */
@@ -176,7 +213,7 @@ export interface PlayerView extends HostView {
   canConfigure: boolean;
   hand: Card[];
   myTurn: boolean;
-  /** Cards that may be played right now (empty when it is not my turn). */
+  /** Cards that may be played right now (out of my turn, only the ones that cut). */
   playableIds: string[];
   drawnId: string | null;
   canDraw: boolean;
@@ -185,11 +222,18 @@ export interface PlayerView extends HostView {
   /** Has a valid "Last!". */
   called: boolean;
   canDenounce: boolean;
+  /** Race of the 9: I still have to tap. */
+  canTap: boolean;
+  /** I may add more cards to the one I play now. */
+  canMass: boolean;
 }
 
 const EVENT_TYPES: ReadonlySet<string> = new Set<GameEvent["type"]>([
   "round_start",
   "played",
+  "blocked",
+  "swapped",
+  "race",
   "skipped",
   "drew",
   "passed",

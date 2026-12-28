@@ -13,11 +13,17 @@ Contexto deste jogo (`games/last-one`). O funcionamento geral (salas, bots, cont
 - **Fim do monte:** o descarte (menos o topo) vira monte novo, a cor ativa fica; o que faltar numa compra é perdoado. Sem nada para comprar pode passar; se todos passarem em seguida a rodada **trava** e vence a mão mais leve (empate divide).
 - **Pontos:** número = valor, ação = 20, coringas = 50. O vencedor leva a soma das mãos dos outros (na travada com empate, cada um leva o valor inteiro). Modo `quick` (1 rodada, padrão) ou `points` (meta 200, 300 ou 500; empate no topo joga outra).
 - **Tempo:** 30 s por turno (comprar não reinicia). Acabou: compra 1 e passa, ou só passa se já comprou. 3 turnos seguidos perdidos, ou sair, removem o jogador; a mão volta ao monte. Restou um: vence a partida.
-- **Opcionais (desligadas):** `stack` ("Acumular compras": +2 responde +2, +4 responde +4, sem olhar a cor) e `drawUntil` ("Comprar até conseguir jogar").
+- **Opcionais (desligadas):** `stack` ("Acumular compras": +2 responde +2, +4 responde +4, sem olhar a cor), `drawUntil` ("Comprar até conseguir jogar") e as cinco pedidas pelo usuário:
+  - `nines` ("Corrida do 9"): saiu um 9, a vez para e todos (inclusive quem jogou) tocam no monte, no celular. O último compra 2 (`RACE_PENALTY`); acabados os 5 s (`RACE_MS`), todos os que não tocaram compram. Falta só um: a corrida acaba na hora. Vencer com um 9 não abre corrida.
+  - `cut` ("Corte"): carta idêntica à do topo (cor e número ou ação, nunca coringa) pode ser jogada fora da vez; o jogo segue a partir de quem cortou. Com uma compra esperando resposta, só corta se `stack` estiver ligada.
+  - `block` ("Bloquear +2 e +4"): um Pular de **qualquer cor** **cancela** a compra; ninguém compra nem é pulado, e a cor vira a do Pular.
+  - `swapZero` ("Troca de mãos no 0"): todos passam a mão ao próximo no sentido atual. Os avisos de "Last!" caem, e quem recebe 1 carta tem os 3 s para avisar.
+  - `mass` ("Descarte em massa", `off`/`number`/`color`, o VIP escolhe um): na vez, antes de comprar, várias cartas **de número** juntas. A primeira precisa combinar com a mesa e as outras com a primeira; a última fica por cima e define a cor. Um 0 ou 9 no meio também vale, uma vez só.
 
 **Decisões do usuário** onde o documento de regras não dizia (2026-12-28):
 - colocação na sala: vencedor, depois a mão mais leve; no modo por pontos, o placar da partida, com a mão da última rodada desempatando; removidos ficam sem colocação (0);
 - quem sai (ou é removido) devendo um acumulado leva a dívida junto; o próximo joga normal;
+- bloqueio cancela a compra e aceita Pular de qualquer cor; no 9, quem não toca a tempo também compra; em massa é número **ou** cor, não os dois;
 - com `drawUntil`, o relógio continua comprando só 1.
 
 **Quem cai não tem piloto automático** (diferente dos outros jogos por turnos, que usam `ABSENT_GRACE_MS`): só conta o relógio do turno, e a pessoa volta com a mesma mão. Quem foi removido vira espectador. Se não sobrar nenhum humano na mesa, a partida acaba.
@@ -26,19 +32,22 @@ Contexto deste jogo (`games/last-one`). O funcionamento geral (salas, bots, cont
 
 - `types.ts` (contrato), `constants.ts` (**todos os números ajustáveis**), `deck.ts`, `rules.ts` (motor puro: `applyInput`, `timeoutTurn`, `removePlayer`), `scoring.ts` (pontos, vencedores, `roomScores`), `views.ts`, `bot.ts`, `server.ts` (relógios e eventos).
 - Fases: `setup` (o VIP escolhe no celular; sem VIP conectado, o primeiro humano) -> `playing` -> `round_end` (só por pontos; 15 s ou o VIP adianta) -> `final` (15 s) -> placar da sala. Na rápida vai direto para `final`.
+- `race` aberta: `turnId` no estado continua sendo quem jogou o 9, mas nas views é `null`; ninguém joga, e o relógio do turno só volta quando ela fecha (`settleRace`). `pending` existe com `stack` **ou** `block`.
+- `play` fora da vez é um corte; `extraIds` são as cartas em massa, na ordem. `canGroup` (`deck.ts`) é a mesma função no servidor, no celular e nos bots.
+- Textos das regras opcionais (celular, TV e "Como jogar") num lugar só: `options-text.ts`.
 - `turnSeq` muda a cada turno, até quando a mesma pessoa joga de novo: use-o para saber se o turno é outro (relógio, seleção da carta, bots).
 - `windows[id]` é o prazo do "Last!" de quem ainda não avisou; as regras conferem a hora, o timer do servidor só atualiza as telas.
 - `set_options` manda **só o que mudou**: mandando tudo, dois toques rápidos se desfaziam.
 - A cor escolhida fica em `activeColor`, nunca na carta. Cartas compradas só aparecem como quantidade (há teste de vazamento nas views). `log` (4 últimos eventos) vai nas views porque os eventos chegam em rajada.
 - "Esqueceu!" fica sempre ligado no celular, de propósito: perceber quem esqueceu é do jogo. Um toque pega todos os que estão no prazo.
-- Bots: esquecem o "Last!" em 25% das vezes, lembram a tempo em metade delas e denunciam em 35% (por bot).
+- Bots: esquecem o "Last!" em 25% das vezes, lembram a tempo em metade delas e denunciam em 35% (por bot); cortam em 60% das chances, tocam no 9 entre 1 e 3,2 s e baixam em massa tudo o que dá.
 
 ## Telas
 
 - **Visual e sons são provisórios** (o usuário vai gerar os dois). Cartas em `card-view.tsx` (cores chapadas; tudo em `cqw` da própria carta, `width` é o único tamanho; `null` = verso), cores e formas em `theme.tsx` (coral círculo, âmbar triângulo, turquesa losango, violeta estrela: **a forma acompanha sempre a cor**, para daltônicos), efeitos sintetizados em `sounds.ts` (só na TV). Falta o ícone do lobby (`hub-art.ts`).
 - **TV** (`host.tsx`): lugares numa elipse na ordem da vez; tudo dentro da mesa em `em` (`ARENA_EM` segue a altura da tela), para 8 jogadores caberem em 720p.
-- **Celular** (`controller*.tsx`, em pé obrigatório): barra da vez, lugares numa linha só (8 cabem em 320 px), mesa, mão com rolagem própria e botões. Tocar na carta seleciona; "Jogar" ou a cor confirma. "Comprar" e "Passar" ficam sempre nos mesmos lugares, para um toque duplo em "Comprar" não passar a vez.
+- **Celular** (`controller*.tsx`, **deitado obrigatório**, como a Dobradinha): à esquerda (`--lo-aside`) a vez, os lugares (4 por linha) e a mesa; à direita a mão, com rolagem própria (`--lo-card`: duas fileiras inteiras num 568x320), e os botões numa linha. Em pé (tablet, janela) fica uma coluna. Tocar na carta seleciona; "Jogar" ou a cor confirma. Em massa, as que podem ir junto ficam com borda verde e as escolhidas mostram a ordem. No corte, **um toque** na carta destacada já joga. Na corrida do 9 o monte ocupa o lugar da mão (`controller-race.tsx`). Opções do VIP: caixas de marcar (`controller-setup.tsx`); os outros celulares e a TV mostram as regras ligadas. "Comprar" e "Passar" ficam sempre nos mesmos lugares, para um toque duplo em "Comprar" não passar a vez.
 
 ## Testes
 
-`rules.test.ts` (inclui os 8 cenários do documento), `server.test.ts` (relógios, views, colocação e 120 partidas só com bots de 2 a 8 lugares, conferindo que as 108 cartas não somem nem se duplicam). Telas conferidas no Chrome com partidas simuladas (TV 1920x1080 e 1280x720, celulares de 320 e 360 px). **Falta jogar com humanos e ver em celulares reais.**
+`rules.test.ts` (inclui os 8 cenários do documento), `server.test.ts` (relógios, views, colocação e 120 partidas só com bots de 2 a 8 lugares, com e sem as regras opcionais, conferindo que as 108 cartas não somem nem se duplicam). Telas conferidas no Chrome com partidas simuladas (TV 1920x1080 e 1280x720, celulares deitados de 568x320 e 800x360). **Falta jogar com humanos e ver em celulares reais.**

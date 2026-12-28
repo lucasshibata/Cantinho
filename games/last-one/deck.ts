@@ -1,5 +1,5 @@
 import { ACTION_POINTS, WILD_POINTS } from "./constants";
-import { COLORS, type Card, type CardKind } from "./types";
+import { COLORS, type Card, type CardKind, type MassMode } from "./types";
 
 const COLORED_ACTIONS = ["skip", "reverse", "draw2"] as const;
 const WILDS = ["wild", "wild4"] as const;
@@ -39,6 +39,13 @@ export function shuffle<T>(items: readonly T[], random: () => number): T[] {
 
 export function isWild(card: Card): boolean {
   return card.kind === "wild" || card.kind === "wild4";
+}
+
+/** Mass discard: `other` may go down with `first`. Only number cards are ever grouped. */
+export function canGroup(mode: MassMode, first: Card, other: Card): boolean {
+  if (mode === "off" || first.id === other.id) return false;
+  if (first.kind !== "number" || other.kind !== "number") return false;
+  return mode === "number" ? first.value === other.value : first.color === other.color;
 }
 
 export function cardPoints(card: Card): number {

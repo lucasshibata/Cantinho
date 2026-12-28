@@ -119,7 +119,7 @@ const gameRegistry: Record<string, GameComponents> = {
     ),
   },
   "last-one": {
-    orientation: "portrait",
+    orientation: "landscape",
     Host: widenHost(dynamic(() => import("@party-games/game-last-one/host"), { ssr: false })),
     Controller: widenController(
       dynamic(() => import("@party-games/game-last-one/controller"), { ssr: false }),

@@ -17,12 +17,21 @@ export function describeEvent(event: GameEvent, nameOf: (id: string) => string):
       return `Rodada ${event.round} começou`;
     case "played": {
       const chosen = event.card.color ? "" : ` e escolheu ${COLOR_THEME[event.color].name}`;
-      return `${nameOf(event.playerId)} jogou ${cardName(event.card)}${chosen}`;
+      const verb = event.cut ? "cortou com" : "jogou";
+      const what = event.count > 1 ? `${plural(event.count)}, ${cardName(event.card)} por cima` : cardName(event.card);
+      return `${nameOf(event.playerId)} ${verb} ${what}${chosen}`;
     }
+    case "blocked":
+      return `${nameOf(event.playerId)} bloqueou o +${event.count}`;
+    case "swapped":
+      return "Um 0! As mãos trocaram de dono";
+    case "race":
+      return "Um 9! Toquem no monte!";
     case "skipped":
       return `${nameOf(event.playerId)} perdeu a vez`;
     case "drew":
       if (event.count === 0) return "Não havia cartas para comprar";
+      if (event.reason === "nine") return `${nameOf(event.playerId)} demorou no 9 e comprou ${plural(event.count)}`;
       return `${nameOf(event.playerId)} ${event.reason === "timeout" ? "demorou e comprou" : "comprou"} ${plural(event.count)}`;
     case "passed":
       return `${nameOf(event.playerId)} ${event.timeout ? "demorou e passou" : "passou"}`;

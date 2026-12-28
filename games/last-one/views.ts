@@ -1,6 +1,6 @@
 import type { GamePlayer } from "@party-games/game-sdk";
 import { sortHand } from "./deck";
-import { canCall, canDraw, canPass, playableCards, topCard } from "./rules";
+import { canCall, canDraw, canMass, canPass, canTap, playableCards, topCard } from "./rules";
 import { activeIds } from "./scoring";
 import type { HostView, PlayerView, State } from "./types";
 
@@ -11,7 +11,8 @@ interface ViewCtx {
 
 /** Public information only. */
 export function buildHostView(state: State, ctx: ViewCtx): HostView {
-  const playing = state.phase === "playing";
+  // During the race of the 9 it is nobody's turn.
+  const playing = state.phase === "playing" && !state.race;
   const over = state.phase === "round_end" || state.phase === "final";
   return {
     phase: state.phase,
@@ -30,6 +31,10 @@ export function buildHostView(state: State, ctx: ViewCtx): HostView {
     direction: state.direction,
     drawCount: state.drawPile.length,
     pending: state.pending,
+    race: state.race && {
+      tappedIds: state.race.tappedIds,
+      remainingMs: Math.max(0, state.race.endsAt - ctx.now),
+    },
     turnId: playing ? state.turnId : null,
     turnSeq: state.turnSeq,
     turnRemainingMs: playing ? Math.max(0, state.turnEndsAt - ctx.now) : null,
@@ -47,7 +52,7 @@ export function buildPlayerView(
 ): PlayerView {
   const id = player.id;
   const active = activeIds(state).includes(id);
-  const myTurn = state.phase === "playing" && state.turnId === id;
+  const myTurn = state.phase === "playing" && !state.race && state.turnId === id;
   return {
     ...buildHostView(state, ctx),
     spectator: !active,
@@ -63,5 +68,7 @@ export function buildPlayerView(
     called: state.calledIds.includes(id),
     // Always on: noticing who forgot is part of the game, and a wrong call costs nothing.
     canDenounce: active && state.phase === "playing",
+    canTap: canTap(state, id),
+    canMass: active && canMass(state, id),
   };
 }

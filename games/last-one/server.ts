@@ -9,6 +9,7 @@ import {
   pruneWindows,
   removePlayer,
   startRound,
+  timeoutRace,
   timeoutTurn,
   type Ctx,
 } from "./rules";
@@ -64,6 +65,13 @@ function wantedTimer(room: Room<State>): { key: string; ms: number; run: () => v
   const { state } = room;
   switch (state.phase) {
     case "playing":
+      if (state.race) {
+        return {
+          key: `race:${state.turnSeq}`,
+          ms: state.race.endsAt - room.now(),
+          run: () => after(room, timeoutRace(state, makeCtx(room))),
+        };
+      }
       return {
         key: `turn:${state.turnSeq}`,
         ms: state.turnEndsAt - room.now(),

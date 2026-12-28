@@ -32,7 +32,7 @@ export function Result({
             : `Você venceu ${what}!`
           : `${joinNames(winners.map(nameOf))} ${shared ? "dividem" : "venceu"} ${what}!`}
       </h2>
-      <ul className="flex flex-col gap-2">
+      <ul className="grid gap-2 landscape:grid-cols-2">
         {view.result?.lines.map((line) => (
           <li
             key={line.playerId}

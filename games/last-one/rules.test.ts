@@ -9,6 +9,7 @@ import {
   playableCards,
   removePlayer,
   startRound,
+  timeoutRace,
   timeoutTurn,
 } from "./rules";
 import { cards, count, ctx, refused, send, stackPile, table } from "./test-helpers";
@@ -367,6 +368,158 @@ describe("acumular compras", () => {
   });
 });
 
+describe("corrida do 9", () => {
+  const nines = { nines: true };
+  const start = (options = {}) =>
+    table({ a: ["coral-9-0", ...FILL], b: ["teal-1-0"], c: ["teal-2-0"] }, "coral-5-0", { ...nines, ...options });
+
+  it("o último a tocar compra 2, e só então a vez anda", () => {
+    const s = start();
+    send(s, "a", play("coral-9-0"));
+    expect(playableCards(s, "a")).toEqual([]);
+    expect(refused(s, "b", { type: "draw" })).toContain("monte");
+    send(s, "c", { type: "tap" });
+    send(s, "c", { type: "tap" });
+    expect(s.race?.tappedIds).toEqual(["c"]);
+    send(s, "a", { type: "tap" });
+    expect([s.race, count(s, "a"), count(s, "b"), count(s, "c"), s.turnId]).toEqual([null, 3, 3, 1, "b"]);
+  });
+
+  it("no fim do tempo, todos os que faltaram compram; a vitória com 9 não tem corrida", () => {
+    const s = start();
+    send(s, "a", play("coral-9-0"));
+    send(s, "a", { type: "tap" });
+    timeoutRace(s, ctx());
+    expect([count(s, "a"), count(s, "b"), count(s, "c")]).toEqual([3, 3, 3]);
+
+    const t = table({ a: ["coral-9-0"], b: FILL }, "coral-5-0", nines);
+    send(t, "a", play("coral-9-0"));
+    expect([t.phase, t.race]).toEqual(["final", null]);
+  });
+
+  it("quem sai no meio não trava a corrida, mesmo sendo quem jogou o 9", () => {
+    const s = start();
+    send(s, "a", play("coral-9-0"));
+    send(s, "b", { type: "tap" });
+    removePlayer(s, "a", ctx());
+    expect([s.race, count(s, "c"), s.turnId]).toEqual([null, 3, "b"]);
+  });
+});
+
+describe("corte", () => {
+  const start = (options = {}) =>
+    table({ a: FILL, b: FILL, c: ["coral-5-1", "coral-6-0", "teal-5-0", "teal-1-0"] }, "coral-5-0", options);
+
+  it("só a carta idêntica, e o jogo segue a partir de quem cortou", () => {
+    expect(refused(start(), "c", play("coral-5-1"))).toBe("Não é a sua vez.");
+    const s = start({ cut: true });
+    expect(playableCards(s, "c").map((c) => c.id)).toEqual(["coral-5-1"]);
+    expect(refused(s, "c", play("teal-5-0"))).toContain("idêntica");
+    expect(send(s, "c", play("coral-5-1"))).toMatchObject([{ type: "played", cut: true }]);
+    expect(s.turnId).toBe("a");
+    expect(send(s, "a", { type: "draw" })).toHaveLength(1);
+  });
+
+  it("cortar com a última carta vence", () => {
+    const s = table({ a: FILL, b: ["coral-5-1"] }, "coral-5-0", { cut: true });
+    send(s, "b", play("coral-5-1"));
+    expect(s.winnerIds).toEqual(["b"]);
+  });
+
+  it("com compra esperando resposta, só corta se acumular", () => {
+    const hands = { a: ["coral-draw2-0", ...FILL], b: ["teal-1-0"], c: ["coral-draw2-1", "teal-2-0", "teal-3-0"] };
+    const s = table(hands, "coral-5-0", { cut: true, block: true });
+    send(s, "a", play("coral-draw2-0"));
+    expect(playableCards(s, "c")).toEqual([]);
+    const t = table(hands, "coral-5-0", { cut: true, stack: true });
+    send(t, "a", play("coral-draw2-0"));
+    send(t, "c", play("coral-draw2-1"));
+    expect([t.pending?.count, t.turnId]).toEqual([4, "a"]);
+  });
+});
+
+describe("bloquear +2 e +4", () => {
+  const hands = { a: ["coral-draw2-0", ...FILL], b: ["teal-skip-0", "teal-draw2-0", "teal-1-0"], c: FILL };
+
+  it("um Pular de qualquer cor cancela a compra e não pula ninguém", () => {
+    const s = table(hands, "coral-5-0", { block: true });
+    send(s, "a", play("coral-draw2-0"));
+    expect(playableCards(s, "b").map((c) => c.id)).toEqual(["teal-skip-0"]);
+    expect(send(s, "b", play("teal-skip-0"))).toMatchObject([{ type: "played" }, { type: "blocked", count: 2 }]);
+    expect([s.pending, s.turnId, s.activeColor, count(s, "b")]).toEqual([null, "c", "teal", 2]);
+  });
+
+  it("sem bloquear, compra e perde a vez; com acumular, valem as duas respostas", () => {
+    const s = table(hands, "coral-5-0", { block: true });
+    send(s, "a", play("coral-draw2-0"));
+    send(s, "b", { type: "draw" });
+    expect([count(s, "b"), s.turnId]).toEqual([5, "c"]);
+    const t = table(hands, "coral-5-0", { block: true, stack: true });
+    send(t, "a", play("coral-draw2-0"));
+    expect(playableCards(t, "b")).toHaveLength(2);
+  });
+});
+
+describe("troca de mãos no 0", () => {
+  it("todos passam a mão no sentido do jogo, e quem recebe 1 carta precisa avisar", () => {
+    const hands = { a: ["coral-0-0", "violet-1-0"], b: ["teal-1-0", "teal-2-0"], c: FILL };
+    const ids = (s: State, id: string) => s.hands[id]?.map((c) => c.id);
+    const s = table(hands, "coral-5-0", { swapZero: true });
+    send(s, "a", { type: "call" });
+    send(s, "a", play("coral-0-0"), 1000);
+    expect([ids(s, "a"), ids(s, "b"), ids(s, "c")]).toEqual([FILL, ["violet-1-0"], ["teal-1-0", "teal-2-0"]]);
+    expect([s.calledIds, s.windows, s.turnId]).toEqual([[], { b: 1000 + LAST_WINDOW_MS }, "b"]);
+
+    const t = table(hands, "coral-5-0", { swapZero: true });
+    t.direction = -1;
+    send(t, "a", play("coral-0-0"));
+    expect([ids(t, "c"), ids(t, "a")]).toEqual([["violet-1-0"], ["teal-1-0", "teal-2-0"]]);
+  });
+
+  it("quem fica sem cartas com o 0 vence sem trocar", () => {
+    const s = table({ a: ["coral-0-0"], b: FILL }, "coral-5-0", { swapZero: true });
+    send(s, "a", play("coral-0-0"));
+    expect([s.winnerIds, count(s, "b")]).toEqual([["a"], 3]);
+  });
+});
+
+describe("descarte em massa", () => {
+  const mass = (cardId: string, ...extraIds: string[]) => ({ type: "play", cardId, extraIds }) as const;
+  const hands = { a: ["coral-3-0", "teal-3-0", "violet-3-1", "coral-7-0", "coral-skip-0", "wild-0"], b: FILL };
+
+  it("mesmo número: a última fica por cima e define a cor", () => {
+    const s = table(hands, "coral-5-0", { mass: "number" });
+    expect(refused(s, "a", mass("teal-3-0", "coral-3-0"))).not.toBeNull();
+    expect(refused(s, "a", mass("coral-3-0", "coral-7-0"))).toContain("juntas");
+    expect(refused(s, "a", mass("coral-3-0", "teal-3-0", "teal-3-0"))).toContain("juntas");
+    expect(refused(s, "a", mass("coral-3-0", "violet-3-0"))).toContain("juntas");
+    expect(send(s, "a", mass("coral-3-0", "violet-3-1", "teal-3-0"))).toMatchObject([{ count: 3 }]);
+    expect([count(s, "a"), s.activeColor, s.discard.at(-1)?.id]).toEqual([3, "teal", "teal-3-0"]);
+  });
+
+  it("mesma cor: só números; desligada, recusa", () => {
+    const s = table(hands, "coral-5-0", { mass: "color" });
+    expect(refused(s, "a", mass("coral-3-0", "coral-skip-0"))).not.toBeNull();
+    expect(refused(s, "a", mass("coral-3-0", "teal-3-0"))).not.toBeNull();
+    send(s, "a", mass("coral-3-0", "coral-7-0"));
+    expect(count(s, "a")).toBe(4);
+    expect(refused(table(hands, "coral-5-0"), "a", mass("coral-3-0", "teal-3-0"))).not.toBeNull();
+  });
+
+  it("vale para a corrida do 9, e ficar com 1 carta abre o prazo do Last!", () => {
+    const s = table({ a: ["coral-9-0", "teal-9-0", "teal-1-0"], b: FILL }, "coral-5-0", { mass: "number", nines: true });
+    send(s, "a", mass("coral-9-0", "teal-9-0"), 1000);
+    expect([s.race !== null, s.windows]).toEqual([true, { a: 1000 + LAST_WINDOW_MS }]);
+  });
+
+  it("depois de comprar, só a carta comprada", () => {
+    const s = table({ a: ["teal-3-0", "violet-1-1"], b: FILL }, "coral-5-0", { mass: "number" });
+    stackPile(s, "coral-3-0");
+    send(s, "a", { type: "draw" });
+    expect(refused(s, "a", mass("coral-3-0", "teal-3-0"))).not.toBeNull();
+  });
+});
+
 describe("parseInput", () => {
   it("rejeita formatos inválidos", () => {
     const options = { mode: "quick", target: 500, stack: false, drawUntil: true };
@@ -383,6 +536,10 @@ describe("parseInput", () => {
       { type: "play", cardId: "wild-0", color: "red" },
       { type: "set_options", options: { ...options, target: 100 } },
       { type: "set_options", options: { ...options, stack: 1 } },
+      { type: "set_options", options: { cut: "sim" } },
+      { type: "set_options", options: { mass: "all" } },
+      { type: "play", cardId: "wild-0", extraIds: "x" },
+      { type: "play", cardId: "wild-0", extraIds: [1] },
     ])
       expect(parseInput(bad)).toBeNull();
   });

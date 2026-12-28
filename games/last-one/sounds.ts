@@ -8,8 +8,15 @@ export function soundFor(event: unknown): SoundCue | null {
     case "round_start":
       return "start";
     case "played":
+      if (event.cut) return "match";
       if (event.card.kind === "number") return "card";
       return event.card.kind === "wild" || event.card.kind === "wild4" ? "match" : "whoosh";
+    case "blocked":
+      return "plim";
+    case "swapped":
+      return "whoosh";
+    case "race":
+      return "turn";
     case "drew":
       return event.reason === "choice" ? "tap" : "hit";
     case "called":

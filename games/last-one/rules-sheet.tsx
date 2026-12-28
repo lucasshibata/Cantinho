@@ -3,7 +3,11 @@
 import { Icon } from "@party-games/ui";
 import { useEffect, useRef } from "react";
 import { LAST_PENALTY, LAST_WINDOW_MS, MAX_MISSED_TURNS, TURN_MS } from "./constants";
+import { activeRules } from "./options-text";
 import type { MatchOptions } from "./types";
+
+/** Optional rules whose text above already changes with them. */
+const COVERED: ReadonlySet<string> = new Set(["Acumular compras", "Comprar até conseguir jogar"]);
 
 function rules(options: MatchOptions): string[] {
   return [
@@ -20,6 +24,9 @@ function rules(options: MatchOptions): string[] {
     options.mode === "points"
       ? `Quem fica sem cartas soma os pontos das mãos dos outros. Vence quem chegar a ${options.target}.`
       : "Quem ficar sem cartas primeiro vence.",
+    ...activeRules(options)
+      .filter((r) => !COVERED.has(r.label))
+      .map((r) => `${r.label}: ${r.hint}`),
     `Cada turno tem ${TURN_MS / 1000} segundos. Perder ${MAX_MISSED_TURNS} turnos seguidos pelo tempo tira você da partida.`,
   ];
 }
@@ -45,7 +52,7 @@ export function RulesSheet({ options, onClose }: { options: MatchOptions; onClos
             <Icon name="close" />
           </button>
         </div>
-        <ul className="flex flex-col gap-2 text-lg leading-snug">
+        <ul className="grid gap-2 text-lg leading-snug landscape:grid-cols-2">
           {rules(options).map((rule) => (
             <li key={rule} className="rounded-xl bg-ink-3 px-3 py-2">
               {rule}
