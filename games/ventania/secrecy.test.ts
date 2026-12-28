@@ -45,7 +45,7 @@ function tamper(state: State, id: string): State {
 }
 
 const nameOf = (id: string) => id;
-const env = { now: 0, paused: false, nameOf };
+const env = { now: 0, paused: false, nameOf, leaderId: "a" };
 
 describe("secrets", () => {
   it("never reach the TV or another phone, in whole matches", { timeout: 60_000 }, () => {
@@ -53,7 +53,7 @@ describe("secrets", () => {
       const random = seededRandom(seed);
       const ids = ["a", "b", "c", "d"];
       const state = createInitialState(ids, random);
-      const ctx: Ctx = { now: 0, random, connected: () => true, nameOf };
+      const ctx: Ctx = { now: 0, random, connected: () => true, nameOf, leaderId: "a" };
       startMatch(state, ctx);
       for (let step = 0; state.phase !== "final" && step < 6000; step++) {
         const secretive = ids[step % ids.length] as string;

@@ -289,7 +289,7 @@ export function PhasePanel({ view, who }: PanelProps) {
           <Log view={view} who={who} />
         </>
       );
-    case "intro":
+    case "setup":
     case "final":
       return null;
   }

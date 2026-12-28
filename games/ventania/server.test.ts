@@ -10,14 +10,23 @@ import { describe, expect, it } from "vitest";
 import * as config from "./constants";
 import { bestPlacement } from "./network";
 import game from "./server";
+import type { TurnSeconds } from "./types";
 
-function start() {
+const ROLL_MS = 15_000;
+const TRIBUTE_MS = 30_000;
+
+/** At the options screen, with a limit of 90 s chosen (null = the default, no limit). */
+function start(turnSeconds: TurnSeconds = 90) {
   const players = [makePlayer("a"), makePlayer("b"), makePlayer("c")];
   const room = createTestRoom(game, players, { seed: 3 });
   game.onStart(room);
+  if (turnSeconds !== null)
+    game.onInput(room, players[0]!, { type: "set_time", turnSeconds, reqId: "time" });
   return { room, players };
 }
 type Room = ReturnType<typeof start>["room"];
+const open = (room: Room) =>
+  game.onInput(room, room.getPlayer("a")!, { type: "start", reqId: "go" });
 const drop = (room: Room, ...ids: string[]) => {
   room.setPlayers(room.players.map((p) => (ids.includes(p.id) ? { ...p, connected: false } : p)));
   for (const id of ids) game.onPlayerLeave(room, room.getPlayer(id)!, "disconnected");
@@ -39,36 +48,62 @@ function placeAll(room: Room) {
 describe("server", () => {
   it("runs the clocks and follows the phases", () => {
     const { room } = start();
-    expect(room.state.phase).toBe("intro");
-    room.advance(config.INTRO_MS);
+    room.advance(60 * 60_000);
+    expect(room.state.phase).toBe("setup");
+    open(room);
     expect(room.state.phase).toBe("placement");
     room.advance(60 * 60_000);
     expect(room.state.phase).toBe("placement");
     placeAll(room);
     expect(room.state.phase).toBe("roll");
-    room.advance(config.ROLL_MS);
+    room.advance(ROLL_MS);
     expect(room.state.phase).toBe("dice");
+  });
+
+  it("without a limit, waits for the active player for as long as it takes", () => {
+    const { room } = start(null);
+    open(room);
+    placeAll(room);
+    const id = room.state.activeId!;
+    room.advance(60 * 60_000);
+    expect(room.state).toMatchObject({ phase: "roll", activeId: id });
+    drop(room, id);
+    room.advance(ABSENT_GRACE_MS + config.DICE_MS);
+    expect(room.state.phase).not.toBe("roll");
+  });
+
+  it("another person may start when the VIP is gone", () => {
+    const { room, players } = start();
+    drop(room, "a");
+    expect(game.getHostView(room).leaderId).toBe("b");
+    game.onInput(room, players[1]!, { type: "start", reqId: "go-b" });
+    expect(room.state.phase).toBe("placement");
   });
 
   it("stops the clocks while no human is connected and resumes them", () => {
     const { room } = start();
-    room.advance(10_000);
-    drop(room, "a", "b", "c");
+    open(room);
+    placeAll(room);
+    const id = room.state.activeId!;
+    const others = ["a", "b", "c"].filter((o) => o !== id);
+    room.advance(ROLL_MS + 1_000);
+    expect(room.state.phase).toBe("dice");
+    drop(room, id, ...others);
     expect(game.getHostView(room)).toMatchObject({ paused: true, remainingMs: null });
-    room.advance(10 * config.INTRO_MS);
-    expect(room.state.phase).toBe("intro");
-    back(room, "a");
-    expect(game.getHostView(room).remainingMs).toBe(config.INTRO_MS - 10_000);
-    room.advance(config.INTRO_MS - 10_000);
-    expect(room.state.phase).toBe("placement");
+    room.advance(60 * 60_000);
+    expect(room.state.phase).toBe("dice");
+    back(room, id);
+    expect(game.getHostView(room).remainingMs).toBe(config.DICE_MS - 1_000);
+    room.advance(config.DICE_MS - 1_000);
+    expect(room.state.phase).not.toBe("dice");
   });
 
   it("waits the common grace period for who drops on their turn, then moves on fast", () => {
     const { room } = start();
-    room.advance(config.INTRO_MS);
+    open(room);
     placeAll(room);
-    room.advance(config.ROLL_MS + config.DICE_MS);
-    while (room.state.phase !== "turn") room.advance(config.GUARDIAN_MS);
+    room.advance(ROLL_MS + config.DICE_MS);
+    while (room.state.phase !== "turn") room.advance(TRIBUTE_MS);
     const id = room.state.activeId!;
     const hand = { ...room.state.hands[id]! };
     drop(room, id);
@@ -84,7 +119,7 @@ describe("server", () => {
 
   it("gives the clock back to who returns in time", () => {
     const { room } = start();
-    room.advance(config.INTRO_MS);
+    open(room);
     const id = room.state.placementQueue[0]!;
     drop(room, id);
     room.advance(5_000);
@@ -97,7 +132,7 @@ describe("server", () => {
 
   it("places for who dropped on their placement, after the grace period, and only then", () => {
     const { room } = start();
-    room.advance(config.INTRO_MS);
+    open(room);
     const [first, second] = room.state.placementQueue as [string, string];
     drop(room, first);
     room.advance(ABSENT_GRACE_MS);
@@ -126,7 +161,7 @@ describe("server", () => {
 
   it("announces the scoreboard and adds the winner bonus", () => {
     const { room } = start();
-    room.advance(config.INTRO_MS);
+    open(room);
     placeAll(room);
     room.advance(180 * 60_000);
     expect(room.state.phase).toBe("final");

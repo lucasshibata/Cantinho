@@ -71,7 +71,7 @@ export function playMatch(seats: number, seed: number, check = true): Outcome {
   const ids = Array.from({ length: seats }, (_, i) => `b${i}`);
   const state = createInitialState(ids, random);
   const order = [...state.turnOrder];
-  const ctx: Ctx = { now: 0, random, connected: () => true, nameOf: (id) => id };
+  const ctx: Ctx = { now: 0, random, connected: () => true, nameOf: (id) => id, leaderId: null };
   const actions: Record<string, number> = {};
   const count = (key: string) => (actions[key] = (actions[key] ?? 0) + 1);
   startMatch(state, ctx);

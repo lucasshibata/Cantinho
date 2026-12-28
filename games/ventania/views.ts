@@ -23,6 +23,7 @@ export interface ViewEnv {
   now: number;
   paused: boolean;
   nameOf: (playerId: string) => string;
+  leaderId: string | null;
 }
 
 const copyOffer = (offer: Offer): Offer => ({ ...offer, refusedBy: [...offer.refusedBy] });
@@ -37,7 +38,6 @@ function seatView(state: State, id: string, index: number): SeatView {
     resourceCount: total(state.hands[id] ?? bundle()),
     inventionCount: state.inventions[id]?.length ?? 0,
     ordersDelivered: state.ordersDelivered[id] ?? 0,
-    ready: state.phase === "intro" && state.readyIds.includes(id),
     removed: state.removedIds.includes(id),
   };
 }
@@ -55,10 +55,15 @@ function placementRound(state: State): 1 | 2 {
 
 export function buildPublicView(state: State, env: ViewEnv): PublicView {
   const placing = state.phase === "placement";
+  // Without a limit, the clock of the tribute is only the grace period of who dropped.
+  const hidden = state.phase === "tribute" && state.turnSeconds === null;
+  const deadlineAt = hidden ? null : state.deadlineAt;
   return {
     phase: state.phase,
     phaseSeq: state.phaseSeq,
-    remainingMs: state.deadlineAt === null ? null : Math.max(0, state.deadlineAt - env.now),
+    turnSeconds: state.turnSeconds,
+    leaderId: env.leaderId,
+    remainingMs: deadlineAt === null ? null : Math.max(0, deadlineAt - env.now),
     phaseMs: state.phaseMs,
     paused: env.paused,
     round: state.round,
@@ -108,7 +113,6 @@ function privateView(state: State, id: string): PrivateView {
   const active = state.activeId === id;
   return {
     resources: state.hands[id] ?? bundle(),
-    ready: phase === "intro" && state.readyIds.includes(id),
     placement:
       phase === "placement" && state.placementQueue[0] === id ? placementOptions(state) : null,
     canRoll: phase === "roll" && active,

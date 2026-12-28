@@ -9,11 +9,13 @@ import { Header } from "./controller-header";
 import { newIncoming } from "./controller-logic";
 import type { PhaseProps } from "./controller-props";
 import { Final } from "./controller-results";
-import { Intro, Placement } from "./controller-setup";
+import { Placement } from "./controller-placement";
+import { Setup } from "./controller-setup";
 import { Turn } from "./controller-turn";
 import { SkyBackdrop } from "./host-scenery";
 import { RulesSheet } from "./rules-sheet";
 import type { Input, PlayerView } from "./types";
+import { usePreloadArt } from "./use-art";
 import { useRequestId } from "./use-request-id";
 
 type Props = ControllerViewProps<PlayerView, Input>;
@@ -51,8 +53,8 @@ function useBuzz(view: PlayerView): void {
 
 function PhaseScreen(props: PhaseProps) {
   switch (props.view.phase) {
-    case "intro":
-      return <Intro {...props} />;
+    case "setup":
+      return <Setup {...props} />;
     case "placement":
       return <Placement {...props} />;
     case "roll":
@@ -73,9 +75,13 @@ function PhaseScreen(props: PhaseProps) {
 export default function VentaniaController({ view, me, players, sendInput }: Props) {
   const [rulesOpen, setRulesOpen] = useState(false);
   // What the server answers to: my private part and the phase.
-  const sender = useRequestId(`${view.phaseSeq}|${JSON.stringify(view.mine)}`, sendInput);
+  const sender = useRequestId(
+    `${view.phaseSeq}|${view.turnSeconds}|${JSON.stringify(view.mine)}`,
+    sendInput,
+  );
   const colors = Object.fromEntries(players.map((p) => [p.id, p.color]));
   useBuzz(view);
+  usePreloadArt();
 
   // A notice that was already there when the page loaded is not shown again.
   const notice = view.mine?.notice ?? null;

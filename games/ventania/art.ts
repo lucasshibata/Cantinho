@@ -1,3 +1,4 @@
+import { ORDERS } from "./cards";
 import type { Emblem } from "./texts";
 import type { BaseKind, InventionKind, Resource } from "./types";
 
@@ -102,3 +103,24 @@ export function dieArt(value: number): string {
 export function orderArt(orderId: string): string {
   return url(`encomendas/${orderId}`);
 }
+
+/** Every picture of the game, to load ahead of time. */
+export const ALL_ART: readonly string[] = [
+  SKY_ART,
+  LAIR_ART,
+  CLOUD_ART,
+  PUFF_ART,
+  TOKEN_ART,
+  ...[
+    ISLE_ART,
+    BASE_ART,
+    RESOURCE_ART,
+    EMBLEM_ART,
+    INVENTION_ART,
+    OBJECT_ART,
+    GUARDIAN_ART,
+    FRAME_ART,
+  ].flatMap((group) => Object.values(group)),
+  ...[1, 2, 3, 4, 5, 6].map(dieArt),
+  ...ORDERS.map((order) => orderArt(order.id)),
+];

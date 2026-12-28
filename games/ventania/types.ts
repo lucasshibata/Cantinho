@@ -49,8 +49,8 @@ export interface InventionCard {
 /* ---------------------------------- state ---------------------------------- */
 
 export type Phase =
-  /** Quick rules on the TV; ends when everyone is ready or by the clock. */
-  | "intro"
+  /** The leader (VIP) chooses the time of the turns and starts. No clock. */
+  | "setup"
   /** Snake order: each turn is one free outpost plus one free bridge that leaves it. */
   | "placement"
   /** The active player taps to roll the 2 dice. */
@@ -64,6 +64,9 @@ export type Phase =
   /** The active player trades, builds, delivers and plays inventions, in any order. */
   | "turn"
   | "final";
+
+/** Time to trade and build in each turn; null = no limit. One of `TURN_CHOICES`. */
+export type TurnSeconds = 90 | 120 | 180 | 300 | null;
 
 /** Level 1, 2 and 3 of a base. */
 export type BaseKind = "outpost" | "village" | "citadel";
@@ -170,7 +173,8 @@ export interface State {
   phaseMs: number;
   /** The running clock was cut because the awaited player is gone. */
   absentClock: boolean;
-  /** 0 during intro and placement. */
+  turnSeconds: TurnSeconds;
+  /** 0 during setup and placement. */
   round: number;
   /** Seat order never changes (it defines the guild); removed seats stay here. */
   seatIds: string[];
@@ -215,7 +219,6 @@ export interface State {
   inventions: Record<string, InventionCard[]>;
   /** Card ids bought in this turn: not playable yet. SECRET. */
   freshInventions: string[];
-  readyIds: string[];
   /** When each disconnected human dropped. */
   goneAt: Record<string, number>;
   /** Last private message per player. SECRET. */
@@ -237,8 +240,9 @@ export interface Notice {
 /* ---------------------------------- inputs ---------------------------------- */
 
 export type Command =
-  /** intro */
-  | { type: "ready"; value: boolean }
+  /* setup, only the leader */
+  | { type: "set_time"; turnSeconds: TurnSeconds }
+  | { type: "start" }
   /** placement, on turn */
   | { type: "place"; cloudId: string; edgeId: string }
   /** roll, on turn */
@@ -275,14 +279,16 @@ export interface SeatView {
   resourceCount: number;
   inventionCount: number;
   ordersDelivered: number;
-  /** intro only. */
-  ready: boolean;
   removed: boolean;
 }
 
 export interface PublicView {
   phase: Phase;
   phaseSeq: number;
+  /** Chosen by `leaderId` in `setup`. */
+  turnSeconds: TurnSeconds;
+  /** Who chooses the time and starts (the VIP); null = nobody can. */
+  leaderId: string | null;
   /** null = no clock (or paused). */
   remainingMs: number | null;
   phaseMs: number;
@@ -300,7 +306,7 @@ export interface PublicView {
   seats: SeatView[];
   /** Active seats in turn order. */
   turnOrder: string[];
-  /** Whose turn it is (placement included); null in intro and final. */
+  /** Whose turn it is (placement included); null in setup and final. */
   activeId: string | null;
   /** Placements still to do, counting the current one; null outside placement. */
   placementsLeft: number | null;
@@ -328,7 +334,7 @@ export interface BuildOption {
   kind: BuildKind;
   /** null for orders (each one has its own). */
   cost: Bundle | null;
-  /** pt-BR reason ("Falta 1 Cobre", "Nenhuma nuvem livre na sua rede"); null = possible. */
+  /** pt-BR reason ("Falta 1 Cobre", "Nenhum caminho livre na sua rede"); null = possible. */
   blocked: string | null;
   /** Valid edge ids (bridge) or cloud ids (bases); empty for the others and when blocked. */
   targets: string[];
@@ -343,8 +349,6 @@ export interface OrderOption {
 
 export interface PrivateView {
   resources: Bundle;
-  /** intro */
-  ready: boolean;
   /** placement on my turn: free clouds, each with its free edges. */
   placement: { cloudId: string; edgeIds: string[] }[] | null;
   /** `roll` phase and it is my turn. */

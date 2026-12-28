@@ -16,10 +16,10 @@ afterEach(async () => {
 
 interface View {
   phase: string;
+  turnSeconds: number | null;
   bases: unknown[];
   activeId: string | null;
   mine?: {
-    ready: boolean;
     resources: unknown;
     placement: { cloudId: string; edgeIds: string[] }[] | null;
   } | null;
@@ -43,10 +43,16 @@ describe("ventania in a real room", () => {
     host.send(ClientMessage.SelectGame, { gameId: "ventania" });
     await host.untilState((s) => s.selectedGameId === "ventania");
     host.send(ClientMessage.StartGame, {});
-    for (const [i, p] of players.entries()) {
-      await until(p, (v) => v.phase === "intro");
-      p.input({ type: "ready", value: true, reqId: `ready-${i}` });
-    }
+    await host.untilState((s) => s.phase === "tutorial");
+    host.send(ClientMessage.SkipTutorial, {});
+    // The VIP (first to join) starts; the others can't.
+    const [vip, guest] = players as [(typeof players)[0], (typeof players)[0]];
+    await until(vip, (v) => v.phase === "setup" && v.turnSeconds === null);
+    guest.input({ type: "start", reqId: "start-guest" });
+    vip.input({ type: "set_time", turnSeconds: 120, reqId: "time" });
+    await until(host, (v) => v.turnSeconds === 120);
+    expect(view(host).phase).toBe("setup");
+    vip.input({ type: "start", reqId: "start" });
     await until(host, (v) => v.phase === "placement");
 
     const onTurn = () => players.find((p) => p.id === view(host).activeId)!;

@@ -1,7 +1,7 @@
 /** Every tunable number of Ventania lives here (the balance is changed only in this file and in the
  * costs of `cards.ts`). */
 import type { MapSize } from "./map";
-import type { BaseKind, Bundle, Phase, Resource } from "./types";
+import type { BaseKind, Bundle, Phase, Resource, TurnSeconds } from "./types";
 
 /* Seats */
 export const MIN_SEATS = 3;
@@ -38,6 +38,9 @@ export const BASE_YIELD: Record<BaseKind, number> = { outpost: 1, village: 2, ci
 /** Total worth (an upgrade replaces the previous value). */
 export const BASE_PRESTIGE: Record<BaseKind, number> = { outpost: 1, village: 2, citadel: 4 };
 
+/** Fewest bridges between two bases, of anyone (`cloudIsFree`: never on neighbour clouds). */
+export const BASE_DISTANCE = 2;
+
 /* Costs */
 const none: Bundle = { cloth: 0, copper: 0, seeds: 0, glass: 0, amber: 0 };
 export const BRIDGE_COST: Bundle = { ...none, cloth: 1, copper: 1 };
@@ -69,16 +72,13 @@ export const BELLOWS_PICKS = 2;
 export const SEAL_TRADES = 2;
 export const SEAL_RATE = 1;
 
-/* Phase clocks (ms) */
-export const INTRO_MS = 60_000;
-/** The active player taps to roll; on timeout the dice roll alone. */
-export const ROLL_MS = 15_000;
+/* Clocks (ms). The VIP chooses the time of a turn before the match; null = no limit. */
+export const TURN_CHOICES: readonly TurnSeconds[] = [null, 300, 180, 120, 90];
+export const DEFAULT_TURN_SECONDS: TurnSeconds = null;
+/** The other choices follow the time of a turn: with 90 s, 15 s to roll and 30 s for the rest. */
+export const PHASE_SHARE = { roll: 1 / 6, tribute: 1 / 3, guardian: 1 / 3, turn: 1 } as const;
 /** Dice (the 3D throw takes `DICE_THROW_MS` of it) and production on the TV. */
 export const DICE_MS = 5_200;
-export const TRIBUTE_MS = 30_000;
-export const GUARDIAN_MS = 30_000;
-/** Trading and building. */
-export const TURN_MS = 90_000;
 /** Shortest clock of a turn resumed after the flute. */
 export const TURN_RESUME_MS = 20_000;
 /** Each step of the turn of someone gone for longer than the common grace period. */

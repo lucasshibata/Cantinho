@@ -14,7 +14,7 @@ import {
   type GuardianPose,
 } from "./art";
 import { edgePoint, mapOf, MAP_HALF, type GameMap, type MapSize, type Point } from "./map";
-import { Art, EmblemMark, RESOURCE_LOOK, ResourceMark, SKY } from "./look";
+import { Art, ArtMark, EmblemMark, RESOURCE_LOOK, ResourceMark, SKY } from "./look";
 import { BUILD_NAME, GUARDIAN_NAME, LAIR_NAME, RESOURCE_NAME } from "./texts";
 import type { BaseKind, PublicView } from "./types";
 
@@ -124,7 +124,7 @@ export function BoardMap(props: BoardMapProps) {
             {litIsles.includes(isle.id) && (
               <ellipse rx={r * 0.95} ry={r * 0.89} fill={RESOURCE_LOOK.amber.fill} />
             )}
-            <image
+            <ArtMark
               href={resource ? ISLE_ART[resource] : LAIR_ART}
               x={-width / 2}
               y={-height / 2}
@@ -173,7 +173,7 @@ export function BoardMap(props: BoardMapProps) {
           <g key={b.edgeId} className={props.freshEdge === b.edgeId ? "vt-pop" : undefined}>
             <g filter={`url(#${tintId}-${guildOf(b.playerId)})`}>
               {puffs.map((p, i) => (
-                <image key={i} href={PUFF_ART} x={p.x - 19} y={p.y - 14} width={38} height={28} />
+                <ArtMark key={i} href={PUFF_ART} x={p.x - 19} y={p.y - 14} width={38} height={28} />
               ))}
             </g>
             {mid && (
@@ -220,7 +220,7 @@ export function BoardMap(props: BoardMapProps) {
           role="img"
           aria-label={GUARDIAN_NAME}
         >
-          <image
+          <ArtMark
             className="vt-float"
             href={GUARDIAN_ART[guardianAt.id === map.lairId ? "asleep" : "alert"]}
             x={-r * 0.44}
@@ -337,7 +337,7 @@ function NumberToken({ number, y }: { number: number | null; y: number }) {
   const luck = 6 - Math.abs(7 - number);
   return (
     <g transform={`translate(0 ${y})`}>
-      <image href={TOKEN_ART} x={-29} y={-29} width={58} height={58} />
+      <ArtMark href={TOKEN_ART} x={-29} y={-29} width={58} height={58} />
       <text
         y={-3}
         textAnchor="middle"
@@ -361,7 +361,7 @@ function NumberToken({ number, y }: { number: number | null; y: number }) {
 }
 
 function CloudShape({ x, y }: Point) {
-  return <image href={CLOUD_ART} x={x - 30} y={y - 18} width={60} height={36} />;
+  return <ArtMark href={CLOUD_ART} x={x - 30} y={y - 18} width={60} height={36} />;
 }
 
 /** Width on the map; the drawings stand on the cloud. */
@@ -370,7 +370,7 @@ const BASE_SIZE: Record<BaseKind, number> = { outpost: 56, village: 62, citadel:
 function BaseShape({ kind }: { kind: BaseKind }) {
   const size = BASE_SIZE[kind];
   return (
-    <image
+    <ArtMark
       href={BASE_ART[kind]}
       x={-size / 2}
       y={20 - size}

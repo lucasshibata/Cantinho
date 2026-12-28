@@ -39,6 +39,7 @@ const GAME_NAMES: Readonly<Record<string, string>> = {
   "rei-das-lendas": "Rei das Lendas",
   "dungeon-brawl": "Masmorra do Rolê",
   trivia: "Noite de Trívia",
+  ventania: "Ventania",
 };
 
 function gameInfo(id: string): GameInfo {

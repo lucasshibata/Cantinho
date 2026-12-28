@@ -131,14 +131,14 @@ describe("map", () => {
 
 describe("request ids", () => {
   it("keeps the id of a repeated command and renews it for another", () => {
-    const first = nextRequest(null, { type: "ready", value: true }, makeRequestId);
-    expect(nextRequest(first, { type: "ready", value: true }, makeRequestId).reqId).toBe(
+    const first = nextRequest(null, { type: "set_time", turnSeconds: 90 }, makeRequestId);
+    expect(nextRequest(first, { type: "set_time", turnSeconds: 90 }, makeRequestId).reqId).toBe(
       first.reqId,
     );
-    expect(nextRequest(first, { type: "ready", value: false }, makeRequestId).reqId).not.toBe(
-      first.reqId,
-    );
-    expect(nextRequest(null, { type: "ready", value: true }, makeRequestId).reqId).not.toBe(
+    expect(
+      nextRequest(first, { type: "set_time", turnSeconds: 120 }, makeRequestId).reqId,
+    ).not.toBe(first.reqId);
+    expect(nextRequest(null, { type: "set_time", turnSeconds: 90 }, makeRequestId).reqId).not.toBe(
       first.reqId,
     );
   });

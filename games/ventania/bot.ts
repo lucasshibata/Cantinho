@@ -319,8 +319,6 @@ export function decideBotCommand(
   if (!activeIds(state).includes(botId)) return null;
   const active = state.activeId === botId;
   switch (state.phase) {
-    case "intro":
-      return state.readyIds.includes(botId) ? null : { type: "ready", value: true };
     case "placement": {
       if (state.placementQueue[0] !== botId) return null;
       const spot = bestPlacement(state, botId);

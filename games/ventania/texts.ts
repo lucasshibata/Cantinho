@@ -1,5 +1,5 @@
 import { BELLOWS_PICKS, SEAL_TRADES } from "./constants";
-import type { BuildKind, InventionKind, Phase, Resource } from "./types";
+import type { BuildKind, InventionKind, Phase, Resource, TurnSeconds } from "./types";
 
 /** Names used on every screen (pt-BR). Screen-only sentences live in `host-texts.ts` and `controller-texts.ts`. */
 export const RESOURCE_NAME: Record<Resource, string> = {
@@ -31,8 +31,13 @@ export const BUILD_NAME: Record<BuildKind, string> = {
   order: "Encomenda",
   invention: "Invento",
 };
+/** "Sem limite", "90 s" or "2 min". */
+export function timeLabel(seconds: TurnSeconds): string {
+  if (seconds === null) return "Sem limite";
+  return seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
+}
 export const PHASE_NAME: Record<Phase, string> = {
-  intro: "Como jogar",
+  setup: "Tempo das jogadas",
   placement: "Preparação",
   roll: "Hora dos dados",
   dice: "Dados",

@@ -94,7 +94,7 @@ export function soundsFor(event: GameEvent, wait: number): SoundPlan {
         case "final":
           return { clips: [at(SOUNDS.win, wait)], hold: wait };
         // The dice and the Guardian have their own events; trading comes right after the harvest.
-        case "intro":
+        case "setup":
         case "dice":
         case "guardian":
         case "turn":

@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, Ventania: tutorial, tempo à escolha e correções.** Ganhou o tutorial animado (6 cenas), no lugar da fase de regras com relógio. O VIP escolhe o tempo de cada turno antes de começar, e o padrão passou a ser sem limite (90 s era pouco para decidir). O Posto bloqueado agora diz o motivo (perto demais de outra base) em vez de "Nenhuma nuvem livre na sua rede"; a regra não mudou. As imagens tentam carregar de novo quando a rede falha: a de um invento sumiu numa partida. Pedido do usuário. **Falta ver na TV e em celulares reais.**
+
 - **2026-12-27, Ventania: novos sons de troca e ponte.** Os dois tinham vindo quase inaudíveis e precisavam de muita amplificação; o usuário gerou outros (a ponte agora soa como nuvem) e os volumes foram medidos de novo. **Falta ouvir na TV.**
 
 - **2026-12-27, Ventania: sons gravados.** Os sons sintetizados da TV deram lugar a 16 MP3 que o usuário gerou na ElevenLabs (prompts do Claude): abertura, vez, dados, colheita, construções, encomenda, inventos, troca, Guardião, tributo, roubo e vitória. Novos `sounds.ts` (com teste) e `use-game-sounds.ts`; saíram os 5 sintetizados que só este jogo usava. Volumes medidos nos arquivos. Pedido do usuário. **Falta ouvir na TV e ajustar os volumes.**

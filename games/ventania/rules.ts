@@ -2,7 +2,7 @@
  * Pure engine of Ventania: an explicit state machine over `State`. The rules are described in
  * CLAUDE.md. No clocks or randomness of its own: everything comes from `Ctx`.
  *
- *   intro -> placement -> [roll -> dice -> (tribute?) -> (guardian?) -> turn] x turns -> final
+ *   setup -> placement -> [roll -> dice -> (tribute?) -> (guardian?) -> turn] x turns -> final
  *                                                turn -> guardian -> turn (flute)
  */
 import { add, bundle, covers, subtract, total } from "./bundle";
@@ -11,11 +11,10 @@ import { INVENTIONS, ORDERS } from "./cards";
 import {
   ABSENT_STEP_MS,
   BASE_YIELD,
+  DEFAULT_TURN_SECONDS,
   DICE_MS,
   FINAL_MS,
-  GUARDIAN_MS,
   GUARDIAN_ROLL,
-  INTRO_MS,
   ISLE_NUMBERS,
   ISLE_RESOURCES,
   LARGE_MAP_FROM,
@@ -23,12 +22,11 @@ import {
   MAX_ROUNDS,
   MIN_ACTIVE_SEATS,
   OPEN_ORDERS,
+  PHASE_SHARE,
   REMEMBERED_REQUESTS,
-  ROLL_MS,
   TARGET_PRESTIGE,
   TRIBUTE_ABOVE,
-  TRIBUTE_MS,
-  TURN_MS,
+  TURN_CHOICES,
   TURN_RESUME_MS,
   WINNER_BONUS,
 } from "./constants";
@@ -148,11 +146,12 @@ export function createInitialState(playerIds: readonly string[], random: () => n
   const byPlayer = <T>(value: () => T): Record<string, T> =>
     Object.fromEntries(playerIds.map((id) => [id, value()]));
   return {
-    phase: "intro",
+    phase: "setup",
     phaseSeq: 0,
     deadlineAt: null,
     phaseMs: 0,
     absentClock: false,
+    turnSeconds: DEFAULT_TURN_SECONDS,
     round: 0,
     seatIds: [...playerIds],
     removedIds: [],
@@ -181,7 +180,6 @@ export function createInitialState(playerIds: readonly string[], random: () => n
     inventionDiscard: [],
     inventions: byPlayer(() => []),
     freshInventions: [],
-    readyIds: [],
     goneAt: {},
     notices: {},
     seenRequests: {},
@@ -193,7 +191,7 @@ export function createInitialState(playerIds: readonly string[], random: () => n
 /* ------------------------------------------------------------------ clocks and phases */
 
 /**
- * Starts the clock (null = none: the placement waits for whoever is here). It is short when the
+ * Starts the clock (null = none: the table waits for whoever is here). It is short when the
  * only player the table waits for is gone.
  */
 function setClock(state: State, ms: number | null, ctx: Ctx): void {
@@ -209,19 +207,26 @@ function setClock(state: State, ms: number | null, ctx: Ctx): void {
 function enter(state: State, phase: Phase, ms: number | null, ctx: Ctx): GameEvent[] {
   state.phase = phase;
   state.phaseSeq += 1;
-  state.readyIds = [];
   setClock(state, ms, ctx);
   return [{ type: "phase", phase }];
 }
 
-const CLOCK: Partial<Record<Phase, number>> = {
-  roll: ROLL_MS,
-  guardian: GUARDIAN_MS,
-  turn: TURN_MS,
-};
+/** Time for the choices of a phase; null = no limit (always so in the placement). */
+export function limitOf(state: State, phase: Phase): number | null {
+  if (state.turnSeconds === null || !(phase in PHASE_SHARE)) return null;
+  return Math.round(state.turnSeconds * 1000 * PHASE_SHARE[phase as keyof typeof PHASE_SHARE]);
+}
+
+const enterTimed = (state: State, phase: keyof typeof PHASE_SHARE, ctx: Ctx): GameEvent[] =>
+  enter(state, phase, limitOf(state, phase), ctx);
 
 export function startMatch(state: State, ctx: Ctx): GameEvent[] {
-  return enter(state, "intro", INTRO_MS, ctx);
+  return enter(state, "setup", null, ctx);
+}
+
+/** From the options to the board. */
+export function begin(state: State, ctx: Ctx): GameEvent[] {
+  return enter(state, "placement", null, ctx);
 }
 
 function nextPlacement(state: State, ctx: Ctx): GameEvent[] {
@@ -266,7 +271,7 @@ function startTurn(state: State, playerId: string | undefined, ctx: Ctx): GameEv
   state.log = [];
   state.perks = { ...NO_PERKS };
   state.freshInventions = [];
-  return enter(state, "roll", ROLL_MS, ctx);
+  return enterTimed(state, "roll", ctx);
 }
 
 function endTurn(state: State, ctx: Ctx): GameEvent[] {
@@ -309,15 +314,15 @@ function roll(state: State, ctx: Ctx): GameEvent[] {
 
 function afterDice(state: State, ctx: Ctx): GameEvent[] {
   const sum = (state.dice?.[0] ?? 0) + (state.dice?.[1] ?? 0);
-  if (sum !== GUARDIAN_ROLL) return enter(state, "turn", TURN_MS, ctx);
+  if (sum !== GUARDIAN_ROLL) return enterTimed(state, "turn", ctx);
   state.tribute = Object.fromEntries(
     activeIds(state)
       .map((id) => [id, total(state.hands[id] ?? bundle())] as const)
       .filter(([, units]) => units > TRIBUTE_ABOVE)
       .map(([id, units]) => [id, Math.floor(units / 2)]),
   );
-  if (Object.keys(state.tribute).length === 0) return enter(state, "guardian", GUARDIAN_MS, ctx);
-  return [...enter(state, "tribute", TRIBUTE_MS, ctx), ...settle(state, ctx)];
+  if (Object.keys(state.tribute).length === 0) return enterTimed(state, "guardian", ctx);
+  return [...enterTimed(state, "tribute", ctx), ...settle(state, ctx)];
 }
 
 /* ------------------------------------------------------------------ the Guardian */
@@ -347,15 +352,38 @@ export function autoTribute(hand: Bundle, due: number): Bundle {
   return give;
 }
 
-function collectTribute(state: State, ctx: Ctx): GameEvent[] {
-  for (const [id, due] of Object.entries(state.tribute)) {
+/** Takes the tribute of who didn't choose; the Guardian moves once nobody owes. */
+function collectTribute(state: State, ids: readonly string[], ctx: Ctx): GameEvent[] {
+  for (const id of ids) {
+    const due = state.tribute[id] ?? 0;
     const hand = state.hands[id] ?? bundle();
     state.hands[id] = subtract(hand, autoTribute(hand, due));
     record(state, id, { kind: "tribute", count: due });
     notify(state, id, "bad", `O tempo acabou: você pagou ${due} recursos de tributo`);
+    state.tribute = without(state.tribute, id);
   }
-  state.tribute = {};
-  return enter(state, "guardian", GUARDIAN_MS, ctx);
+  return Object.keys(state.tribute).length === 0 ? enterTimed(state, "guardian", ctx) : [];
+}
+
+/**
+ * Tribute without a time limit: whoever is here chooses in peace, and the clock only counts the
+ * grace period of who dropped.
+ */
+function waitTribute(state: State, ctx: Ctx): GameEvent[] {
+  const absent = (id: string) => absentMs(state, id, ctx.now);
+  const events = collectTribute(
+    state,
+    Object.keys(state.tribute).filter((id) => absent(id) === 0),
+    ctx,
+  );
+  if (state.phase !== "tribute") return events;
+  const graces = Object.keys(state.tribute)
+    .map(absent)
+    .filter((ms) => ms !== null);
+  state.absentClock = graces.length > 0;
+  state.phaseMs = graces.length > 0 ? Math.min(...graces) : 0;
+  state.deadlineAt = graces.length > 0 ? ctx.now + state.phaseMs : null;
+  return events;
 }
 
 /** Moves 1 random unit from the victim to the thief; only the two of them learn which one. */
@@ -390,7 +418,8 @@ function moveGuardian(
   record(state, playerId, { kind: "guardian", isleId, victimId: robbed });
   const resumed = state.turnLeftMs;
   state.turnLeftMs = null;
-  const ms = resumed === null ? TURN_MS : Math.max(TURN_RESUME_MS, resumed);
+  const limit = limitOf(state, "turn");
+  const ms = resumed === null || limit === null ? limit : Math.max(TURN_RESUME_MS, resumed);
   pruneOffers(state);
   return done([
     { type: "guardian_moved", stole: robbed !== null },
@@ -411,7 +440,7 @@ function autoGuardian(state: State, ctx: Ctx): GameEvent[] {
   const thief = state.activeId ?? "";
   const victim = target ? (victimsAt(state, target, thief)[0] ?? null) : null;
   const result = moveGuardian(state, thief, target ?? "", victim, ctx);
-  return result.ok ? result.events : enter(state, "turn", TURN_MS, ctx);
+  return result.ok ? result.events : enterTimed(state, "turn", ctx);
 }
 
 /* ------------------------------------------------------------------ end */
@@ -459,8 +488,8 @@ export function finalScores(state: State, playerIds: readonly string[]): Record<
 /** What happens when the clock of the phase runs out. */
 export function handleTimeout(state: State, ctx: Ctx): GameEvent[] {
   switch (state.phase) {
-    case "intro":
-      return enter(state, "placement", null, ctx);
+    case "setup":
+      return begin(state, ctx);
     case "placement": {
       const id = state.placementQueue[0];
       const spot = id ? bestPlacement(state, id) : null;
@@ -473,7 +502,9 @@ export function handleTimeout(state: State, ctx: Ctx): GameEvent[] {
     case "dice":
       return afterDice(state, ctx);
     case "tribute":
-      return collectTribute(state, ctx);
+      return state.turnSeconds === null
+        ? waitTribute(state, ctx)
+        : collectTribute(state, Object.keys(state.tribute), ctx);
     case "guardian":
       return autoGuardian(state, ctx);
     case "turn":
@@ -483,35 +514,37 @@ export function handleTimeout(state: State, ctx: Ctx): GameEvent[] {
   }
 }
 
-/** Ends the phases with several players as soon as everyone who is here has done their part. */
+/** Ends the tribute as soon as everyone who is here has paid. */
 export function settle(state: State, ctx: Ctx): GameEvent[] {
-  if (state.phase === "intro") {
-    const here = activeIds(state).filter((id) => ctx.connected(id));
-    const ready = here.length > 0 && here.every((id) => state.readyIds.includes(id));
-    return ready ? handleTimeout(state, ctx) : [];
-  }
-  if (state.phase === "tribute") {
-    // Someone gone for longer than the grace period is not waited for.
-    const waiting = Object.keys(state.tribute).some((id) => absentMs(state, id, ctx.now) !== 0);
-    return waiting ? [] : collectTribute(state, ctx);
-  }
-  return [];
+  if (state.phase !== "tribute") return [];
+  if (state.turnSeconds === null) return waitTribute(state, ctx);
+  // Someone gone for longer than the grace period is not waited for.
+  const owing = Object.keys(state.tribute);
+  const waiting = owing.some((id) => absentMs(state, id, ctx.now) !== 0);
+  return waiting ? [] : collectTribute(state, owing, ctx);
 }
 
 /* ------------------------------------------------------------------ commands */
 
-function setReady(state: State, playerId: string, value: boolean, ctx: Ctx): Result {
-  if (state.phase !== "intro") return fail(NOT_NOW);
-  state.readyIds = state.readyIds.filter((id) => id !== playerId);
-  if (value) state.readyIds.push(playerId);
-  return done(settle(state, ctx));
-}
-
 const NOT_NOW = "Agora não dá para isso";
+
+/** Options of the match, before it starts. */
+function setUp(
+  state: State,
+  playerId: string,
+  command: Extract<Command, { type: "set_time" | "start" }>,
+  ctx: Ctx,
+): Result {
+  if (state.phase !== "setup") return fail(NOT_NOW);
+  if (ctx.leaderId !== playerId) return fail("Só o VIP pode fazer isso");
+  if (command.type === "start") return done(begin(state, ctx));
+  state.turnSeconds = command.turnSeconds;
+  return done();
+}
 
 function openFlute(state: State, ctx: Ctx): GameEvent[] {
   state.turnLeftMs = Math.max(0, (state.deadlineAt ?? ctx.now) - ctx.now);
-  return enter(state, "guardian", GUARDIAN_MS, ctx);
+  return enterTimed(state, "guardian", ctx);
 }
 
 /** Commands of the active player during `turn`. */
@@ -543,8 +576,9 @@ function runTurn(state: State, playerId: string, command: Command, ctx: Ctx): Re
 function run(state: State, playerId: string, command: Command, ctx: Ctx): Result {
   const name = ctx.nameOf(playerId);
   switch (command.type) {
-    case "ready":
-      return setReady(state, playerId, command.value, ctx);
+    case "set_time":
+    case "start":
+      return setUp(state, playerId, command, ctx);
     case "place":
       return place(state, playerId, command.cloudId, command.edgeId, ctx);
     case "roll":
@@ -595,8 +629,8 @@ export function playerDropped(state: State, playerId: string, ctx: Ctx): GameEve
   if (!activeIds(state).includes(playerId)) return [];
   state.goneAt[playerId] ??= ctx.now;
   if (awaitedId(state) === playerId) {
-    if (state.deadlineAt !== null) setClock(state, Math.max(0, state.deadlineAt - ctx.now), ctx);
-    else if (state.phase === "placement") setClock(state, null, ctx);
+    const left = state.deadlineAt === null ? null : Math.max(0, state.deadlineAt - ctx.now);
+    setClock(state, left, ctx);
   }
   return settle(state, ctx);
 }
@@ -606,7 +640,7 @@ export function playerReturned(state: State, playerId: string, ctx: Ctx): void {
   if (state.goneAt[playerId] === undefined) return;
   state.goneAt = without(state.goneAt, playerId);
   if (awaitedId(state) !== playerId || !state.absentClock || state.deadlineAt === null) return;
-  setClock(state, state.phase === "placement" ? null : (CLOCK[state.phase] ?? TURN_MS), ctx);
+  setClock(state, limitOf(state, state.phase), ctx);
 }
 
 /** A player left for good: bases and bridges stay on the map, everything else of theirs goes. */
@@ -622,7 +656,6 @@ export function removeSeat(state: State, playerId: string, ctx: Ctx): GameEvent[
   const others = (list: string[]) => list.filter((id) => id !== playerId);
   state.turnOrder = others(state.turnOrder);
   state.placementQueue = others(state.placementQueue);
-  state.readyIds = others(state.readyIds);
   state.offers = state.offers.filter((o) => o.fromId !== playerId && o.toId !== playerId);
   state.inventionDiscard.push(...(state.inventions[playerId] ?? []));
   state.inventions[playerId] = [];
@@ -701,15 +734,16 @@ function parseInvention(raw: Raw): Command | null {
 function parseCommand(raw: Raw): Command | null {
   const type = own(raw, "type");
   switch (type) {
-    case "ready": {
-      const value = own(raw, "value");
-      return typeof value === "boolean" ? { type, value } : null;
+    case "set_time": {
+      const turnSeconds = TURN_CHOICES.find((s) => s === own(raw, "turnSeconds"));
+      return turnSeconds === undefined ? null : { type, turnSeconds };
     }
     case "place": {
       const cloudId = text(own(raw, "cloudId"));
       const edgeId = text(own(raw, "edgeId"));
       return cloudId && edgeId ? { type, cloudId, edgeId } : null;
     }
+    case "start":
     case "roll":
     case "end_turn":
       return { type };

@@ -93,7 +93,7 @@ Regras de ouro:
 
 ## Tutoriais (antes da partida)
 
-Tela no estilo Mario Party entre o lobby e a partida: a TV mostra em loop 3 a 6 cenas animadas e os celulares mostram os controles e "Estou pronto!". Têm tutorial todos os jogos menos Ping Pong, Boliche e Ventania (decisão do usuário). Sem rodada de treino e sem narração (decisões do usuário): legendas e sons.
+Tela no estilo Mario Party entre o lobby e a partida: a TV mostra em loop 3 a 6 cenas animadas e os celulares mostram os controles e "Estou pronto!". Têm tutorial todos os jogos menos Ping Pong e Boliche. Sem rodada de treino e sem narração (decisões do usuário): legendas e sons.
 
 - **Fase `tutorial`** (`RoomPhase`), só quando o jogo tem `hasTutorial: true` no `server.ts` **e** é iniciado pelo lobby; "Jogar de novo" no placar vai direto para `playing`. O jogo só é criado (`GameSession`) quando a partida abre: nada muda nas regras.
 - Servidor (`party-room.ts`, bloco "Tutorial"): `TutorialState` com os humanos sentados e os prontos; snapshot `tutorial: { gameId, playerIds, readyIds, startsInMs }`. Mensagens `TutorialReady {ready}` (dá para desfazer) e `SkipTutorial` (TV ou VIP; `StartGame` nesta fase é recusado, para um toque duplo em "Começar!" não pular o tutorial). Com todos os **conectados** prontos, a partida abre depois de `TUTORIAL_START_DELAY_MS` (2,5 s); desmarcar ou entrar alguém cancela. Quem entra na sala durante o tutorial joga (até `maxPlayers`); quem cai não é esperado, mas mantém o lugar (o jogo recebe `onPlayerLeave("disconnected")` logo após começar). Os bots só são criados quando a partida abre. Testes em `tutorial-room.test.ts`.

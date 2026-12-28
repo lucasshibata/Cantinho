@@ -1,6 +1,6 @@
 /** What the active player buys in their turn: bridges, bases, orders and invention cards. */
 import { bundle, covers, missing, subtract } from "./bundle";
-import { BASE_COST, BRIDGE_COST, INVENTION_COST } from "./constants";
+import { BASE_COST, BASE_DISTANCE, BRIDGE_COST, INVENTION_COST } from "./constants";
 import {
   baseAt,
   boardMap,
@@ -205,7 +205,8 @@ export function orderOptions(state: State, playerId: string): OrderOption[] {
 
 const NO_TARGET: Record<"bridge" | BaseKind, string> = {
   bridge: "Nenhum caminho livre na sua rede",
-  outpost: "Nenhuma nuvem livre na sua rede",
+  // Every cloud of a network has a base or is next to one (the distance rule).
+  outpost: `Perto demais de outra base. Faça mais uma ponte (mínimo de ${BASE_DISTANCE})`,
   village: "Você não tem Posto para melhorar",
   citadel: "Você não tem Vila para melhorar",
 };

@@ -4,7 +4,6 @@ import {
   fitOffers,
   freshPiece,
   gainsByPlayer,
-  introStep,
   logText,
   productionMarks,
   seatsInOrder,
@@ -36,13 +35,6 @@ const harvest = (over: Partial<Production> = {}): Production => ({
 const entry = (action: object): LogEntry => ({ id: "l1", playerId: "a", ...action }) as LogEntry;
 
 describe("host logic", () => {
-  it("splits the intro clock between the steps", () => {
-    expect(introStep(60_000, 60_000, 6)).toBe(0);
-    expect(introStep(60_000, 49_000, 6)).toBe(1);
-    expect(introStep(60_000, 0, 6)).toBe(5);
-    expect(introStep(60_000, null, 6)).toBe(0);
-  });
-
   it("shows the newest offers that fit", () => {
     const { shown, hidden } = fitOffers([offer("1"), offer("2", 3), offer("3")], 3);
     expect(shown.map((o) => o.id)).toEqual(["3", "2"]);

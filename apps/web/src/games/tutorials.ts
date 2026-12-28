@@ -20,6 +20,7 @@ export const tutorialLoaders: Readonly<Record<string, Loader>> = {
   "dungeon-brawl": () => import("@party-games/game-dungeon-brawl/tutorial"),
   "most-likely": () => import("@party-games/game-most-likely/tutorial"),
   trivia: () => import("@party-games/game-trivia/tutorial"),
+  ventania: () => import("@party-games/game-ventania/tutorial"),
 };
 
 /** The tutorial of a game; null while it loads (or when the game has none). */

@@ -18,13 +18,6 @@ import {
 /** Base font size of the TV columns: everything inside is in `em`, so it scales with the screen. */
 export const TV_FONT = "clamp(10px, min(1.48vh, 0.84vw), 26px)";
 
-/** Index of the tutorial step on screen; each one gets the same share of the clock. */
-export function introStep(phaseMs: number, remainingMs: number | null, steps: number): number {
-  if (remainingMs === null || phaseMs <= 0) return 0;
-  const elapsed = Math.max(0, phaseMs - remainingMs);
-  return Math.min(steps - 1, Math.floor((elapsed / phaseMs) * steps));
-}
-
 function kinds(value: Bundle): number {
   return RESOURCES.filter((r) => value[r] > 0).length;
 }

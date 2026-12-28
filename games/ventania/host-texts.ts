@@ -1,8 +1,7 @@
 /** Every sentence of the TV and of the rules sheet (pt-BR). Game names live in `texts.ts`. */
 import {
   BANK_RATE,
-  BASE_PRESTIGE,
-  BASE_YIELD,
+  BASE_DISTANCE,
   GUARDIAN_ROLL,
   MAX_INVENTIONS_PER_TURN,
   MAX_ROUNDS,
@@ -31,7 +30,6 @@ export const HOST = {
   legendInventions: "inventos",
   legendOrders: "encomendas",
   atRisk: `mais de ${TRIBUTE_ABOVE}: paga no ${GUARDIAN_ROLL}`,
-  ready: "Pronto",
   offline: "Caiu",
   left: "Saiu",
   waitingAbsent: (name: string) => `Esperando ${name} voltar…`,
@@ -91,33 +89,9 @@ export const HOST = {
   resourcesColumn: "Recursos",
   tieBreak: "Desempate: Prestígio, depois encomendas entregues, depois recursos.",
 
-  introReady: (ready: number, total: number) => `Toque em Pronto no celular (${ready} de ${total})`,
-  introSteps: [
-    {
-      title: "Ilhas voadoras",
-      text: `Junte ${TARGET_PRESTIGE} de Prestígio antes das outras guildas (ou lidere após ${MAX_ROUNDS} rodadas).`,
-    },
-    {
-      title: "Bases nas nuvens",
-      text: `Cada nuvem fica entre 3 ilhas. O ${BUILD_NAME.outpost} colhe delas e vale ${BASE_PRESTIGE.outpost} de Prestígio. Nada de bases em nuvens vizinhas.`,
-    },
-    {
-      title: "Dados e números",
-      text: `No começo do turno, 2 dados. Cada ilha com o número da soma rende: ${BUILD_NAME.outpost} ${BASE_YIELD.outpost}, ${BUILD_NAME.village} ${BASE_YIELD.village}, ${BUILD_NAME.citadel} ${BASE_YIELD.citadel}.`,
-    },
-    {
-      title: "Pontes e melhorias",
-      text: `Pontes de nuvem abrem caminho. Melhore o ${BUILD_NAME.outpost} para ${BUILD_NAME.village} (${BASE_PRESTIGE.village} de Prestígio) e ${BUILD_NAME.citadel} (${BASE_PRESTIGE.citadel}).`,
-    },
-    {
-      title: "Trocas, encomendas e inventos",
-      text: `Troque pelo celular ou com o banco (${BANK_RATE} por 1). Entregue uma das ${OPEN_ORDERS} encomendas e compre inventos (${MAX_INVENTIONS_PER_TURN} usado por turno).`,
-    },
-    {
-      title: `O ${GUARDIAN_NAME}`,
-      text: `Saiu ${GUARDIAN_ROLL}? Quem tem mais de ${TRIBUTE_ABOVE} recursos paga metade e o dragão muda de ilha, bloqueia e rouba. Toque em Pronto no celular!`,
-    },
-  ],
+  timeTitle: "Tempo para cada turno",
+  noLimitHint: "Cada um joga com calma, sem relógio.",
+  waitingStart: (name: string) => `${name} escolhe no celular e toca em Começar`,
 };
 
 export const RULES: readonly { title: string; text: string }[] = [
@@ -131,11 +105,11 @@ export const RULES: readonly { title: string; text: string }[] = [
   },
   {
     title: "Turno",
-    text: "Role os 2 dados, todos colhem, e quem está na vez troca, constrói, entrega encomendas e usa inventos na ordem que quiser.",
+    text: "Role os 2 dados, todos colhem, e quem está na vez troca, constrói, entrega encomendas e usa inventos na ordem que quiser. O VIP escolhe o tempo de cada turno antes de começar.",
   },
   {
     title: "Nuvens e pontes",
-    text: "Toda base fica numa nuvem entre 3 ilhas. Uma base por nuvem e nunca em nuvens vizinhas. Construa onde a sua rede de pontes chega.",
+    text: `Toda base fica numa nuvem entre 3 ilhas. Construa onde a sua rede de pontes chega, a pelo menos ${BASE_DISTANCE} pontes de qualquer outra base.`,
   },
   {
     title: "Trocas",

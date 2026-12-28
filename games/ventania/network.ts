@@ -11,6 +11,8 @@ export interface Ctx {
   /** Bots count as connected. */
   connected: (playerId: string) => boolean;
   nameOf: (playerId: string) => string;
+  /** Who may choose the options and start (the VIP). */
+  leaderId: string | null;
 }
 
 export type Result = { ok: true; events: GameEvent[] } | { ok: false; error: string };
@@ -35,7 +37,7 @@ export function activeIds(state: State): string[] {
   return state.seatIds.filter((id) => !state.removedIds.includes(id));
 }
 
-/** Who the table is waiting for alone (nobody in intro, tribute and final). */
+/** Who the table is waiting for alone (nobody in setup, tribute and final). */
 export function awaitedId(state: State): string | null {
   if (state.phase === "placement") return state.placementQueue[0] ?? null;
   return state.phase === "roll" || state.phase === "guardian" || state.phase === "turn"

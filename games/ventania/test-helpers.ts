@@ -3,7 +3,7 @@ import { seededRandom } from "@party-games/game-sdk/testing";
 import { bundle } from "./bundle";
 import type { Ctx } from "./network";
 import { applyInput, createInitialState, handleTimeout, startMatch } from "./rules";
-import type { Bundle, Command, Phase, State } from "./types";
+import type { Bundle, Command, Phase, State, TurnSeconds } from "./types";
 
 export interface Match {
   state: State;
@@ -17,8 +17,12 @@ export interface Match {
 }
 
 /** A match in the `turn` phase of its first player, with an empty log and empty hands. */
-export function turnOf(seats = 3, seed = 1): Match & { me: string; others: string[] } {
-  const m = match(seats, seed);
+export function turnOf(
+  seats = 3,
+  seed = 1,
+  time: TurnSeconds = 90,
+): Match & { me: string; others: string[] } {
+  const m = match(seats, seed, time);
   m.until("turn");
   const me = m.state.activeId as string;
   for (const id of m.state.seatIds) m.give(id, {});
@@ -36,14 +40,21 @@ export function rig(m: Match, a: number, b: number): void {
   };
 }
 
-export function match(seats = 3, seed = 1): Match {
+export function match(seats = 3, seed = 1, time: TurnSeconds = 90): Match {
   const random = seededRandom(seed);
   const state = createInitialState(
     Array.from({ length: seats }, (_, i) => `p${i}`),
     random,
   );
+  state.turnSeconds = time;
   const offline = new Set<string>();
-  const ctx: Ctx = { now: 0, random, connected: (id) => !offline.has(id), nameOf: (id) => id };
+  const ctx: Ctx = {
+    now: 0,
+    random,
+    connected: (id) => !offline.has(id),
+    nameOf: (id) => id,
+    leaderId: "p0",
+  };
   startMatch(state, ctx);
   let request = 0;
   return {

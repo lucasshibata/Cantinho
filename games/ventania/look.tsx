@@ -1,8 +1,11 @@
+"use client";
+
 import { cn } from "@party-games/ui";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { EMBLEM_ART, FRAME_ART, RESOURCE_ART } from "./art";
 import { GUILDS, RESOURCE_NAME } from "./texts";
 import { RESOURCES, type Bundle, type Resource } from "./types";
+import { useArt } from "./use-art";
 
 /*
  * Shared look of Ventania: pixel art (`art.ts`) and framed parchment over a dusk sky. Resources
@@ -36,14 +39,22 @@ export function Art({
   label?: string;
   className?: string;
 }) {
+  const { url, onError } = useArt(src);
   return (
     <img
-      src={src}
+      src={url}
+      onError={onError}
       alt={label ?? ""}
       draggable={false}
       className={cn("inline-block shrink-0 select-none object-contain", className)}
     />
   );
+}
+
+/** A piece of the art inside an SVG. */
+export function ArtMark({ href, ...props }: ComponentProps<"image"> & { href: string }) {
+  const { url, onError } = useArt(href);
+  return <image href={url} onError={onError} {...props} />;
 }
 
 /** Size with a class (default 1.25em, follows the text). */
@@ -78,7 +89,7 @@ export function ResourceMark({
   size: number;
 }) {
   return (
-    <image
+    <ArtMark
       href={RESOURCE_ART[resource]}
       x={x - size / 2}
       y={y - size / 2}
@@ -136,7 +147,7 @@ export function EmblemMark({
   return (
     <g transform={`translate(${x} ${y})`}>
       <circle r={r} fill={color} stroke={SKY.ink} strokeWidth={r * 0.14} />
-      <image
+      <ArtMark
         href={EMBLEM_ART[emblem]}
         x={-r * 0.74}
         y={-r * 0.74}

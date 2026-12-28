@@ -1,12 +1,14 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- o teste falha se faltar */
 import { ABSENT_GRACE_MS } from "@party-games/game-sdk";
 import { describe, expect, it } from "vitest";
+import { buildOptions } from "./build";
 import { bundle, total } from "./bundle";
-import { ABSENT_STEP_MS, BASE_COST, MAX_ROUNDS, TURN_MS, TURN_RESUME_MS } from "./constants";
+import { ABSENT_STEP_MS, BASE_COST, MAX_ROUNDS, TURN_CHOICES, TURN_RESUME_MS } from "./constants";
 import { baseAt, boardMap, cloudIsFree, prestigeOf, victimsAt } from "./network";
 import {
   applyInput,
   handleTimeout,
+  limitOf,
   parseInput,
   playerDropped,
   playerReturned,
@@ -23,6 +25,79 @@ function isleOf(m: Match, owner: string) {
   const isleId = map.cloud(base.cloudId)!.isles.find((id) => m.state.isles[id]?.number)!;
   return { base, isleId, isle: m.state.isles[isleId]! };
 }
+
+describe("setup", () => {
+  it("has no time limit by default, and only the leader chooses it and starts", () => {
+    const m = match(3, 1, null);
+    expect(m.state).toMatchObject({ phase: "setup", turnSeconds: null, deadlineAt: null });
+    expect(m.send("p1", { type: "set_time", turnSeconds: 90 }).ok).toBe(false);
+    expect(m.send("p1", { type: "start" }).ok).toBe(false);
+    expect(m.send("p0", { type: "set_time", turnSeconds: 180 }).ok).toBe(true);
+    expect(m.send("p0", { type: "start" }).ok).toBe(true);
+    expect(m.state).toMatchObject({ phase: "placement", turnSeconds: 180 });
+    expect(m.send("p0", { type: "set_time", turnSeconds: null }).ok).toBe(false);
+  });
+
+  it("the other choices follow the time of the turn", () => {
+    const { state } = match(3, 1, 90);
+    const limits = () =>
+      (["roll", "tribute", "guardian", "turn", "placement"] as const).map((p) => limitOf(state, p));
+    expect(limits()).toEqual([15_000, 30_000, 30_000, 90_000, null]);
+    state.turnSeconds = 180;
+    expect(limits()).toEqual([30_000, 60_000, 60_000, 180_000, null]);
+    state.turnSeconds = null;
+    expect(limits()).toEqual([null, null, null, null, null]);
+  });
+});
+
+describe("without a time limit", () => {
+  it("no choice of a turn has a clock, and the flute gives it back without one", () => {
+    const m = turnOf(3, 1, null);
+    expect(m.state.deadlineAt).toBeNull();
+    m.state.inventions[m.me] = [{ id: "flute-1", kind: "flute" }];
+    m.send(m.me, { type: "play_invention", cardId: "flute-1" });
+    expect(m.state).toMatchObject({ phase: "guardian", deadlineAt: null });
+    const isleId = boardMap(m.state).isles.find(
+      (i) => i.id !== m.state.guardian && victimsAt(m.state, i.id, m.me).length === 0,
+    )!.id;
+    m.send(m.me, { type: "move_guardian", isleId, victimId: null });
+    expect(m.state).toMatchObject({ phase: "turn", deadlineAt: null });
+    m.send(m.me, { type: "end_turn" });
+    expect(m.state).toMatchObject({ phase: "roll", deadlineAt: null });
+  });
+
+  it("still moves on without who dropped on their turn, and stops the clock when they return", () => {
+    const m = turnOf(3, 1, null);
+    playerDropped(m.state, m.me, m.ctx);
+    expect(m.state.deadlineAt).toBe(m.ctx.now + ABSENT_GRACE_MS);
+    playerReturned(m.state, m.me, m.ctx);
+    expect(m.state).toMatchObject({ deadlineAt: null, absentClock: false });
+  });
+
+  it("the tribute waits for who is here and collects only from who dropped", () => {
+    const m = match(3, 1, null);
+    m.until("roll");
+    const me = m.state.activeId!;
+    const [here, gone] = m.state.seatIds.filter((id) => id !== me) as [string, string];
+    m.give(me, {});
+    m.give(here, { cloth: 8 });
+    m.give(gone, { amber: 8 });
+    rig(m, 3, 4);
+    m.send(me, { type: "roll" });
+    m.ctx.now = m.state.deadlineAt!;
+    handleTimeout(m.state, m.ctx);
+    expect(m.state).toMatchObject({ phase: "tribute", deadlineAt: null });
+    playerDropped(m.state, gone, m.ctx);
+    expect(m.state.deadlineAt).toBe(m.ctx.now + ABSENT_GRACE_MS);
+    m.ctx.now = m.state.deadlineAt!;
+    handleTimeout(m.state, m.ctx);
+    expect(m.state.tribute).toEqual({ [here]: 4 });
+    expect(m.state.hands[gone]).toEqual(bundle({ amber: 4 }));
+    expect(m.state).toMatchObject({ phase: "tribute", deadlineAt: null });
+    m.send(here, { type: "pay_tribute", give: bundle({ cloth: 4 }) });
+    expect(m.state).toMatchObject({ phase: "guardian", deadlineAt: null });
+  });
+});
 
 describe("placement", () => {
   it("goes around and back, and only the second outpost gives resources", () => {
@@ -190,6 +265,18 @@ describe("building", () => {
     expect(m.send(m.me, { type: "build", action: { kind: "outpost", cloudId: end } }).ok).toBe(
       false,
     );
+    // And the phone says why, until the network goes one bridge further.
+    const outpost = () => buildOptions(m.state, m.me).find((o) => o.kind === "outpost")!;
+    m.state.bridges = m.state.bridges.filter((b) => b.playerId !== m.me || b === mine);
+    m.state.bases = m.state.bases.filter((b) => b.playerId === m.me).slice(0, 1);
+    const home = m.state.bases[0]!.cloudId;
+    const [first] = map.cloud(home)!.edges;
+    const next = map.cloud(home)!.neighbours[0]!;
+    m.state.bridges = [{ edgeId: first!, playerId: m.me }];
+    expect(outpost().blocked).toMatch(/Faça mais uma ponte/);
+    const onward = map.cloud(next)!.edges.find((e) => e !== first)!;
+    m.state.bridges.push({ edgeId: onward, playerId: m.me });
+    expect(outpost()).toMatchObject({ blocked: null, targets: [expect.any(String)] });
   });
 
   it("only the active player builds", () => {
@@ -237,7 +324,7 @@ describe("turns", () => {
   it("the flute opens the Guardian and gives the rest of the turn back", () => {
     const m = turnOf();
     m.state.inventions[m.me] = [{ id: "flute-1", kind: "flute" }];
-    m.ctx.now += TURN_MS - 5_000;
+    m.ctx.now += limitOf(m.state, "turn")! - 5_000;
     m.send(m.me, { type: "play_invention", cardId: "flute-1" });
     expect(m.state.phase).toBe("guardian");
     handleTimeout(m.state, m.ctx);
@@ -294,6 +381,11 @@ describe("parseInput", () => {
   const reqId = "r1";
   it("accepts well formed commands and drops extra fields", () => {
     expect(parseInput({ reqId, type: "roll", x: 1 })).toEqual({ reqId, type: "roll" });
+    expect(parseInput({ reqId, type: "start" })).toEqual({ reqId, type: "start" });
+    for (const turnSeconds of TURN_CHOICES) {
+      const time = { reqId, type: "set_time", turnSeconds };
+      expect(parseInput(time)).toEqual(time);
+    }
     const move = { reqId, type: "move_guardian", isleId: "i0-0", victimId: null };
     expect(parseInput(move)).toEqual(move);
     const action = { kind: "village", cloudId: "c1" };
@@ -303,6 +395,8 @@ describe("parseInput", () => {
     null,
     { type: "roll" },
     { reqId, type: "wind" },
+    { reqId, type: "set_time" },
+    { reqId, type: "set_time", turnSeconds: 1 },
     { reqId, type: "place", cloudId: 3, edgeId: "e" },
     { reqId, type: "move_guardian", isleId: "i0-0" },
     { reqId, type: "build", action: { kind: "castle", cloudId: "c1" } },

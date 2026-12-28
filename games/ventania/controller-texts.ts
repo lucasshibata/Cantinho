@@ -1,4 +1,3 @@
-import { TARGET_PRESTIGE, TRIBUTE_ABOVE } from "./constants";
 import { GUARDIAN_NAME, RESOURCE_NAME } from "./texts";
 import type { Resource } from "./types";
 
@@ -12,16 +11,12 @@ export const T = {
   prestige: "Prestígio",
   round: (n: number) => `Rodada ${n}`,
   rules: "Como jogar",
-  ready: "Pronto",
-  readyDone: "Pronto! Toque para desfazer",
-  readyCount: (done: number, all: number) => `${done} de ${all} prontos`,
 
-  intro: [
-    "Os dados sorteiam as ilhas que produzem. Suas bases nas nuvens ao lado coletam.",
-    "Na sua vez: troque, construa pontes e bases, entregue encomendas e use inventos.",
-    `No 7 o ${GUARDIAN_NAME} acorda: quem tem mais de ${TRIBUTE_ABOVE} recursos paga metade.`,
-    `Chegue a ${TARGET_PRESTIGE} de Prestígio para vencer.`,
-  ],
+  timeTitle: "Tempo para cada turno",
+  noLimitHint: "Cada um joga com calma: o turno só acaba ao tocar em Encerrar.",
+  limitHint: "Rolar os dados, pagar o tributo e mover o Guardião têm um tempo menor.",
+  start: "Começar",
+  waitingStart: (name: string) => `${name} escolhe o tempo e começa`,
 
   turnOf: (name: string) => `Vez de ${name}`,
   yourTurn: "Sua vez!",

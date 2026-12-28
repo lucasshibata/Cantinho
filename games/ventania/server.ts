@@ -11,6 +11,7 @@ import {
 } from "./constants";
 import {
   applyInput,
+  begin,
   createInitialState,
   finalScores,
   handleTimeout,
@@ -21,7 +22,7 @@ import {
   settle,
   startMatch,
 } from "./rules";
-import type { Ctx } from "./network";
+import { activeIds, type Ctx } from "./network";
 import { incomingOffer } from "./trade";
 import type { GameEvent, HostView, Input, PlayerView, State } from "./types";
 import { buildPlayerView, buildPublicView } from "./views";
@@ -54,6 +55,14 @@ function isPaused(room: Room<State>): boolean {
   return humans.length > 0 && !humans.some((p) => p.connected);
 }
 
+/** The VIP configures and starts; without them, the first person who is here. */
+function leaderId(room: Room<State>): string | null {
+  const humans = room.players.filter(
+    (p) => !p.isBot && p.connected && activeIds(room.state).includes(p.id),
+  );
+  return (humans.find((p) => p.isVip) ?? humans[0])?.id ?? null;
+}
+
 const nameOf = (room: Room<State>) => (id: string) => room.getPlayer(id)?.name ?? "Alguém";
 
 function makeCtx(room: Room<State>): Ctx {
@@ -65,6 +74,7 @@ function makeCtx(room: Room<State>): Ctx {
       return p ? p.isBot || p.connected : false;
     },
     nameOf: nameOf(room),
+    leaderId: leaderId(room),
   };
 }
 
@@ -112,7 +122,7 @@ function reconcile(room: Room<State>): void {
     clock.pausedLeft = null;
   }
   if (state.deadlineAt === null) {
-    // No clock (placement): a timer left from before must not fire.
+    // No clock (placement, or no time limit): a timer left from before must not fire.
     stopClock(clock);
     return;
   }
@@ -132,6 +142,7 @@ const viewEnv = (room: Room<State>) => ({
   now: room.now(),
   paused: isPaused(room),
   nameOf: nameOf(room),
+  leaderId: leaderId(room),
 });
 
 /** A connected person can still accept an offer of this bot. */
@@ -153,6 +164,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   category: "classic",
   minPlayers: MIN_SEATS,
   maxPlayers: MAX_SEATS,
+  hasTutorial: true,
   soloPlayers: SOLO_SEATS,
 
   createState: (players, random) =>
@@ -181,6 +193,8 @@ export default defineGame<State, Input, HostView, PlayerView>({
 
   onStart(room) {
     emitAll(room, startMatch(room.state, makeCtx(room)));
+    // Only bots at the table (tests): nobody can press "start".
+    if (room.players.every((p) => p.isBot)) emitAll(room, begin(room.state, makeCtx(room)));
     reconcile(room);
   },
 

@@ -13,6 +13,7 @@ import reiDasLendas from "@party-games/game-rei-das-lendas/server";
 import dungeonBrawl from "@party-games/game-dungeon-brawl/server";
 import mostLikely from "@party-games/game-most-likely/server";
 import trivia from "@party-games/game-trivia/server";
+import ventania from "@party-games/game-ventania/server";
 import { tutorialLoaders } from "./tutorials";
 
 /** The servers of the games in `tutorialLoaders`. */
@@ -27,6 +28,7 @@ const servers: readonly AnyGame[] = [
   dungeonBrawl,
   mostLikely,
   trivia,
+  ventania,
 ];
 
 describe("tutoriais", () => {
