@@ -4,6 +4,7 @@ import type { ControllerViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { gemArt, usePreloadArt } from "./art";
 import { CardView } from "./card-view";
 import { canGroup } from "./deck";
 import { MAX_MISSED_TURNS } from "./constants";
@@ -14,7 +15,7 @@ import { Result } from "./controller-result";
 import { Setup } from "./controller-setup";
 import { RulesSheet } from "./rules-sheet";
 import { describeEvent } from "./text";
-import { COLOR_THEME, ColorShape } from "./theme";
+import { COLOR_THEME } from "./theme";
 import { TurnClock } from "./turn-clock";
 import { isGameEvent, type Input, type PlayerView } from "./types";
 
@@ -23,7 +24,7 @@ import { isGameEvent, type Input, type PlayerView } from "./types";
  * the shell's bar and the buttons (~11rem in all). Standing up (tablets, windows): 5 per row.
  */
 const CSS = `
-.lo-ctl { --lo-aside: clamp(11.5rem, 30vw, 17rem); --lo-card: clamp(3.25rem, calc((100dvh - 11.5rem) / 2.9), 6.5rem); }
+.lo-ctl { --lo-aside: clamp(11.5rem, 30vw, 17rem); --lo-card: clamp(3.05rem, calc((100dvh - 11.5rem) / 3), 6.5rem); }
 @media (orientation: portrait) { .lo-ctl { --lo-card: min(16.5vw, 4.5rem); } }
 `;
 
@@ -76,11 +77,11 @@ function Table({ view, log }: { view: PlayerView; log: string | null }) {
       className="flex shrink-0 items-center gap-3 rounded-2xl px-2 py-1.5"
       style={{ background: theme.fill, color: theme.ink }}
     >
-      {view.top && <CardView card={view.top} width="3rem" chosen={view.activeColor} />}
+      {view.top && <CardView card={view.top} width="2.75rem" chosen={view.activeColor} />}
       <div className="min-w-0 flex-1 leading-tight">
         <p className="flex items-center gap-2 text-xl font-black">
           <span className="min-w-0 truncate">
-            <ColorShape color={view.activeColor} />{" "}
+            <img src={gemArt(view.activeColor)} alt="" className="inline-block size-[1.3em] object-contain align-[-0.3em]" />{" "}
             {/* No room for the name on the smallest phones lying down. */}
             <span className="max-[699px]:landscape:sr-only">{theme.name}</span>
           </span>
@@ -169,6 +170,7 @@ function Playing({ view, me, players, sendInput, onHelp }: Omit<Props, "lastEven
 }
 
 export default function LastOneController({ view, me, players, sendInput, lastEvent }: Props) {
+  usePreloadArt();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [dismissedKey, setDismissedKey] = useState<number | null>(null);
 

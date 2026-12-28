@@ -15,6 +15,7 @@ const GAME_ICONS: Readonly<Record<string, string>> = {
   tijolinhos: "/tijolinhos/hub-icon.webp",
   bingo: "/bingo/hub-icon.webp",
   ventania: "/ventania/hub-icon.webp",
+  "last-one": "/last-one/hub-icon.webp",
   trivia: "/noite-de-trivia/hub-icon.webp",
 };
 

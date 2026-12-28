@@ -1,5 +1,6 @@
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, cn } from "@party-games/ui";
+import { ART, mascotArt } from "./art";
 import { CardView } from "./card-view";
 import { sortHand } from "./deck";
 import { joinNames } from "./text";
@@ -28,7 +29,8 @@ function Hands({ view, byId }: { view: HostView; byId: ById }) {
             key={line.playerId}
             className={cn("flex min-w-0 items-center gap-4 rounded-2xl px-4 py-2", won ? "bg-emerald-700" : "bg-ink-2/85")}
           >
-            <span className="w-44 shrink-0 truncate text-2xl font-black">
+            <span className="w-56 shrink-0 truncate text-2xl font-black">
+              {won && <img src={ART.crown} alt="" className="mr-1 inline-block h-6 align-[-0.1em]" />}
               {player && <InlineAvatar player={player} />} {player?.name ?? "Jogador"}
             </span>
             <span className="flex min-w-0 flex-1 items-center" style={{ minHeight: "4.4rem" }}>
@@ -66,9 +68,23 @@ export function Result({ view, byId }: { view: HostView; byId: ById }) {
   const verb = winners.length > 1 ? "dividem" : final ? "venceu" : "ganhou";
   return (
     <div className="flex w-full max-w-[96rem] flex-col items-center gap-4">
-      <h2 className="text-center text-6xl font-black text-pop-yellow">
-        {final && <Icon name="trophy" />} {names} {verb} {final ? "a partida" : `a rodada ${view.round}`}!
-      </h2>
+      <div className="flex items-center gap-6">
+        <img src={mascotArt(final ? "campeao" : view.result?.locked ? "perdido" : "avisa")} alt="" className="h-44" />
+        <h2 className="text-center text-6xl font-black text-pop-yellow">
+          {names} {verb} {final ? "a partida" : `a rodada ${view.round}`}!
+        </h2>
+        {final && (
+          <div className="relative grid h-44 rotate-6 animate-pop-in place-items-center">
+            <img src={ART.goldenCard} alt="" className="h-44" />
+            <span className="absolute flex flex-wrap justify-center px-2 text-5xl">
+              {winners.map((id) => {
+                const player = byId.get(id);
+                return player && <InlineAvatar key={id} player={player} />;
+              })}
+            </span>
+          </div>
+        )}
+      </div>
       {view.result?.locked && (
         <p className="text-2xl font-bold">Rodada travada: ninguém tinha o que comprar. Vence a mão mais leve.</p>
       )}

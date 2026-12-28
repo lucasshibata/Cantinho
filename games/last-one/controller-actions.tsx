@@ -1,7 +1,8 @@
 import { cn } from "@party-games/ui";
 import type { ReactNode } from "react";
+import { gemArt } from "./art";
 import { isWild } from "./deck";
-import { COLOR_THEME, ColorShape } from "./theme";
+import { COLOR_THEME } from "./theme";
 import { COLORS, type Card, type Input, type PlayerView } from "./types";
 
 const TONES = {
@@ -84,7 +85,7 @@ export function Actions({
                 className="flex min-h-14 min-w-0 flex-1 touch-manipulation flex-col landscape:min-h-12 landscape:flex-row landscape:gap-1 items-center justify-center rounded-2xl text-base font-black leading-tight ring-2 ring-white/60"
                 style={{ background: COLOR_THEME[color].fill, color: COLOR_THEME[color].ink }}
               >
-                <ColorShape color={color} className="text-2xl" />
+                <img src={gemArt(color)} alt="" className="size-7 shrink-0 object-contain" />
                 {COLOR_THEME[color].name}
               </button>
             ))}

@@ -1,82 +1,84 @@
-import { Icon, cn } from "@party-games/ui";
-import type { ReactNode } from "react";
+import { cn } from "@party-games/ui";
+import type { CSSProperties, ReactNode } from "react";
+import { ART, cardArt } from "./art";
 import { cardName } from "./card-name";
 import { COLOR_THEME, ColorShape } from "./theme";
-import { COLORS, type Card, type Color } from "./types";
+import type { Card, Color } from "./types";
 
 /*
- * Placeholder look (flat colors, drawn in code) until the art of the game exists. Everything
- * inside is measured in `cqw` of the card itself, so `width` is the only size to give, in any
- * unit: the TV, the phone and the tutorial use the same component.
+ * The art is the frame of the card; number and symbol go on top. Everything inside is measured in
+ * `cqw` of the card itself, so `width` is the only size to give, in any unit: the TV, the phone
+ * and the tutorial use the same component.
  */
 
-function face(card: Card): ReactNode {
+/** Dark outline of the numbers, like the one of the drawn symbols: reads on the four colors. */
+const OUTLINE = [
+  [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7],
+].map(([x = 0, y = 0]) => `calc(${x} * var(--o)) calc(${y} * var(--o)) 0 #1b1030`).join(", ");
+
+function Text({ size, outline, children }: { size: number; outline: number; children: ReactNode }) {
+  return (
+    <span className="block leading-none text-[#fff6e0]" style={{ fontSize: `${size}cqw`, textShadow: OUTLINE, "--o": `${outline}cqw` } as CSSProperties}>
+      {children}
+    </span>
+  );
+}
+
+function Symbol({ card, corner = false }: { card: Card; corner?: boolean }) {
   switch (card.kind) {
     case "number":
-      return card.value;
-    case "skip":
-      return <Icon name="cross" />;
-    case "reverse":
-      return <Icon name="reroll" />;
+      return <Text size={corner ? 31 : 98} outline={corner ? 2.2 : 4.5}>{card.value}</Text>;
     case "draw2":
-      return "+2";
+      return <Text size={corner ? 25 : 68} outline={corner ? 2 : 4}>+2</Text>;
     case "wild4":
-      return "+4";
+      return <Text size={58} outline={0}>+4</Text>;
+    case "skip":
+    case "reverse":
+      return <img src={ART[card.kind]} alt="" draggable={false} className="block object-contain" style={{ width: corner ? "22cqw" : "62cqw", height: corner ? "22cqw" : "62cqw" }} />;
     case "wild":
       return null;
   }
 }
 
-/** The four shapes, two by two. */
-function FourColors({ size }: { size: string }) {
-  return (
-    <span className="grid grid-cols-2 gap-[4cqw]" style={{ fontSize: size }}>
-      {COLORS.map((c) => (
-        <ColorShape key={c} color={c} filled className="block" />
-      ))}
-    </span>
-  );
-}
-
 function Front({ card, chosen }: { card: Card; chosen?: Color | undefined }) {
-  const color = card.color;
-  const theme = color ? COLOR_THEME[color] : null;
-  const symbol = face(card);
+  if (!card.color) {
+    return (
+      <>
+        {card.kind === "wild4" && (
+          <span className="absolute inset-x-0 top-[56cqw] grid place-items-center">
+            <Symbol card={card} />
+          </span>
+        )}
+        {/* A wild on the table shows the color its player chose. */}
+        {chosen && (
+          <span
+            className="absolute inset-x-[9cqw] bottom-[9cqw] grid h-[31cqw] place-items-center rounded-[3cqw] text-[23cqw] leading-none"
+            style={{ background: COLOR_THEME[chosen].fill, color: COLOR_THEME[chosen].ink }}
+          >
+            <ColorShape color={chosen} />
+          </span>
+        )}
+      </>
+    );
+  }
+  // The corners sit in the two notches of the frame.
+  const corner = "absolute grid h-[25cqw] w-[25cqw] place-items-center";
   return (
-    <span
-      className="relative grid size-full place-items-center rounded-[10cqw] border-[5cqw] border-white"
-      style={{ background: theme?.fill ?? "#1b1030", color: theme?.ink ?? "#ffffff" }}
-    >
-      <span className="absolute left-[4cqw] top-[3cqw] flex flex-col items-center gap-[2cqw] text-[24cqw] leading-none">
-        {symbol}
-        {color && <ColorShape color={color} className="block text-[17cqw]" />}
+    <>
+      <span className={cn(corner, "left-[5cqw] top-[5.5cqw]")}>
+        <Symbol card={card} corner />
       </span>
-      {color ? (
-        <span className={cn("leading-none", card.kind === "number" ? "text-[80cqw]" : "text-[56cqw]")}>{symbol}</span>
-      ) : (
-        <span className="flex flex-col items-center gap-[5cqw]">
-          <FourColors size={symbol ? "21cqw" : "27cqw"} />
-          {symbol && <span className="text-[38cqw] leading-none">{symbol}</span>}
-        </span>
-      )}
-      <span className="absolute bottom-[3cqw] right-[4cqw] flex rotate-180 flex-col items-center gap-[2cqw] text-[24cqw] leading-none">
-        {symbol}
-        {color && <ColorShape color={color} className="block text-[17cqw]" />}
+      <span className="absolute inset-0 grid place-items-center">
+        <Symbol card={card} />
       </span>
-      {/* A wild on the table shows the color its player chose. */}
-      {!color && chosen && (
-        <span
-          className="absolute inset-x-0 bottom-0 grid h-[34cqw] place-items-center rounded-b-[4cqw] text-[24cqw] leading-none"
-          style={{ background: COLOR_THEME[chosen].fill, color: COLOR_THEME[chosen].ink }}
-        >
-          <ColorShape color={chosen} />
-        </span>
-      )}
-    </span>
+      <span className={cn(corner, "bottom-[5.5cqw] right-[5cqw] rotate-180")}>
+        <Symbol card={card} corner />
+      </span>
+    </>
   );
 }
 
-/** A card (`null` = face down). Height is 1.45 x `width`. */
+/** A card (`null` = face down). Height is 1.5 x `width`. */
 export function CardView({
   card,
   width,
@@ -96,15 +98,16 @@ export function CardView({
       role="img"
       aria-label={card ? cardName(card) : "Carta virada"}
       className={cn("block shrink-0 font-black transition-[filter] [container-type:size]", dimmed && "brightness-50", className)}
-      style={{ width, height: `calc(${width} * 1.45)` }}
+      style={{ width, height: `calc(${width} * 1.5)` }}
     >
-      {card ? (
-        <Front card={card} chosen={chosen} />
-      ) : (
-        <span className="grid size-full place-items-center rounded-[10cqw] border-[5cqw] border-white bg-[#1b1030]">
-          <FourColors size="27cqw" />
-        </span>
-      )}
+      {/* The flat color under the art keeps the card readable while (or if) the picture is missing. */}
+      <span
+        className="relative block size-full overflow-hidden rounded-[7cqw]"
+        style={{ background: card?.color ? COLOR_THEME[card.color].fill : "#1b1030" }}
+      >
+        <img src={cardArt(card)} alt="" draggable={false} className="absolute inset-0 size-full" />
+        {card && <Front card={card} chosen={chosen} />}
+      </span>
     </span>
   );
 }
