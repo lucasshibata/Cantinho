@@ -16,7 +16,11 @@ describe("arte", () => {
     const fixed = Object.values(art).flatMap((value) =>
       typeof value === "string" ? [value] : typeof value === "object" ? Object.values(value) : [],
     );
-    const used = [...fixed, ...ORDERS.map((o) => art.orderArt(o.id))];
+    const used = [
+      ...fixed,
+      ...ORDERS.map((o) => art.orderArt(o.id)),
+      ...[1, 2, 3, 4, 5, 6].map(art.dieArt),
+    ];
     expect(used.length).toBeGreaterThan(50);
     expect(used.filter((path) => !files.has(path))).toEqual([]);
   });

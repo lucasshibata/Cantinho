@@ -1,9 +1,9 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
+import { OBJECT_ART } from "./art";
 import { PlayerTag, type WhoFn } from "./host-players";
 import { HOST } from "./host-texts";
-import { Paper, SKY } from "./look";
+import { Art, Paper, SKY } from "./look";
 import type { FinalRow } from "./types";
 
 export function Final({ ranking, who }: { ranking: readonly FinalRow[]; who: WhoFn }) {
@@ -11,12 +11,13 @@ export function Final({ ranking, who }: { ranking: readonly FinalRow[]; who: Who
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[1em]">
       <h2 className="flex items-center gap-3 text-[3.5em] font-black leading-tight text-white">
-        <Icon name="trophy" /> {winners.length > 1 ? HOST.sharedWinner : HOST.winner}
+        <Art src={OBJECT_ART.trophy} className="h-[2em] w-[2em]" />{" "}
+        {winners.length > 1 ? HOST.sharedWinner : HOST.winner}
       </h2>
       <ul className="flex max-w-full flex-wrap justify-center gap-[0.7em]">
         {winners.map((w) => (
           <li key={w.playerId}>
-            <Paper className="vt-card max-w-[16em] px-[0.7em] py-[0.2em] text-[2.25em]">
+            <Paper className="vt-card max-w-[16em] px-[0.7em] py-[0.35em] text-[2.25em]">
               <PlayerTag who={who(w.playerId)} />
             </Paper>
           </li>

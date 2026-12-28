@@ -3,7 +3,7 @@
 import { BigButton, cn, type BigButtonProps } from "@party-games/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { isleLabel } from "./board-map";
-import { GuildEmblem, ResourceIcon, SKY } from "./look";
+import { GuildEmblem, ResourceIcon, SKY, frameStyle } from "./look";
 import type { PhaseProps } from "./controller-props";
 import { nameOf } from "./controller-props";
 import type { PublicView } from "./types";
@@ -27,24 +27,28 @@ export function Screen({ children, footer }: { children: ReactNode; footer?: Rea
 }
 
 const TONES = {
-  main: "bg-amber-300! text-[#2a1b3d]! shadow-[0_4px_0_0_#92600a]!",
-  good: "bg-emerald-700! text-white! shadow-[0_4px_0_0_#064e3b]!",
-  quiet: "bg-[#2b2350]! text-white! ring-2! ring-[#fff3dc]/60! shadow-none!",
+  main: "bg-transparent! text-[#2a1b3d]! shadow-none!",
+  good: "bg-transparent! text-white! shadow-none!",
+  quiet: "bg-transparent! text-white! shadow-none!",
   outline: "bg-transparent! text-[#2a1b3d]! ring-2! ring-[#2a1b3d]/50! shadow-none!",
 } as const;
+
+const TONE_FRAME = { main: "buttonGold", good: "buttonGreen", quiet: "buttonNight" } as const;
 
 export function Action({
   tone = "main",
   className,
+  style,
   ...props
 }: BigButtonProps & { tone?: keyof typeof TONES }) {
   return (
     <BigButton
       className={cn(
-        "min-h-12! touch-manipulation rounded-xl! px-3! py-2! text-base! leading-tight",
+        "min-h-13! touch-manipulation rounded-xl! px-3! py-2! text-base! leading-tight",
         TONES[tone],
         className,
       )}
+      style={tone === "outline" ? style : { ...frameStyle(TONE_FRAME[tone]), ...style }}
       {...props}
     />
   );

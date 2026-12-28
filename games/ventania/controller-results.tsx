@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
 import { nameOf, type PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Screen, Title } from "./controller-ui";
@@ -13,17 +12,11 @@ export function Final({ view, me, players, colors }: PhaseProps) {
   return (
     <Screen>
       <Title>{own ? (own.winner ? T.youWon : T.yourPlace(own.place)) : T.gameOver}</Title>
-      {own?.winner && (
-        <p className="vt-in text-center text-6xl text-amber-300">
-          <Icon name="trophy" />
-        </p>
-      )}
+      {own?.winner && <Art src={OBJECT_ART.trophy} className="vt-in mx-auto size-28" />}
       <ol className="flex flex-col gap-1.5">
         {ranking.map((row) => (
           <li key={row.playerId}>
-            <Paper
-              className={`flex items-center gap-2 px-3 py-2 ${row.playerId === me.id ? "bg-amber-200!" : ""}`}
-            >
+            <Paper gold={row.playerId === me.id} className="flex items-center gap-2 px-3 py-2">
               <span className="w-7 text-lg font-black">{row.place}º</span>
               <GuildEmblem
                 guild={view.seats.find((s) => s.playerId === row.playerId)?.guild ?? 0}

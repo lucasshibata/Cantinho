@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { CLOUD_ART, ISLE_ART, ISLE_RATIO, OBJECT_ART, PUFF_ART, TOKEN_ART } from "./art";
 import { BaseIcon, GuardianIcon } from "./board-map";
@@ -131,7 +130,7 @@ export function TradeArt() {
     <div className={BOX}>
       <span className="flex items-center gap-[0.3em] text-[4em] font-black">
         <ResourceIcon resource="copper" />
-        <Icon name="handshake" />
+        <Art src={OBJECT_ART.trade} className="h-[1.4em] w-[2em]" />
         <ResourceIcon resource="amber" />
       </span>
       <span className="flex flex-col items-center gap-[0.3em]">
@@ -151,7 +150,7 @@ export function GuardianArt() {
   return (
     <div className={BOX}>
       <span className="flex items-center gap-[0.2em] text-[6em] font-black">{GUARDIAN_ROLL}</span>
-      <GuardianIcon className="h-[13em] w-[15em]" />
+      <GuardianIcon pose="roar" className="h-[13em] w-[15em]" />
     </div>
   );
 }

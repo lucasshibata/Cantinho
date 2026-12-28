@@ -1,11 +1,11 @@
 import { cn } from "@party-games/ui";
-import type { ReactNode } from "react";
-import { EMBLEM_ART, RESOURCE_ART } from "./art";
+import type { CSSProperties, ReactNode } from "react";
+import { EMBLEM_ART, FRAME_ART, RESOURCE_ART } from "./art";
 import { GUILDS, RESOURCE_NAME } from "./texts";
 import { RESOURCES, type Bundle, type Resource } from "./types";
 
 /*
- * Shared look of Ventania: pixel art (`art.ts`) and cream paper over a dusk sky. Resources
+ * Shared look of Ventania: pixel art (`art.ts`) and framed parchment over a dusk sky. Resources
  * and guilds are always told apart by color AND shape.
  */
 export const SKY = {
@@ -168,13 +168,42 @@ export function GuildEmblem({
   );
 }
 
-/** Cream paper sheet with a hard "cut" shadow. */
-export function Paper({ className, children }: { className?: string; children: ReactNode }) {
+/** Slices of each frame, in pixels of its image: top, sides and bottom. */
+const FRAME_SLICE: Record<keyof typeof FRAME_ART, string> = {
+  paper: "38",
+  night: "56",
+  gold: "38",
+  buttonGold: "34 34 42",
+  buttonGreen: "34 34 42",
+  buttonNight: "34 34 42",
+};
+
+/**
+ * A frame painted as a border image over a border of width 0: it takes no room, so the padding
+ * must keep the content off it. `--vt-frame` sets the size of the corners (the TV uses its own).
+ */
+export function frameStyle(frame: keyof typeof FRAME_ART): CSSProperties {
+  const size =
+    frame === "night" ? "calc(var(--vt-frame, 0.7rem) * 1.5)" : "var(--vt-frame, 0.7rem)";
+  return {
+    borderStyle: "solid",
+    borderWidth: 0,
+    borderImage: `url("${FRAME_ART[frame]}") ${FRAME_SLICE[frame]} fill / ${size} stretch`,
+  };
+}
+
+/** Parchment in a wooden frame; `gold` highlights it (my row, a choice waiting for a second tap). */
+export function Paper({
+  gold = false,
+  className,
+  children,
+}: {
+  gold?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div
-      className={cn("rounded-2xl shadow-[0_5px_0_0_rgba(20,10,35,0.45)]", className)}
-      style={{ background: SKY.cream, color: SKY.ink }}
-    >
+    <div className={className} style={{ ...frameStyle(gold ? "gold" : "paper"), color: SKY.ink }}>
       {children}
     </div>
   );

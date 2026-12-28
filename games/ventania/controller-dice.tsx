@@ -1,13 +1,12 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
 import { GUARDIAN_ROLL } from "./constants";
 import { nameOf, type PhaseProps } from "./controller-props";
 import { T } from "./controller-texts";
 import { Action, Hint, Screen, Title } from "./controller-ui";
 import { BundleLine, Paper } from "./look";
 import { GuardianIcon } from "./board-map";
-import { useThrownDice } from "./host-dice";
+import { Die, useThrownDice } from "./host-dice";
 
 export function Roll({ view, players, sender }: PhaseProps) {
   if (!view.mine?.canRoll) {
@@ -26,8 +25,9 @@ export function Roll({ view, players, sender }: PhaseProps) {
         disabled={sender.locked}
         onClick={() => sender.send({ type: "roll" })}
       >
-        <span className="text-7xl">
-          <Icon name="dice" />
+        <span className="flex gap-2 text-7xl">
+          <Die value={5} />
+          <Die value={2} />
         </span>
         {T.roll}
       </Action>
@@ -50,7 +50,7 @@ export function Dice({ view }: PhaseProps) {
       <p className="text-center text-6xl font-black tabular-nums">{flying ? "\u00a0" : a + b}</p>
       {flying ? null : seven ? (
         <p className="text-center text-xl font-black text-amber-300">
-          <GuardianIcon className="h-16! w-20!" />
+          <GuardianIcon pose="roar" className="size-40!" />
           <span className="block">{T.guardianWoke}</span>
         </p>
       ) : (

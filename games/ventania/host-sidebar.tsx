@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon, InlineAvatar, cn, type IconName } from "@party-games/ui";
+import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import { TARGET_PRESTIGE, TRIBUTE_ABOVE } from "./constants";
 import { seatsInOrder } from "./host-logic";
 import type { Who, WhoFn } from "./host-players";
@@ -12,7 +12,7 @@ import type { HostView, OrderSlot, SeatView } from "./types";
 function OrderRow({ slot, who }: { slot: OrderSlot; who: WhoFn }) {
   const { card, deliveredBy } = slot;
   return (
-    <Paper className="vt-card flex shrink-0 items-center gap-[0.6em] px-[0.6em] py-[0.25em]">
+    <Paper className="vt-card flex shrink-0 items-center gap-[0.6em] px-[1em] py-[0.6em]">
       <Art src={orderArt(card.id)} className="h-[3.6em] w-[3.6em]" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[1.2em] font-black leading-tight">{card.name}</p>
@@ -40,14 +40,12 @@ function OrderRow({ slot, who }: { slot: OrderSlot; who: WhoFn }) {
 }
 
 function Stat({
-  icon,
   art,
   value,
   label,
   warn = false,
 }: {
-  icon?: IconName;
-  art?: string;
+  art: string;
   value: number;
   label: string;
   warn?: boolean;
@@ -58,8 +56,7 @@ function Stat({
       style={warn ? { background: "#b3261e", color: SKY.cream } : undefined}
       aria-label={`${value} ${label}`}
     >
-      {icon && <Icon name={icon} />}
-      {art && <Art src={art} className="h-[1.3em] w-[1.3em]" />}
+      <Art src={art} className="h-[1.3em] w-[1.3em]" />
       {value}
       {warn && <Icon name="warning" />}
     </span>
@@ -87,7 +84,7 @@ function SeatRow({ seat, who, active }: { seat: SeatView; who: Who; active: bool
         </p>
         <div className="flex items-center gap-[0.8em] whitespace-nowrap text-[1.15em] font-bold leading-tight">
           <Stat
-            icon="backpack"
+            art={OBJECT_ART.backpack}
             value={seat.resourceCount}
             label={HOST.legendResources}
             warn={seat.resourceCount > TRIBUTE_ABOVE}
@@ -134,7 +131,7 @@ export function Sidebar({ view, who }: { view: HostView; who: WhoFn }) {
         <Heading>{HOST.score}</Heading>
         <p className="flex gap-[0.7em] text-[1.05em]">
           <span>
-            <Icon name="backpack" /> {HOST.legendResources}
+            <Art src={OBJECT_ART.backpack} className="h-[1.3em] w-[1.3em]" /> {HOST.legendResources}
           </span>
           <span>
             <Art src={OBJECT_ART.invention} className="h-[1.3em] w-[1.3em]" />{" "}

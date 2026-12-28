@@ -46,11 +46,8 @@ function Row({
       className="block w-full shrink-0 touch-manipulation text-left"
     >
       <Paper
-        className={cn(
-          "flex min-h-12 items-center gap-2 px-2.5 py-1.5",
-          disabled && "opacity-70",
-          armed && "bg-amber-300!",
-        )}
+        gold={armed}
+        className={cn("flex min-h-12 items-center gap-2 px-3 py-1.5", disabled && "opacity-70")}
       >
         {children}
       </Paper>

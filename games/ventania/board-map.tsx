@@ -2,7 +2,17 @@
 
 import { cn } from "@party-games/ui";
 import { useId, type ReactNode } from "react";
-import { BASE_ART, CLOUD_ART, ISLE_ART, ISLE_RATIO, LAIR_ART, PUFF_ART, TOKEN_ART } from "./art";
+import {
+  BASE_ART,
+  CLOUD_ART,
+  GUARDIAN_ART,
+  ISLE_ART,
+  ISLE_RATIO,
+  LAIR_ART,
+  PUFF_ART,
+  TOKEN_ART,
+  type GuardianPose,
+} from "./art";
 import { edgePoint, mapOf, MAP_HALF, type GameMap, type MapSize, type Point } from "./map";
 import { Art, EmblemMark, RESOURCE_LOOK, ResourceMark, SKY } from "./look";
 import { BUILD_NAME, GUARDIAN_NAME, LAIR_NAME, RESOURCE_NAME } from "./texts";
@@ -10,8 +20,8 @@ import type { BaseKind, PublicView } from "./types";
 
 /*
  * The map, shared by the TV and the phones: one SVG of 1000 x 1000 units centered on (0, 0). It
- * only draws; what is valid to tap comes from the server. The pieces come from `art.ts`; only the
- * Guardian (`GuardianShape`) is still a placeholder. Animations use CSS classes `vt-*` (all off with prefers-reduced-motion).
+ * only draws; what is valid to tap comes from the server. The pieces come from `art.ts`.
+ * Animations use CSS classes `vt-*` (all off with prefers-reduced-motion).
  */
 const CSS = `
 @keyframes vt-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
@@ -205,12 +215,19 @@ export function BoardMap(props: BoardMapProps) {
         <g
           className="vt-glide"
           style={{
-            transform: `translate(${guardianAt.x}px, ${guardianAt.y - r * 0.42}px) scale(.85)`,
+            transform: `translate(${guardianAt.x}px, ${guardianAt.y - r * (guardianAt.id === map.lairId ? 0.05 : 0.55)}px)`,
           }}
           role="img"
           aria-label={GUARDIAN_NAME}
         >
-          <GuardianShape />
+          <image
+            className="vt-float"
+            href={GUARDIAN_ART[guardianAt.id === map.lairId ? "asleep" : "alert"]}
+            x={-r * 0.44}
+            y={-r * 0.44}
+            width={r * 0.88}
+            height={r * 0.88}
+          />
         </g>
       )}
 
@@ -375,52 +392,19 @@ export function BaseIcon({ kind, className }: { kind: BaseKind; className?: stri
   );
 }
 
-/** Placeholder of the sky dragon: a coiled green serpent. */
-function GuardianShape() {
+/** The dragon alone, for panels and legends; `head` reads best at text size. */
+export function GuardianIcon({
+  pose = "head",
+  className,
+}: {
+  pose?: GuardianPose;
+  className?: string;
+}) {
   return (
-    <g className="vt-float">
-      {[
-        { stroke: SKY.ink, width: 23 },
-        { stroke: "#2f9e6b", width: 15 },
-      ].map(({ stroke, width }) => (
-        <path
-          key={width}
-          d="M-44 26C-20 40 14 34 10 14S-34 6-28-14 8-34 26-24"
-          fill="none"
-          stroke={stroke}
-          strokeWidth={width}
-          strokeLinecap="round"
-        />
-      ))}
-      <path
-        d="M14-38 6-58 26-44 40-60 42-38 54-22 34-8 16-14Z"
-        fill="#2f9e6b"
-        stroke={SKY.ink}
-        strokeWidth={4}
-        strokeLinejoin="round"
-      />
-      <circle
-        cx={32}
-        cy={-28}
-        r={4.5}
-        fill={RESOURCE_LOOK.amber.fill}
-        stroke={SKY.ink}
-        strokeWidth={2}
-      />
-    </g>
-  );
-}
-
-/** The dragon alone, for panels and legends. */
-export function GuardianIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="-62 -66 124 112"
-      className={cn("inline-block h-[1.4em] w-[1.6em] shrink-0 align-[-0.3em]", className)}
-      role="img"
-      aria-label={GUARDIAN_NAME}
-    >
-      <GuardianShape />
-    </svg>
+    <Art
+      src={GUARDIAN_ART[pose]}
+      label={GUARDIAN_NAME}
+      className={cn("h-[1.4em] w-[1.6em] align-[-0.3em]", className)}
+    />
   );
 }

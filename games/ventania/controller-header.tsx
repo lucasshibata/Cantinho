@@ -50,7 +50,7 @@ export function Header({ view, me, players, onRules }: Props) {
                 : "bg-[#5b3a78] ring-[#fff3dc]/50",
             )}
           >
-            <Icon name="timer" /> {seconds}
+            <Art src={OBJECT_ART.clock} className="h-[1.2em] w-[1.2em] align-[-0.2em]" /> {seconds}
           </span>
         )}
         <button
@@ -64,7 +64,7 @@ export function Header({ view, me, players, onRules }: Props) {
       </div>
 
       {mine && seat ? (
-        <Paper className="flex flex-col gap-1 px-2 py-1.5">
+        <Paper className="flex flex-col gap-1 px-3 py-2">
           <div className="flex items-center gap-2 text-sm font-black">
             <GuildEmblem guild={seat.guild} color={me.color} />
             <span className="min-w-0 flex-1 truncate">{GUILDS[seat.guild]?.name}</span>

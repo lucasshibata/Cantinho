@@ -1,10 +1,11 @@
 "use client";
 
 import { Icon } from "@party-games/ui";
+import { OBJECT_ART } from "./art";
 import { SILENT_PHASES, TIMER_WARNING_MS } from "./constants";
 import { PlayerTag, type WhoFn } from "./host-players";
 import { HOST } from "./host-texts";
-import { Paper, SKY } from "./look";
+import { Art, Paper, SKY } from "./look";
 import { PHASE_NAME } from "./texts";
 import type { HostView } from "./types";
 import { useCountdown } from "./use-countdown";
@@ -20,7 +21,7 @@ function Timer({ view }: { view: HostView }) {
       className="flex items-center justify-center gap-[0.3em] rounded-2xl text-[3em] font-black leading-[1.15] tabular-nums"
       style={{ background: left <= TIMER_WARNING_MS ? "#b3261e" : SKY.night, color: SKY.cream }}
     >
-      <Icon name="timer" className="text-[0.7em]" />
+      <Art src={OBJECT_ART.clock} className="h-[0.9em] w-[0.9em]" />
       {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
     </span>
   );
@@ -38,7 +39,7 @@ export function Status({
 }) {
   const active = view.activeId === null ? null : who(view.activeId);
   return (
-    <Paper className="flex shrink-0 flex-col gap-[0.3em] px-[0.8em] py-[0.5em] text-center">
+    <Paper className="flex shrink-0 flex-col gap-[0.3em] px-[1.1em] py-[0.9em] text-center">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[1.15em] font-bold">
           {view.round === 0 ? HOST.before : HOST.round(view.round)}

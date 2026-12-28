@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { GuardianIcon } from "./board-map";
 import { total, bundle } from "./bundle";
 import { chosenVictim, stepTribute, toggled } from "./controller-logic";
 import { MiniMap } from "./controller-map";
@@ -23,6 +24,7 @@ export function Tribute(props: PhaseProps) {
   if (!mine || due === 0) {
     return (
       <Screen>
+        <GuardianIcon pose="tribute" className="mx-auto size-32!" />
         <Title>{T.stillPaying}</Title>
         <ul className="flex flex-col gap-1.5">
           {view.tribute.map(({ playerId, count }) => (
@@ -58,7 +60,7 @@ export function Tribute(props: PhaseProps) {
     >
       <Title>{T.payTitle(due)}</Title>
       {RESOURCES.map((r) => (
-        <Paper key={r} className="flex shrink-0 items-center gap-2 py-1 pr-1 pl-2">
+        <Paper key={r} className="flex shrink-0 items-center gap-2 py-1.5 pr-2.5 pl-3">
           <ResourceIcon resource={r} className="h-8! w-8!" />
           <span className="min-w-0 flex-1 font-black leading-tight">
             <span className="block truncate">{RESOURCE_NAME[r]}</span>
@@ -141,7 +143,9 @@ export function Guardian(props: PhaseProps) {
             <Hint>{T.noVictim}</Hint>
           ) : (
             <>
-              <Title>{T.victim}</Title>
+              <Title>
+                <GuardianIcon pose="stealing" className="size-16!" /> {T.victim}
+              </Title>
               {isle.victims.map((id) => (
                 <Choice
                   key={id}

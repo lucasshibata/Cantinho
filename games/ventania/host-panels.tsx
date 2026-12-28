@@ -9,7 +9,7 @@ import { Die, useThrownDice } from "./host-dice";
 import { fitOffers, gainsByPlayer, logText } from "./host-logic";
 import { PlayerTag, type WhoFn } from "./host-players";
 import { HOST } from "./host-texts";
-import { BundleLine, GuildEmblem, Paper, SKY } from "./look";
+import { BundleLine, GuildEmblem, Paper, SKY, frameStyle } from "./look";
 import { mapOf } from "./map";
 import type { HostView, LogEntry } from "./types";
 
@@ -34,7 +34,7 @@ function Sheet({
   return (
     <Paper
       className={cn(
-        "flex min-h-0 flex-col gap-[0.5em] overflow-hidden px-[1em] py-[0.6em]",
+        "flex min-h-0 flex-col gap-[0.5em] overflow-hidden px-[1.2em] py-[1em]",
         className,
       )}
     >
@@ -102,10 +102,10 @@ function DicePanel({ view, who }: PanelProps) {
       </p>
       {sum === GUARDIAN_ROLL ? (
         <div
-          className="vt-card flex flex-col items-center gap-[0.3em] rounded-xl px-[0.6em] py-[0.5em]"
-          style={{ ...reveal, background: "#1c1633", color: SKY.cream }}
+          className="vt-card flex flex-col items-center gap-[0.3em] px-[1.2em] py-[1em]"
+          style={{ ...frameStyle("night"), ...reveal, color: SKY.cream }}
         >
-          <GuardianIcon className="h-[6em] w-[7em]" />
+          <GuardianIcon pose="roar" className="h-[9em] w-[9em]" />
           <p className="text-[1.8em] font-black leading-tight" style={{ color: "#ffc93c" }}>
             {HOST.woke}
           </p>
@@ -137,7 +137,7 @@ function DicePanel({ view, who }: PanelProps) {
 function RollResult({ dice }: { dice: HostView["dice"] }) {
   if (!dice) return null;
   return (
-    <Paper className="flex shrink-0 items-center justify-center gap-[0.6em] py-[0.3em]">
+    <Paper className="flex shrink-0 items-center justify-center gap-[0.6em] py-[0.8em]">
       <Die value={dice[0]} className="text-[3em]" />
       <Die value={dice[1]} className="text-[3em]" />
       <span className="text-[2.6em] font-black leading-none tabular-nums">
@@ -211,6 +211,9 @@ function TributePanel({ view, who }: PanelProps) {
   const paid = view.log.flatMap((e) => (e.kind === "tribute" ? [e] : []));
   return (
     <Sheet title={HOST.tributeTitle}>
+      {view.tribute.length + paid.length < 5 && (
+        <GuardianIcon pose="tribute" className="h-[8em] w-full" />
+      )}
       <p className="text-[1.2em] leading-snug">{HOST.tributeHint}</p>
       <ul className="flex flex-col gap-[0.4em]">
         {view.tribute.map((t) => (
@@ -241,7 +244,7 @@ function GuardianPanel({ view, who }: PanelProps) {
   if (view.activeId === null) return null;
   return (
     <Sheet className="items-center text-center">
-      <GuardianIcon className="h-[8em] w-[9em]" />
+      <GuardianIcon pose="flying" className="h-[9em] w-[12em]" />
       <p className="line-clamp-3 text-[1.8em] font-black leading-tight [overflow-wrap:anywhere]">
         {HOST.guardianMoving(who(view.activeId).name)}
       </p>

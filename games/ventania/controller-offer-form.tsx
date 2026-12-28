@@ -96,7 +96,7 @@ export function OfferForm(props: Props) {
           </div>
         )
       )}
-      <Paper className="flex shrink-0 flex-col gap-0.5 px-0.5 py-1">
+      <Paper className="flex shrink-0 flex-col gap-0.5 px-1.5 py-2">
         <div className="grid grid-cols-[1fr_3.5rem_1fr] text-center text-xs font-black uppercase">
           <span>{T.give}</span>
           <span />
