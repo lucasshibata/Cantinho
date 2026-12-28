@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { BigButton, Icon } from "@party-games/ui";
 import {
   canLockOrientation,
@@ -21,16 +22,22 @@ interface RotatePromptProps {
 /**
  * Covers the controller while the phone is held the wrong way for the game (`orientation` in the
  * web game registry). Android can rotate by itself (fullscreen + orientation lock); iOS cannot,
- * so the player turns the phone. It cannot be dismissed; leaving stays possible.
+ * so the player turns the phone. Some Android browsers refuse to rotate (Opera GX): after a failed
+ * try, the prompt explains how to turn it by hand. It cannot be dismissed; leaving stays possible.
  */
 export function RotatePrompt({ to, onLeave }: RotatePromptProps) {
   const isClient = useIsClient();
   const portrait = useIsPortraitTouch();
   const landscapePhone = useIsLandscapePhone();
+  const [lockState, setLockState] = useState<"idle" | "trying" | "failed">("idle");
   const wrong = to === "landscape" ? portrait : landscapePhone;
   if (!isClient || !wrong) return null;
   const canLock = canLockOrientation();
   const upright = to === "portrait";
+  const rotate = async () => {
+    setLockState("trying");
+    setLockState((await lockOrientation(to)) ? "idle" : "failed");
+  };
 
   return (
     <div
@@ -55,9 +62,16 @@ export function RotatePrompt({ to, onLeave }: RotatePromptProps) {
       </p>
       <div className="flex w-full max-w-xs flex-col gap-3">
         {canLock ? (
-          <BigButton onClick={() => void lockOrientation(to)}>
-            {strings.controller.rotateLock}
-          </BigButton>
+          <>
+            {lockState === "failed" && (
+              <p role="status" className="text-base font-semibold text-amber-300">
+                {strings.controller.rotateFailedHint}
+              </p>
+            )}
+            <BigButton disabled={lockState === "trying"} onClick={() => void rotate()}>
+              {strings.controller.rotateLock}
+            </BigButton>
+          </>
         ) : (
           <p className="text-base font-semibold text-white/85">
             {strings.controller.rotateIosHint}

@@ -130,6 +130,8 @@ export const strings = {
     uprightTitle: "Deixe o celular em pé",
     uprightBody: "Este jogo é jogado com o celular na vertical.",
     rotateLock: "Girar a tela",
+    rotateFailedHint:
+      "Este navegador não girou a tela. Ligue a rotação automática do celular e vire ele com a mão. Se não der, abra a sala no Chrome.",
     rotateIosHint: "Se a tela não girar, desligue o bloqueio de rotação do celular.",
   },
   tutorial: {

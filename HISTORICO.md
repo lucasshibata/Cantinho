@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-28, "Girar a tela" no Opera GX.** O botão entrava em tela cheia, a tela não girava e nada era dito. Agora ele tenta a trava duas vezes, confere se a tela virou e, se não, explica como girar com a mão (rotação automática) ou sugere o Chrome. Pedido do usuário. **Falta conferir no Opera GX em celular real.**
+
 - **2026-12-28, Last One: arte e carta voando na TV.** O usuário gerou 3 folhas (prompts do Claude) e o Claude recortou 35 `.webp` em `apps/web/public/last-one/`: cartas, verso, gemas, mesa, placa, efeitos, ícone do lobby e o guaxinim mascote em 10 poses. Na TV, a carta jogada sai do lugar da pessoa e voa até o centro, onde fica com o avatar e o nome de quem jogou, para ficar fácil ver quem está jogando. Regras e protocolo não mudaram. Pedido do usuário. **Faltam os sons e ver na TV e em celulares reais.**
 
 - **2026-12-28, Last One: regras à escolha e celular deitado.** Antes da partida o VIP marca em caixas as regras que valem: Corrida do 9, Corte, Bloquear +2 e +4, Troca de mãos no 0 e Descarte em massa (mesmo número ou mesma cor), além das duas que já existiam. A TV e os outros celulares mostram as escolhidas; os bots jogam com todas. O celular passou a ser na horizontal, como na Dobradinha. Pedido do usuário, que decidiu os pontos em aberto (`games/last-one/CLAUDE.md`). Conferido no Chrome com estados simulados. **Falta jogar com gente e ver em celulares reais.**
