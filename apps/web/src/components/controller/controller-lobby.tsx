@@ -16,6 +16,7 @@ import { strings } from "@/lib/strings";
 import { FullscreenButton } from "./fullscreen-button";
 import { LeaveButton } from "./leave-button";
 import { ProfileFields } from "./profile-fields";
+import { VipTransfer } from "./vip-transfer";
 
 interface ControllerLobbyProps {
   snapshot: PlayerSnapshot;
@@ -83,6 +84,7 @@ export function ControllerLobby({ snapshot, me, send, onLeave }: ControllerLobby
       {me.isVip ? (
         <div className="flex flex-col gap-3">
           <p className="text-center font-bold text-pop-yellow">{strings.controller.vipHint}</p>
+          <VipTransfer players={snapshot.players} me={me} send={send} />
           <BotControls
             players={snapshot.players}
             game={snapshot.availableGames.find((g) => g.id === snapshot.selectedGameId)}

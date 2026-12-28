@@ -2,6 +2,10 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-27, o VIP pode passar o VIP.** Novo botão "Passar o VIP" no celular do VIP, no lobby e no placar: escolhe uma pessoa conectada e ela assume os controles da sala. Nova mensagem `TransferVip`. Pedido do usuário. **Falta conferir em celulares reais.**
+
+- **2026-12-27, Rei das Lendas: pausa depois da última rolagem.** O resultado era aplicado na hora e mal dava para ver os dados. Agora eles ficam na mesa por 5 s (`LAST_ROLL_MS`, contando o lançamento 3D) com o resumo do resultado, e só então valem; quem tem pressa toca em "Continuar". Vale também para bots e ausentes. Pedido do usuário. **Falta conferir na TV e em celulares reais.**
+
 - **2026-12-27, Ventania: Guardião, dados e molduras.** O usuário gerou mais 2 folhas (prompts do Claude) e o Claude recortou o resto da arte: o dragão em 7 poses no lugar do desenho provisório, as faces do dado 3D, molduras nos painéis e botões, troféu, relógio, mochila e o balão e o dirigível no céu da TV. Regras não mudaram. Conferido no Chrome com partidas simuladas (TV 1920x1080 e 1280x720, celulares de 320 e 360 px) e com o lançamento 3D. **Faltam os sons e ver na TV e em celulares reais.**
 
 - **2026-12-27, dados 3D no Rei das Lendas, no Ventania e na Masmorra do Rolê.** Ao rolar, os dados são lançados de verdade (three.js) sobre a tela da TV e dos celulares e pousam na face que o servidor sorteou, com a arte de cada jogo nas faces. Novo pacote `packages/dice` e página `/dev/dados`. O resultado (prévia, produção, sons) agora espera os dados pousarem (1,4 s): por isso os bots do Rei das Lendas rolam um pouco mais devagar e a fase dos dados do Ventania passou de 4,5 para 5,2 s. Regras não mudaram. Pedido do usuário. **Faltam a arte do dado do Ventania e ver na TV e em celulares reais.**

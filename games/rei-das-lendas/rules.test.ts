@@ -69,7 +69,7 @@ describe("setup", () => {
 });
 
 describe("rolling", () => {
-  it("first roll rolls everything, later ones roll only the marked dice, the last resolves", () => {
+  it("first roll rolls everything, later ones roll only the marked dice, the last waits for `resolve`", () => {
     const s = started(["a", "b", "c"]);
     expect(refused(s, "b", { type: "roll" })).toBe("Não é a sua vez");
     expect(refused(s, "a", { type: "mark", index: 0, reroll: true })).toMatch(/marcar/);
@@ -96,8 +96,11 @@ describe("rolling", () => {
     expect(s.dice.every((d) => !d.reroll)).toBe(true);
     act(s, "a", { type: "mark", index: 0, reroll: true });
     const third = act(s, "a", { type: "roll" });
-    expect(third.map((e) => e.type).slice(0, 2)).toEqual(["rolled", "resolved"]);
+    expect(third.map((e) => e.type)).toEqual(["rolled"]);
+    expect(s.phase).toBe("rolling");
     expect(refused(s, "a", { type: "roll" })).toBeTruthy();
+    expect(refused(s, "a", { type: "mark", index: 0, reroll: true })).toBeTruthy();
+    expect(act(s, "a", { type: "resolve" })[0]).toMatchObject({ type: "resolved" });
     expect(["buying", "yield"]).toContain(s.phase);
   });
 

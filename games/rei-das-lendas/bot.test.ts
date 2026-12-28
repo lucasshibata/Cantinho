@@ -201,6 +201,11 @@ describe("rei-das-lendas bot", () => {
     expect(decideBot(s, "a", seed)!.key).not.toBe(a.key);
   });
 
+  it("leaves the last roll on the table: the server resolves it", () => {
+    const s = makeState({ dice: dice(["1", "2", "3", "1", "2", "3"]), rollsUsed: 3 });
+    expect(decideBot(s, "a", seed)).toBeNull();
+  });
+
   it("never reads the deck", () => {
     const base = makeState({
       phase: "buying",

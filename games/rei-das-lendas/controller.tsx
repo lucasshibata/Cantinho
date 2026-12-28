@@ -89,6 +89,8 @@ export default function ReiDasLendasController({
   const rolling = view.phase === "rolling";
   const buying = view.phase === "buying";
   const rollsLeft = Math.max(0, view.rollsMax - view.rollsUsed);
+  /** No rolls left: the dice stay on screen until the server (or the player) resolves them. */
+  const lastRoll = rolling && view.rollsUsed > 0 && rollsLeft === 0;
   const marked = view.dice.filter((d) => d.reroll).length;
   const downed = !view.spectator && seat !== null && !seat.alive;
 
@@ -164,12 +166,12 @@ export default function ReiDasLendasController({
         <p
           className={cn(
             "flex items-center gap-2 rounded-xl bg-sky-900 px-3 py-1.5 text-center text-sm font-black text-white ring-2 ring-sky-400",
-            !canMark && "invisible",
+            !canMark && !(lastRoll && !flying) && "invisible",
           )}
           role="note"
         >
-          <Icon name="reroll" className="shrink-0 text-sky-300" />
-          Toque nos dados que quer TROCAR
+          <Icon name={lastRoll ? "hourglass" : "reroll"} className="shrink-0 text-sky-300" />
+          {lastRoll ? "Última rolagem! Veja como ficou" : "Toque nos dados que quer TROCAR"}
         </p>
         {tray(false)}
         <div className="flex items-center justify-center gap-4">
@@ -193,9 +195,11 @@ export default function ReiDasLendasController({
             <Icon name="dice" />{" "}
             {view.rollsUsed === 0
               ? "Rolar"
-              : marked > 0
-                ? `Trocar ${marked} ${marked === 1 ? "dado" : "dados"}`
-                : "Marque os dados"}
+              : lastRoll
+                ? "Sem rolagens"
+                : marked > 0
+                  ? `Trocar ${marked} ${marked === 1 ? "dado" : "dados"}`
+                  : "Marque os dados"}
           </BigButton>
         </div>
       </div>
@@ -270,7 +274,7 @@ export default function ReiDasLendasController({
         {view.preview && !flying ? (
           <div className="rdl-plate relative p-4 [--frame:1.5rem]" aria-live="polite">
             <h2 className="text-xs font-black uppercase tracking-widest text-white/85">
-              Se parar agora
+              {lastRoll ? "Resultado" : "Se parar agora"}
             </h2>
             <ul className="mt-1 flex flex-col gap-0.5 text-base font-black">
               {previewLines(
@@ -292,7 +296,7 @@ export default function ReiDasLendasController({
           disabled={!view.canResolve || flying}
           onClick={() => sendInput({ type: "resolve" })}
         >
-          <Icon name="check" /> Resolver
+          <Icon name="check" /> {lastRoll ? "Continuar" : "Resolver"}
         </BigButton>
       </div>
     );

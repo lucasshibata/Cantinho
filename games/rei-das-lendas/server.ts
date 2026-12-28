@@ -5,6 +5,7 @@ import {
   AUTOPILOT_AFTER_MS,
   AUTOPILOT_STEP_MS,
   FINAL_MS,
+  LAST_ROLL_MS,
   MAX_SEATS,
   MIN_SEATS,
   SOLO_SEATS,
@@ -16,6 +17,7 @@ import {
   beginPicking,
   createInitialState,
   finalScores,
+  lastRollDone,
   parseInput,
   removeSeat,
   type Ctx,
@@ -126,6 +128,8 @@ function awaitedAbsent(room: Room<State>): string | null {
     return askedIds.find((id) => !(id in answers) && isAbsentHuman(room, id)) ?? null;
   }
   if (phase !== "rolling" && phase !== "buying") return null;
+  // The dice of the last roll resolve by themselves: nobody is awaited.
+  if (lastRollDone(room.state)) return null;
   return isAbsentHuman(room, turnId) ? turnId : null;
 }
 
@@ -161,8 +165,9 @@ function playForAbsent(room: Room<State>, playerId: string): void {
 
 /**
  * Keeps exactly one timer matching the situation: the stage of the creature pick,
- * the scoreboard in `final`, and the autopilot while the match waits on a disconnected human.
- * After the pick, connected humans have no timer at all, not even to leave or stay.
+ * the last roll on the table (time to read the dice), the scoreboard in `final`,
+ * and the autopilot while the match waits on a disconnected human.
+ * After the pick, connected humans have no timer to decide anything, not even to leave or stay.
  */
 function reconcile(room: Room<State>): void {
   const state = room.state;
@@ -170,6 +175,7 @@ function reconcile(room: Room<State>): void {
   let key: string | null = null;
   if (state.phase === "final") key = "final";
   else if (state.phase === "picking" && state.pick) key = `pick:${state.pick.stage}`;
+  else if (lastRollDone(state)) key = `last-roll:${state.turnNo}`;
   else if (absentId) key = autoKey(state, absentId);
 
   const current = timers.get(state);
@@ -186,6 +192,13 @@ function reconcile(room: Room<State>): void {
       reconcile(room);
     };
     setTimer(room, key, [{ ms: state.pick.endsAt - room.now(), fire }]);
+  } else if (lastRollDone(state)) {
+    const fire = () => {
+      const result = applyInput(state, state.turnId, { type: "resolve" }, makeCtx(room));
+      if (result.ok) emitAll(room, result.events);
+      reconcile(room);
+    };
+    setTimer(room, key, [{ ms: LAST_ROLL_MS, fire }]);
   } else if (absentId) {
     const delay = state.autopilotIds.includes(absentId) ? AUTOPILOT_STEP_MS : AUTOPILOT_AFTER_MS;
     setTimer(room, key, [

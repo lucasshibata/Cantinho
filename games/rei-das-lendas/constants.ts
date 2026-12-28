@@ -46,6 +46,12 @@ export const PICK_DONE_MS = 3_000;
 /** Final ranking on screen before the room scoreboard. */
 export const FINAL_MS = 12_000;
 
+/**
+ * After the last roll the dice stay on the table this long before they resolve by themselves:
+ * about 1.4 s of the 3D throw (`DICE_THROW_MS`), then time to read the result calmly.
+ */
+export const LAST_ROLL_MS = 5_000;
+
 /** A disconnected human on turn (or asked to leave/stay) is played by the bot brain after this wait (the shared grace)... */
 export const AUTOPILOT_AFTER_MS = ABSENT_GRACE_MS;
 /** ...and then each of their steps (roll, mark, buy...) after this delay while disconnected. */

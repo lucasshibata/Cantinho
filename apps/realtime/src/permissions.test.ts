@@ -8,6 +8,7 @@ import {
   checkSelectGame,
   checkSkipTutorial,
   checkStartGame,
+  checkTransferVip,
   checkTutorialReady,
   checkUpdateProfile,
 } from "./permissions";
@@ -54,6 +55,15 @@ describe("permissions", () => {
   it("kick: host only", () => {
     expect(checkKick(host)).toBeNull();
     expect(checkKick(vip)).toBe(ErrorCode.NotAllowed);
+  });
+
+  it("transfer VIP: only the VIP, in the lobby or on the scoreboard", () => {
+    expect(checkTransferVip(vip, "lobby")).toBeNull();
+    expect(checkTransferVip(vip, "scoreboard")).toBeNull();
+    expect(checkTransferVip(vip, "playing")).toBe(ErrorCode.WrongPhase);
+    expect(checkTransferVip(vip, "tutorial")).toBe(ErrorCode.WrongPhase);
+    expect(checkTransferVip(guest, "lobby")).toBe(ErrorCode.NotAllowed);
+    expect(checkTransferVip(host, "lobby")).toBe(ErrorCode.NotAllowed);
   });
 
   it("game input: participants while playing", () => {

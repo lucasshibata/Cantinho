@@ -21,6 +21,7 @@ import {
   WIN_FAME,
 } from "./constants";
 import { pickedBy } from "./picking";
+import { lastRollDone } from "./rules";
 import type { CardDef, Face, Input, Monster, State } from "./types";
 
 /* ------------------------------ tuning ------------------------------ */
@@ -323,6 +324,8 @@ export function decideBot(
   botId: string,
   random: () => number,
 ): BotPlan<Input> | null {
+  // After the last roll the server resolves by itself, so people can read the dice.
+  if (lastRollDone(state)) return null;
   const input = chooseBotInput(state, botId, random);
   if (!input) return null;
   const key = input.type === "pick" ? `${botId}:pick:${input.monster}` : situationKey(state, botId);

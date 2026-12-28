@@ -67,6 +67,13 @@ export function checkKick(sender: Sender): Check {
   return sender.role === "host" ? null : ErrorCode.NotAllowed;
 }
 
+/** Only the VIP gives the role away, and never mid-game (the games' own controls depend on it). */
+export function checkTransferVip(sender: Sender, phase: RoomPhase): Check {
+  if (!sender.isVip) return ErrorCode.NotAllowed;
+  if (phase !== "lobby" && phase !== "scoreboard") return ErrorCode.WrongPhase;
+  return null;
+}
+
 export function checkGameInput(isParticipant: boolean, phase: RoomPhase): Check {
   if (phase !== "playing") return ErrorCode.WrongPhase;
   if (!isParticipant) return ErrorCode.NotAllowed;

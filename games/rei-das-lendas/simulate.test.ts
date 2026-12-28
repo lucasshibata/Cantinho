@@ -71,7 +71,7 @@ function drive(s: State, random: () => number): { id: string; input: Input } {
     };
     options.push(mark, mark);
   }
-  if (v.canResolve && random() < 0.4) options.push({ type: "resolve" });
+  if (v.canResolve && (random() < 0.4 || (!v.canRoll && !v.canMark))) options.push({ type: "resolve" });
   const affordable = v.buy.filter((o) => o.affordable);
   if (affordable.length > 0) options.push({ type: "buy", slot: pick(affordable, random).slot });
   if (v.canSweep && random() < 0.2) options.push({ type: "sweep" });

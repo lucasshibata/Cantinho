@@ -103,6 +103,8 @@ export const strings = {
     save: "Salvar",
     cancel: "Cancelar",
     vipHint: "Você é o VIP: pode escolher o jogo e começar.",
+    passVip: "Passar o VIP",
+    passVipTitle: "Quem vai ser o VIP?",
     waitingHost: "Esperando o jogo começar…",
     waitingGame: "Esperando o jogo carregar…",
     spectator: "Você está assistindo esta partida.",

@@ -6,6 +6,7 @@ import type { RoomConnection } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
 import { FullscreenButton } from "./fullscreen-button";
 import { LeaveButton } from "./leave-button";
+import { VipTransfer } from "./vip-transfer";
 
 interface ControllerScoreboardProps {
   snapshot: PlayerSnapshot;
@@ -58,6 +59,7 @@ export function ControllerScoreboard({ snapshot, me, send, onLeave }: Controller
           <BigButton variant="secondary" onClick={() => send(ClientMessage.ReturnToLobby, {})}>
             {strings.controller.backToLobbyVip}
           </BigButton>
+          <VipTransfer players={snapshot.players} me={me} send={send} />
         </div>
       )}
     </div>

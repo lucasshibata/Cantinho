@@ -11,7 +11,8 @@
  *   `extra_roll`. `turn_start.centerFame` is the fame given for starting inside a spot (0 outside).
  * - `roll`: the first rolls all dice; the next ones roll only the dice the player MARKED to swap
  *   ("trocar"); unmarked dice stay (refused when nothing is marked). Every roll clears the marks.
- *   Rolling the last allowed roll resolves at once. `mark` works only after the first roll and while
+ *   The last allowed roll does not resolve at once: the dice stay on the table and server.ts sends
+ *   `resolve` after `LAST_ROLL_MS` (`lastRollDone`), unless the player does it first. `mark` works only after the first roll and while
  *   rolls are left (idempotent). `resolve` needs one roll.
  * - Resolution order: (a) number triples: n + (c - 3) fame + `bonus_triples`; (b) hearts heal only
  *   outside the spots (+`bonus_heal`); (c) energy faces give energy (+`bonus_energy` if any);
@@ -331,8 +332,12 @@ function rollDice(state: State, ctx: Ctx, events: GameEvent[]): Result {
     rolledIndexes: indexes,
     rollsLeft: state.rollsMax - state.rollsUsed,
   });
-  if (state.rollsUsed === state.rollsMax) resolveDice(state, events);
   return ok(events);
+}
+
+/** No rolls left and the dice still on the table, waiting to be resolved. */
+export function lastRollDone(state: State): boolean {
+  return state.phase === "rolling" && state.rollsUsed > 0 && state.rollsUsed >= state.rollsMax;
 }
 
 function describeResolution(r: Resolution): string {

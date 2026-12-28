@@ -42,7 +42,7 @@ export interface PublicPlayer {
   connected: boolean;
   /** Accumulated score across games in this room. */
   score: number;
-  /** First human to join; may be given extra powers (e.g. start game from phone). Never a bot. */
+  /** First human to join, or whoever got it from the VIP (`TransferVip`): drives the room from the phone. Never a bot. */
   isVip: boolean;
   /** Computer-controlled player added by the host/VIP (or auto-filled at start). No phone behind it. */
   isBot: boolean;
@@ -136,6 +136,8 @@ export const ClientMessage = {
   ReturnToLobby: "return_to_lobby",
   /** Host removes a player. */
   KickPlayer: "kick_player",
+  /** The VIP hands the role over to another connected human (lobby or scoreboard). */
+  TransferVip: "transfer_vip",
   /** Host (or VIP player) adds a bot to the lobby. */
   AddBot: "add_bot",
   /** Host (or VIP player) removes a bot from the lobby. */
@@ -161,6 +163,7 @@ export interface ClientMessagePayloads {
   [ClientMessage.SkipTutorial]: Record<string, never>;
   [ClientMessage.ReturnToLobby]: Record<string, never>;
   [ClientMessage.KickPlayer]: { playerId: string };
+  [ClientMessage.TransferVip]: { playerId: string };
   [ClientMessage.AddBot]: Record<string, never>;
   [ClientMessage.RemoveBot]: { playerId: string };
   [ClientMessage.GameInput]: { input: unknown };

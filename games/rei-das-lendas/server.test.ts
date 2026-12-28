@@ -6,6 +6,7 @@ import {
   AUTOPILOT_AFTER_MS,
   AUTOPILOT_STEP_MS,
   FINAL_MS,
+  LAST_ROLL_MS,
   PICK_DONE_MS,
   PICK_MS,
   PICK_READY_MS,
@@ -133,6 +134,46 @@ describe("rei-das-lendas server", () => {
     r.advance(AUTOPILOT_AFTER_MS + AUTOPILOT_STEP_MS * 30);
     expect(r.state.turnId).not.toBe("a");
     expect(r.state.turnNo).toBeGreaterThan(1);
+  });
+
+  function rollThreeTimes(r: R) {
+    send(r, "a", { type: "roll" });
+    for (let i = 0; i < 2; i++) {
+      send(r, "a", { type: "mark", index: 0, reroll: true });
+      send(r, "a", { type: "roll" });
+    }
+    expect(r.state.rollsUsed).toBe(3);
+  }
+  const resolvedCount = (r: R) => events(r).filter((e) => e.type === "resolved").length;
+
+  it("the last roll stays on the table for LAST_ROLL_MS, then resolves by itself", () => {
+    const r = room();
+    rollThreeTimes(r);
+    r.advance(LAST_ROLL_MS - 1);
+    expect(r.state.phase).toBe("rolling");
+    expect(game.getHostView(r).preview).not.toBeNull();
+    r.advance(1);
+    expect(resolvedCount(r)).toBe(1);
+    expect(r.state.phase).not.toBe("rolling");
+  });
+
+  it("the player may resolve the last roll earlier, and it does not resolve twice", () => {
+    const r = room();
+    rollThreeTimes(r);
+    r.advance(1_000);
+    send(r, "a", { type: "resolve" });
+    r.advance(LAST_ROLL_MS * 2);
+    expect(resolvedCount(r)).toBe(1);
+  });
+
+  it("dropping after the last roll does not hold the dice, and the grace only starts after them", () => {
+    const r = room();
+    rollThreeTimes(r);
+    drop(r, "a");
+    expect(game.getHostView(r).absent).toBeNull();
+    r.advance(LAST_ROLL_MS);
+    expect(resolvedCount(r)).toBe(1);
+    expect(game.getHostView(r).absent).toMatchObject({ playerId: "a", inMs: ABSENT_GRACE_MS });
   });
 
   function setupYield(r: R) {

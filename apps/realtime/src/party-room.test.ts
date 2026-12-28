@@ -379,6 +379,39 @@ describe("reconnection, leaving and kicking", () => {
     expect(host.state.players[0]).toMatchObject({ id: bia.id, isVip: true });
   });
 
+  it("the VIP passes the role to another player, who then drives the room", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana");
+    const bia = await h.player("Bia");
+    await host.untilState((s) => s.players.length === 2);
+    const vips = () => host.state.players.filter((p) => p.isVip).map((p) => p.id);
+
+    bia.send(ClientMessage.TransferVip, { playerId: bia.id });
+    await bia.untilError(ErrorCode.NotAllowed);
+    ana.send(ClientMessage.TransferVip, { playerId: "nobody" });
+    await ana.untilError(ErrorCode.InvalidInput);
+    expect(vips()).toEqual([ana.id]);
+
+    ana.send(ClientMessage.TransferVip, { playerId: bia.id });
+    await host.untilState((s) => s.players.some((p) => p.id === bia.id && p.isVip));
+    expect(vips()).toEqual([bia.id]);
+    ana.send(ClientMessage.SelectGame, { gameId: "fake" });
+    await ana.untilError(ErrorCode.NotAllowed);
+    bia.send(ClientMessage.SelectGame, { gameId: "fake" });
+    await host.untilState((s) => s.selectedGameId === "fake");
+  });
+
+  it("the VIP role never goes to a bot", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana");
+    host.send(ClientMessage.AddBot, {});
+    await host.untilState((s) => s.players.length === 2);
+    const bot = host.state.players.find((p) => p.isBot);
+    ana.send(ClientMessage.TransferVip, { playerId: bot?.id ?? "" });
+    await ana.untilError(ErrorCode.InvalidInput);
+    expect(host.state.players.find((p) => p.isVip)?.id).toBe(ana.id);
+  });
+
   it("kicks a player: notifies them and removes them for good", async () => {
     const { host, ana, bia } = await startedMatch();
     bia.send(ClientMessage.KickPlayer, { playerId: ana.id });

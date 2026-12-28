@@ -28,6 +28,7 @@ import {
   parsePing,
   parseRemoveBot,
   parseSelectGame,
+  parseTransferVip,
   parseTutorialReady,
   parseUpdateProfile,
   type ParseResult,
@@ -41,6 +42,7 @@ import {
   checkSelectGame,
   checkSkipTutorial,
   checkStartGame,
+  checkTransferVip,
   checkTutorialReady,
   checkUpdateProfile,
   type Check,
@@ -449,6 +451,7 @@ export class PartyRoom extends Room {
     this.onMessage(ClientMessage.SkipTutorial, (c) => this.onSkipTutorial(c));
     this.onMessage(ClientMessage.ReturnToLobby, (c) => this.onReturnToLobby(c));
     this.onMessage(ClientMessage.KickPlayer, (c, p) => this.onKickPlayer(c, p));
+    this.onMessage(ClientMessage.TransferVip, (c, p) => this.onTransferVip(c, p));
     this.onMessage(ClientMessage.AddBot, (c) => this.onAddBot(c));
     this.onMessage(ClientMessage.RemoveBot, (c, p) => this.onRemoveBot(c, p));
     this.onMessage(ClientMessage.GameInput, (c, p) => this.onGameInput(c, p));
@@ -650,6 +653,20 @@ export class PartyRoom extends Room {
       target.send(ServerMessage.Kicked, {});
       target.leave();
     }
+  }
+
+  private onTransferVip(client: PartyClient, payload: unknown): void {
+    const sender = this.senderOf(client);
+    const parsed = this.parseOrReport(client, parseTransferVip(payload));
+    if (!sender || !parsed) return;
+    if (this.reportCheck(client, checkTransferVip(sender, this.phase))) return;
+    const target = this.findPlayer(parsed.playerId);
+    if (!target || target.isBot || !target.connected || target.isVip) {
+      return this.sendError(client, ErrorCode.InvalidInput);
+    }
+    for (const player of this.players) player.isVip = player.id === target.id;
+    logRoom(this.code, "vip", { player: target.id });
+    this.scheduleFlush();
   }
 
   private onGameInput(client: PartyClient, payload: unknown): void {
