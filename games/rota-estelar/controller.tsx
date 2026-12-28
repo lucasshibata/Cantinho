@@ -1,13 +1,15 @@
 "use client";
 
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { BigButton, Icon, Toast, cn } from "@party-games/ui";
+import { Icon, Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ART, buttonFrame, mascotArt, poseFor, usePreloadArt } from "./art";
 import { Board } from "./board-view";
 import { Setup } from "./controller-setup";
 import { useDie } from "./dice";
 import { Ranking, winnerTitle } from "./ranking";
 import { ShipArt } from "./ship";
+import { Space } from "./space";
 import { REMOVED_TEXT, describeMove, describeOutcome } from "./text";
 import { THEME } from "./theme";
 import { TurnClock } from "./turn-clock";
@@ -47,6 +49,7 @@ function Playing({ view, me, players, sendInput }: Omit<Props, "lastEvent">) {
         <Board
           seats={flight.seats}
           moving={flight.moving}
+          burst={flight.burst}
           moves={view.moves}
           movesOf={turn?.position}
           field={view.options.field}
@@ -55,9 +58,14 @@ function Playing({ view, me, players, sendInput }: Omit<Props, "lastEvent">) {
       </div>
       <div className="flex min-h-[8.25rem] w-full shrink-0 flex-col justify-center gap-2 pb-2">
         {view.canRoll ? (
-          <BigButton className="h-20 text-3xl" onClick={() => sendInput({ type: "roll" })}>
+          <button
+            type="button"
+            className="flex h-24 w-full touch-manipulation items-center justify-center gap-2 text-3xl transition-transform active:translate-y-1 active:brightness-110"
+            style={buttonFrame("1rem")}
+            onClick={() => sendInput({ type: "roll" })}
+          >
             <Icon name="dice" /> Lançar o dado
-          </BigButton>
+          </button>
         ) : view.canMove && mine ? (
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Escolha a nave">
             {view.moves.map((move, i) => (
@@ -70,19 +78,20 @@ function Playing({ view, me, players, sendInput }: Omit<Props, "lastEvent">) {
                   move.captured.length > 0 ? "bg-rose-700" : "bg-ink-3",
                 )}
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-pop-yellow text-xl text-ink">{i + 1}</span>
+                <span className="grid size-9 shrink-0 place-items-center bg-contain bg-center bg-no-repeat text-xl text-ink" style={{ backgroundImage: `url(${ART.badge})` }}>{i + 1}</span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">{describeMove(move, mine.position, nameOf)}</span>
               </button>
             ))}
           </div>
         ) : (
-          <div className="px-1 text-center" aria-live="polite">
+          <div className="flex items-center justify-center gap-2 px-1 text-center" aria-live="polite">
+            {notice && <img src={mascotArt(poseFor(view, flight.landed, false))} alt="" className="h-24 shrink-0" />}
             {notice ? (
-              <>
+              <div className="min-w-0">
                 <p className="text-2xl leading-tight text-pop-yellow">{notice.title}</p>
                 <p className="text-lg leading-tight">{notice.detail}</p>
                 {outcome?.extra && <p className="text-lg leading-tight">Lança de novo!</p>}
-              </>
+              </div>
             ) : mine && !view.spectator ? (
               <p className="flex items-center justify-center gap-2 text-lg">
                 <ShipArt position={mine.position} className="size-9" />
@@ -99,6 +108,7 @@ function Playing({ view, me, players, sendInput }: Omit<Props, "lastEvent">) {
 }
 
 export default function RotaEstelarController({ view, me, players, sendInput, lastEvent }: Props) {
+  usePreloadArt();
   const [dismissedKey, setDismissedKey] = useState<number | null>(null);
   const acting = view.canRoll || view.canMove;
   const was = useRef(acting);
@@ -114,13 +124,17 @@ export default function RotaEstelarController({ view, me, players, sendInput, la
 
   return (
     <div className="flex min-h-0 flex-1 touch-manipulation flex-col gap-2 text-white">
-      {/* Flat backdrop over the forest photo, right above `body::before`. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 bg-ink-2" style={{ zIndex: -1 }} />
+      <Space />
       {view.removed && view.phase !== "final" && <p className="shrink-0 rounded-2xl bg-rose-700 px-3 py-1 text-center text-base leading-tight">{REMOVED_TEXT}</p>}
       {view.phase === "setup" ? (
         <Setup view={view} me={me} sendInput={sendInput} />
       ) : view.phase === "final" ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto text-lg">
+          <img
+            src={view.seats.some((s) => s.playerId === me.id && s.place === 1) ? mascotArt("campea") : ART.trophy}
+            alt=""
+            className="h-32 shrink-0 self-center"
+          />
           <h2 className="text-center text-4xl text-pop-yellow">{winnerTitle(view, players, me.id)}</h2>
           <Ranking view={view} players={players} meId={me.id} />
         </div>

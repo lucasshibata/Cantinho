@@ -2,7 +2,8 @@
 
 import { StillDie, useDiceThrow } from "@party-games/dice";
 import { Actor, Icon, Tag, type GameTutorial } from "@party-games/ui";
-import { PLANET, PORTAL } from "./board";
+import { ART } from "./art";
+import { PLANET, PORTAL, spotOf } from "./board";
 import { Board, type BoardSeat } from "./board-view";
 import { ACTION_MS, SHIPS } from "./constants";
 import { DICE_SKIN } from "./dice";
@@ -17,13 +18,14 @@ interface StageProps {
 const HOME = PLANET;
 
 /** The real board, bigger than the stage: `row` is the one at the middle of the screen. */
-function Map({ row, seats, moving }: { row: number; seats: BoardSeat[]; moving?: boolean }) {
+function Map({ row, seats, moving, burst }: { row: number; seats: BoardSeat[]; moving?: boolean; burst?: string | false }) {
   // 100cqw wide: one square is 100 / 15 cqw, and 1cqw = 16 / 9 cqh.
   const y = 50 + ((7.5 - row) * (100 / 15) * 16) / 9;
+  const red = spotOf(0, seats[0]?.ships[0] ?? 0, 0);
   return (
     <Actor x={50} y={y}>
       <div style={{ width: "100cqw" }}>
-        <Board seats={seats} moving={moving ? { position: 0, ship: 0 } : null} />
+        <Board seats={seats} moving={moving ? { position: 0, ship: 0 } : null} burst={burst ? { key: burst, src: burst, ...red } : null} />
       </div>
     </Actor>
   );
@@ -44,7 +46,7 @@ function LaunchStage({ beat }: StageProps) {
   });
   return (
     <>
-      <Map row={4} seats={duo(beat >= 2 ? 0 : HOME, HOME)} />
+      <Map row={4} seats={duo(beat >= 2 ? 0 : HOME, HOME)} burst={beat >= 2 && ART.smoke} />
       <Actor x={50} y={26} show={beat >= 1}>
         <div ref={trayRef} className="text-[11cqw] leading-none">
           <StillDie skin={DICE_SKIN} face={6} slot={0} hidden={flying} />
@@ -64,7 +66,7 @@ function CaptureStage({ beat }: StageProps) {
   const walked = Math.min(beat, 3);
   return (
     <>
-      <Map row={4} seats={duo(1 + walked, beat >= 4 ? HOME : 43)} moving={beat >= 1 && beat <= 3} />
+      <Map row={4} seats={duo(1 + walked, beat >= 4 ? HOME : 43)} moving={beat >= 1 && beat <= 3} burst={beat >= 4 && ART.explosion} />
       <Actor x={50} y={26}>
         <div className="text-[9cqw] leading-none">
           <StillDie skin={DICE_SKIN} face={3} />
@@ -100,7 +102,7 @@ function PortalStage({ beat }: StageProps) {
   const red = beat >= 4 ? PORTAL : beat === 3 ? 55 : 54;
   return (
     <>
-      <Map row={7.5} seats={duo(red, HOME)} moving={beat === 3} />
+      <Map row={7.5} seats={duo(red, HOME)} moving={beat === 3} burst={beat >= 4 && ART.flash} />
       <Actor x={20} y={16} show={!second}>
         <div className="text-[9cqw] leading-none">
           <StillDie skin={DICE_SKIN} face={4} />
@@ -136,7 +138,7 @@ function ExtraStage({ beat }: StageProps) {
               ) : (
                 <span className="relative block size-[12cqw]">
                   <ShipArt position={i === 1 ? 1 : 0} />
-                  <Icon name={i === 1 ? "target" : "star"} className="absolute -right-[2cqw] -top-[1cqw] text-[5cqw] text-pop-yellow" />
+                  <img src={i === 1 ? ART.explosion : ART.portal} alt="" className="absolute -right-[4cqw] -top-[1cqw] size-[7cqw] max-w-none object-contain" />
                 </span>
               )}
             </span>

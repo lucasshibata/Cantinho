@@ -80,10 +80,10 @@ export const PLANET_CORNER: Readonly<Record<Position, Cell>> = {
 };
 
 const PORTAL_SPOT: Readonly<Record<Position, Cell>> = {
-  0: [7.5, 6.6],
-  1: [6.6, 7.5],
-  2: [7.5, 8.4],
-  3: [8.4, 7.5],
+  0: [7.5, 6.5],
+  1: [6.5, 7.5],
+  2: [7.5, 8.5],
+  3: [8.5, 7.5],
 };
 
 /** Center of the place of a ship, in squares from the top left: `{ x: column, y: row }`. */

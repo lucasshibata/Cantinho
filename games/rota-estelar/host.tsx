@@ -3,11 +3,13 @@
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { ART, mascotArt, panelFrame, poseFor, usePreloadArt } from "./art";
 import { PLANET, PORTAL, type Position } from "./board";
 import { Board } from "./board-view";
 import { useDie } from "./dice";
 import { Ranking, winnerTitle } from "./ranking";
 import { ShipArt } from "./ship";
+import { Space } from "./space";
 import { OPTIONS, describeOutcome, type Notice } from "./text";
 import { THEME } from "./theme";
 import { TurnClock } from "./turn-clock";
@@ -29,7 +31,13 @@ function Count({ label, value }: { label: string; value: number }) {
 
 function Panel({ seat, player, isTurn }: { seat: SeatInfo | undefined; player: PublicPlayer | undefined; isTurn: boolean }) {
   // Empty corner (2 or 3 players): keeps the column balanced.
-  if (!seat) return <div className="h-44" />;
+  if (!seat) {
+    return (
+      <div className="grid h-44 place-items-center">
+        <img src={ART.asteroid} alt="" className="h-28 opacity-70" />
+      </div>
+    );
+  }
   const theme = THEME[seat.position];
   const count = (test: (p: number) => boolean) => seat.ships.filter(test).length;
   return (
@@ -81,11 +89,15 @@ function NoticeBox({ notice, extra, seq }: { notice: Notice | null; extra: boole
 function Setup({ view }: { view: HostView }) {
   return (
     <div className="flex flex-1 items-center justify-center gap-12">
+      <Space />
       <div style={{ width: `calc((${BOARD_SIZE}) * 0.85)` }}>
         <Board seats={view.seats} />
       </div>
       <div className="flex max-w-2xl flex-col gap-4">
-        <h2 className="text-5xl">O VIP está escolhendo as regras</h2>
+        <div className="flex items-end gap-5">
+          <img src={mascotArt("acena")} alt="" className="h-44" />
+          <h2 className="mb-6 text-balance text-5xl">O VIP está escolhendo as regras</h2>
+        </div>
         <ul className="flex flex-col gap-3">
           {OPTIONS.map(({ key, label, hint }) => {
             const on = view.options[key];
@@ -109,12 +121,20 @@ export default function RotaEstelarHost({ view, players }: HostViewProps<HostVie
   const flight = useFlight(view);
   const { tray, flying } = useDie(view);
   useGameSounds(view, flight);
+  usePreloadArt();
 
   if (view.phase === "setup") return <Setup view={view} />;
   if (view.phase === "final") {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8">
-        <h2 className="animate-pop-in text-center text-7xl text-pop-yellow">{winnerTitle(view, players)}</h2>
+        <Space />
+        <div className="flex items-center gap-8">
+          <div className="relative">
+            <img src={ART.sparkles} alt="" className="absolute -left-[15%] -top-[15%] size-[130%] max-w-none animate-pop-in object-contain" />
+            <img src={mascotArt("campea")} alt="" className="relative h-64" />
+          </div>
+          <h2 className="animate-pop-in text-center text-7xl text-pop-yellow">{winnerTitle(view, players)}</h2>
+        </div>
         <div className="w-full text-4xl">
           <Ranking view={view} players={players} />
         </div>
@@ -131,25 +151,35 @@ export default function RotaEstelarHost({ view, players }: HostViewProps<HostVie
     const seat = flight.seats.find((s) => s.position === position) ?? view.seats.find((s) => s.position === position);
     return <Panel seat={seat} player={players.find((p) => p.id === seat?.playerId)} isTurn={turn?.position === position} />;
   };
+  const turnPlayer = players.find((p) => p.id === view.turnId);
+  const pose = poseFor(view, flight.landed, turnPlayer?.connected === false);
   const prompt = view.phase === "roll" ? "Lance o dado!" : view.phase === "choose" ? "Escolha a nave!" : "";
   return (
     <div className="flex flex-1 items-center justify-center gap-5">
+      <Space />
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-4" style={{ height: `calc(${BOARD_SIZE})` }}>
         {panel(0)}
-        <section className="flex flex-col items-center gap-3 rounded-3xl bg-ink-2/90 p-4 text-white" aria-label="Vez">
+        <section className="flex flex-col items-center gap-3 text-white" style={panelFrame("2.25rem")} aria-label="Vez">
           <p className="max-w-full truncate text-3xl">Vez de {nameOf(view.turnId ?? "")}</p>
           {tray("text-[7rem]")}
           <p className="h-8 text-2xl text-pop-yellow">{flying ? "" : prompt}</p>
-          <TurnClock remainingMs={view.remainingMs} stepSeq={view.stepSeq} className="w-full text-3xl" />
+          <div className={cn("flex w-full items-center gap-3", view.remainingMs === null && "invisible")}>
+            <img src={ART.hourglass} alt="" className="h-11" />
+            <TurnClock remainingMs={view.remainingMs} stepSeq={view.stepSeq} className="flex-1 text-3xl" />
+          </div>
         </section>
         {panel(3)}
       </div>
       <div className="shrink-0" style={{ width: `calc(${BOARD_SIZE})` }}>
-        <Board seats={flight.seats} moving={flight.moving} moves={view.moves} movesOf={turn?.position} field={view.options.field} />
+        <Board seats={flight.seats} moving={flight.moving} burst={flight.burst} moves={view.moves} movesOf={turn?.position} field={view.options.field} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-4" style={{ height: `calc(${BOARD_SIZE})` }}>
         {panel(1)}
-        <NoticeBox notice={notice} extra={outcome?.extra ?? false} seq={outcome?.seq ?? 0} />
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-3">
+          <NoticeBox notice={notice} extra={outcome?.extra ?? false} seq={outcome?.seq ?? 0} />
+          {/* Beside the board: it points back at it. */}
+          <img src={mascotArt(pose)} alt="" className={cn("h-52 shrink-0", pose === "aponta" && "-scale-x-100")} />
+        </div>
         {panel(2)}
       </div>
     </div>

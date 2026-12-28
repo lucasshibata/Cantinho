@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PLANET, type Position } from "./board";
+import { burstFor } from "./art";
+import { PLANET, spotOf, type Position } from "./board";
+import type { Burst } from "./board-view";
 import { STEP_MS } from "./constants";
 import type { HostView, MoveOption, SeatInfo } from "./types";
 
@@ -30,6 +32,7 @@ export function shipsAt(
 export interface Flight {
   seats: SeatInfo[];
   moving: { position: Position; ship: number } | null;
+  burst: Burst | null;
   /** Squares walked so far. */
   step: number;
   /** The last outcome is fully on the board: texts and sounds of the result wait for it. */
@@ -64,11 +67,16 @@ export function useFlight(view: HostView): Flight {
   const current = anim.seq === seq ? anim : { seq, step: 0, landed: false };
   const move = outcome?.move;
   const seats = view.seats.filter((s) => !s.removed);
-  if (!outcome || !move || current.landed) return { seats, moving: null, step: current.step, landed: current.landed };
-  const position = seats.find((s) => s.playerId === outcome.playerId)?.position;
+  const position = seats.find((s) => s.playerId === outcome?.playerId)?.position;
+  if (!outcome || !move || current.landed) {
+    const src = outcome && view.phase === "show" && current.landed ? burstFor(outcome) : null;
+    const burst = src && move && position !== undefined ? { key: seq, src, ...spotOf(position, move.to, move.ship) } : null;
+    return { seats, moving: null, burst, step: current.step, landed: current.landed };
+  }
   return {
     seats: shipsAt(seats, outcome.playerId, move, current.step, false),
     moving: position === undefined ? null : { position, ship: move.ship },
+    burst: null,
     step: current.step,
     landed: false,
   };

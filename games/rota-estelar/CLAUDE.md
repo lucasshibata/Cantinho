@@ -33,7 +33,10 @@ Contexto deste jogo (`games/rota-estelar`). O funcionamento geral (salas, bots, 
 
 ## Telas
 
-- **Arte em código, sem arquivos** (só o ícone do lobby, `apps/web/public/rota-estelar/hub-icon.webp`): naves em pixel art como mapas de caracteres espelhados (`ship.tsx`: Foguete, Disco, Caça e Cápsula, um modelo por cor; **o usuário quer manter as naves assim**: não peça arte delas ao gerar assets), tabuleiro em SVG (`board-art.tsx`), cores em `theme.ts`. Amarelo é só para destaque e vez, nunca cor de jogador.
+- **Naves em código** (`ship.tsx`, mapas de caracteres espelhados): Foguete, Disco, Caça e Cápsula, um modelo por cor. **O usuário quer manter as naves assim**: não peça arte delas ao gerar assets.
+- **Resto da arte** (pixel art gerada pelo usuário em 3 folhas, com prompts do Claude; 46 recortes e o cenário, `.webp` em `apps/web/public/rota-estelar/`, caminhos em `art.ts`; `art.test.ts` confere se cada arquivo existe e se nenhum sobra): planetas, plataformas, túneis, casa, estação, Portal, faces do dado, efeitos, medalhas, molduras e a **lontra astronauta** em 10 poses na mesma caixa (204x186). Os pontos do dado foram desenhados por cima da face em branco. Em código ficam as setas, os círculos das naves nos planetas e os números. O ícone do lobby também saiu do código, com as naves.
+- `board-art.tsx` monta o tabuleiro em SVG; embaixo de cada casa há um quadrado chapado (cores de `theme.ts`), para ler o tabuleiro antes de a imagem chegar. Amarelo é só para destaque e vez, nunca cor de jogador.
+- **Lontra** (`poseFor`): reage ao resultado depois que a nave pousa (susto na captura, tonta no terceiro 6, dorme se quem está na vez caiu); na TV fica à direita, no celular aparece com o aviso. **Efeitos** (`burstFor`): fumaça no lançamento, explosão na captura, clarão no Portal. O escudo marca o campo de força.
 - `Board` (`board-view.tsx`) é o mesmo na TV, no celular e no tutorial; ocupa a largura do pai e mede tudo em `cqw`. Cores diferentes na mesma casa se dividem; naves iguais viram uma com a quantidade. Escolhas numeradas na nave e no destino (vermelho = captura).
 - `use-flight.ts` anda a nave casa por casa e segura capturadas, textos e sons até ela pousar. Quem abre a tela no meio vê o tabuleiro parado.
 - Dado 3D (`dice.tsx`): na TV pousa no painel da esquerda; no celular, na barra da vez.

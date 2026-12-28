@@ -1,9 +1,10 @@
 "use client";
 
-import { StillDie, pipSkin, useDiceThrow } from "@party-games/dice";
+import { StillDie, numberSkin, useDiceThrow } from "@party-games/dice";
+import { dieArt } from "./art";
 import type { HostView } from "./types";
 
-export const DICE_SKIN = pipSkin({ fill: "#f4f1ff", ink: "#2a1c5c" });
+export const DICE_SKIN = numberSkin(dieArt, "#d6cdee");
 
 /** The die of the match, thrown in 3D at every roll. The tray stays mounted during the match. */
 export function useDie(view: HostView) {

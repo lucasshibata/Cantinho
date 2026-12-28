@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-28, Rota Estelar: arte.** O usuário gerou 3 folhas (prompts do Claude) e o Claude recortou 46 peças e o cenário em `apps/web/public/rota-estelar/`: planetas, casas, Portal, dado, efeitos, medalhas, molduras e a lontra astronauta em 10 poses, que reage às jogadas. As naves continuam em código, a pedido do usuário. Regras não mudaram. Conferido no Chrome (TV 1920x1080 e celular de 320 px). **Falta ver na TV e em celulares reais.**
+
 - **2026-12-28, Rota Estelar: ajuda para sair do planeta.** Quem não tem nave em jogo e fica 4 lançamentos sem tirar 6 recebe um 6 no seguinte, sem aviso na tela. Num teste, o usuário passou de 10 lançamentos parado. Pedido do usuário.
 
 - **2026-12-28, novo jogo: Rota Estelar.** Tabuleiro no estilo ludo com tema espacial, para 2 a 4 (sozinho, com 3 bots): só o 6 lança uma nave, cair em cima captura, e vence quem levar as 4 ao Portal. Regras opcionais: Partida rápida, Campo de força e Classificação completa. Dado 3D, tutorial e bots. Regras do documento do usuário, com os 9 cenários em teste; quatro pontos em aberto foram decididos por ele (`games/rota-estelar/CLAUDE.md`). Tabuleiro, naves e ícone são desenhados em código; três sons sintetizados novos (`launch`, `zap`, `warp`). Conferido no Chrome (TV 1920x1080 e 1280x720, celulares de 320 e 360 px). Pedido do usuário. **Falta jogar com gente, ouvir na TV e ver em celulares reais.**

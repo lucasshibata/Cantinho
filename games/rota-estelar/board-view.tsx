@@ -1,15 +1,23 @@
 import { cn } from "@party-games/ui";
 import type { CSSProperties, ReactNode } from "react";
+import { ART } from "./art";
 import { GRID, PLANET, PORTAL, POSITIONS, isSafe, spotOf, type Position } from "./board";
 import { BoardArt } from "./board-art";
 import { RETURN_MS, STEP_MS } from "./constants";
 import { ShipArt } from "./ship";
-import { THEME } from "./theme";
 import type { MoveOption } from "./types";
 
 export interface BoardSeat {
   position: Position;
   ships: readonly number[];
+}
+
+export interface Burst {
+  key: string | number;
+  src: string;
+  /** Center, in squares. */
+  x: number;
+  y: number;
 }
 
 interface Props {
@@ -19,6 +27,8 @@ interface Props {
   /** Choices of the player on turn, numbered from 1. */
   moves?: readonly MoveOption[];
   movesOf?: Position;
+  /** Burst where a ship just landed; a new `key` plays it again. */
+  burst?: Burst | null;
   /** "Campo de força" is on. */
   field?: boolean;
   /** The phone of the player on turn: taps on a ship or on its destination. */
@@ -103,11 +113,18 @@ function Badge({ children, className, style }: { children: ReactNode; className?
 
 const CSS = `
 @keyframes re-pulse { 50% { opacity: 0.45; } }
+@keyframes re-burst {
+  0% { opacity: 0; transform: scale(0.3); }
+  25% { opacity: 1; transform: scale(1); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+.re-burst { animation: re-burst 0.9s ease-out both; }
 .re-pulse { animation: re-pulse 0.9s ease-in-out infinite; }
 `;
 
 /** The whole board, as wide as its parent. Measures inside are in `cqw` of the board. */
-export function Board({ seats, moving = null, moves = [], movesOf, field = false, onPick, className }: Props) {
+export function Board({ seats, moving = null, moves = [], movesOf, burst = null, field = false, onPick, className }: Props) {
   const tokens = layout(seats, moving, field);
   const dimmed = POSITIONS.filter((p) => !seats.some((s) => s.position === p)).join("");
   const mover = seats.find((s) => s.position === movesOf);
@@ -140,10 +157,7 @@ export function Board({ seats, moving = null, moves = [], movesOf, field = false
             }}
           >
             {t.shield && (
-              <span
-                className="absolute -inset-[0.5cqw] rounded-full border-[0.7cqw] border-dashed bg-white/20"
-                style={{ borderColor: THEME[t.position].light }}
-              />
+              <img src={ART.shield} alt="" className="absolute -left-[45%] -top-[45%] size-[190%] max-w-none" />
             )}
             {choice && <span className="re-pulse absolute -inset-[0.2cqw] rounded-full bg-pop-yellow" />}
             <span className="absolute inset-[4%]">
@@ -158,6 +172,11 @@ export function Board({ seats, moving = null, moves = [], movesOf, field = false
           </div>
         );
       })}
+      {burst && (
+        <div key={`burst-${burst.key}`} className={cn(box, "pointer-events-none")} style={{ ...at(burst.x, burst.y, 3), zIndex: 35 }}>
+          <img src={burst.src} alt="" className="re-burst size-full object-contain" />
+        </div>
+      )}
       {/* Numbers above every ship: on the ship and, the same, where it goes. */}
       {choices.map((c) => {
         const token = tokens.find((t) => t.position === movesOf && t.ship === c.ship);
