@@ -21,6 +21,7 @@ export const tutorialLoaders: Readonly<Record<string, Loader>> = {
   "most-likely": () => import("@party-games/game-most-likely/tutorial"),
   trivia: () => import("@party-games/game-trivia/tutorial"),
   "last-one": () => import("@party-games/game-last-one/tutorial"),
+  "rota-estelar": () => import("@party-games/game-rota-estelar/tutorial"),
   ventania: () => import("@party-games/game-ventania/tutorial"),
 };
 
