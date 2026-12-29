@@ -1,8 +1,6 @@
-import type { IconName } from "@party-games/ui";
-import { pipSkin } from "@party-games/dice";
-import type { Group, Property, Space } from "./board";
+import type { Group, Property } from "./board";
 
-/* Placeholder look, all in code, until the art exists. Flat colors only. */
+/* Flat colors that go with the art (`art.ts`). */
 
 export const GROUP_COLOR: Readonly<Record<Group, string>> = {
   brown: "#8b5a2b",
@@ -39,30 +37,5 @@ export function propertyGroupName(property: Property): string {
   return property.kind === "terminal" ? "Terminais" : "Serviços";
 }
 
-/** Null for lots (they show their color). */
-export function spaceIcon(space: Space): IconName | null {
-  switch (space.kind) {
-    case "lot":
-      return null;
-    case "start":
-      return "flag";
-    case "jail":
-      return "lock";
-    case "arrest":
-      return "alert";
-    case "parking":
-      return "smile";
-    case "terminal":
-      return "signal";
-    case "utility":
-      return space.id === 12 ? "zap" : "water";
-    case "tax":
-      return "coins";
-    case "card":
-      return space.deck === "manchete" ? "scroll" : "cards";
-  }
-}
-
 export const PAPER = "#fdf6e3";
 export const TABLE = "#14532d";
-export const DICE_SKIN = pipSkin({ fill: "#fffaf0", ink: "#1f2937" });

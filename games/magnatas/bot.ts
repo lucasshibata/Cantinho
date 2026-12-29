@@ -1,7 +1,6 @@
 /** Bot brain: only reads what a player sees (the board, the money and its own offers). */
 import { between, rollOnce, type BotPlan } from "@party-games/game-sdk";
 import {
-  BOARD,
   PROPERTIES,
   levelCost,
   mortgageValue,
@@ -16,10 +15,14 @@ import {
   BOT_BID_MIN_MS,
   BOT_MAX_MS,
   BOT_MIN_MS,
+  BOT_PICK_MAX_MS,
+  BOT_PICK_MIN_MS,
   BOT_RESERVE,
   JAIL_FEE,
+  TOKENS,
 } from "./constants";
 import { blockedReason, holdingAt, ownedBy, playingSeat, rentFor } from "./property";
+import { freeTokens } from "./tokens";
 import type { Goods, Input, State, Trade } from "./types";
 
 /** Above this many free properties it is worth leaving jail quickly. */
@@ -67,9 +70,8 @@ function manageInput(state: State, id: string, cash: number): Input | null {
 }
 
 function jailInput(state: State, cash: number, cards: number, id: string): Input {
-  const unowned = PROPERTIES.filter((p) => holdingAt(state, p.id).ownerId === null).length;
-  const dangerous = BOARD.some((s) => {
-    if (!("price" in s)) return false;
+  const unowned = PROPERTIES.filter((p) => state.layout.includes(p.id) && holdingAt(state, p.id).ownerId === null).length;
+  const dangerous = PROPERTIES.some((s) => {
     const owner = holdingAt(state, s.id).ownerId;
     return owner !== null && owner !== id && rentFor(state, s.id, [3, 4]) >= DANGER_RENT;
   });
@@ -125,6 +127,15 @@ export function decideBot(state: State, id: string, random: () => number): BotPl
     delayMs: between(min, max, draw(`t:${key}`)),
     input,
   });
+
+  if (state.phase === "pick") {
+    if (state.pickDone || seat.token !== null) return null;
+    const free = freeTokens(state);
+    // The first free one from a favorite on: the plan only changes when somebody takes it.
+    const favorite = Math.floor(draw("token") * TOKENS.length);
+    const token = free.find((i) => i >= favorite) ?? free[0];
+    return token === undefined ? null : plan(`pick:${token}`, { type: "pick", token }, BOT_PICK_MIN_MS, BOT_PICK_MAX_MS);
+  }
 
   if (state.phase === "auction") {
     const auction = state.auction;

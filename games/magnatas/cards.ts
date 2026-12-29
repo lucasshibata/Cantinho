@@ -1,7 +1,9 @@
-import type { Deck } from "./board";
+import type { Deck, Group } from "./board";
 
 export type Effect =
   | { type: "advance"; to: number }
+  /** To the most expensive property of a color: the names change with the match. */
+  | { type: "dearest"; group: Group }
   /** Pays double when the terminal has an owner. */
   | { type: "next_terminal" }
   | { type: "back"; steps: number }
@@ -28,8 +30,8 @@ const JAIL_CARD = card("Saída Livre", "Guarde esta carta para sair da Detençã
 export const DECKS: Readonly<Record<Deck, readonly Card[]>> = {
   manchete: [
     card("Feriado na cidade", "Avance até o Início e receba $200.", { type: "advance", to: 0 }),
-    card("Estreia concorrida", "Avance até a Avenida do Cinema.", { type: "advance", to: 24 }),
-    card("Vista premiada", "Avance até a Torre do Horizonte.", { type: "advance", to: 39 }),
+    card("Estreia concorrida", "Avance até a propriedade vermelha mais cara.", { type: "dearest", group: "red" }),
+    card("Vista premiada", "Avance até a propriedade azul mais cara.", { type: "dearest", group: "blue" }),
     card("Baldeação", "Avance até o próximo terminal. Se tiver dono, pague o dobro do aluguel.", {
       type: "next_terminal",
     }),

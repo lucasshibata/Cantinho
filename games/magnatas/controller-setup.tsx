@@ -1,8 +1,10 @@
 "use client";
 
 import { cn } from "@party-games/ui";
+import { ICON, rowFrame } from "./art";
 import type { PanelProps } from "./controller-props";
-import { Action } from "./controller-ui";
+import { Action, chip } from "./controller-ui";
+import { Sign } from "./look";
 import { CASH_CHOICES, MINUTES_CHOICES } from "./constants";
 import { money, optionLines } from "./text";
 import type { MatchOptions } from "./types";
@@ -37,7 +39,7 @@ export function Setup({ view, players, send, locked }: PanelProps) {
           const line = lines[i];
           if (!line) return null;
           return (
-            <li key={key} className="rounded-2xl bg-ink-3 p-2">
+            <li key={key} className="p-1" style={rowFrame()}>
               <p className="flex justify-between gap-2 text-xl leading-tight">
                 <span>{line.label}</span>
                 {!view.canConfigure && <span className="text-right text-pop-yellow">{line.value}</span>}
@@ -55,9 +57,10 @@ export function Setup({ view, players, send, locked }: PanelProps) {
                         aria-checked={on}
                         onClick={() => !on && send({ type: "set_options", options: { [key]: item.value } })}
                         className={cn(
-                          "min-h-11 min-w-[4.5rem] flex-1 touch-manipulation rounded-xl px-1 text-lg",
-                          on ? "bg-pop-yellow text-ink" : "bg-ink ring-2 ring-inset ring-white/30",
+                          "min-h-11 min-w-[4.5rem] flex-1 touch-manipulation px-1 text-lg",
+                          chip().className,
                         )}
+                        style={chip(on).style}
                       >
                         {item.label}
                       </button>
@@ -71,7 +74,7 @@ export function Setup({ view, players, send, locked }: PanelProps) {
       </ul>
       {view.canConfigure && (
         <Action tone="main" locked={locked} onClick={() => send({ type: "start" })}>
-          Começar
+          <Sign src={ICON.yes} /> Começar
         </Action>
       )}
     </div>

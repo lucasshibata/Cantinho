@@ -29,6 +29,28 @@ describe("leilão", () => {
     expect(t.state.turnId).toBe("a");
   });
 
+  it("quem recusou ganha 20% do lance de outra pessoa, mas não do próprio", () => {
+    const t = auction().do("b", { type: "bid", price: 0, raise: 50 }).do("c", { type: "bid", price: 50, raise: 50 }).timeout();
+    expect([t.seat("a").cash, t.seat("b").cash, t.seat("c").cash]).toEqual([1520, 1500, 1400]);
+    expect(t.state.log.at(-1)).toMatchObject({ type: "bought", commission: { toId: "a", amount: 20 } });
+    const own = auction().do("a", { type: "bid", price: 0, raise: 50 }).timeout();
+    expect(own.seat("a").cash).toBe(1450);
+    expect(own.state.log.at(-1)).toMatchObject({ playerId: "a", commission: null });
+  });
+
+  it("sem comissão nos bens de quem saiu, nem para quem recusou e saiu", () => {
+    const t = table().give("c", 5);
+    t.do("c", { type: "quit" });
+    expect(t.state.auction).toMatchObject({ property: 5, declinedBy: null });
+    t.do("b", { type: "bid", price: 0, raise: 100 }).timeout();
+    expect(t.seat("a").cash).toBe(1500);
+    const gone = auction().do("b", { type: "bid", price: 0, raise: 100 });
+    gone.do("a", { type: "quit" });
+    gone.timeout();
+    expect(gone.seat("a").cash).toBe(0);
+    expect(gone.seat("b").cash).toBe(1400);
+  });
+
   it("sem lances continua com o banco; desligado, nem começa", () => {
     const t = auction().timeout().settle();
     expect(t.holding(3).ownerId).toBeNull();

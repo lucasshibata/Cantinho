@@ -27,14 +27,16 @@ function debtView(state: State): HostView["debt"] {
 export function buildHostView(state: State, now: number): HostView {
   const { phase } = state;
   const at = deadline(state);
-  const timed = phase !== "setup" && phase !== "order" && phase !== "show" && at !== null;
-  const playing = phase !== "setup" && phase !== "order" && phase !== "final";
+  const timed = phase !== "setup" && !state.pickDone && phase !== "order" && phase !== "show" && at !== null;
+  const playing = phase !== "setup" && phase !== "pick" && phase !== "order" && phase !== "final";
   const over = state.matchEndsAt !== null && now >= state.matchEndsAt;
   return {
     phase,
+    pickDone: state.pickDone,
     options: { ...state.options },
     seats: state.seats.map((s) => ({
       playerId: s.playerId,
+      token: s.token,
       cash: s.cash,
       position: s.position,
       jailed: s.jailed,
@@ -43,7 +45,7 @@ export function buildHostView(state: State, now: number): HostView {
       properties: ownedBy(state, s.playerId).length,
     })),
     layout: [...state.layout],
-    properties: PROPERTIES.map((p) => {
+    properties: PROPERTIES.filter((p) => state.layout.includes(p.id)).map((p) => {
       const holding = holdingAt(state, p.id);
       const charges = holding.ownerId !== null && !holding.mortgaged && p.kind !== "utility";
       return { id: p.id, ...holding, rent: charges ? rentFor(state, p.id, null) : null };

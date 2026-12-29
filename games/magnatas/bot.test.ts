@@ -22,7 +22,7 @@ describe("bot", () => {
     expect(first).toMatchObject({ type: "bid", price: 0 });
     t.do("b", { type: "bid", price: 0, raise: 10 });
     expect(inputOf(t, "b")).toBeUndefined();
-    t.state.auction = { property: 3, price: 500, leaderId: "b" };
+    t.state.auction = { property: 3, price: 500, leaderId: "b", declinedBy: null };
     expect(inputOf(t, "c")).toBeUndefined();
   });
 

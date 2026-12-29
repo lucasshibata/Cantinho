@@ -6,10 +6,10 @@ import type { LogEntry, Phase, PropertyInfo } from "./types";
 /* Pure helpers of the TV screen. All board measures are percentages of the board WIDTH. */
 
 /** Width over height. Wide, so the names have room. */
-export const BOARD_ASPECT = 1.42;
+export const BOARD_ASPECT = 1.57;
 export const BOARD_HEIGHT = 100 / BOARD_ASPECT;
-export const CORNER_W = 12;
-export const CORNER_H = 9;
+export const CORNER_W = 15;
+export const CORNER_H = 10.2;
 const CELL_W = (100 - 2 * CORNER_W) / 9;
 const CELL_H = (BOARD_HEIGHT - 2 * CORNER_H) / 9;
 
@@ -40,11 +40,14 @@ export function spaceRect(position: number): Rect {
   };
 }
 
-export const PAWN_SIZE = 2.8;
+/** Footprint of a piece; the drawing is taller and goes up from it. */
+export const PAWN_SIZE = 2.5;
+export const PAWN_HEIGHT = 3.7;
 /** How much of a pawn is over its space; the rest is on the table, so it never hides the name. */
-const PAWN_OVERLAP = 0.8;
-/** Two rows of pawns overlap a little in a corner, to clear a name of two lines. */
-const CORNER_ROW = 0.68;
+const PAWN_OVERLAP = 0.7;
+/** Rows are further apart in a corner, so the front one doesn't hide the back one. */
+const CORNER_ROW = 1.15;
+const CORNER_SLIDE = 1.35;
 /** Free strip the center keeps for the first row of pawns. */
 export const PAWN_MARGIN = PAWN_SIZE - PAWN_OVERLAP + 0.3;
 
@@ -58,7 +61,7 @@ export function pawnSpot(position: number, index: number, count: number): { x: n
   const along = Math.min(count, side === "corner" ? 4 : sideways ? 2 : 3);
   const slide = ((index % along) - (along - 1) / 2) * PAWN_SIZE;
   const row = Math.floor(index / along) * PAWN_SIZE;
-  if (side === "corner") return { x: x + w / 2 + slide, y: y + 0.3 + PAWN_SIZE / 2 + row * CORNER_ROW };
+  if (side === "corner") return { x: x + w / 2 + slide * CORNER_SLIDE, y: y + 0.7 + PAWN_SIZE / 2 + row * CORNER_ROW };
   const depth = PAWN_SIZE / 2 - PAWN_OVERLAP + row;
   if (side === "left") return { x: x + w + depth, y: y + h / 2 + slide };
   if (side === "right") return { x: x - depth, y: y + h / 2 + slide };

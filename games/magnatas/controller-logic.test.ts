@@ -16,6 +16,9 @@ import {
 import { PROPERTIES, STANDARD_LAYOUT, propertyAt } from "./board";
 import type { PlayerView, PropertyInfo } from "./types";
 
+/** The ones of the standard board. */
+const IN_PLAY = PROPERTIES.filter((p) => STANDARD_LAYOUT.includes(p.id));
+
 const info = (id: number, extra: Partial<PropertyInfo> = {}): PropertyInfo => ({
   id,
   ownerId: null,
@@ -27,13 +30,14 @@ const info = (id: number, extra: Partial<PropertyInfo> = {}): PropertyInfo => ({
 
 const view = (extra: Partial<PlayerView> = {}): PlayerView => ({
   phase: "roll",
+  pickDone: false,
   options: { minutes: 60, startCash: 1500, auction: true, pot: false, shuffle: true, clock: true },
   seats: [
-    { playerId: "a", cash: 500, position: 0, jailed: false, jailCards: 1, out: null, properties: 2 },
-    { playerId: "b", cash: 900, position: 3, jailed: false, jailCards: 0, out: null, properties: 0 },
+    { playerId: "a", token: 0, cash: 500, position: 0, jailed: false, jailCards: 1, out: null, properties: 2 },
+    { playerId: "b", token: 1, cash: 900, position: 3, jailed: false, jailCards: 0, out: null, properties: 0 },
   ],
   layout: [...STANDARD_LAYOUT],
-  properties: PROPERTIES.map((p) => info(p.id)),
+  properties: IN_PLAY.map((p) => info(p.id)),
   turnId: "a",
   actorId: "a",
   round: 1,
@@ -136,7 +140,7 @@ describe("trades", () => {
 
 describe("properties", () => {
   it("groups in board order", () => {
-    const groups = groupProperties(PROPERTIES.map((p) => info(p.id)).reverse());
+    const groups = groupProperties(IN_PLAY.map((p) => info(p.id)).reverse());
     expect(groups.map((g) => g.name).slice(0, 3)).toEqual(["Marrom", "Terminais", "Ciano"]);
     expect(groups[0]?.items.map((p) => p.id)).toEqual([1, 3]);
   });

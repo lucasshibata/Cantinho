@@ -4,6 +4,7 @@ import {
   STANDARD_LAYOUT,
   levelCost,
   redeemCost,
+  shuffled,
   shuffledLayout,
   spaceOn,
   type Deck,
@@ -20,8 +21,10 @@ import {
   MAX_DOUBLES,
   MINUTES_CHOICES,
   ORDER_MS,
+  PICK_MS,
   REVEAL_MS,
   ROLL_MS,
+  TOKENS,
 } from "./constants";
 import {
   addLog,
@@ -43,6 +46,7 @@ import {
 } from "./flow";
 import { blockedReason, holdingAt, playingSeat, seatOf } from "./property";
 import { money } from "./text";
+import { closePickIfDone, drawTokens, pickToken } from "./tokens";
 import { answer, closeTrade, counter, propose } from "./trade";
 import type { Goods, Input, MatchOptions, Phase, Seat, State, Task } from "./types";
 
@@ -64,10 +68,12 @@ export function createInitialState(players: readonly { id: string; bot: boolean 
   const ordered = (deck: Deck) => DECKS[deck].map((_, i) => i);
   return {
     phase: "setup",
+    pickDone: false,
     options,
     seats: players.map((p): Seat => ({
       playerId: p.id,
       bot: p.bot,
+      token: null,
       cash: options.startCash,
       position: 0,
       jailed: false,
@@ -111,6 +117,8 @@ export function createInitialState(players: readonly { id: string; bot: boolean 
 /* Untrusted input */
 
 const MAX_AMOUNT = 1_000_000_000;
+/** All the properties of one board. */
+const MAX_GOODS = STANDARD_LAYOUT.filter((id) => PROPERTIES.some((p) => p.id === id)).length;
 const PROPERTY_IDS = new Set(PROPERTIES.map((p) => p.id));
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -126,7 +134,7 @@ function parseGoods(raw: unknown): Goods | null {
   if (!isInt(cash) || !isInt(jailCards, 2)) return null;
   if (
     !Array.isArray(properties) ||
-    properties.length > PROPERTY_IDS.size ||
+    properties.length > MAX_GOODS ||
     !properties.every(isPropertyId)
   )
     return null;
@@ -164,6 +172,8 @@ export function parseInput(raw: unknown): Input | null {
       const options = parseOptions(raw.options);
       return options && { type, options };
     }
+    case "pick":
+      return isInt(raw.token, TOKENS.length - 1) ? { type, token: raw.token } : null;
     case "bid":
       return isInt(raw.price) && isOneOf<number>(BID_RAISES, raw.raise)
         ? { type, price: raw.price, raise: raw.raise as number }
@@ -200,21 +210,19 @@ export function parseInput(raw: unknown): Input | null {
 
 /* Start */
 
-function shuffle<T>(items: readonly T[], random: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j] as T, out[i] as T];
-  }
-  return out;
+/** The options are set: everybody chooses a piece before the match (and its clock) starts. */
+function beginPick(state: State, ctx: Ctx): void {
+  setWait(state, ctx, "pick", null, PICK_MS);
 }
 
 export function startMatch(state: State, ctx: Ctx): void {
-  if (state.phase !== "setup") return;
-  state.seats = shuffle(state.seats, () => ctx.random());
+  if (state.phase !== "setup" && state.phase !== "pick") return;
+  drawTokens(state, () => ctx.random());
+  state.pickDone = false;
+  state.seats = shuffled(state.seats, () => ctx.random());
   for (const seat of state.seats) seat.cash = state.options.startCash;
   for (const deck of ["manchete", "envelope"] as const)
-    state.decks[deck] = shuffle(state.decks[deck], () => ctx.random());
+    state.decks[deck] = shuffled(state.decks[deck], () => ctx.random());
   if (state.options.shuffle) state.layout = shuffledLayout(() => ctx.random());
   state.turnId = state.seats[0]?.playerId ?? "";
   state.matchEndsAt =
@@ -284,7 +292,7 @@ function leaveJail(state: State, ctx: Ctx, seat: Seat, how: "fee" | "card"): voi
 }
 
 function decline(state: State, ctx: Ctx, seat: Seat): void {
-  if (state.options.auction) state.tasks.unshift({ type: "auction", property: spaceOn(state.layout, seat.position).id });
+  if (state.options.auction) state.tasks.unshift({ type: "auction", property: spaceOn(state.layout, seat.position).id, declinedBy: seat.playerId });
   pump(state, ctx);
 }
 
@@ -349,15 +357,16 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
   if (input.type === "set_options" || input.type === "start") {
     if (state.phase !== "setup") return refuse("A partida já começou");
     if (ctx.configurerId !== playerId) return refuse("Só o VIP pode fazer isso");
-    if (input.type === "start") startMatch(state, ctx);
+    if (input.type === "start") beginPick(state, ctx);
     else {
       Object.assign(state.options, input.options);
       for (const s of state.seats) s.cash = state.options.startCash;
     }
     return OK;
   }
+  if (input.type === "pick") return fromError(pickToken(state, ctx, playerId, input.token));
   const seat = playingSeat(state, playerId);
-  if (!seat || state.phase === "setup") return refuse(NOT_NOW);
+  if (!seat || state.phase === "setup" || (state.phase === "pick" && input.type !== "quit")) return refuse(NOT_NOW);
   const mine = state.actorId === playerId;
   switch (input.type) {
     case "roll": {
@@ -394,6 +403,7 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
         property: space.id,
         price: space.price,
         auction: false,
+        commission: null,
       });
       pump(state, ctx);
       return OK;
@@ -434,6 +444,13 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
 export function onTimeout(state: State, ctx: Ctx): void {
   const seat = state.actorId === null ? undefined : playingSeat(state, state.actorId);
   switch (state.phase) {
+    case "pick":
+      if (state.pickDone) startMatch(state, ctx);
+      else {
+        drawTokens(state, () => ctx.random());
+        closePickIfDone(state, ctx);
+      }
+      break;
     case "order":
       if (state.tasks.length === 0) startTurn(state, ctx, state.turnId);
       else pump(state, ctx);
@@ -481,9 +498,10 @@ const DECISIONS: readonly Phase[] = ["jail", "roll", "buy", "free", "trade", "de
 /** Gave up or left the room: bankruptcy to the bank, without a place. */
 export function removePlayer(state: State, playerId: string, ctx: Ctx): void {
   if (state.phase === "final") return;
-  if (state.phase === "setup") {
+  if (state.phase === "setup" || state.phase === "pick") {
     state.seats = state.seats.filter((s) => s.playerId !== playerId);
     if (state.seats.length <= 1) finish(state, ctx);
+    else closePickIfDone(state, ctx);
     return;
   }
   const seat = playingSeat(state, playerId);

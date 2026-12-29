@@ -1,32 +1,43 @@
 "use client";
 
-import { Icon, cn } from "@party-games/ui";
+import { cn } from "@party-games/ui";
 import { useEffect, useState, type ReactNode } from "react";
+import { buttonFrame, dialogFrame, ICON, PRESSED_CLASS, propertyArt, rowFrame, type ButtonColor } from "./art";
 import { levelCost, mortgageValue, propertyAt, redeemCost } from "./board";
 import { rentRows } from "./controller-logic";
 import type { ConfirmRequest } from "./controller-props";
+import { Art, Sign } from "./look";
 import { levelText, money, type NameOf } from "./text";
 import { propertyColor, propertyGroupName } from "./theme";
 import type { PropertyInfo } from "./types";
 
+/** Which frame of the art draws each kind of button. */
 const TONES = {
-  main: "bg-pop-yellow text-ink",
-  good: "bg-emerald-700 text-white",
-  bad: "bg-rose-700 text-white",
-  quiet: "bg-ink-3 text-white ring-2 ring-inset ring-white/30",
-} as const;
+  main: "green",
+  good: "green",
+  bad: "red",
+  bid: "amber",
+  trade: "violet",
+  quiet: "blue",
+} as const satisfies Record<string, ButtonColor>;
+
+const FRAMED = "[text-shadow:0_2px_0_#0b0618]";
+
+/** Small button of a list or of a choice: amber while it is on. */
+export const chip = (on = false) => ({ className: `text-white ${FRAMED}`, style: buttonFrame(on ? "amber" : "blue", "10px", "3px") });
 
 // `cn` doesn't merge classes, so sizes live here instead of being overridden by `className`.
 const SIZES = {
-  huge: "min-h-24 gap-2 rounded-2xl px-3 text-3xl",
-  big: "min-h-16 gap-2 rounded-2xl px-3 text-2xl",
-  medium: "min-h-12 gap-2 rounded-2xl px-3 text-xl",
-  small: "min-h-11 gap-2 rounded-2xl px-3 text-lg",
-  bid: "min-h-16 flex-col rounded-2xl px-1 text-xl",
-  cell: "min-h-11 min-w-[5.5rem] flex-1 flex-col rounded-xl px-1 text-base",
+  huge: "leading-tight min-h-24 gap-2 px-2 text-3xl",
+  big: "leading-tight min-h-16 gap-2 px-2 text-2xl",
+  medium: "leading-tight min-h-14 gap-2 px-2 text-xl",
+  small: "min-h-13 gap-1.5 px-1 text-base leading-none min-[380px]:text-lg min-[380px]:leading-none",
+  answer: "min-h-24 flex-col gap-1 px-1 py-1.5 text-balance text-xl leading-none",
+  bid: "leading-tight min-h-16 flex-col px-1 text-xl",
+  cell: "leading-tight min-h-11 min-w-[5.5rem] flex-1 flex-col text-base",
 } as const;
 
-const DEFAULT_SIZE = { main: "big", good: "medium", bad: "medium", quiet: "small" } as const;
+const DEFAULT_SIZE = { main: "big", good: "medium", bad: "medium", bid: "bid", trade: "small", quiet: "small" } as const;
 
 interface ActionProps {
   tone?: keyof typeof TONES;
@@ -49,12 +60,14 @@ export function Action({ tone = "quiet", size = DEFAULT_SIZE[tone], reason = nul
       aria-disabled={reason !== null}
       onClick={() => (reason === null ? onClick() : explain?.(reason))}
       className={cn(
-        "flex w-full shrink-0 touch-manipulation select-none items-center justify-center py-1 text-center leading-tight active:brightness-125 disabled:opacity-50",
-        TONES[tone],
+        "flex w-full shrink-0 touch-manipulation select-none items-center justify-center text-center disabled:opacity-50",
+        FRAMED,
         SIZES[size],
-        reason !== null && "opacity-40",
+        reason === null ? "text-white" : "text-white/75",
+        reason === null && (TONES[tone] === "green" ? PRESSED_CLASS : "active:brightness-75"),
         className,
       )}
+      style={buttonFrame(reason === null ? TONES[tone] : "gray", size === "cell" ? "11px" : "16px", "4px")}
     >
       {children}
     </button>
@@ -91,7 +104,7 @@ export function Clock({ remainingMs, limitMs, stepSeq }: { remainingMs: number |
 function Overlay({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={label} className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
-      <div className="flex max-h-full w-full max-w-sm flex-col gap-2 overflow-y-auto rounded-2xl bg-ink p-3 text-white ring-2 ring-white/40">
+      <div className="flex max-h-full w-full max-w-sm flex-col gap-2 overflow-y-auto p-1 text-white" style={dialogFrame()}>
         {children}
       </div>
     </div>
@@ -111,9 +124,11 @@ export function Confirm({ request, onClose, locked }: { request: ConfirmRequest;
           onClose();
         }}
       >
-        {request.label}
+        <Sign src={ICON.yes} /> {request.label}
       </Action>
-      <Action onClick={onClose}>Cancelar</Action>
+      <Action onClick={onClose}>
+        <Sign src={ICON.no} /> Cancelar
+      </Action>
     </Overlay>
   );
 }
@@ -125,10 +140,13 @@ export function Deed({ id, info, nameOf }: { id: number; info?: PropertyInfo; na
   // The "complete group" row sits between the empty lot and the first house.
   const current = lot && info?.ownerId && !info.mortgaged && info.level > 0 ? info.level + 1 : null;
   return (
-    <div className="shrink-0 overflow-hidden rounded-2xl bg-ink-3">
-      <div className="px-3 py-1 text-white" style={{ background: propertyColor(property) }}>
+    <div className="shrink-0" style={rowFrame()}>
+      <div className="flex items-center gap-2 px-3 py-1 text-white" style={{ background: propertyColor(property) }}>
+        <Art src={propertyArt(property)} className="size-16 rounded-xl bg-ink/70 p-0.5" />
+        <div className="min-w-0">
         <p className="text-sm leading-tight [text-shadow:0_1px_2px_#000]">{propertyGroupName(property)}</p>
         <h3 className="text-2xl leading-tight [text-shadow:0_1px_2px_#000]">{property.name}</h3>
+        </div>
       </div>
       <div className="px-3 py-2 text-base leading-tight">
         <p className="flex justify-between text-xl">
@@ -168,7 +186,7 @@ export function DeedDialog({ id, info, nameOf, onClose }: { id: number; info?: P
     <Overlay label={propertyAt(id).name}>
       <Deed id={id} info={info} nameOf={nameOf} />
       <Action onClick={onClose}>
-        <Icon name="close" /> Fechar
+        <Sign src={ICON.no} /> Fechar
       </Action>
     </Overlay>
   );

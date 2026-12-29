@@ -1,6 +1,6 @@
 import { spaceAt, spaceOn } from "./board";
 import { cardAt } from "./cards";
-import { HOTEL } from "./constants";
+import { AUCTION_COMMISSION_PERCENT, HOTEL } from "./constants";
 import type { GameEvent, Goods, HostView, MatchOptions } from "./types";
 
 /** Returns the name of a player ("Você" on that player's phone, if the caller wants so). */
@@ -38,7 +38,9 @@ export function describeEvent(event: GameEvent, nameOf: NameOf): string {
     case "salary":
       return `${who} passou pelo Início e recebeu $200`;
     case "bought":
-      return `${who} ${event.auction ? "arrematou" : "comprou"} ${spaceAt(event.property).name} por ${money(event.price)}`;
+      return `${who} ${event.auction ? "arrematou" : "comprou"} ${spaceAt(event.property).name} por ${money(event.price)}${
+        event.commission ? `, e ${nameOf(event.commission.toId)} recebeu ${money(event.commission.amount)}` : ""
+      }`;
     case "unsold":
       return `Ninguém deu lance: ${spaceAt(event.property).name} continua com o banco`;
     case "paid": {
@@ -124,7 +126,7 @@ export function optionLines(options: MatchOptions): { label: string; value: stri
       label: "Leilão ao recusar compra",
       value: options.auction ? "Ligado" : "Desligado",
       hint: options.auction
-        ? "Propriedade recusada vai a leilão entre todos."
+        ? `Propriedade recusada vai a leilão, e quem recusou ganha ${AUCTION_COMMISSION_PERCENT}% se outro vencer.`
         : "Propriedade recusada continua com o banco.",
     },
     {
@@ -135,11 +137,11 @@ export function optionLines(options: MatchOptions): { label: string; value: stri
         : "Parar na Praça Livre não tem efeito.",
     },
     {
-      label: "Casas embaralhadas",
+      label: "Tabuleiro sorteado",
       value: options.shuffle ? "Ligado" : "Desligado",
       hint: options.shuffle
-        ? "Um tabuleiro novo a cada partida. Só as 4 pontas ficam no lugar."
-        : "As casas ficam sempre na mesma ordem.",
+        ? "Cada partida tem outras ruas, em outra ordem. As cores ficam juntas."
+        : "As mesmas ruas, sempre na mesma ordem.",
     },
     {
       label: "Limites de tempo",

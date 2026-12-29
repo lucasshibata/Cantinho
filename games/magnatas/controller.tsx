@@ -3,6 +3,7 @@
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { Toast, cn } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ART, headerFrame, ICON, tabFrame } from "./art";
 import { Final } from "./controller-final";
 import { GamePanel } from "./controller-game";
 import {
@@ -17,14 +18,17 @@ import {
   viewSignature,
   type Draft,
 } from "./controller-logic";
+import { PickPanel } from "./controller-pick";
 import { PlayersPanel } from "./controller-players";
 import type { ConfirmRequest, PanelProps } from "./controller-props";
 import { PropertyList } from "./controller-properties";
 import { Setup } from "./controller-setup";
 import { TradeComposer } from "./controller-trade";
 import { Clock, Confirm, DeedDialog } from "./controller-ui";
+import { Art, Scenery, Token } from "./look";
 import { money } from "./text";
 import { isRejected, type Input, type PlayerView } from "./types";
+import { usePreloadArt } from "./use-art";
 
 type Props = ControllerViewProps<PlayerView, Input>;
 
@@ -32,9 +36,9 @@ type Props = ControllerViewProps<PlayerView, Input>;
 const UNLOCK_MS = 1_500;
 
 const TABS = [
-  { id: "game", label: "Jogo" },
-  { id: "properties", label: "Minhas propriedades" },
-  { id: "players", label: "Jogadores" },
+  { id: "game", label: "Jogo", icon: ICON.board },
+  { id: "properties", label: "Minhas propriedades", icon: ICON.properties },
+  { id: "players", label: "Jogadores", icon: ICON.players },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -80,6 +84,8 @@ export default function MagnatasController({ view: live, me, players, sendInput,
 
   const explain = useCallback((message: string) => setNotice((n) => ({ key: (n?.key ?? 0) + 1, message })), []);
   const dismiss = useCallback(() => setNotice((n) => n && { key: n.key, message: "" }), []);
+
+  usePreloadArt();
 
   const eventKey = lastEvent?.key;
   const { send, locked } = useLockedSend(`${viewSignature(live)}|${eventKey ?? ""}`, sendInput);
@@ -136,6 +142,7 @@ export default function MagnatasController({ view: live, me, players, sendInput,
 
   let content;
   if (view.phase === "setup") content = <Setup {...panel} />;
+  else if (view.phase === "pick") content = <PickPanel {...panel} />;
   else if (view.phase === "final") content = <Final {...panel} />;
   else if (composing)
     content = (
@@ -166,17 +173,19 @@ export default function MagnatasController({ view: live, me, players, sendInput,
           )}
         </div>
         <nav className="grid shrink-0 grid-cols-3 gap-1">
-          {TABS.map(({ id, label }) => (
+          {TABS.map(({ id, label, icon }) => (
             <button
               key={id}
               type="button"
               aria-current={tab === id ? "page" : undefined}
               onClick={() => setTab(id)}
               className={cn(
-                "min-h-12 touch-manipulation rounded-xl px-0.5 text-sm leading-none min-[380px]:text-base",
-                tab === id ? "bg-pop-yellow text-ink" : "bg-ink-3",
+                "flex min-h-16 touch-manipulation flex-col items-center justify-center gap-0.5 text-sm leading-[0.8] min-[380px]:text-base min-[380px]:leading-[0.8]",
+                tab === id ? "text-ink" : "[text-shadow:0_1px_0_#0b0618]",
               )}
+              style={tabFrame(tab === id)}
             >
+              <Art src={icon} className="size-7" />
               {label}
             </button>
           ))}
@@ -186,13 +195,17 @@ export default function MagnatasController({ view: live, me, players, sendInput,
 
   return (
     <div className="flex min-h-0 flex-1 touch-manipulation flex-col gap-2 text-white">
-      {view.phase !== "setup" && view.phase !== "final" && (
-        <header className="shrink-0 rounded-2xl bg-ink-3 px-2 py-1">
+      <Scenery veil={0.35} src={ART.phoneScenery} />
+      {view.phase !== "setup" && view.phase !== "pick" && view.phase !== "final" && (
+        <header className="shrink-0 px-2 py-0.5" style={headerFrame()}>
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
+            {mine && !view.spectator && mine.token !== null && <Token token={mine.token} color={me.color} className="h-12" />}
+            <div className="min-w-0 flex-1">
               {mine && !view.spectator ? (
                 <>
-                  <p className="text-3xl leading-none text-pop-yellow tabular-nums">{money(mine.cash)}</p>
+                  <p className="text-3xl leading-none text-pop-yellow tabular-nums">
+                    {money(mine.cash)}
+                  </p>
                   <p className="truncate text-base leading-tight text-white/80">{spaceLabel(mine, view.layout)}</p>
                 </>
               ) : (

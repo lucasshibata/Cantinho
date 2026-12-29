@@ -1,6 +1,7 @@
 /** The engine: waits, the task queue, turns, money owed, auctions, bankruptcy and the end. */
 import {
   JAIL,
+  dearestOf,
   levelCost,
   mortgageValue,
   nextTerminal,
@@ -29,6 +30,7 @@ import {
   ROLL_MS,
   SALARY,
   walkStepMs,
+  auctionCommission,
 } from "./constants";
 import {
   debtTotal,
@@ -61,7 +63,7 @@ export function addLog(state: State, event: GameEvent): void {
 /* Waits */
 
 /** These have a clock even with the limits turned off. */
-const ALWAYS_TIMED: readonly Phase[] = ["order", "show", "auction", "final"];
+const ALWAYS_TIMED: readonly Phase[] = ["pick", "order", "show", "auction", "final"];
 
 /** `leftMs`: what was left of an interrupted clock. */
 export function setWait(
@@ -162,7 +164,7 @@ function run(state: State, ctx: Ctx, task: Task): boolean {
       setWait(state, ctx, "free", state.turnId, FREE_MS);
       return true;
     case "auction":
-      state.auction = { property: task.property, price: 0, leaderId: null };
+      state.auction = { property: task.property, price: 0, leaderId: null, declinedBy: task.declinedBy };
       setWait(state, ctx, "auction", null, AUCTION_MS);
       return true;
     case "next_turn":
@@ -327,6 +329,9 @@ function cardEffect(state: State): void {
   switch (effect.type) {
     case "advance":
       move(stepsTo(seat.position, state.layout.indexOf(effect.to)));
+      break;
+    case "dearest":
+      move(stepsTo(seat.position, dearestOf(state.layout, effect.group)));
       break;
     case "next_terminal":
       move(stepsTo(seat.position, nextTerminal(state.layout, seat.position)), true);
@@ -542,7 +547,7 @@ function returnCards(state: State, seat: Seat): void {
 export function surrender(state: State, seat: Seat, out: "bankrupt" | "quit"): Task[] {
   const auctions = ownedBy(state, seat.playerId).map((p): Task => {
     state.holdings[p.id] = { ownerId: null, level: 0, mortgaged: false };
-    return { type: "auction", property: p.id };
+    return { type: "auction", property: p.id, declinedBy: null };
   });
   returnCards(state, seat);
   seat.cash = 0;
@@ -605,6 +610,10 @@ export function closeAuction(state: State, ctx: Ctx): void {
   const winner = auction.leaderId === null ? undefined : playingSeat(state, auction.leaderId);
   if (winner) {
     winner.cash -= auction.price;
+    const decliner =
+      auction.declinedBy === null || auction.declinedBy === winner.playerId ? undefined : playingSeat(state, auction.declinedBy);
+    const amount = decliner ? auctionCommission(auction.price) : 0;
+    if (decliner) decliner.cash += amount;
     state.holdings[auction.property] = { ownerId: winner.playerId, level: 0, mortgaged: false };
     addLog(state, {
       type: "bought",
@@ -612,6 +621,7 @@ export function closeAuction(state: State, ctx: Ctx): void {
       property: auction.property,
       price: auction.price,
       auction: true,
+      commission: decliner ? { toId: decliner.playerId, amount } : null,
     });
   } else addLog(state, { type: "unsold", property: auction.property });
   state.auction = null;

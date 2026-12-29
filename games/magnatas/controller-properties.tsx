@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon, cn } from "@party-games/ui";
+import { ICON, propertyArt, rowFrame } from "./art";
 import { propertyAt } from "./board";
 import {
   currentRentText,
@@ -11,9 +12,17 @@ import {
 } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
 import { Action } from "./controller-ui";
+import { Art, Sign } from "./look";
 import { levelText, money } from "./text";
 import { propertyColor } from "./theme";
 import type { ManageAction, PropertyInfo } from "./types";
+
+const ACTION_ICON: Readonly<Record<ManageAction, string>> = {
+  build: ICON.build,
+  sell: ICON.sell,
+  mortgage: ICON.mortgage,
+  redeem: ICON.redeem,
+};
 
 type RowProps = PanelProps & {
   info: PropertyInfo;
@@ -45,13 +54,14 @@ function PropertyRow({ view, info, only, onOpen, send, locked, explain, confirm 
   };
 
   return (
-    <li className="shrink-0 rounded-2xl bg-ink-3 p-2" style={{ borderLeft: `0.6rem solid ${propertyColor(property)}` }}>
+    <li className="shrink-0 p-1" style={{ ...rowFrame(), boxShadow: `inset 0.5rem 0 0 ${propertyColor(property)}`, paddingLeft: "0.9rem" }}>
       <button
         type="button"
         onClick={() => onOpen?.(info.id)}
         className="flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 text-left leading-tight"
       >
-        <span className="min-w-0">
+        <Art src={propertyArt(property)} className="size-12" />
+        <span className="min-w-0 flex-1">
           <span className="block text-xl leading-tight">{property.name}</span>
           <span className={cn("block text-base leading-tight", info.mortgaged ? "text-rose-300" : "text-white/80")}>
             {property.kind === "lot" && `${levelText(info.level)} · `}
@@ -75,7 +85,9 @@ function PropertyRow({ view, info, only, onOpen, send, locked, explain, confirm 
                 explain={explain}
                 onClick={() => run(action)}
               >
-                <span>{MANAGE_LABEL[action]}</span>
+                <span className="flex items-center gap-1">
+                  <Sign src={ACTION_ICON[action]} /> {MANAGE_LABEL[action]}
+                </span>
                 <span className="text-pop-yellow">
                   {amount < 0 ? money(-amount) : `+${money(amount)}`}
                 </span>

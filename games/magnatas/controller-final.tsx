@@ -1,14 +1,16 @@
 "use client";
 
-import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, cn } from "@party-games/ui";
+import { finalPose, medalArt, rowFrame } from "./art";
 import type { PanelProps } from "./controller-props";
+import { Mark, Mascot } from "./look";
 import { money } from "./text";
 
 export function Final({ view, me, players, nameOf }: PanelProps) {
   const mine = view.standings.find((s) => s.playerId === me.id);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-      <Icon name="trophy" className="shrink-0 self-center text-6xl text-pop-yellow" />
+      <Mascot pose={finalPose(mine?.place, mine?.out ?? null)} className="h-32 self-center" />
       <h2 className="shrink-0 text-center text-3xl leading-tight text-pop-yellow">
         {!mine
           ? "Fim de partida"
@@ -24,9 +26,12 @@ export function Final({ view, me, players, nameOf }: PanelProps) {
           return (
             <li
               key={row.playerId}
-              className={cn("flex items-center gap-2 rounded-2xl px-2 py-1", row.playerId === me.id ? "bg-emerald-700" : "bg-ink-3")}
+              className={cn("flex items-center gap-2 px-1", row.playerId === me.id && "text-pop-yellow")}
+              style={rowFrame()}
             >
-              <span className="w-8 shrink-0 text-center text-xl">{row.place === null ? "-" : `${row.place}º`}</span>
+              <span className="w-8 shrink-0 text-center text-xl">
+                {medalArt(row.place) ? <Mark src={medalArt(row.place) ?? ""} label={`${row.place}º`} /> : row.place === null ? "-" : `${row.place}º`}
+              </span>
               {player && <InlineAvatar player={player} className="text-2xl" />}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xl leading-tight">{nameOf(row.playerId)}</span>

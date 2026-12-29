@@ -6,6 +6,7 @@ import type { Goods, ManageAction, PlayerView, PropertyInfo, SeatInfo, Trade } f
 
 export type MainAction =
   | "setup"
+  | "pick"
   | "tv"
   | "jail"
   | "roll"
@@ -21,6 +22,7 @@ export type MainAction =
 /** What the "Jogo" tab has to show to this player. */
 export function mainAction(view: PlayerView, meId: string): MainAction {
   if (view.phase === "setup") return "setup";
+  if (view.phase === "pick") return "pick";
   if (view.phase === "final") return "final";
   if (view.phase === "show" || view.phase === "order") return "tv";
   if (view.spectator) return "watch";
@@ -33,7 +35,7 @@ export function mainAction(view: PlayerView, meId: string): MainAction {
   return view.actorId === meId ? view.phase : "watch";
 }
 
-const DECIDING: readonly MainAction[] = ["jail", "roll", "buy", "free", "auction", "trade_answer", "debt"];
+const DECIDING: readonly MainAction[] = ["pick", "jail", "roll", "buy", "free", "auction", "trade_answer", "debt"];
 export const isDeciding = (action: MainAction): boolean => DECIDING.includes(action);
 
 /**
@@ -76,7 +78,7 @@ export function viewSignature(view: PlayerView): string {
     view.phase,
     view.stepSeq,
     view.log.at(-1)?.seq,
-    view.seats.map((s) => s.cash),
+    view.seats.map((s) => [s.cash, s.token]),
     view.properties.map((p) => [p.ownerId, p.level, p.mortgaged]),
     view.auction,
     view.myTrade?.id,

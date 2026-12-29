@@ -3,9 +3,11 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
 import { useEffect, useState } from "react";
+import { ART } from "./art";
 import { propertyAt } from "./board";
 import { Face, GONE_COLOR, nameIn, playerOf, useCountdown } from "./host-common";
 import { clockText, groupChips } from "./host-logic";
+import { Mark, Token } from "./look";
 import { describeEvent, money } from "./text";
 import { propertyColor, propertyGroupName } from "./theme";
 import type { HostView, SeatInfo } from "./types";
@@ -31,53 +33,52 @@ function Row({ seat, view, player }: { seat: SeatInfo; view: HostView; player: P
   return (
     <li
       className={cn(
-        "flex h-[4.4rem] shrink-0 items-center gap-[0.5rem] rounded-2xl border-l-[0.6rem] px-[0.6rem] transition-colors",
+        "relative flex h-[4.2rem] shrink-0 items-center gap-[0.5rem] rounded-2xl border-l-[0.5rem] px-[0.5rem] transition-colors",
         debt ? "bg-rose-700 text-white" : turn ? "bg-pop-yellow text-ink" : "bg-ink-2/90 text-white",
         seat.out && "opacity-45",
       )}
       style={{ borderColor: player?.color ?? GONE_COLOR }}
     >
-      <span className="text-[2rem] leading-none">
+      <span className="text-[1.8rem] leading-none">
         <Face player={player} className={cn(player && !player.connected && "opacity-40 grayscale")} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-[0.4rem] text-[1.6rem] leading-none">
+        <p className="flex items-center gap-[0.4rem] text-[1.4rem] leading-none">
           <span className="truncate">{player?.name ?? "Jogador"}</span>
-          {seat.jailed && !seat.out && <Icon name="lock" label="Preso" className="shrink-0" />}
+          {seat.jailed && !seat.out && <Mark src={ART.jail} label="Preso" />}
           {player && !player.connected && <Icon name="plug" label="Sem conexão" className="shrink-0" />}
         </p>
-        <p className="mt-[0.3rem] flex items-center gap-[0.3rem] overflow-hidden whitespace-nowrap text-[1.15rem] leading-none">
+        <p className="mt-[0.3rem] flex items-center gap-[0.5rem] text-[1.8rem] leading-none">
+          <span className="shrink-0 tabular-nums">{money(seat.cash)}</span>
           {seat.out ? (
-            <span>{seat.out === "bankrupt" ? "Faliu" : "Desistiu"}</span>
+            <span className="text-[1.15rem]">{seat.out === "bankrupt" ? "Faliu" : "Desistiu"}</span>
           ) : debt ? (
-            <span>Dívida: falta {money(debt.missing)}</span>
+            <span className="truncate text-[1.15rem]">Falta {money(debt.missing)}</span>
           ) : (
-            <>
-              <span className="mr-[0.3rem]">
-                {seat.properties} prop.
-              </span>
+            // One mark per group with something; the complete ones are bigger.
+            <span className="flex min-w-0 flex-wrap items-center gap-[0.2rem]">
               {groupChips(view.properties, seat.playerId).map((chip) => (
                 <span
                   key={chip.id}
-                  className={cn("shrink-0 rounded-sm", chip.complete ? "h-[1.1rem] w-[1.6rem] border-2 border-white" : "size-[0.8rem]")}
+                  className={cn("shrink-0 rounded-sm", chip.complete ? "h-[0.95rem] w-[1.3rem] border-2 border-white" : "size-[0.75rem] border border-ink/60")}
                   style={{ background: propertyColor(propertyAt(chip.id)) }}
                   title={`${propertyGroupName(propertyAt(chip.id))}: ${chip.owned}`}
                 />
               ))}
-            </>
+            </span>
           )}
         </p>
       </div>
+      {seat.token !== null && <Token token={seat.token} color={player?.color ?? GONE_COLOR} className="h-[3.6rem]" />}
       {delta.amount !== 0 && (
         <span
           key={delta.key}
-          className={cn("shrink-0 animate-pop-in rounded-full px-[0.4rem] text-[1.4rem] leading-tight text-white", delta.amount > 0 ? "bg-emerald-600" : "bg-rose-600")}
+          className={cn("absolute right-[4rem] top-[0.3rem] animate-pop-in rounded-full px-[0.4rem] text-[1.3rem] leading-tight text-white", delta.amount > 0 ? "bg-emerald-600" : "bg-rose-600")}
         >
           {delta.amount > 0 ? "+" : ""}
           {money(delta.amount)}
         </span>
       )}
-      <span className="shrink-0 text-[2.2rem] leading-none tabular-nums">{money(seat.cash)}</span>
     </li>
   );
 }
@@ -85,7 +86,7 @@ function Row({ seat, view, player }: { seat: SeatInfo; view: HostView; player: P
 function Header({ view }: { view: HostView }) {
   const left = useCountdown(view.matchRemainingMs, 0);
   return (
-    <header className="flex shrink-0 items-center justify-between gap-[1rem] rounded-2xl bg-ink-3 px-[1rem] py-[0.3rem] text-[1.8rem] leading-tight text-white">
+    <header className="flex shrink-0 items-center justify-between gap-[1rem] rounded-2xl bg-ink-3 px-[0.8rem] py-[0.3rem] text-[1.5rem] leading-tight text-white">
       <span>Rodada {view.round}</span>
       {view.lastRound ? (
         <span className="rounded-full bg-rose-600 px-[0.8rem]">Última rodada!</span>
@@ -93,7 +94,7 @@ function Header({ view }: { view: HostView }) {
         <span className="tabular-nums">
           {left === null ? "Clássico" : (
             <>
-              <Icon name="timer" /> {clockText(left)}
+              <Mark src={ART.hourglass} /> {clockText(left)}
             </>
           )}
         </span>
@@ -104,7 +105,7 @@ function Header({ view }: { view: HostView }) {
 
 export function SidePanel({ view, players }: { view: HostView; players: readonly PublicPlayer[] }) {
   const nameOf = nameIn(players);
-  const history = view.log.slice(-5).reverse();
+  const history = view.log.slice(-4).reverse();
   return (
     <>
       <Header view={view} />
@@ -113,9 +114,9 @@ export function SidePanel({ view, players }: { view: HostView; players: readonly
           <Row key={seat.playerId} seat={seat} view={view} player={playerOf(players, seat.playerId)} />
         ))}
       </ol>
-      <ul className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-ink/75 px-[1rem] py-[0.3rem] text-white" aria-label="Últimos acontecimentos">
+      <ul className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-ink/75 px-[0.7rem] py-[0.3rem] text-white" aria-label="Últimos acontecimentos">
         {history.map((entry, i) => (
-          <li key={entry.seq} className={cn("leading-tight", i === 0 ? "py-[0.15rem] text-[1.5rem]" : "py-[0.1rem] text-[1.2rem] text-white/75")}>
+          <li key={entry.seq} className={cn("leading-tight", i === 0 ? "py-[0.15rem] text-[1.25rem]" : "py-[0.1rem] text-[1.05rem] text-white/75")}>
             {describeEvent(entry, nameOf)}
           </li>
         ))}

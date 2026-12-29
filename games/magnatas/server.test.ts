@@ -1,6 +1,6 @@
-import { createTestRoom, makeBot, makePlayer } from "@party-games/game-sdk/testing";
+import { createTestRoom, makeBot, makePlayer, simulateWithBots } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { FINAL_MS, ORDER_MS } from "./constants";
+import { FINAL_MS, ORDER_MS, PICK_DONE_MS, PICK_MS } from "./constants";
 import magnatas from "./server";
 import type { Input } from "./types";
 
@@ -22,7 +22,9 @@ describe("servidor", () => {
     send("b", { type: "start" });
     expect(room.events).toMatchObject([{ type: "rejected", playerId: "b" }]);
     send("a", { type: "start" });
-    room.advance(ORDER_MS);
+    send("a", { type: "pick", token: 0 });
+    send("b", { type: "pick", token: 1 });
+    room.advance(PICK_DONE_MS + ORDER_MS);
     expect(room.state.phase).toBe("roll");
     room.advance(45_000);
     expect(room.state.rollSeq).toBe(1);
@@ -31,7 +33,9 @@ describe("servidor", () => {
   it("desconectar encurta o relógio e voltar restaura", () => {
     const { room, send, players } = started();
     send("a", { type: "start" });
-    room.advance(ORDER_MS);
+    send("a", { type: "pick", token: 0 });
+    send("b", { type: "pick", token: 1 });
+    room.advance(PICK_DONE_MS + ORDER_MS);
     const actor = room.state.actorId ?? "a";
     const player = players.find((p) => p.id === actor) ?? vip();
     magnatas.onPlayerLeave(room, { ...player, connected: false }, "disconnected");
@@ -52,6 +56,7 @@ describe("servidor", () => {
     const room = createTestRoom(magnatas, players);
     magnatas.onStart(room);
     magnatas.onInput(room, vip(), { type: "start" });
+    room.advance(PICK_MS + PICK_DONE_MS);
     room.setPlayers(players.slice(1));
     magnatas.onPlayerLeave(room, vip(), "left");
     expect(room.state.phase).toBe("final");
@@ -59,6 +64,25 @@ describe("servidor", () => {
     room.advance(FINAL_MS);
     expect(room.endedWith).toMatchObject({ a: 0 });
     expect(room.endedWith?.bot1).toBeGreaterThan(0);
+  });
+
+  it("os bots escolhem peças livres sem disputar a mesma", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const players = [vip(), ...["b", "c", "d", "e", "f", "g", "h"].map((id) => makeBot(id))];
+      const room = createTestRoom(magnatas, players, { seed });
+      let asked = false;
+      simulateWithBots(magnatas, room, {
+        maxMs: PICK_MS,
+        onStep: () => {
+          if (!asked) magnatas.onInput(room, vip(), { type: "start" });
+          asked = true;
+        },
+      });
+      expect(room.events).toEqual([]);
+      const tokens = room.state.seats.filter((s) => s.playerId !== "a").map((s) => s.token);
+      expect(tokens).not.toContain(null);
+      expect(new Set(tokens).size).toBe(7);
+    }
   });
 
   it("só com bots começa sozinho; a mesa solo tem 4", () => {

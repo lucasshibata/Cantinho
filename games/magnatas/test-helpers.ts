@@ -198,11 +198,12 @@ export function checkInvariants(state: State): void {
   for (const p of PROPERTIES) {
     const h = state.holdings[p.id];
     if (!h) return fail(`no holding ${p.id}`);
+    if (h.ownerId && !state.layout.includes(p.id)) fail(`${p.id} has an owner out of the board`);
     if (h.ownerId && state.seats.find((s) => s.playerId === h.ownerId)?.out !== null)
       fail(`owner of ${p.id}`);
     if (h.level > 0) {
       if (p.kind !== "lot" || h.ownerId === null) return fail(`building on ${p.id}`);
-      const group = PROPERTIES.filter((q) => q.kind === "lot" && q.group === p.group).map(
+      const group = PROPERTIES.filter((q) => q.kind === "lot" && q.group === p.group && q.set === p.set).map(
         (q) => state.holdings[q.id],
       );
       for (const q of group) {
@@ -221,11 +222,14 @@ export function checkInvariants(state: State): void {
     }
   }
   if (state.phase === "setup") return;
+  const tokens = state.seats.flatMap((s) => s.token ?? []);
+  if (new Set(tokens).size !== tokens.length) fail("two players with the same piece");
+  if (state.phase !== "pick" && state.phase !== "final" && tokens.length !== state.seats.length) fail("somebody without a piece");
   if (state.phase === "auction" ? !state.auction : state.actorId !== null) {
     const seat = state.seats.find((s) => s.playerId === state.actorId);
     if (state.phase !== "auction" && seat?.out !== null) fail("waiting on somebody who can't act");
   }
-  if (["order", "show", "auction", "final"].includes(state.phase) && state.endsAt === null)
+  if (["pick", "order", "show", "auction", "final"].includes(state.phase) && state.endsAt === null)
     fail("no clock");
   if (
     ["jail", "roll", "buy", "free", "trade", "debt"].includes(state.phase) &&

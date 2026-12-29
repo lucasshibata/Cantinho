@@ -71,7 +71,7 @@ function fuzz(seed: number): { steps: number; phases: Set<string>; table: Table 
   };
 
   // Some properties from the start, so that groups and rents show up.
-  for (const p of PROPERTIES) if (random() < 0.5) table.holding(p.id).ownerId = pick(ids);
+  for (const p of PROPERTIES) if (table.state.layout.includes(p.id) && random() < 0.5) table.holding(p.id).ownerId = pick(ids);
 
   let steps = 0;
   for (; steps < 6_000 && state.phase !== "final"; steps++) {
@@ -103,25 +103,32 @@ function fuzz(seed: number): { steps: number; phases: Set<string>; table: Table 
   return { steps, phases, table };
 }
 
-describe("fuzz", () => {
-  it("nunca quebra, trava ou fura as regras", () => {
+/**
+ * One match per seed. The 60 seeds are split among the `fuzz-*.test.ts` files, which run side by side:
+ * each match has its own time limit, so a busy computer does not fail the test.
+ */
+export function fuzzSeeds(first: number, last: number): void {
+  describe("fuzz: nunca quebra, trava ou fura as regras", () => {
     const seen = new Set<string>();
-    for (let seed = 1; seed <= 60; seed++) {
-      const { phases, table } = fuzz(seed);
-      phases.forEach((p) => seen.add(p));
-      // Left alone, the match goes on: only a decision without a clock can wait forever.
-      const rolls = table.state.rollSeq;
-      const over = () => table.state.phase === "final";
-      for (let i = 0; i < 200 && !over(); i++) {
-        if (deadline(table.state) === null)
-          table.state.seats.forEach((s) => table.drop(s.playerId));
-        table.timeout();
-        checkInvariants(table.state);
-      }
-      if (table.state.phase !== "final")
-        expect(table.state.rollSeq, `seed ${seed}`).toBeGreaterThan(rolls);
-    }
-    for (const phase of ["auction", "trade", "debt", "buy", "jail", "final"])
-      expect(seen).toContain(phase);
-  }, 40_000);
-});
+    it.each(Array.from({ length: last - first + 1 }, (_, i) => first + i))(
+      "partida %i",
+      (seed) => {
+        const { phases, table } = fuzz(seed);
+        phases.forEach((p) => seen.add(p));
+        // Left alone, the match goes on: only a decision without a clock can wait forever.
+        const rolls = table.state.rollSeq;
+        const over = () => table.state.phase === "final";
+        for (let i = 0; i < 200 && !over(); i++) {
+          if (deadline(table.state) === null) table.state.seats.forEach((s) => table.drop(s.playerId));
+          table.timeout();
+          checkInvariants(table.state);
+        }
+        if (table.state.phase !== "final") expect(table.state.rollSeq, `seed ${seed}`).toBeGreaterThan(rolls);
+      },
+      30_000,
+    );
+    it("passa por todas as fases", () => {
+      for (const phase of ["auction", "trade", "debt", "buy", "jail", "final"]) expect(seen).toContain(phase);
+    });
+  });
+}

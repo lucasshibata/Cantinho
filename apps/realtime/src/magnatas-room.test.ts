@@ -50,6 +50,8 @@ describe("magnatas in a real room", () => {
     const vip = players[0]!;
     await until(vip, (v) => v.phase === "setup");
     vip.input({ type: "start" });
+    await until(vip, (v) => v.phase === "pick");
+    players.forEach((p, token) => p.input({ type: "pick", token }));
     await until(host, (v) => v.phase === "roll");
 
     const actor = players.find((p) => p.id === view(host).actorId)!;

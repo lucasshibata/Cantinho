@@ -23,9 +23,31 @@ export const UTILITY_FACTOR = [4, 10] as const;
 /* Trades and auctions */
 export const MAX_PROPOSALS = 3;
 export const BID_RAISES = [10, 50, 100] as const;
+/** Part of the winning bid for whoever landed there and declined, unless they win it themselves. */
+export const AUCTION_COMMISSION_PERCENT = 20;
 export const AUCTION_MS = 15_000;
 /** A bid brings the clock back up to this. */
 export const AUCTION_BID_MS = 6_000;
+
+/* Choosing the pieces */
+/** `Seat.token` is an index here. `a`: the word takes "a" in Portuguese. */
+export const TOKENS = [
+  { id: "cartola", name: "Cartola", a: true },
+  { id: "carrinho", name: "Carrinho", a: false },
+  { id: "bola", name: "Bola", a: true },
+  { id: "violao", name: "Violão", a: false },
+  { id: "cafeteira", name: "Cafeteira", a: true },
+  { id: "coco", name: "Coco", a: false },
+  { id: "tucano", name: "Tucano", a: false },
+  { id: "lambreta", name: "Lambreta", a: true },
+  { id: "abacaxi", name: "Abacaxi", a: false },
+  { id: "maleta", name: "Maleta", a: true },
+  { id: "galocha", name: "Galocha", a: true },
+  { id: "patins", name: "Patins", a: false },
+] as const;
+export const PICK_MS = 30_000;
+/** Everybody sees who took what. */
+export const PICK_DONE_MS = 2_500;
 
 /* Decision clocks */
 export const ROLL_MS = 45_000;
@@ -56,9 +78,14 @@ export const walkStepMs = (spaces: number): number => Math.min(STEP_MS, WALK_MAX
 
 export const LOG_SIZE = 12;
 
+export const auctionCommission = (price: number): number => Math.floor((price * AUCTION_COMMISSION_PERCENT) / 100);
+
 /* Bots */
 export const BOT_MIN_MS = 900;
 export const BOT_MAX_MS = 2_000;
+/** Bots let people choose their piece first. */
+export const BOT_PICK_MIN_MS = 3_500;
+export const BOT_PICK_MAX_MS = 9_000;
 export const BOT_BID_MIN_MS = 900;
 export const BOT_BID_MAX_MS = 3_200;
 /** Cash a bot tries to keep. */

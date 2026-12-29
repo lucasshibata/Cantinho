@@ -18,16 +18,18 @@ export interface MatchOptions {
 
 /**
  * What the match is waiting for.
- * setup -> order -> (jail | roll) -> show... -> buy? -> free -> next player... -> final.
+ * setup -> pick -> order -> (jail | roll) -> show... -> buy? -> free -> next player... -> final.
  * `auction`, `trade` and `debt` interrupt the turn, which then goes on where it was.
- * `order` and `show` are animations: nobody can act.
+ * `pick`: everybody chooses a piece at the same time. `order` and `show` are animations: nobody can act.
  */
 export type Phase =
-  "setup" | "order" | "jail" | "roll" | "show" | "buy" | "free" | "auction" | "trade" | "debt" | "final";
+  "setup" | "pick" | "order" | "jail" | "roll" | "show" | "buy" | "free" | "auction" | "trade" | "debt" | "final";
 
 export interface Seat {
   playerId: string;
   bot: boolean;
+  /** The piece on the board, index in `TOKENS`. Null until chosen (`pick`). */
+  token: number | null;
   cash: number;
   position: number;
   jailed: boolean;
@@ -82,6 +84,8 @@ export interface Auction {
   /** 0 = no bids yet. */
   price: number;
   leaderId: string | null;
+  /** Who declined it and gets the commission; null when it comes from somebody who left. */
+  declinedBy: string | null;
 }
 
 export type ArrestReason = "doubles" | "space" | "card";
@@ -101,7 +105,7 @@ export type Task =
   | { type: "leave_jail"; how: "double" | "fee" }
   | { type: "arrest"; why: ArrestReason }
   | { type: "after_roll"; again: boolean }
-  | { type: "auction"; property: number }
+  | { type: "auction"; property: number; declinedBy: string | null }
   | { type: "next_turn" }
   /** Back to a decision that was interrupted. `leftMs` null = no clock. */
   | { type: "resume"; phase: Phase; actorId: string | null; leftMs: number | null; limitMs: number };
@@ -110,7 +114,15 @@ export type Task =
 export type GameEvent =
   | { type: "rolled"; playerId: string; dice: [number, number] }
   | { type: "salary"; playerId: string }
-  | { type: "bought"; playerId: string; property: number; price: number; auction: boolean }
+  | {
+      type: "bought";
+      playerId: string;
+      property: number;
+      price: number;
+      auction: boolean;
+      /** Auctions: what whoever declined the property received. */
+      commission: { toId: string; amount: number } | null;
+    }
   /** An auction without bids. */
   | { type: "unsold"; property: number }
   /** `space`: where the debtor is (the property of a rent). `each` for each one in `toIds`; [] = bank. */
@@ -155,6 +167,8 @@ export interface DrawnCard {
 
 export interface State {
   phase: Phase;
+  /** In `pick`: everybody has a piece, the match is about to start. */
+  pickDone: boolean;
   options: MatchOptions;
   /** In turn order once the match starts. */
   seats: Seat[];
@@ -206,6 +220,8 @@ export type Input =
   /** VIP, `setup`. Only what changed. */
   | { type: "set_options"; options: Partial<MatchOptions> }
   | { type: "start" }
+  /** `pick`: confirms a piece, for good. */
+  | { type: "pick"; token: number }
   /** Also the attempt at a double in jail and the extra roll after a double. */
   | { type: "roll" }
   | { type: "jail_pay" }
@@ -239,6 +255,7 @@ export function isRejected(value: unknown): value is RejectedEvent {
 
 export interface SeatInfo {
   playerId: string;
+  token: number | null;
   cash: number;
   position: number;
   jailed: boolean;
@@ -271,6 +288,7 @@ export interface Standing {
 
 export interface HostView {
   phase: Phase;
+  pickDone: boolean;
   options: MatchOptions;
   /** In turn order. */
   seats: SeatInfo[];
@@ -278,7 +296,7 @@ export interface HostView {
   layout: number[];
   /** All 28, by id. */
   properties: PropertyInfo[];
-  /** Null in `setup`, `order` and `final`. */
+  /** Null in `setup`, `pick`, `order` and `final`. */
   turnId: string | null;
   /** Who has to decide now. */
   actorId: string | null;

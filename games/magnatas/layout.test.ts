@@ -1,19 +1,66 @@
 import { seededRandom } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { STANDARD_LAYOUT, nextTerminal, shuffledLayout, spaceOn } from "./board";
+import { PROPERTIES, STANDARD_LAYOUT, dearestOf, nextTerminal, shuffledLayout, siblings, spaceAt, spaceOn, type Property } from "./board";
 import { cardTone, DECKS } from "./cards";
 import { Table } from "./test-helpers";
 
 const CORNERS = [0, 10, 20, 30];
 
 describe("casas embaralhadas", () => {
-  it("cada partida tem as mesmas 40 casas em outra ordem, com as 4 pontas no lugar", () => {
-    const boards = Array.from({ length: 20 }, (_, i) => shuffledLayout(seededRandom(i + 1)));
+  const boards = Array.from({ length: 200 }, (_, i) => shuffledLayout(seededRandom(i + 1)));
+  const key = (id: number) => {
+    const s = spaceAt(id);
+    return s.kind === "lot" ? `${s.group} ${s.price}` : s.kind === "card" ? s.deck : s.kind === "tax" ? s.name : s.kind;
+  };
+
+  it("todo tabuleiro tem os mesmos tipos e preços do documento, com as 4 pontas no lugar", () => {
+    const standard = STANDARD_LAYOUT.map(key).sort();
     for (const layout of boards) {
-      expect([...layout].sort((a, b) => a - b)).toEqual(STANDARD_LAYOUT);
+      expect(new Set(layout).size).toBe(40);
+      expect(layout.map(key).sort()).toEqual(standard);
       for (const corner of CORNERS) expect(layout[corner]).toBe(corner);
     }
-    expect(new Set(boards.map((b) => b.join())).size).toBe(20);
+    expect(new Set(boards.map((b) => b.join())).size).toBe(200);
+  });
+
+  it("cada cor fica junta, no mesmo lado, com no máximo uma casa entre duas dela", () => {
+    for (const layout of boards) {
+      for (const p of PROPERTIES.filter((q) => q.kind === "lot" && layout.includes(q.id))) {
+        const at = siblings(p.id).map((q) => layout.indexOf(q.id)).sort((a, b) => a - b);
+        expect(at[0]).toBeGreaterThan(-1);
+        for (let i = 1; i < at.length; i++) expect((at[i] as number) - (at[i - 1] as number)).toBeLessThanOrEqual(2);
+        expect(new Set(at.map((i) => Math.floor(i / 10))).size).toBe(1);
+      }
+    }
+  });
+
+  it("todos os conjuntos aparecem, e nomes não se repetem", () => {
+    const seen = new Set(boards.flat());
+    for (const p of PROPERTIES) expect(seen.has(p.id)).toBe(true);
+    expect(new Set(PROPERTIES.map((p) => p.name)).size).toBe(PROPERTIES.length);
+    for (const p of PROPERTIES) {
+      const size = p.kind === "terminal" ? 4 : p.kind === "lot" && !["brown", "blue"].includes(p.group) ? 3 : 2;
+      expect(siblings(p.id)).toHaveLength(size);
+    }
+  });
+
+  it("propriedade fora da partida não aparece nem aceita ação", () => {
+    const t = new Table({ options: { shuffle: true } }).start();
+    const away = PROPERTIES.find((p) => !t.state.layout.includes(p.id)) as Property;
+    expect(t.host().properties).toHaveLength(28);
+    expect(t.host().properties.some((p) => p.id === away.id)).toBe(false);
+    for (const type of ["mortgage", "redeem"] as const) expect(t.act("a", { type, property: away.id }).ok).toBe(false);
+    const goods = { cash: 0, jailCards: 0, properties: [] };
+    t.state.phase = "free";
+    t.state.actorId = "a";
+    t.refuse("a", { type: "propose", toId: "b", give: { ...goods, cash: 10 }, want: { ...goods, properties: [away.id] } });
+  });
+
+  it("as cartas levam à propriedade mais cara da cor, seja qual for o conjunto", () => {
+    for (const layout of boards) {
+      expect(spaceOn(layout, dearestOf(layout, "blue"))).toMatchObject({ group: "blue", price: 400 });
+      expect(spaceOn(layout, dearestOf(layout, "red"))).toMatchObject({ group: "red", price: 240 });
+    }
   });
 
   it("a opção desligada mantém a ordem do documento", () => {
@@ -24,9 +71,7 @@ describe("casas embaralhadas", () => {
   it("compra, aluguel e carta valem para a casa que está na posição", () => {
     const t = new Table({ options: { shuffle: true } });
     t.start();
-    // Position 3 gets "Torre do Horizonte" (39) and position 39 what was there.
-    const at = t.state.layout.indexOf(39);
-    t.state.layout[at] = t.state.layout[3] as number;
+    // Position 3 gets "Torre do Horizonte" (39).
     t.state.layout[3] = 39;
     t.state.seats.forEach((s) => (s.position = 3));
     t.state.phase = "buy";

@@ -96,7 +96,7 @@ Regras de ouro:
 
 ## Tutoriais (antes da partida)
 
-Tela no estilo Mario Party entre o lobby e a partida: a TV mostra em loop 3 a 6 cenas animadas e os celulares mostram os controles e "Estou pronto!". Têm tutorial todos os jogos menos Ping Pong, Boliche e, por enquanto, o Magnatas (espera a arte). Sem rodada de treino e sem narração (decisões do usuário): legendas e sons.
+Tela no estilo Mario Party entre o lobby e a partida: a TV mostra em loop 3 a 6 cenas animadas e os celulares mostram os controles e "Estou pronto!". Têm tutorial todos os jogos menos Ping Pong, Boliche e, por enquanto, o Magnatas. Sem rodada de treino e sem narração (decisões do usuário): legendas e sons.
 
 - **Fase `tutorial`** (`RoomPhase`), só quando o jogo tem `hasTutorial: true` no `server.ts` **e** é iniciado pelo lobby; "Jogar de novo" no placar vai direto para `playing`. O jogo só é criado (`GameSession`) quando a partida abre: nada muda nas regras.
 - Servidor (`party-room.ts`, bloco "Tutorial"): `TutorialState` com os humanos sentados e os prontos; snapshot `tutorial: { gameId, playerIds, readyIds, startsInMs }`. Mensagens `TutorialReady {ready}` (dá para desfazer) e `SkipTutorial` (TV ou VIP; `StartGame` nesta fase é recusado, para um toque duplo em "Começar!" não pular o tutorial). Com todos os **conectados** prontos, a partida abre depois de `TUTORIAL_START_DELAY_MS` (2,5 s); desmarcar ou entrar alguém cancela. Quem entra na sala durante o tutorial joga (até `maxPlayers`); quem cai não é esperado, mas mantém o lugar (o jogo recebe `onPlayerLeave("disconnected")` logo após começar). Os bots só são criados quando a partida abre. Testes em `tutorial-room.test.ts`.
@@ -210,7 +210,7 @@ Front e servidor realtime são separados (duas imagens no `Dockerfile`; o `docke
 ## Seletor de jogos (hub)
 
 - Cada jogo do lobby (`game-picker.tsx`, TV e celular do VIP) é um bloco em pixel art: a moldura `apps/web/public/hub/game-card.webp` (696x200, arte do usuário com o encaixe do ícone apagado, porque os ícones já têm moldura) é desenhada em 9-slice pela classe `.game-card-frame` de `globals.css` (`border-image`, cantos de 40 px, `--frame` define a espessura; na TV é maior). Selecionado: anel amarelo, `scale` e `brightness`.
-- Ícones quadrados de 256 px em `apps/web/public/hub/<id-do-jogo>.webp`, ligados em `apps/web/src/games/hub-art.ts` (`gameIconUrl`); jogo sem ícone mostra só o texto. Um jogo com pasta de arte própria pode guardar o ícone nela (o Caleidoscópio usa `caleidoscopio/hub-icon.webp`). Os jogos clássicos têm ícone (o Rei das Lendas usa `rei-das-lendas/hub-icon.webp`, o Bingo `bingo/hub-icon.webp`, o Tijolinhos `tijolinhos/hub-icon.webp` a Noite de Trívia `noite-de-trivia/hub-icon.webp`, o Ventania `ventania/hub-icon.webp` o Last One `last-one/hub-icon.webp` e a Rota Estelar `rota-estelar/hub-icon.webp`); faltam o Magnatas e os de movimento (Ping Pong e Boliche), ainda sem prompt.
+- Ícones quadrados de 256 px em `apps/web/public/hub/<id-do-jogo>.webp`, ligados em `apps/web/src/games/hub-art.ts` (`gameIconUrl`); jogo sem ícone mostra só o texto. Um jogo com pasta de arte própria pode guardar o ícone nela (o Caleidoscópio usa `caleidoscopio/hub-icon.webp`). Os jogos clássicos têm ícone (o Rei das Lendas usa `rei-das-lendas/hub-icon.webp`, o Bingo `bingo/hub-icon.webp`, o Tijolinhos `tijolinhos/hub-icon.webp` a Noite de Trívia `noite-de-trivia/hub-icon.webp`, o Ventania `ventania/hub-icon.webp` o Last One `last-one/hub-icon.webp` , a Rota Estelar `rota-estelar/hub-icon.webp` e o Magnatas `magnatas/hub-icon.webp`); faltam os de movimento (Ping Pong e Boliche), ainda sem prompt.
 - Nome, descrição e etiquetas são texto do código, nunca desenhados na arte. O nome usa o estilo dos títulos (`title-pop`, o mesmo do "Cantinho"). As outras fontes estão em "Fontes", abaixo.
 - Na TV são 3 jogos por linha, com ícones de `size-44` (~196 px em 1080p), e o lobby usa a largura toda (`max-w-[104rem]`), para ler do sofá. No celular, 1 por linha com ícone de `size-20`.
 - Arte nova: o usuário gera com fundo magenta; o Claude recorta (flood fill a partir das bordas, para não apagar rosa de dentro do desenho), corta justo e converte para `.webp`.
@@ -261,7 +261,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | [`games/ventania/CLAUDE.md`](games/ventania/CLAUDE.md) | Ventania | 3 a 6 | Ilhas voadoras no estilo Catan: dados, bases nas nuvens, trocas |
 | [`games/last-one/CLAUDE.md`](games/last-one/CLAUDE.md) | Last One | 2 a 8 | Cartas: combine cor, número ou símbolo e avise "Last!" |
 | [`games/rota-estelar/CLAUDE.md`](games/rota-estelar/CLAUDE.md) | Rota Estelar | 2 a 4 | Tabuleiro no estilo ludo: 4 naves da órbita ao Portal |
-| [`games/magnatas/CLAUDE.md`](games/magnatas/CLAUDE.md) | Magnatas | 2 a 8 | Compra, aluguel e negociação de propriedades; sem tutorial, arte nem sons ainda |
+| [`games/magnatas/CLAUDE.md`](games/magnatas/CLAUDE.md) | Magnatas | 2 a 8 | Compra, aluguel e negociação de propriedades; sem tutorial nem sons gravados ainda |
 
 ## Como adicionar ou remover um jogo
 

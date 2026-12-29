@@ -1,11 +1,13 @@
 "use client";
 
-import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, cn } from "@party-games/ui";
 import { useState } from "react";
+import { ART, ICON, rowFrame } from "./art";
 import { propertyAt } from "./board";
 import { currentRentText, groupProperties } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
 import { Action } from "./controller-ui";
+import { Art, Sign, Token } from "./look";
 import { money } from "./text";
 import { propertyColor } from "./theme";
 import type { PropertyInfo } from "./types";
@@ -57,7 +59,7 @@ export function PlayersPanel(props: PanelProps & { onOpen(id: number): void }) {
             seat.jailCards > 0 && `${seat.jailCards} Saída Livre`,
           ].filter(Boolean);
           return (
-            <li key={seat.playerId} className={cn("rounded-2xl bg-ink-3", seat.out && "opacity-60")}>
+            <li key={seat.playerId} className={cn(seat.out && "opacity-60")} style={rowFrame()}>
               <button
                 type="button"
                 aria-expanded={open === seat.playerId}
@@ -71,20 +73,21 @@ export function PlayersPanel(props: PanelProps & { onOpen(id: number): void }) {
                     {[`${seat.properties} prop.`, ...states].join(" · ")}
                   </span>
                 </span>
+                {seat.token !== null && <Token token={seat.token} color={player?.color} className="h-10" />}
                 <span className="shrink-0 text-xl text-pop-yellow tabular-nums">{money(seat.cash)}</span>
               </button>
               {open === seat.playerId && <Owned items={owned(seat.playerId)} all={view.properties} onOpen={onOpen} />}
             </li>
           );
         })}
-        <li className="rounded-2xl bg-ink-3">
+        <li style={rowFrame()}>
           <button
             type="button"
             aria-expanded={open === BANK}
             onClick={() => toggle(BANK)}
             className="flex min-h-12 w-full touch-manipulation items-center gap-2 px-2 text-left text-xl"
           >
-            <Icon name="coins" className="text-2xl" />
+            <Art src={ART.bank} className="size-9" />
             <span className="flex-1">Banco</span>
             <span className="text-base text-white/70">{owned(BANK).length} sem dono</span>
           </button>
@@ -105,7 +108,7 @@ export function PlayersPanel(props: PanelProps & { onOpen(id: number): void }) {
             })
           }
         >
-          Desistir da partida
+          <Sign src={ICON.quit} /> Desistir da partida
         </Action>
       )}
     </>

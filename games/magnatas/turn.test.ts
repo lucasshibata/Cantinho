@@ -13,6 +13,8 @@ describe("começo e turnos", () => {
     t.do("a", { type: "set_options", options: { startCash: 2000 } });
     expect(t.seat("c").cash).toBe(2000);
     t.do("a", { type: "start" });
+    expect(t.state.phase).toBe("pick");
+    t.timeout().timeout();
     expect(t.state.phase).toBe("order");
     expect(t.host().remainingMs).toBeNull();
     t.timeout();

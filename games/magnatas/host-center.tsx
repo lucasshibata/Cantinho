@@ -2,15 +2,17 @@
 
 import { StillDie, useDiceThrow } from "@party-games/dice";
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, cn } from "@party-games/ui";
+import { cn } from "@party-games/ui";
 import { useState } from "react";
-import { spaceOn } from "./board";
+import { ART, cardArt, cardFrame, deckBack, eventArt, poseFor, propertyArt } from "./art";
+import { isProperty, spaceOn } from "./board";
 import { cardAt, cardTone } from "./cards";
-import { ClockBar, nameIn } from "./host-common";
+import { DICE_SKIN } from "./dice-skin";
+import { ClockBar, nameIn, playerOf } from "./host-common";
 import { Deed } from "./host-deed";
 import { PAWN_MARGIN } from "./host-logic";
+import { Art, Mark, Mascot } from "./look";
 import { describeEvent, money, waitingText } from "./text";
-import { DICE_SKIN } from "./theme";
 import type { DrawnCard, HostView } from "./types";
 
 /** The two dice of the match, thrown in 3D at every roll. The tray stays mounted during the match. */
@@ -45,23 +47,24 @@ export function useShownCard(view: HostView, walking: boolean): DrawnCard | null
 }
 
 const DECK_NAME = { manchete: "Manchete", envelope: "Envelope" } as const;
-/** Red takes, blue gives, purple only moves the pawn. */
-const TONE_COLOR = { bad: "#b91c1c", good: "#1d4ed8", move: "#6d28d9" } as const;
 
+/** Red takes, blue gives, purple only moves the pawn. */
 function CardFace({ card, player }: { card: DrawnCard; player: string }) {
   const drawn = cardAt(card.deck, card.card);
-  const { title, text } = drawn;
   return (
     <article
       key={card.seq}
-      className="w-[41.8cqw] animate-pop-in rounded-[1.4cqw] border-[0.6cqw] border-white p-[1.8cqw] text-center"
-      style={{ background: TONE_COLOR[cardTone(drawn)] }}
+      className="flex w-[38.5cqw] animate-pop-in items-center gap-[1cqw] text-center"
+      style={cardFrame(cardTone(drawn), "4.6cqw", "2.6cqw")}
     >
-      <p className="text-[2.2cqw] leading-none">
-        <Icon name={card.deck === "manchete" ? "scroll" : "cards"} /> {DECK_NAME[card.deck]} para {player}
-      </p>
-      <h3 className="mt-[1.1cqw] text-balance text-[4cqw] leading-none">{title}</h3>
-      <p className="mt-[1.1cqw] text-balance text-[2.6cqw] leading-tight">{text}</p>
+      <Art src={cardArt(card.deck, card.card)} className="size-[11.5cqw]" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[2cqw] leading-none">
+          {DECK_NAME[card.deck]} para {player}
+        </p>
+        <h3 className="mt-[0.9cqw] text-balance text-[3.3cqw] leading-none text-pop-yellow">{drawn.title}</h3>
+        <p className="mt-[0.9cqw] text-balance text-[2.4cqw] leading-tight">{drawn.text}</p>
+      </div>
     </article>
   );
 }
@@ -87,40 +90,63 @@ export function Center({
   const latest = shown.log.at(-1);
   const buying = !busy && view.phase === "buy" ? view.seats.find((s) => s.playerId === view.actorId) : undefined;
 
+  const buyingSpace = buying ? spaceOn(view.layout, buying.position) : null;
+  const waited = playerOf(players, view.actorId);
+
   let feature: React.ReactNode = null;
-  if (card) feature = <CardFace card={card} player={nameOf(card.playerId)} />;
-  else if (buying) {
+  // The drawing next to the feature.
+  let picture = eventArt(latest);
+  if (card) {
+    feature = <CardFace card={card} player={nameOf(card.playerId)} />;
+    picture = null;
+  } else if (buyingSpace && isProperty(buyingSpace)) {
     feature = (
-      <div className="text-[1.6cqw]">
-        <Deed key={buying.position} id={spaceOn(view.layout, buying.position).id} />
+      <div className="text-[1.55cqw]">
+        <Deed key={buyingSpace.id} id={buyingSpace.id} />
       </div>
     );
+    picture = propertyArt(buyingSpace);
   } else if (latest) {
+    if (view.phase === "trade") picture = ART.deal;
     feature = (
-      <div className="flex max-w-[46.1cqw] flex-col items-center gap-[1.4cqw]">
-        {view.phase === "trade" && <Icon name="handshake" className="text-[10.1cqw] text-pop-yellow" />}
-        {view.phase !== "trade" && (
-          <p key={latest.seq} className="animate-pop-in text-balance rounded-[1.4cqw] bg-ink/75 p-[1.8cqw] text-center text-[3cqw] leading-tight">
-            {describeEvent(latest, nameOf)}
-          </p>
-        )}
-      </div>
+      <p key={latest.seq} className="max-w-[36cqw] animate-pop-in text-balance rounded-[1.4cqw] bg-ink/75 p-[1.8cqw] text-center text-[3cqw] leading-tight">
+        {describeEvent(latest, nameOf)}
+      </p>
     );
   }
 
+  // Two columns: whose turn it is at the left, what happened at the right.
   return (
-    <div className="flex size-full flex-col items-center gap-[0.9cqw]" style={{ padding: `${PAWN_MARGIN}cqw` }}>
-      {tray}
-      <p className="flex min-h-[5.4cqw] items-center text-balance text-center text-[2.7cqw] leading-none text-pop-yellow" role="status">
-        {phrase}
-      </p>
-      <ClockBar remainingMs={view.remainingMs} limitMs={view.limitMs} stepSeq={view.stepSeq} className="max-w-[36cqw] text-[2.4cqw]" />
-      <div className="flex min-h-0 flex-1 items-center justify-center">{feature}</div>
-      {view.options.pot && (
-        <p className="shrink-0 rounded-full bg-ink/75 px-[1.4cqw] py-[0.3cqw] text-[2.2cqw] leading-none">
-          <Icon name="coins" /> Prêmio da Praça Livre: {money(shown.pot)}
+    <div className="flex size-full gap-[1cqw]" style={{ padding: `${PAWN_MARGIN}cqw` }}>
+      <div className="flex w-[25.5cqw] shrink-0 flex-col items-center gap-[1cqw] pt-[0.6cqw]">
+        <div className="flex items-center gap-[0.8cqw]">
+          <Art src={deckBack("manchete")} className="h-[3.6cqw] -rotate-6" />
+          {tray}
+          <Art src={deckBack("envelope")} className="h-[3.6cqw] rotate-6" />
+        </div>
+        <p className="flex min-h-[8cqw] items-center text-balance text-center text-[2.5cqw] leading-none text-pop-yellow" role="status">
+          {phrase}
         </p>
-      )}
+        <ClockBar remainingMs={view.remainingMs} limitMs={view.limitMs} stepSeq={view.stepSeq} className="px-[0.6cqw] text-[2.4cqw]" />
+        <Mascot pose={poseFor(busy ? "show" : view.phase, latest, !busy && waited?.connected === false)} className="mt-auto w-[14cqw]" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-[0.8cqw]">
+        <div className={cn("flex min-h-0 w-full flex-1 items-center justify-center gap-[0.6cqw]", !buyingSpace && "flex-col gap-[1.4cqw]")}>
+          {picture && (
+            <Art
+              key={`${latest?.seq}${picture}`}
+              src={picture}
+              className={cn("animate-pop-in", buyingSpace ? "order-last w-[12.5cqw]" : "h-[15cqw]")}
+            />
+          )}
+          {feature}
+        </div>
+        {view.options.pot && (
+          <p className="shrink-0 rounded-full bg-ink/75 px-[1.4cqw] py-[0.3cqw] text-[2.1cqw] leading-none">
+            <Mark src={ART.pot} /> Prêmio da Praça Livre: {money(shown.pot)}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
