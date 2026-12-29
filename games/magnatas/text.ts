@@ -56,7 +56,7 @@ export function describeEvent(event: GameEvent, nameOf: NameOf): string {
     case "card":
       return `${who} tirou a carta "${cardAt(event.deck, event.card).title}"`;
     case "arrested":
-      return event.why === "doubles" ? `Terceira dupla: ${who} foi para a Detenção` : `${who} foi para a Detenção`;
+      return `${who} foi para a Detenção`;
     case "freed": {
       const how = { double: "com uma dupla", fee: "pagando $50", card: "com a carta Saída Livre" }[event.how];
       return `${who} saiu da Detenção ${how}`;

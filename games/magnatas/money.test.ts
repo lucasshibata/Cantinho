@@ -152,7 +152,7 @@ describe("critério 9: dívidas", () => {
   it("patrocinador sem dinheiro: divide entre os credores, arredondado para baixo", () => {
     const t = table().stack("manchete", 10);
     t.seat("a").cash = 35;
-    t.place("a", 5).roll(1, 2);
+    t.place("a", 6).roll(1, 2);
     expect(t.seat("a").out).toBe("bankrupt");
     expect([t.seat("b").cash, t.seat("c").cash]).toEqual([1517, 1517]);
   });
@@ -315,7 +315,7 @@ describe("desistir em cada fase", () => {
   it("um dos credores do patrocinador desistindo abaixa a dívida", () => {
     const t = table().stack("manchete", 10).give("a", 1);
     t.seat("a").cash = 30;
-    t.place("a", 5).roll(1, 2);
+    t.place("a", 6).roll(1, 2);
     expect(t.state.phase).toBe("debt");
     quit(t, "b");
     expect(t.seat("a").cash).toBe(5);

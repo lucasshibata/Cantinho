@@ -2,7 +2,7 @@
 export const SALARY = 200;
 export const JAIL_FEE = 50;
 export const JAIL_ATTEMPTS = 3;
-/** This many doubles in a row send the player to jail. */
+/** The last double of a turn: it moves the pawn as usual, but gives no other roll. */
 export const MAX_DOUBLES = 3;
 export const HOTEL = 5;
 

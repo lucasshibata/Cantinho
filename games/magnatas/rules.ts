@@ -276,10 +276,7 @@ function rollDice(state: State, ctx: Ctx, seat: Seat): void {
   } else {
     if (double) state.doubles++;
     state.again = false;
-    state.tasks =
-      state.doubles >= MAX_DOUBLES
-        ? [...head, { type: "arrest", why: "doubles" }]
-        : [...head, ...move, { type: "after_roll", again: double }];
+    state.tasks = [...head, ...move, { type: "after_roll", again: double && state.doubles < MAX_DOUBLES }];
   }
   pump(state, ctx);
 }

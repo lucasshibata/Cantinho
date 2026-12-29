@@ -1,17 +1,17 @@
-import { BOARD_SIZE, PROPERTIES, levelCost, mortgageValue, propertyAt, siblings } from "./board";
+import { BOARD_SIZE, CORNERS, LONG_SIDE, PROPERTIES, SHORT_SIDE, levelCost, mortgageValue, propertyAt, siblings } from "./board";
 import { GROUP_RENT_PERCENT, HOTEL, LOT_RENT_PERCENT, TERMINAL_RENT, UTILITY_FACTOR } from "./constants";
 import { money } from "./text";
 import type { PropertyInfo } from "./types";
 
 /* Pure helpers of the TV screen. All board measures are percentages of the board WIDTH. */
 
-/** Width over height. Wide, so the names have room. */
-export const BOARD_ASPECT = 1.57;
-export const BOARD_HEIGHT = 100 / BOARD_ASPECT;
-export const CORNER_W = 15;
-export const CORNER_H = 10.2;
-const CELL_W = (100 - 2 * CORNER_W) / 9;
-const CELL_H = (BOARD_HEIGHT - 2 * CORNER_H) / 9;
+/** Side of the square corners, and how deep every space is. */
+export const CORNER = 10;
+/** Every space between corners is the same 2 x 3 piece, lying down on the left and right sides. */
+export const CELL = (100 - 2 * CORNER) / LONG_SIDE;
+export const BOARD_HEIGHT = 2 * CORNER + SHORT_SIDE * CELL;
+/** Width over height. */
+export const BOARD_ASPECT = 100 / BOARD_HEIGHT;
 
 export type Side = "left" | "top" | "right" | "bottom" | "corner";
 
@@ -23,21 +23,38 @@ export interface Rect {
   side: Side;
 }
 
-const offset = (index: number, corner: number, cell: number): number => (index === 0 ? 0 : corner + (index - 1) * cell);
-const length = (index: number, corner: number, cell: number): number => (index % 10 === 0 ? corner : cell);
+const offset = (index: number): number => (index === 0 ? 0 : CORNER + (index - 1) * CELL);
 
 /** "Início" at the bottom left, then clockwise. */
 export function spaceRect(position: number): Rect {
   const i = ((position % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
-  const [col, row] = i <= 10 ? [0, 10 - i] : i <= 20 ? [i - 10, 0] : i <= 30 ? [10, i - 20] : [40 - i, 10];
-  const side: Side = i % 10 === 0 ? "corner" : i < 10 ? "left" : i < 20 ? "top" : i < 30 ? "right" : "bottom";
+  const [, jail, parking, arrest] = CORNERS;
+  const [right, bottom] = [LONG_SIDE + 1, SHORT_SIDE + 1];
+  const [col, row] = i <= jail ? [0, jail - i] : i <= parking ? [i - jail, 0] : i <= arrest ? [right, i - parking] : [BOARD_SIZE - i, bottom];
+  const isCorner = CORNERS.some((corner) => corner === i);
+  const side: Side = isCorner ? "corner" : i < jail ? "left" : i < parking ? "top" : i < arrest ? "right" : "bottom";
   return {
-    x: offset(col, CORNER_W, CELL_W),
-    y: offset(row, CORNER_H, CELL_H),
-    w: length(col, CORNER_W, CELL_W),
-    h: length(row, CORNER_H, CELL_H),
+    x: offset(col),
+    y: offset(row),
+    w: col % right === 0 ? CORNER : CELL,
+    h: row % bottom === 0 ? CORNER : CELL,
     side,
   };
+}
+
+/** Widest letter spacing of the font of the names, in em. */
+const LETTER = 0.5;
+/** Names from this length on may need three lines: smaller letters. */
+const LONG_NAME = 18;
+/** Room for the name in a space: the short side, without the lines and the frame (of the owner or of the art). */
+const NAME_ROOM = { free: CELL - 1, framed: CELL - 1.65 };
+
+/** Letters of a name on the board, so its longest word fits. `wide`: lying down, with the name under the icon. */
+export function nameSize(name: string, framed: boolean, wide: boolean): number {
+  const most = name.length >= LONG_NAME ? 1.28 : 1.4;
+  if (wide) return framed ? 1.25 : most;
+  const longest = Math.max(...name.split(" ").map((word) => word.length));
+  return Math.min(most, NAME_ROOM[framed ? "framed" : "free"] / (longest * LETTER));
 }
 
 /** Footprint of a piece; the drawing is taller and goes up from it. */
@@ -57,11 +74,11 @@ export const PAWN_MARGIN = PAWN_SIZE - PAWN_OVERLAP + 0.3;
  */
 export function pawnSpot(position: number, index: number, count: number): { x: number; y: number } {
   const { x, y, w, h, side } = spaceRect(position);
-  const sideways = side === "left" || side === "right";
-  const along = Math.min(count, side === "corner" ? 4 : sideways ? 2 : 3);
-  const slide = ((index % along) - (along - 1) / 2) * PAWN_SIZE;
+  const along = Math.min(count, side === "corner" ? 4 : 2);
+  const gap = side === "corner" ? Math.min(PAWN_SIZE * CORNER_SLIDE, (w - PAWN_SIZE) / 3) : PAWN_SIZE;
+  const slide = ((index % along) - (along - 1) / 2) * gap;
   const row = Math.floor(index / along) * PAWN_SIZE;
-  if (side === "corner") return { x: x + w / 2 + slide * CORNER_SLIDE, y: y + 0.7 + PAWN_SIZE / 2 + row * CORNER_ROW };
+  if (side === "corner") return { x: x + w / 2 + slide, y: y + 0.7 + PAWN_SIZE / 2 + row * CORNER_ROW };
   const depth = PAWN_SIZE / 2 - PAWN_OVERLAP + row;
   if (side === "left") return { x: x + w + depth, y: y + h / 2 + slide };
   if (side === "right") return { x: x - depth, y: y + h / 2 + slide };

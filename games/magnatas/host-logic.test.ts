@@ -1,17 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { BOARD_SIZE } from "./board";
-import { BOARD_HEIGHT, PAWN_SIZE, deedRows, groupChips, pawnSpot, spaceRect } from "./host-logic";
+import { BOARD_SIZE, CORNERS } from "./board";
+import { BOARD_HEIGHT, PAWN_SIZE, deedRows, groupChips, nameSize, pawnSpot, spaceRect } from "./host-logic";
 
 describe("board geometry", () => {
   it("starts at the bottom left and goes clockwise", () => {
     expect(spaceRect(0).x).toBe(0);
     expect(spaceRect(0).y).toBeGreaterThan(BOARD_HEIGHT * 0.8);
-    expect(spaceRect(10)).toMatchObject({ x: 0, y: 0 });
+    expect(spaceRect(7)).toMatchObject({ x: 0, y: 0 });
     expect(spaceRect(20).x).toBeGreaterThan(80);
     expect(spaceRect(20).y).toBe(0);
-    expect(spaceRect(30).x).toBeGreaterThan(80);
-    expect(spaceRect(30).y).toBeGreaterThan(BOARD_HEIGHT * 0.8);
-    expect(spaceRect(39).x).toBeCloseTo(spaceRect(11).x);
+    expect(spaceRect(27).x).toBeGreaterThan(80);
+    expect(spaceRect(27).y).toBeGreaterThan(BOARD_HEIGHT * 0.8);
+    expect(spaceRect(39).x).toBeCloseTo(spaceRect(8).x);
+  });
+
+  it("has square corners and every other space of the same size", () => {
+    for (let position = 0; position < BOARD_SIZE; position++) {
+      const { w, h, side } = spaceRect(position);
+      expect(side === "corner").toBe(CORNERS.some((corner) => corner === position));
+      if (side === "corner") expect(w).toBeCloseTo(h);
+      else expect(Math.max(w, h) / Math.min(w, h)).toBeCloseTo(1.5);
+      expect(Math.max(w, h)).toBeCloseTo(10);
+    }
   });
 
   it("fills the rectangle", () => {
@@ -46,6 +56,15 @@ describe("board geometry", () => {
         }
       }
     }
+  });
+});
+
+describe("names on the board", () => {
+  it("shrinks only for a long word, and more when there is a frame", () => {
+    expect(nameSize("Rua do Siri", true, false)).toBe(1.4);
+    expect(nameSize("Avenida das Mangueiras", false, false)).toBeLessThan(1.28);
+    expect(nameSize("Avenida das Mangueiras", true, false)).toBeLessThan(nameSize("Avenida das Mangueiras", false, false));
+    expect(nameSize("Companhia de Telefone", false, true)).toBe(1.28);
   });
 });
 

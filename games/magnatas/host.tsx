@@ -15,7 +15,7 @@ import { useGameSounds } from "./use-game-sounds";
 import { useWalk } from "./use-walk";
 
 /** The board takes the height the shell leaves; the panel takes the rest of the width. */
-const BOARD_WIDTH = `min((100dvh - 9rem) * ${BOARD_ASPECT}, 75vw)`;
+const BOARD_WIDTH = `min((100dvh - 9rem) * ${BOARD_ASPECT}, 77vw)`;
 
 /** While `busy`, keeps what was on the screen before: results wait for their animation. */
 function useHeld<T>(value: T, busy: boolean): T {

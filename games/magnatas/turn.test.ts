@@ -39,8 +39,8 @@ describe("começo e turnos", () => {
     expect(t.state.phase).toBe("free");
     expect(t.state.again).toBe(true);
     t.refuse("a", { type: "end" });
-    t.roll(1, 2);
-    expect(t.seat("a").position).toBe(9);
+    t.roll(1, 3);
+    expect(t.seat("a").position).toBe(10);
   });
 });
 
@@ -54,16 +54,16 @@ describe("critério 1: Início", () => {
   });
 
   it("ir para a Detenção não rende, pela casa nem por carta", () => {
-    const t = table().place("a", 27).roll(1, 2);
-    expect(t.seat("a")).toMatchObject({ position: 10, jailed: true, cash: 1500 });
+    const t = table().place("a", 24).roll(1, 2);
+    expect(t.seat("a")).toMatchObject({ position: 7, jailed: true, cash: 1500 });
     expect(t.state.turnId).toBe("b");
     const card = table().stack("manchete", 5).place("a", 33).roll(1, 2);
-    expect(card.seat("a")).toMatchObject({ position: 10, jailed: true, cash: 1500 });
+    expect(card.seat("a")).toMatchObject({ position: 7, jailed: true, cash: 1500 });
   });
 
   it("as cartas que avançam ao Início dão $200 no total, e recuar não rende", () => {
     for (const [deck, card, from] of [
-      ["manchete", 0, 5],
+      ["manchete", 0, 6],
       ["envelope", 11, 14],
     ] as const) {
       const t = table().stack(deck, card).place("a", from).roll(1, 2);
@@ -76,26 +76,30 @@ describe("critério 1: Início", () => {
 });
 
 describe("critério 2: terceira dupla", () => {
-  it("vai para a Detenção sem andar pelo resultado", () => {
+  it("anda normalmente, mas não rola de novo (decisão do usuário: não prende)", () => {
     const t = table().give("a", 6, 12).roll(3, 3);
     t.roll(3, 3);
     expect(t.seat("a").position).toBe(12);
     t.roll(2, 2);
-    expect(t.seat("a")).toMatchObject({ position: 10, jailed: true });
+    expect(t.seat("a")).toMatchObject({ position: 16, jailed: false });
+    expect(t.state.phase).toBe("buy");
+    t.do("a", { type: "buy" }).settle();
+    expect(t.state).toMatchObject({ phase: "free", again: false, turnId: "a" });
+    t.refuse("a", { type: "roll" });
+    t.do("a", { type: "end" }).settle();
     expect(t.state.turnId).toBe("b");
-    expect(t.state.log.map((e) => e.type)).toContain("arrested");
-    expect(t.holding(16).ownerId).toBeNull();
+    expect(t.state.log.map((e) => e.type)).not.toContain("arrested");
   });
 
   it("ser preso encerra o turno mesmo depois de uma dupla", () => {
-    const t = table().place("a", 26).roll(2, 2);
+    const t = table().place("a", 23).roll(2, 2);
     expect(t.state.turnId).toBe("b");
   });
 });
 
 /** Puts `a` in jail on their turn. */
 function jailed(t = table()): Table {
-  t.place("a", 27).roll(1, 2);
+  t.place("a", 24).roll(1, 2);
   for (const id of ["b", "c"]) {
     t.do(id, { type: "roll" }).settle();
     if (t.state.phase === "buy") t.do(id, { type: "decline" });
@@ -108,7 +112,7 @@ function jailed(t = table()): Table {
 /** `b` and `c` out of the way: their turns end untouched. */
 function inJail(options = {}): Table {
   const t = new Table(options).start();
-  Object.assign(t.seat("a"), { position: 10, jailed: true });
+  Object.assign(t.seat("a"), { position: 7, jailed: true });
   t.state.turnId = "a";
   t.state.phase = "jail";
   return t;
@@ -116,8 +120,8 @@ function inJail(options = {}): Table {
 
 describe("Detenção", () => {
   it("critério 3: sair com dupla avança mas não dá nova rolagem", () => {
-    const t = jailed().roll(1, 1);
-    expect(t.seat("a")).toMatchObject({ position: 12, jailed: false });
+    const t = jailed().roll(2, 2);
+    expect(t.seat("a")).toMatchObject({ position: 11, jailed: false });
     expect(t.state.phase).toBe("buy");
     t.do("a", { type: "decline" });
     t.wait(20_000).settle();
@@ -128,7 +132,7 @@ describe("Detenção", () => {
 
   it("falhar mantém preso, com as ações livres", () => {
     const t = inJail().give("a", 1, 3).roll(1, 2);
-    expect(t.seat("a")).toMatchObject({ jailed: true, position: 10, attempts: 1 });
+    expect(t.seat("a")).toMatchObject({ jailed: true, position: 7, attempts: 1 });
     expect(t.state.phase).toBe("free");
     expect(t.state.log.map((e) => e.type)).toContain("no_double");
     t.refuse("a", { type: "roll" });
@@ -140,7 +144,7 @@ describe("Detenção", () => {
     const t = inJail();
     t.seat("a").attempts = 2;
     t.roll(1, 2);
-    expect(t.seat("a")).toMatchObject({ jailed: false, position: 13, cash: 1450 });
+    expect(t.seat("a")).toMatchObject({ jailed: false, position: 10, cash: 1450 });
     expect(t.state.phase).toBe("buy");
   });
 
@@ -149,9 +153,9 @@ describe("Detenção", () => {
     Object.assign(t.seat("a"), { attempts: 2, cash: 10 });
     t.roll(1, 2);
     expect(t.state.phase).toBe("debt");
-    expect(t.seat("a").position).toBe(10);
+    expect(t.seat("a").position).toBe(7);
     t.do("a", { type: "mortgage", property: 39 }).settle();
-    expect(t.seat("a")).toMatchObject({ jailed: false, position: 13, cash: 160 });
+    expect(t.seat("a")).toMatchObject({ jailed: false, position: 10, cash: 160 });
     expect(t.state.phase).toBe("buy");
   });
 
@@ -160,7 +164,7 @@ describe("Detenção", () => {
     paid.do("a", { type: "jail_pay" });
     expect(paid.state.phase).toBe("roll");
     expect(paid.seat("a").cash).toBe(1450);
-    paid.give("a", 12).roll(1, 1);
+    paid.give("a", 11).roll(2, 2);
     expect(paid.state.again).toBe(true);
 
     const card = inJail().giveJailCard("a");
@@ -218,7 +222,7 @@ describe("cartas e impostos", () => {
   });
 
   it("avançar até uma casa e resolver o destino", () => {
-    const t = table().stack("manchete", 1).place("a", 5).roll(1, 2);
+    const t = table().stack("manchete", 1).place("a", 6).roll(1, 2);
     expect(t.seat("a").position).toBe(24);
     expect(t.state.phase).toBe("buy");
     const lap = table().stack("manchete", 2).place("a", 33).roll(1, 2);
@@ -226,7 +230,7 @@ describe("cartas e impostos", () => {
   });
 
   it("Baldeação paga o dobro ao dono do próximo terminal", () => {
-    const t = table().give("b", 15).stack("manchete", 3).place("a", 5).roll(1, 2);
+    const t = table().give("b", 15).stack("manchete", 3).place("a", 6).roll(1, 2);
     expect(t.seat("a").position).toBe(15);
     expect(t.seat("a").cash).toBe(1450);
     expect(t.seat("b").cash).toBe(1550);
@@ -241,7 +245,7 @@ describe("cartas e impostos", () => {
   });
 
   it("reforma cobra por casa e por hotel", () => {
-    const t = table().give("a", 1, 3).stack("manchete", 7).place("a", 5);
+    const t = table().give("a", 1, 3).stack("manchete", 7).place("a", 6);
     t.holding(1).level = 5;
     t.holding(3).level = 4;
     t.roll(1, 2);
@@ -249,13 +253,13 @@ describe("cartas e impostos", () => {
   });
 
   it("Saída Livre fica com o jogador", () => {
-    const t = table().stack("manchete", 6).place("a", 5).roll(1, 2);
+    const t = table().stack("manchete", 6).place("a", 6).roll(1, 2);
     expect(t.seat("a").jailCards).toEqual(["manchete"]);
     expect(t.state.decks.manchete).toHaveLength(11);
   });
 
   it("patrocinador paga a cada um; aniversário recebe de cada um", () => {
-    const t = table().stack("manchete", 10).place("a", 5).roll(1, 2);
+    const t = table().stack("manchete", 10).place("a", 6).roll(1, 2);
     expect([t.seat("a").cash, t.seat("b").cash, t.seat("c").cash]).toEqual([1450, 1525, 1525]);
     const birthday = table().stack("envelope", 4).place("a", 14).roll(1, 2);
     expect([birthday.seat("a").cash, birthday.seat("b").cash, birthday.seat("c").cash]).toEqual([
@@ -267,7 +271,7 @@ describe("cartas e impostos", () => {
     for (const deck of ["manchete", "envelope"] as const) {
       DECKS[deck].forEach((_, card) => {
         const t = table().stack(deck, card);
-        t.place("a", deck === "manchete" ? 5 : 14).roll(1, 2);
+        t.place("a", deck === "manchete" ? 6 : 14).roll(1, 2);
         expect(["free", "buy", "roll"]).toContain(t.state.phase);
       });
     }

@@ -14,8 +14,9 @@ O documento do usuário, `prompt-jogo-magnatas.md`, é a fonte das regras. Aqui 
 - pontos da sala: quem faliu é classificado pela ordem de queda (o último a falir fica logo abaixo de quem sobrou); quem desiste ou sai da sala fica sem colocação e sem pontos;
 - o tutorial fica para quando a arte existir (`hasTutorial` desligado);
 - **tabuleiro sorteado:** a cada partida mudam as ruas que entram e o lugar delas, menos as 4 pontas; as da mesma cor ficam próximas, e cartas, companhias e outras casas podem cair entre elas. É diferente do documento;
+- **terceira dupla seguida não prende** (o documento manda para a Detenção): o peão anda e resolve a casa normalmente, só não rola de novo (`MAX_DOUBLES`). Não faz sentido punir a sorte;
 - carta que tira algo é vermelha, carta que dá algo é azul (a cor não é do baralho);
-- tabuleiro retangular e painel dos jogadores estreito, para ler os nomes.
+- tabuleiro retangular e painel dos jogadores estreito, para ler os nomes; 6 casas em cada lateral e 12 em cima e embaixo (o documento tem 9 por lado), para todas terem o mesmo tamanho, com as 4 pontas quadradas. Por isso a Detenção fica na posição 7 e o "Vá para a Detenção" na 27 (no documento, 10 e 30); a ordem das outras casas não muda.
 
 **Interpretações do Claude** (confirmar se incomodar):
 - as opções são escolhidas pelo VIP na fase `setup`, dentro do jogo, como nos outros jogos;
@@ -32,7 +33,7 @@ O documento do usuário, `prompt-jogo-magnatas.md`, é a fonte das regras. Aqui 
 - sem nenhuma pessoa na partida (só bots restando), ela acaba e vale o maior patrimônio;
 - o relógio da partida não para nas pausas;
 - cada cor tem 3 conjuntos de ruas e as companhias têm 2 pares; a partida usa um de cada. Os conjuntos de uma cor têm os mesmos preços e a mesma cor, para não mudar o equilíbrio. Terminais, cartas e impostos são sempre os do documento;
-- cada lado do tabuleiro tem 2 cores e 1 terminal, com no máximo uma casa entre duas da mesma cor (`shuffledLayout`);
+- cada lado do tabuleiro tem 1 terminal; as laterais têm 1 cor (sempre de 3 ruas, então marrom e azul nunca caem ali) e os lados compridos 3, com no máximo uma casa entre duas da mesma cor (`shuffledLayout`). Com o sorteio desligado, a ordem do documento faz a Detenção cair no meio das cianos e o "Vá para a Detenção" no meio das amarelas;
 - "Avenida do Cinema" e "Torre do Horizonte" podem não estar na partida: as duas cartas que levavam a elas levam à propriedade vermelha e à azul mais cara;
 - o VIP pode desligar em "Tabuleiro sorteado" (ligado por padrão), que volta às ruas e à ordem do documento;
 - carta que só move o peão é roxa; ir ao Início conta como azul e ir para a Detenção como vermelha (`cardTone`).
@@ -41,7 +42,7 @@ O documento do usuário, `prompt-jogo-magnatas.md`, é a fonte das regras. Aqui 
 
 - `constants.ts` (**todos os números ajustáveis**), `board.ts` (casas, grupos, custos, caminhos), `cards.ts`, `types.ts` (contrato entre servidor e telas).
 - `property.ts`: consultas e contas puras (aluguel, patrimônio, o que bloqueia cada botão, liquidação). `flow.ts`: esperas, fila de tarefas, turno, dívida, falência. `trade.ts`: trocas. `rules.ts`: estado inicial, `parseInput`, `applyInput`, `onTimeout`, saídas e conexão. `standings.ts`, `views.ts`, `bot.ts`, `server.ts` (um relógio só).
-- **Casa não é posição:** `state.layout[posição]` diz qual casa (`Space.id`) está ali. `Seat.position` e `Motion` são posições; propriedades, leilão, histórico e cartas usam o id da casa. Para ir de uma à outra: `spaceOn(layout, position)`. As pontas (0, 10, 20 e 30) têm os dois iguais. Ids de 40 em diante são os conjuntos alternativos (`MORE_LOTS`, `MORE_UTILITIES`): `PROPERTIES` tem **todas** as propriedades, e só as que estão em `layout` participam. Para criar outro conjunto, basta acrescentar os nomes. Nos testes, `Table` vem sem embaralhar.
+- **Casa não é posição:** `state.layout[posição]` diz qual casa (`Space.id`) está ali. `Seat.position` e `Motion` são posições; propriedades, leilão, histórico e cartas usam o id da casa. Para ir de uma à outra: `spaceOn(layout, position)`. As pontas ficam nas posições `CORNERS` (0, 7, 20 e 27), com os ids 0, 10, 20 e 30; `JAIL` é posição. Ids de 40 em diante são os conjuntos alternativos (`MORE_LOTS`, `MORE_UTILITIES`): `PROPERTIES` tem **todas** as propriedades, e só as que estão em `layout` participam. Para criar outro conjunto, basta acrescentar os nomes. Nos testes, `Table` vem sem embaralhar.
 - **Fila de tarefas** (`state.tasks`): o turno é uma fila de passos (`Task`); `pump` executa um por um até um deles esperar alguém ou uma animação. Efeitos entram na **frente** da fila.
 - **Interrupções:** leilão, troca e dívida no meio de uma decisão guardam a decisão numa tarefa `resume` com o tempo que faltava; assim o relógio do turno pausa e tudo volta ao lugar.
 - **Relógio:** `endsAt` da decisão; se quem decide caiu, vale `min(endsAt, droppedAt + 10 s)`, e voltar restaura o prazo original.
@@ -51,8 +52,9 @@ O documento do usuário, `prompt-jogo-magnatas.md`, é a fonte das regras. Aqui 
 
 ## Telas
 
-- **Arte** (pixel art gerada pelo usuário em 8 folhas sobre magenta, mais os cenários da TV e do celular, com prompts do Claude; 165 `.webp` em `apps/web/public/magnatas/`, caminhos em `art.ts`; `art.test.ts` confere se cada arquivo existe e se nenhum sobra):
-  - `casas/`: pontas, 4 terminais, 4 companhias, impostos e baralhos. As ruas não têm desenho no tabuleiro: a faixa da cor é só das casinhas, grandes para ver do sofá (`HOUSE_SIZE`); o usuário testou o desenho ali e ele as escondia. Nome comprido usa letra menor (`LONG_NAME`). Linhas do tabuleiro em azul-escuro (`LINE`), a pedido dele.
+- **Arte** (pixel art gerada pelo usuário em 11 folhas sobre magenta, mais os cenários da TV e do celular, com prompts do Claude; 183 `.webp` em `apps/web/public/magnatas/`, caminhos em `art.ts`; `art.test.ts` confere se cada arquivo existe e se nenhum sobra):
+  - `fundos/`: o chão de cada casa do tabuleiro. Ruas (`groundArt`, uma por cor, 246x376): vistas de cima, com a faixa do piso no alto; o código gira a mesma imagem para os 4 lados. Pontas (362x362): cena e placa vazia para o nome, mais baixa no Início. Terminais, serviços, baralhos, impostos e hipotecada: moldura 9-slice (`spaceFrame`) da espessura da moldura do dono, que a cobre. O Claude remontou as peças no recorte (as ruas vieram quadradas e as placas, baixas).
+  - `casas/`: ícones dos terminais, companhias, impostos e baralhos, por cima do fundo; os das pontas só aparecem no centro e no painel. As ruas não têm prédio desenhado no tabuleiro: a faixa da cor é só das casinhas, grandes para ver do sofá (`HOUSE_SIZE`); o usuário testou o desenho ali e ele as escondia. A letra do nome diminui para a palavra mais comprida caber (`nameSize`, `host-logic.ts`). Linhas do tabuleiro em azul-escuro (`LINE`), a pedido dele.
   - `ruas/<cor>-<conjunto>`: um desenho por **conjunto**, na mesma caixa (191x192), na compra, no leilão e na escritura do celular. Conjunto novo em `MORE_LOTS` precisa de desenho.
   - `cartas/`: um por carta, na ordem de `DECKS` (`CARD_ART`); Saída Livre, Detenção e Início repetem desenho. Carta nova precisa de desenho.
   - `capivara/`: a **capivara magnata**, 10 poses na mesma caixa (183x203); `poseFor` escolhe pela fase e pelo último acontecimento, e `eventArt` o desenho ao lado dele.
@@ -62,10 +64,11 @@ O documento do usuário, `prompt-jogo-magnatas.md`, é a fonte das regras. Aqui 
 - **Sons** (`sounds.ts`, puro, com teste): 29 MP3 em `apps/web/public/magnatas/sons/`, gerados pelo usuário na ElevenLabs com prompts do Claude, só na TV. `volume`, `offset` e `length` (parte audível, em segundos) medidos nos arquivos: trocou um, confira os três. `use-game-sounds.ts` lê o `log` da tela que está aparecendo (`shown`, que espera dados e peão): o que chega junto soa em sequência, sem repetir o mesmo som na mesma mudança (uma liquidação vende muitas coisas de uma vez). Lances e peças tocam na hora. Os dados soam no lançamento, o sino da dupla quando pousam, e o passo quando a peça chega a cada casa. A última rodada toca no lugar da vez.
 - **Botões do celular** (`Action`, `controller-ui.tsx`): a cor diz o que fazem. Verde confirma (com desenho de apertado), vermelho recusa ou desiste, âmbar é lance, roxo é troca, azul é o resto, cinza está bloqueado e explica o motivo ao toque. Botão pequeno de lista ou escolha: `chip(on)`, âmbar quando ligado.
 - Use `Art`/`Mark`/`Mascot` (`look.tsx`), nunca `<img>` direto: tentam de novo se a rede falhar (`use-art.ts`). Nomes e valores são sempre texto. Cores em `theme.ts`. Dado 3D de `packages/dice`.
-- **Dono da casa:** moldura na cor da pessoa, com uma linha escura por dentro (separa da faixa do grupo quando as cores são iguais), e o avatar dela pendurado na borda de fora do tabuleiro. A cor sozinha não basta: jogador e grupo podem ter a mesma.
-- Hipotecada: papel cinza e selo no lugar das casinhas ou do desenho; só as ruas de cima e de baixo têm espaço para a etiqueta "Hipoteca".
+- **Dono da casa:** moldura na cor da pessoa, com uma linha escura por dentro (separa da faixa do grupo quando as cores são iguais), e o avatar dela pendurado na borda de fora do tabuleiro (nas laterais, no canto de cima da casa, para o nome caber embaixo). A cor sozinha não basta: jogador e grupo podem ter a mesma.
+- Nas laterais, casa com preço e sem dono põe o ícone ao lado do nome (`beside`), porque não há altura para tudo.
+- Hipotecada: papel cinza (moldura de correntes nas companhias) e selo no lugar das casinhas ou do desenho; só as ruas de cima e de baixo têm espaço para a etiqueta "Hipoteca".
 - Centro em duas colunas: à esquerda dados, frase, relógio e capivara; à direita carta, escritura ou o último acontecimento.
-- Medidas do tabuleiro em `host-logic.ts` (`BOARD_ASPECT`, `CORNER_*`), em % da largura. As peças (`Token`: desenho de `pecas/<id>` com o pedestal pintado na cor da pessoa pela máscara `<id>-base`) ficam na borda de dentro da casa, sobre a mesa, e nunca em cima do nome (`pawnSpot`, com teste); o centro reserva essa faixa (`PAWN_MARGIN`). Nas pontas ficam sobre o ícone.
+- Medidas do tabuleiro em `host-logic.ts` (`CORNER`, `BOARD_ASPECT`), em % da largura: pontas de 10 x 10 e as outras 36 casas de 6,67 x 10 (2:3), deitadas nas laterais. As peças (`Token`: desenho de `pecas/<id>` com o pedestal pintado na cor da pessoa pela máscara `<id>-base`) ficam na borda de dentro da casa, sobre a mesa, e nunca em cima do nome (`pawnSpot`, com teste); o centro reserva essa faixa (`PAWN_MARGIN`). Nas pontas ficam sobre a cena.
 - O Início fica no canto de baixo à esquerda e o sentido é horário.
 - Celular em pé (obrigatório). Durante uma animação ele segura a última tela (`shownView`): dados e cartas aparecem primeiro na TV.
 - TV: `host.tsx`, `host-center.tsx` (dados, frase, carta, escritura), `host-panel.tsx` (placar e histórico), `host-screens.tsx` (opções, ordem, leilão, final), `host-pick.tsx` (peças), `board-view.tsx` e `use-walk.ts` (o peão anda casa por casa). Celular: `controller*.tsx`, com contas puras em `controller-logic.ts`.

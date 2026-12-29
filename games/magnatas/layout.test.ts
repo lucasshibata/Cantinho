@@ -1,10 +1,8 @@
 import { seededRandom } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { PROPERTIES, STANDARD_LAYOUT, dearestOf, nextTerminal, shuffledLayout, siblings, spaceAt, spaceOn, type Property } from "./board";
+import { CORNERS, PROPERTIES, STANDARD_LAYOUT, dearestOf, nextTerminal, shuffledLayout, siblings, spaceAt, spaceOn, type Property } from "./board";
 import { cardTone, DECKS } from "./cards";
 import { Table } from "./test-helpers";
-
-const CORNERS = [0, 10, 20, 30];
 
 describe("casas embaralhadas", () => {
   const boards = Array.from({ length: 200 }, (_, i) => shuffledLayout(seededRandom(i + 1)));
@@ -18,7 +16,7 @@ describe("casas embaralhadas", () => {
     for (const layout of boards) {
       expect(new Set(layout).size).toBe(40);
       expect(layout.map(key).sort()).toEqual(standard);
-      for (const corner of CORNERS) expect(layout[corner]).toBe(corner);
+      expect(CORNERS.map((corner) => spaceOn(layout, corner).kind)).toEqual(["start", "jail", "parking", "arrest"]);
     }
     expect(new Set(boards.map((b) => b.join())).size).toBe(200);
   });
@@ -29,9 +27,16 @@ describe("casas embaralhadas", () => {
         const at = siblings(p.id).map((q) => layout.indexOf(q.id)).sort((a, b) => a - b);
         expect(at[0]).toBeGreaterThan(-1);
         for (let i = 1; i < at.length; i++) expect((at[i] as number) - (at[i - 1] as number)).toBeLessThanOrEqual(2);
-        expect(new Set(at.map((i) => Math.floor(i / 10))).size).toBe(1);
+        expect(CORNERS.some((corner) => corner > (at[0] as number) && corner < (at.at(-1) as number))).toBe(false);
       }
     }
+  });
+
+  it("a ordem do documento continua, só com duas pontas em outra posição", () => {
+    expect(CORNERS).toEqual([0, 7, 20, 27]);
+    expect(CORNERS.map((corner) => STANDARD_LAYOUT[corner])).toEqual([0, 10, 20, 30]);
+    const rest = STANDARD_LAYOUT.filter((id) => id % 10 !== 0);
+    expect(rest).toEqual([...rest].sort((a, b) => a - b));
   });
 
   it("todos os conjuntos aparecem, e nomes não se repetem", () => {

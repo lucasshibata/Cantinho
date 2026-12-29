@@ -38,7 +38,7 @@ describe("bot", () => {
 
   it("na Detenção sai cedo e fica quando o tabuleiro está perigoso", () => {
     const t = table().giveJailCard("a");
-    Object.assign(t.seat("a"), { jailed: true, position: 10 });
+    Object.assign(t.seat("a"), { jailed: true, position: 7 });
     t.state.phase = "jail";
     expect(inputOf(t, "a")).toEqual({ type: "jail_card" });
     for (const id of Object.keys(t.state.holdings).map(Number)) t.holding(id).ownerId = "b";

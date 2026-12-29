@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { PROPERTIES, type Deck, type Group, type Property, type Space } from "./board";
+import { BOARD, PROPERTIES, type Deck, type Group, type Property, type Space } from "./board";
 import type { CardTone } from "./cards";
 import { HOTEL, TOKENS } from "./constants";
 import { PAPER, TABLE } from "./theme";
@@ -107,10 +107,32 @@ const companyArt = (company: Property & { kind: keyof typeof COMPANY_ART }): str
 export const propertyArt = (property: Property): string =>
   property.kind === "lot" ? url(`ruas/${COLOR[property.group]}-${property.set}`) : companyArt({ ...property, kind: property.kind });
 
-/** What goes inside the space on the board. Null for lots: there the name needs all the room. */
+/** Picture that fills a street or a corner of the board; streets come with the color strip at the top. */
+export function groundArt(space: Space): string | null {
+  switch (space.kind) {
+    case "lot":
+      return url(`fundos/${COLOR[space.group]}`);
+    case "start":
+      return url("fundos/inicio");
+    case "jail":
+      return url("fundos/detencao");
+    case "parking":
+      return url("fundos/praca");
+    case "arrest":
+      return url("fundos/prisao");
+    default:
+      return null;
+  }
+}
+
+/** Icon inside the space on the board. Null where the ground already is the drawing. */
 export function spaceArt(space: Space): string | null {
   switch (space.kind) {
     case "lot":
+    case "start":
+    case "jail":
+    case "parking":
+    case "arrest":
       return null;
     case "terminal":
     case "utility":
@@ -119,8 +141,6 @@ export function spaceArt(space: Space): string | null {
       return space.name === "Taxa de Luxo" ? ART.luxuryTax : ART.incomeTax;
     case "card":
       return ART[space.deck];
-    default:
-      return ART[space.kind];
   }
 }
 
@@ -193,6 +213,21 @@ export const cardFrame = (tone: CardTone, size: string, inset: string) => frame(
 export const deedFrame = (size: string, inset: string) => frame(FRAME.deed, 62, size, inset, PAPER);
 export const panelFrame = (size: string, inset: string) => frame(FRAME.panel, 50, size, inset, TABLE);
 
+/** Frames of the spaces of the board that are not streets nor corners. */
+const SPACE_FRAME = {
+  terminal: { src: url("fundos/terminal"), slice: 42, color: "#dfe7ef" },
+  utility: { src: url("fundos/servico"), slice: 39, color: "#f3f0fd" },
+  manchete: { src: url("fundos/manchete"), slice: 34, color: "#faf6ee" },
+  envelope: { src: url("fundos/envelope"), slice: 26, color: "#fffcf4" },
+  tax: { src: url("fundos/imposto"), slice: 37, color: "#e8fbf0" },
+  mortgaged: { src: url("fundos/hipotecada"), slice: 41, color: "#b8b0a0" },
+} as const;
+export function spaceFrame(space: Space, mortgaged: boolean, size: string): CSSProperties | null {
+  if (groundArt(space)) return null;
+  const { src, slice, color } = SPACE_FRAME[mortgaged ? "mortgaged" : space.kind === "card" ? space.deck : (space.kind as "terminal" | "utility" | "tax")];
+  return { ...frame(src, slice, size, "0px", color), borderRadius: 0 };
+}
+
 const BUTTON = {
   green: { src: FRAME.button, slice: 26, color: "#1a7a3a" },
   red: { src: FRAME.refuse, slice: 22, color: "#96191c" },
@@ -220,6 +255,8 @@ export const ALL_ART: readonly string[] = [
   ...new Set([
     // The frames first: they hold the texts.
     ...Object.values(FRAME),
+    ...BOARD.flatMap((space) => groundArt(space) ?? []),
+    ...Object.values(SPACE_FRAME).map((f) => f.src),
     ...Object.values(ART),
     ...Object.values(ICON),
     ...[1, 2, 3, 4, 5, 6].map(dieArt),

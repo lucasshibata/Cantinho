@@ -88,7 +88,7 @@ export interface Auction {
   declinedBy: string | null;
 }
 
-export type ArrestReason = "doubles" | "space" | "card";
+export type ArrestReason = "space" | "card";
 
 /** What the match still has to do, in order. Some of these stop to wait for somebody. */
 export type Task =

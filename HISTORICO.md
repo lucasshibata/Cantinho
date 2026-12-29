@@ -2,6 +2,12 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-29, Magnatas: três duplas não prendem mais.** Na terceira dupla seguida o jogador anda e resolve a casa normalmente, e o turno termina sem nova rolagem; antes ia para a Detenção. Diferente do documento. Pedido do usuário.
+
+- **2026-12-29, Magnatas: casas ilustradas.** 3 imagens do usuário viraram 18 `.webp` em `fundos/`: um piso por cor de rua, molduras para terminais, serviços, cartas, impostos e hipotecadas, e uma cena em cada ponta. As folhas originais foram apagadas, a pedido. Regras não mudaram. Conferido no Chrome (1920x1080 e 1280x720, 24 tabuleiros sorteados). Pedido do usuário. **Falta ver na TV.**
+
+- **2026-12-29, Magnatas: casas do mesmo tamanho.** As laterais passaram de 9 para 6 casas e os lados de cima e de baixo de 9 para 12 (o total continua 40): todas têm o mesmo tamanho e as 4 pontas são quadradas. A Detenção foi para a posição 7 e o "Vá para a Detenção" para a 27; preços e efeitos não mudaram. O conteúdo do centro encolheu e a letra dos nomes se ajusta à palavra mais comprida. Prepara a arte das casas. Conferido no Chrome (1920x1080, 1366x650 e 1280x720, 24 tabuleiros sorteados). Pedido do usuário. **Falta ver na TV.**
+
 - **2026-12-29, Magnatas: sons gravados.** Os sons sintetizados da TV deram lugar a 29 MP3 da ElevenLabs, gerados pelo usuário com prompts do Claude e renomeados. Agora cada acontecimento tem o seu som, e o que acontece junto (salário e aluguel, por exemplo) toca em sequência; antes só um tocava. Volumes medidos nos arquivos; regras não mudaram. Pedido do usuário. **Falta ouvir na TV.**
 
 - **2026-12-29, Magnatas: telas da TV sem barra de rolagem.** A escolha das peças passou a ter sempre a altura livre da janela, com as peças encolhendo; as telas de opções e de ordem ficaram mais compactas. Medido no Chrome de 1920x1080 a 1366x650. Pedido do usuário.

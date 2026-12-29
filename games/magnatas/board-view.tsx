@@ -3,23 +3,24 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { cn } from "@party-games/ui";
 import type { CSSProperties, ReactNode } from "react";
-import { ART, panelFrame, spaceArt } from "./art";
+import { ART, groundArt, panelFrame, spaceArt, spaceFrame } from "./art";
 import { isProperty, spaceOn, type Space } from "./board";
 import { HOTEL } from "./constants";
 import { Face, GONE_COLOR, playerOf } from "./host-common";
-import { BOARD_ASPECT, BOARD_HEIGHT, CORNER_H, CORNER_W, PAWN_HEIGHT, PAWN_SIZE, pawnSpot, spaceRect, type Side } from "./host-logic";
+import { BOARD_ASPECT, BOARD_HEIGHT, CELL, CORNER, PAWN_HEIGHT, PAWN_SIZE, nameSize, pawnSpot, spaceRect, type Side } from "./host-logic";
 import { Art, Token } from "./look";
 import { money } from "./text";
-import { PAPER, TABLE, propertyColor } from "./theme";
+import { PAPER, TABLE } from "./theme";
 import type { PropertyInfo } from "./types";
 
-const MORTGAGED_PAPER = "#b8b0a0";
-
-/** Names from this length on may need three lines: smaller letters. */
-const LONG_NAME = 18;
+/** Over the paper of a mortgaged street. */
+const MORTGAGED_PAPER = "#b8b0a0e6";
 
 /** Lines of the board. */
 const LINE = "#1b3178";
+const LINE_W = 0.15;
+/** Thickness of the frames of the art, the same as the frame of the owner, which covers them. */
+const FRAME_W = "0.6cqw";
 
 const pct = (value: number): string => `${value}cqw`;
 
@@ -29,12 +30,12 @@ export interface Pawn {
   position: number;
 }
 
-/** Where the color strip (facing the center), the room for the frame of the owner and the badge of the owner (outer edge) go. */
-const LAYOUT: Readonly<Record<Exclude<Side, "corner">, { box: string; strip: string; framed: string; badge: string; badgeRoom: string }>> = {
-  left: { box: "flex-row-reverse", strip: "h-full w-[5cqw]", framed: "py-[0.6cqw] pr-[0.6cqw]", badge: "-left-[1.4cqw] top-1/2 -translate-y-1/2", badgeRoom: "pl-[1.7cqw]" },
-  right: { box: "flex-row", strip: "h-full w-[5cqw]", framed: "py-[0.6cqw] pl-[0.6cqw]", badge: "-right-[1.4cqw] top-1/2 -translate-y-1/2", badgeRoom: "pr-[1.7cqw]" },
-  top: { box: "flex-col-reverse", strip: "h-[3.8cqw] w-full", framed: "px-[0.6cqw] pb-[0.6cqw]", badge: "-top-[1.4cqw] left-1/2 -translate-x-1/2", badgeRoom: "pt-[1.6cqw]" },
-  bottom: { box: "flex-col", strip: "h-[3.8cqw] w-full", framed: "px-[0.6cqw] pt-[0.6cqw]", badge: "-bottom-[1.4cqw] left-1/2 -translate-x-1/2", badgeRoom: "pb-[1.6cqw]" },
+/** `turn`: degrees that take the strip of the art, drawn at the top, to the center of the board. Where the color strip (facing the center), the room for the frame of the owner and the badge of the owner (outer edge) go. */
+const LAYOUT: Readonly<Record<Exclude<Side, "corner">, { turn: number; box: string; strip: string; framed: string; badge: string; badgeRoom: string }>> = {
+  left: { turn: 90, box: "flex-row-reverse", strip: "h-full w-[3.8cqw]", framed: "py-[0.6cqw] pr-[0.6cqw]", badge: "-left-[1.4cqw] -top-[0.3cqw]", badgeRoom: "pl-[0.6cqw]" },
+  right: { turn: -90, box: "flex-row", strip: "h-full w-[3.8cqw]", framed: "py-[0.6cqw] pl-[0.6cqw]", badge: "-right-[1.4cqw] -top-[0.3cqw]", badgeRoom: "pr-[0.6cqw]" },
+  top: { turn: 180, box: "flex-col-reverse", strip: "h-[3.8cqw] w-full", framed: "px-[0.6cqw] pb-[0.6cqw]", badge: "-top-[1.4cqw] left-1/2 -translate-x-1/2", badgeRoom: "pt-[1.6cqw]" },
+  bottom: { turn: 0, box: "flex-col", strip: "h-[3.8cqw] w-full", framed: "px-[0.6cqw] pt-[0.6cqw]", badge: "-bottom-[1.4cqw] left-1/2 -translate-x-1/2", badgeRoom: "pb-[1.6cqw]" },
 };
 
 /** A flat line around a drawing. */
@@ -44,15 +45,28 @@ const outline = (color: string, width: number): string =>
 const HALO = outline("#fff", 0.12);
 
 /** Size of each house by how many there are: they fill the strip, to be seen from the sofa. */
-const HOUSE_SIZE = {
-  sideways: ["", "size-[3cqw]", "size-[2.1cqw]", "size-[1.65cqw]", "size-[1.65cqw]"],
-  upright: ["", "size-[2.9cqw]", "size-[2.8cqw]", "size-[2cqw]", "size-[1.5cqw]"],
-} as const;
+const HOUSE_SIZE = ["", "size-[3cqw]", "size-[2.5cqw]", "size-[1.7cqw]", "size-[1.55cqw]"] as const;
 
-function Buildings({ level, sideways }: { level: number; sideways: boolean }) {
+function Buildings({ level }: { level: number }) {
   if (level >= HOTEL) return <Art src={ART.hotel} label="Hotel" className="size-[3.1cqw]" style={{ filter: HALO }} />;
-  const size = HOUSE_SIZE[sideways ? "sideways" : "upright"][level];
+  const size = HOUSE_SIZE[level];
   return Array.from({ length: level }, (_, i) => <Art key={i} src={ART.house} label="Casa" className={size} style={{ filter: HALO }} />);
+}
+
+/** The art under a space. Seen from above, a street is one picture turned to each side. */
+function Ground({ space, mortgaged, turn }: { space: Space; mortgaged: boolean; turn: number }) {
+  const src = groundArt(space);
+  const frame = spaceFrame(space, mortgaged, FRAME_W);
+  if (frame) return <div className="absolute inset-0" style={frame} />;
+  if (!src) return null;
+  const width = space.kind === "lot" ? CELL : CORNER;
+  return (
+    <Art
+      src={src}
+      className="absolute left-1/2 top-1/2 max-w-none object-fill"
+      style={{ width: pct(width - 2 * LINE_W), height: pct(CORNER - 2 * LINE_W), transform: `translate(-50%, -50%) rotate(${turn}deg)` }}
+    />
+  );
 }
 
 function Cell({
@@ -71,52 +85,71 @@ function Cell({
   highlighted: boolean;
 }) {
   const rect = spaceRect(position);
-  const style: CSSProperties = { left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: pct(rect.h), borderColor: LINE, background: info?.mortgaged ? MORTGAGED_PAPER : PAPER };
+  const style: CSSProperties = { left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: pct(rect.h), borderColor: LINE, background: PAPER };
   const layout = rect.side === "corner" ? null : LAYOUT[rect.side];
   const sideways = rect.side === "left" || rect.side === "right";
   const mortgaged = info?.mortgaged ?? false;
   // In a lot the seal takes the place of the houses.
   const art = mortgaged && space.kind !== "lot" ? ART.mortgage : spaceArt(space);
-  const long = space.name.length >= LONG_NAME;
-  const nameSize =
-    rect.side === "corner"
-      ? "text-[1.8cqw]"
-      : sideways
-        ? (mortgaged && space.kind !== "lot") || long ? "text-[1.35cqw]" : "text-[1.55cqw]"
-        : owner || long ? "text-[1.28cqw]" : "text-[1.4cqw]";
+  const lot = space.kind === "lot";
+  // With a price there are too many lines for the short height of the sides: the icon goes beside them.
+  const beside = sideways && !owner && (space.kind === "tax" || (isProperty(space) && !lot));
+  const most = nameSize(space.name, owner !== null || !lot, sideways && !lot && !beside);
+  // Four lines have to fit: beside an icon, or with the word "Hipoteca".
+  const letters = beside ? Math.min(1.2, most) : mortgaged && lot && !sideways ? Math.min(1.12, most) : most;
+  if (rect.side === "corner") {
+    // The drawings have an empty plate for the name at the bottom; the one of "Início" is lower.
+    return (
+      <div className="absolute border-[0.15cqw] text-ink" style={style}>
+        <Ground space={space} mortgaged={false} turn={0} />
+        <div
+          className={cn("absolute inset-x-[0.2cqw] bottom-[0.2cqw] flex items-center justify-center text-center leading-[0.95]", space.kind === "start" ? "h-[2.4cqw]" : "h-[2.8cqw]")}
+          style={{ fontSize: pct(space.name.length > 12 ? 1.4 : 1.75) }}
+        >
+          {space.name}
+        </div>
+        {highlighted && <Highlight />}
+      </div>
+    );
+  }
   return (
     <div className="absolute border-[0.15cqw] text-ink" style={style}>
-      <div className={cn("flex size-full overflow-hidden", layout?.box ?? "flex-col")}>
+      <Ground space={space} mortgaged={mortgaged} turn={layout?.turn ?? 0} />
+      <div className={cn("relative flex size-full overflow-hidden", layout?.box)}>
         {layout && isProperty(space) && space.kind === "lot" && (
-          <div className={cn("shrink-0", layout.strip, owner && layout.framed)} style={{ background: propertyColor(space) }}>
-            <div className="flex size-full flex-wrap content-center items-center justify-center">
-              {mortgaged ? <Art src={ART.mortgage} className="size-[2.9cqw]" /> : <Buildings level={info?.level ?? 0} sideways={sideways} />}
+          <div className={cn("shrink-0", layout.strip, owner && layout.framed)}>
+            {/* Four houses go in two rows of two. */}
+            <div className={cn("mx-auto flex size-full flex-wrap content-center items-center justify-center", info?.level === 4 && "max-w-[3.15cqw]")}>
+              {mortgaged ? <Art src={ART.mortgage} className="size-[2.9cqw]" /> : <Buildings level={info?.level ?? 0} />}
             </div>
           </div>
         )}
         <div
+          style={{ background: mortgaged && lot ? MORTGAGED_PAPER : undefined }}
           className={cn(
             "flex min-h-0 min-w-0 flex-1 items-center justify-center gap-[0.2cqw] text-center leading-[0.95]",
             // Room for the badge of the owner.
             owner && layout?.badgeRoom,
-            owner && !sideways && "px-[0.65cqw]",
-            !sideways && "flex-col",
-            (sideways || !owner) && "px-[0.3cqw]",
-            // The pawns stand on the upper part of a corner.
-            rect.side === "corner" && "justify-end pb-[0.4cqw]",
+            owner && !sideways && "px-[0.5cqw]",
+            (!sideways || !lot) && !beside && "flex-col",
+            // On the sides the badge is in the upper corner: the name of a street goes below it.
+            owner && sideways && (lot ? "items-end pb-[0.8cqw]" : "px-[0.6cqw] py-[0.6cqw]"),
+            !owner && (lot ? "px-[0.2cqw]" : "p-[0.6cqw]"),
           )}
         >
           {art && (
             <Art
               src={art}
-              className={rect.side === "corner" ? "h-[4.6cqw] w-[7cqw]" : sideways ? (mortgaged ? "size-[2.7cqw]" : "size-[3.8cqw]") : owner ? "h-[2.8cqw] w-[5cqw]" : "h-[3.4cqw] w-[5cqw]"}
+              // Gives room to a name of two lines.
+              style={beside ? undefined : { flexShrink: 1, minHeight: 0 }}
+              className={beside ? "size-[3cqw]" : sideways ? "h-[3.4cqw] w-[6cqw]" : owner ? "h-[3cqw] w-[5cqw]" : "h-[3.6cqw] w-[4.8cqw]"}
             />
           )}
-          <span className="flex min-w-0 flex-col items-center gap-[0.2cqw]">
-            <span className={nameSize}>{space.name}</span>
+          <span className={cn("flex min-w-0 max-w-full flex-col items-center gap-[0.2cqw]", art && !beside && "shrink-0")}>
+            <span style={{ fontSize: pct(letters) }}>{space.name}</span>
             {isProperty(space) && !owner && <span className="text-[1.3cqw] leading-none text-ink/70">{money(space.price)}</span>}
             {/* Elsewhere there is no room for the word: the seal is big and the paper gray. */}
-            {mortgaged && !sideways && space.kind === "lot" && <span className="-mt-[0.1cqw] bg-[#b91c1c] px-[0.4cqw] text-[1.15cqw] leading-none text-white">Hipoteca</span>}
+            {mortgaged && !sideways && space.kind === "lot" && <span className="-mt-[0.1cqw] bg-[#b91c1c] px-[0.4cqw] text-[1.05cqw] leading-none text-white">Hipoteca</span>}
             {space.kind === "tax" && <span className="text-[1.4cqw] leading-none">{money(space.amount)}</span>}
           </span>
         </div>
@@ -138,10 +171,12 @@ function Cell({
           </span>
         </>
       )}
-      {highlighted && <div className="pointer-events-none absolute -inset-[0.3cqw] z-10 border-[0.5cqw] border-pop-yellow" />}
+      {highlighted && <Highlight />}
     </div>
   );
 }
+
+const Highlight = () => <div className="pointer-events-none absolute -inset-[0.3cqw] z-10 border-[0.5cqw] border-pop-yellow" />;
 
 function Pawns({
   pawns,
@@ -207,7 +242,7 @@ export function Board({ layout, properties, pawns, players, turnId = null, walki
       <div className="relative size-full">
         <div
           className="absolute text-white"
-          style={{ left: pct(CORNER_W), top: pct(CORNER_H), width: pct(100 - 2 * CORNER_W), height: pct(BOARD_HEIGHT - 2 * CORNER_H), background: TABLE }}
+          style={{ left: pct(CORNER), top: pct(CORNER), width: pct(100 - 2 * CORNER), height: pct(BOARD_HEIGHT - 2 * CORNER), background: TABLE }}
         >
           {/* The pawns stand on the wooden rim. */}
           <div className="absolute inset-0" style={{ ...panelFrame("4cqw", "0px"), borderRadius: 0 }} />

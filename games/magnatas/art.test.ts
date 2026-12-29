@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_ART, ART, cardArt, eventArt, finalPose, poseFor, propertyArt, spaceArt } from "./art";
+import { ALL_ART, ART, cardArt, eventArt, finalPose, groundArt, poseFor, propertyArt, spaceArt, spaceFrame } from "./art";
 import { BOARD, PROPERTIES } from "./board";
 import { DECKS } from "./cards";
 
@@ -30,8 +30,12 @@ describe("arte", () => {
     expect(byName("Companhia de Água")).toBe("/magnatas/casas/agua.webp");
     expect(byName("Companhia de Telefone")).toBe("/magnatas/casas/telefone.webp");
   });
-  it("só as ruas ficam sem desenho no tabuleiro", () => {
-    expect(BOARD.filter((s) => spaceArt(s) === null).every((s) => s.kind === "lot")).toBe(true);
+  it("cada casa do tabuleiro tem fundo próprio ou moldura com ícone", () => {
+    for (const space of BOARD) {
+      const ground = groundArt(space) !== null;
+      expect(spaceArt(space) === null).toBe(ground);
+      expect(spaceFrame(space, false, "1px") === null).toBe(ground);
+    }
     expect(BOARD.filter((s) => s.kind === "tax").map(spaceArt)).toEqual([ART.incomeTax, ART.luxuryTax]);
   });
   it("cada carta tem o desenho dela", () => {

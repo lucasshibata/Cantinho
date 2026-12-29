@@ -3,7 +3,7 @@ export type Group = (typeof GROUPS)[number];
 export type Deck = "manchete" | "envelope";
 
 interface Base {
-  /** 0 to 39 is the position on the standard board (see `spaceOn`); 40 on are the alternative properties. */
+  /** Not a position (see `spaceOn`): 0 to 39 is the order of the document, 40 on are the alternative properties. */
   id: number;
   name: string;
 }
@@ -117,13 +117,19 @@ const MORE_LOTS: Readonly<Record<Group, readonly (readonly string[])[]>> = {
 };
 const MORE_UTILITIES: readonly (readonly string[])[] = [["Companhia de Gás", "Companhia de Telefone"]];
 
-/** By id: clockwise from "Início" when the board is not shuffled. */
+/** By id, in the order of the document. */
 export const BOARD: readonly Space[] = DRAFTS.map((space, id): Space => ({ ...space, id }));
 export const BOARD_SIZE = BOARD.length;
-/** Between two corners. */
-const SIDE_SPACES = BOARD_SIZE / 4 - 1;
-export const START = 0;
-export const JAIL = 10;
+/** Spaces between two corners: the board is wide, so the left and right sides are shorter. */
+export const SHORT_SIDE = 6;
+export const LONG_SIDE = 12;
+/** Spaces of each side, clockwise from "Início": left, top, right, bottom. */
+const SIDES = [SHORT_SIDE, LONG_SIDE, SHORT_SIDE, LONG_SIDE] as const;
+/** Positions of the corners, and the ids of the spaces there: start, jail, parking, arrest. */
+export const CORNERS = [0, SHORT_SIDE + 1, SHORT_SIDE + LONG_SIDE + 2, 2 * SHORT_SIDE + LONG_SIDE + 3] as const;
+const CORNER_IDS = [0, 10, 20, 30] as const;
+/** Position of "Detenção / Visita". */
+export const JAIL = CORNERS[1];
 
 export const isProperty = (space: Space): space is Property => "price" in space;
 
@@ -203,8 +209,14 @@ export function pathFrom(from: number, steps: number): number[] {
 /** Forward distance (a whole lap when already there). */
 export const stepsTo = (from: number, to: number): number => (to - from + BOARD_SIZE) % BOARD_SIZE || BOARD_SIZE;
 
-/** Space id at each position. The corners never move. */
-export const STANDARD_LAYOUT: readonly number[] = BOARD.map((space) => space.id);
+/** Space id at each position: the order of the document, around the corners. */
+export const STANDARD_LAYOUT: readonly number[] = standardLayout();
+
+function standardLayout(): number[] {
+  const corners: readonly number[] = CORNER_IDS;
+  const rest = BOARD.map((space) => space.id).filter((id) => !corners.includes(id));
+  return SIDES.flatMap((size, side) => [corners[side] as number, ...rest.splice(0, size)]);
+}
 
 export function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const list = [...items];
@@ -223,24 +235,27 @@ function drawSet(type: string, random: () => number): number[] {
 }
 
 /**
- * A new board: one set of each color, two colors and a terminal on each side. The other spaces fall
- * in different gaps, so at most one comes between two neighbors of a color. The corners never move.
+ * A new board: one set of each color and a terminal on each side. A short side has one color (of 3
+ * streets, or the gaps would not be enough) and a long one has three. The other spaces fall in
+ * different gaps, so at most one comes between two neighbors of a color. The corners never move.
  */
 export function shuffledLayout(random: () => number): number[] {
   const colors = shuffled(GROUPS, random).map((group) => shuffled(drawSet(group, random), random));
   const idsOf = (...kinds: Space["kind"][]) => BOARD.filter((s) => kinds.includes(s.kind)).map((s) => s.id);
   const terminals = shuffled(idsOf("terminal"), random);
   const others = shuffled([...drawSet("utility", random), ...idsOf("card", "tax")], random);
-  return [0, 1, 2, 3].flatMap((side) => {
-    const lots = [...(colors[side * 2] ?? []), ...(colors[side * 2 + 1] ?? [])];
+  const short = colors.filter((lots) => lots.length === 3).slice(0, 2);
+  const long = colors.filter((lots) => !short.includes(lots));
+  return SIDES.flatMap((size, side) => {
+    const lots = (size === SHORT_SIDE ? short.splice(0, 1) : long.splice(0, 3)).flat();
     const terminal = terminals[side] as number;
-    const fillers = shuffled([terminal, ...others.splice(0, SIDE_SPACES - lots.length - 1)], random);
+    const fillers = shuffled([terminal, ...others.splice(0, size - lots.length - 1)], random);
     const gaps = new Set(shuffled([...lots.keys(), lots.length], random).slice(0, fillers.length));
     const spaces = [...lots.keys(), lots.length].flatMap((i) => [
       ...(gaps.has(i) ? [fillers.pop() as number] : []),
       ...lots.slice(i, i + 1),
     ]);
-    return [side * (SIDE_SPACES + 1), ...spaces];
+    return [CORNER_IDS[side] as number, ...spaces];
   });
 }
 
