@@ -1,0 +1,148 @@
+/** What the phone may offer, with why not. Every reason comes from `actions.ts`. */
+import {
+  attackError,
+  attackPlaces,
+  doorError,
+  giveError,
+  healTargets,
+  installError,
+  isUsable,
+  moveCost,
+  moveError,
+  openNoise,
+  pickupError,
+  presenceError,
+  receiverError,
+  reloadable,
+  reviveError,
+  searchError,
+  shoutError,
+  takeError,
+  throwPlaces,
+  useCost,
+  useError,
+  type DoorAction,
+} from "./actions";
+import { weakestFirst } from "./combat";
+import {
+  ACTION_COST,
+  ACTION_NOISE,
+  ALARM,
+  isMissionItem,
+  isWeapon,
+  MOLOTOV,
+  WEAPONS,
+  type ActionKind,
+} from "./constants";
+import { neighbors, RADIO_PLACE, sideOf } from "./map";
+import type { Actions, Option, State, Survivor } from "./types";
+import { standingAt, zombiesAt, type Ctx } from "./world";
+
+const option = (action: ActionKind, noise: number, blocked: string | null, energy = ACTION_COST[action]): Option => ({
+  action,
+  energy,
+  noise,
+  blocked,
+});
+
+function doorOptions(state: State, s: Survivor): Actions["doors"] {
+  return state.doors
+    .filter((d) => d.a === s.place || d.b === s.place)
+    .flatMap((door) => {
+      const moves: DoorAction[] =
+        door.state === "closed"
+          ? ["open", "reinforce"]
+          : door.state === "reinforced"
+            ? ["open"]
+            : door.state === "open"
+              ? ["close"]
+              : [];
+      return moves.map((what) => {
+        const noise = what === "open" ? openNoise(s) : what === "reinforce" ? ACTION_NOISE.reinforce : 0;
+        return {
+          ...option(what, noise, doorError(state, s, door.id, what)),
+          door: door.id,
+          to: door.a === s.place ? door.b : door.a,
+          what,
+        };
+      });
+    });
+}
+
+function attackOptions(state: State, s: Survivor): Actions["attacks"] {
+  return s.items.flatMap((item) => {
+    if (!isWeapon(item.kind)) return [];
+    const spec = WEAPONS[item.kind];
+    const targets = attackPlaces(state, s, item).map((place) => ({
+      place,
+      zombies: weakestFirst(zombiesAt(state, place)),
+      atRisk: spec.range > 0 ? standingAt(state, place).filter((o) => o !== s).map((o) => o.playerId) : [],
+    }));
+    return [
+      {
+        ...option("attack", spec.noise, attackError(state, s, item.id)),
+        item: item.id,
+        dice: spec.dice,
+        hits: spec.hits,
+        damage: spec.damage,
+        targets,
+      },
+    ];
+  });
+}
+
+function useOptions(state: State, s: Survivor): Actions["uses"] {
+  return s.items
+    .filter((i) => isUsable(i.kind))
+    .map((item) => {
+      const noise = item.kind === "molotov" ? MOLOTOV.noise : item.kind === "alarm" ? ALARM.noise : 0;
+      return {
+        ...option("use", noise, useError(state, s, item.id), useCost(item.kind)),
+        item: item.id,
+        healTargets: item.kind === "bandage" || item.kind === "medkit" ? healTargets(state, s) : [],
+        weapons: reloadable(s, item.kind),
+        places: throwPlaces(state, s, item.kind).map((place) => ({
+          place,
+          atRisk: item.kind === "molotov" ? standingAt(state, place).map((o) => o.playerId) : [],
+        })),
+      };
+    });
+}
+
+/** Null unless the survivor is standing in the phase of the survivors. */
+export function buildActions(state: State, ctx: Ctx, s: Survivor): Actions | null {
+  if (presenceError(state, s)) return null;
+  const floor = state.floor[s.place] ?? [];
+  return {
+    moves: neighbors(state.layout, s.place).map((to) => ({
+      ...option("move", 0, moveError(state, s, to), moveCost(state, s)),
+      to,
+      side: sideOf(state.layout, s.place, to),
+    })),
+    doors: doorOptions(state, s),
+    search: option("search", ACTION_NOISE.search, searchError(state, s)),
+    attacks: attackOptions(state, s),
+    uses: useOptions(state, s),
+    give: {
+      ...option("give", 0, giveError(state, s)),
+      to: standingAt(state, s.place)
+        .filter((o) => o !== s)
+        .map((o) => ({ playerId: o.playerId, blocked: receiverError(state, ctx, s, o.playerId) })),
+    },
+    pickups: floor
+      .filter((i) => !isMissionItem(i.kind))
+      .map((i) => ({ ...option("pickup", 0, pickupError(state, s, i.id)), item: i.id })),
+    revives: state.survivors
+      .filter((o) => o.status === "down" && o.place === s.place)
+      .map((o) => ({ ...option("revive", 0, reviveError(state, s, o.playerId)), targetId: o.playerId })),
+    shout: option("shout", ACTION_NOISE.shout, shoutError(state, s)),
+    mission: [
+      ...floor
+        .filter((i) => isMissionItem(i.kind))
+        .map((i) => ({ ...option("mission", 0, takeError(state, s, i.id)), what: "take" as const, item: i.id })),
+      ...s.items
+        .filter((i) => isMissionItem(i.kind) && s.place === RADIO_PLACE)
+        .map((i) => ({ ...option("mission", 0, installError(state, s, i.id)), what: "install" as const, item: i.id })),
+    ],
+  };
+}

@@ -34,6 +34,7 @@ COPY games/elemental-cards/package.json games/elemental-cards/
 COPY games/last-one/package.json games/last-one/
 COPY games/rota-estelar/package.json games/rota-estelar/
 COPY games/magnatas/package.json games/magnatas/
+COPY games/ultima-sirene/package.json games/ultima-sirene/
 COPY games/most-likely/package.json games/most-likely/
 COPY games/symbol-match/package.json games/symbol-match/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \

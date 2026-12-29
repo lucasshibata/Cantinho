@@ -2,6 +2,12 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-29, Última Sirene: mapa com a arte do usuário.** As 6 folhas viraram 36 blocos quadrados com meia rua nas laterais, e o mapa de 15 quadrados deu lugar a blocos que se encaixam: na Missão 1, 4 x 2 blocos com 30 locais (cômodos e trechos de rua), 12 portas e um hospital de dois blocos. O estoque e o despertar dos zumbis são do prédio inteiro. A TV mostra a arte; o celular ficou sem mapa, só com 4 setas para andar. Pedido do usuário. **Falta a avaliação dele.**
+
+- **2026-12-29, Última Sirene: bots para testes.** O jogo passou a aceitar bots, e uma pessoa sozinha joga numa mesa de 4. Eles lutam, reanimam, curam, buscam as peças e defendem a rádio, sem estratégia fina. Pedido do usuário, para testar sem precisar de outras pessoas.
+
+- **2026-12-29, Última Sirene: jogo novo, etapas 1 a 4 de 7.** Tabuleiro cooperativo de sobrevivência zumbi (2 a 6 jogadores, sem bots), jogável com a Missão 1. O mapa é feito de 15 peças fixas que cada missão arruma em outras posições. O documento do usuário manda parar aqui para um teste; o que falta (eventos, habilidades, Determinação, vigia, Missões 2 e 3, dificuldade, arte, sons, tutorial) está em `games/ultima-sirene/CLAUDE.md`. Pedido do usuário. **Falta testar com gente.**
+
 - **2026-12-29, Magnatas: três duplas não prendem mais.** Na terceira dupla seguida o jogador anda e resolve a casa normalmente, e o turno termina sem nova rolagem; antes ia para a Detenção. Diferente do documento. Pedido do usuário.
 
 - **2026-12-29, Magnatas: casas ilustradas.** 3 imagens do usuário viraram 18 `.webp` em `fundos/`: um piso por cor de rua, molduras para terminais, serviços, cartas, impostos e hipotecadas, e uma cena em cada ponta. As folhas originais foram apagadas, a pedido. Regras não mudaram. Conferido no Chrome (1920x1080 e 1280x720, 24 tabuleiros sorteados). Pedido do usuário. **Falta ver na TV.**
