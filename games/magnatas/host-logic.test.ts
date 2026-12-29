@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOARD_SIZE } from "./board";
-import { BOARD_HEIGHT, PAWN_SIZE, cueFor, deedRows, groupChips, pawnSpot, spaceRect, type SoundSnapshot } from "./host-logic";
+import { BOARD_HEIGHT, PAWN_SIZE, deedRows, groupChips, pawnSpot, spaceRect } from "./host-logic";
 
 describe("board geometry", () => {
   it("starts at the bottom left and goes clockwise", () => {
@@ -60,17 +60,5 @@ describe("panel and deed", () => {
       { id: 1, owned: 2, complete: true },
       { id: 5, owned: 1, complete: false },
     ]);
-  });
-});
-
-describe("sounds", () => {
-  const base: SoundSnapshot = { logSeq: 1, rollSeq: 1, turnId: "a", phase: "free", price: 0 };
-
-  it("plays one cue for each change and nothing when nothing changed", () => {
-    expect(cueFor(base, base, [])).toBeNull();
-    expect(cueFor(base, { ...base, rollSeq: 2, turnId: "b" }, [])).toBe("roll");
-    expect(cueFor(base, { ...base, logSeq: 2, turnId: "b" }, [{ type: "salary", playerId: "a", seq: 2 }])).toBe("coin");
-    expect(cueFor(base, { ...base, turnId: "b" }, [])).toBe("turn");
-    expect(cueFor(base, { ...base, phase: "final" }, [])).toBe("win");
   });
 });

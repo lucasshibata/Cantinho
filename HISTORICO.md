@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-29, Magnatas: sons gravados.** Os sons sintetizados da TV deram lugar a 29 MP3 da ElevenLabs, gerados pelo usuário com prompts do Claude e renomeados. Agora cada acontecimento tem o seu som, e o que acontece junto (salário e aluguel, por exemplo) toca em sequência; antes só um tocava. Volumes medidos nos arquivos; regras não mudaram. Pedido do usuário. **Falta ouvir na TV.**
+
 - **2026-12-29, Magnatas: telas da TV sem barra de rolagem.** A escolha das peças passou a ter sempre a altura livre da janela, com as peças encolhendo; as telas de opções e de ordem ficaram mais compactas. Medido no Chrome de 1920x1080 a 1366x650. Pedido do usuário.
 
 - **2026-12-29, Magnatas: comissão do leilão e casinhas visíveis.** Quem recusa uma casa ganha 20% do lance se outra pessoa vencer o leilão. O desenho da rua saiu da faixa de cor do tabuleiro, porque escondia as construções; as casinhas e o hotel cresceram. As linhas do tabuleiro ficaram azul-escuras. Pedido do usuário. **Falta jogar com gente e ver na TV.**

@@ -59,6 +59,7 @@ O documento do usuário, `prompt-jogo-magnatas.md`, é a fonte das regras. Aqui 
   - `objetos/` e `molduras/` (9-slice por `frame`: `size` é a moldura desenhada, `inset` o espaço que ela tira do texto; há uma cor chapada embaixo, para o texto ser lido antes de a imagem chegar).
   - `icones/` (`ICON`): um por ação do celular, desenhado com `Sign`, que põe um contorno claro (a pata vermelha sumia no botão vermelho).
   - `dado/1` a `6`: face e pedras geradas; o Claude montou a contagem (1 = rubi, o resto esmeraldas). Pele em `dice-skin.ts`.
+- **Sons** (`sounds.ts`, puro, com teste): 29 MP3 em `apps/web/public/magnatas/sons/`, gerados pelo usuário na ElevenLabs com prompts do Claude, só na TV. `volume`, `offset` e `length` (parte audível, em segundos) medidos nos arquivos: trocou um, confira os três. `use-game-sounds.ts` lê o `log` da tela que está aparecendo (`shown`, que espera dados e peão): o que chega junto soa em sequência, sem repetir o mesmo som na mesma mudança (uma liquidação vende muitas coisas de uma vez). Lances e peças tocam na hora. Os dados soam no lançamento, o sino da dupla quando pousam, e o passo quando a peça chega a cada casa. A última rodada toca no lugar da vez.
 - **Botões do celular** (`Action`, `controller-ui.tsx`): a cor diz o que fazem. Verde confirma (com desenho de apertado), vermelho recusa ou desiste, âmbar é lance, roxo é troca, azul é o resto, cinza está bloqueado e explica o motivo ao toque. Botão pequeno de lista ou escolha: `chip(on)`, âmbar quando ligado.
 - Use `Art`/`Mark`/`Mascot` (`look.tsx`), nunca `<img>` direto: tentam de novo se a rede falhar (`use-art.ts`). Nomes e valores são sempre texto. Cores em `theme.ts`. Dado 3D de `packages/dice`.
 - **Dono da casa:** moldura na cor da pessoa, com uma linha escura por dentro (separa da faixa do grupo quando as cores são iguais), e o avatar dela pendurado na borda de fora do tabuleiro. A cor sozinha não basta: jogador e grupo podem ter a mesma.
@@ -75,4 +76,4 @@ O documento do usuário, `prompt-jogo-magnatas.md`, é a fonte das regras. Aqui 
 
 Conferido no Chrome (TV 1920x1080 e 1280x720, celulares de 320 e 390 px).
 
-**Pendente:** sons gravados (os atuais são sintetizados) e tutorial (a arte já existe); jogar com gente, na TV e em celulares reais. No Clássico, partidas em que só os bots têm bens podem não acabar: eles não propõem trocas e raramente completam grupos.
+**Pendente:** tutorial (a arte já existe); ouvir os sons na TV; jogar com gente, na TV e em celulares reais. No Clássico, partidas em que só os bots têm bens podem não acabar: eles não propõem trocas e raramente completam grupos.

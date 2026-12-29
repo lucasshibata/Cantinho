@@ -1,7 +1,7 @@
 import { BOARD_SIZE, PROPERTIES, levelCost, mortgageValue, propertyAt, siblings } from "./board";
 import { GROUP_RENT_PERCENT, HOTEL, LOT_RENT_PERCENT, TERMINAL_RENT, UTILITY_FACTOR } from "./constants";
 import { money } from "./text";
-import type { LogEntry, Phase, PropertyInfo } from "./types";
+import type { PropertyInfo } from "./types";
 
 /* Pure helpers of the TV screen. All board measures are percentages of the board WIDTH. */
 
@@ -123,33 +123,4 @@ export function groupChips(properties: readonly PropertyInfo[], playerId: string
 export function clockText(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-/** What the sounds follow. */
-export interface SoundSnapshot {
-  logSeq: number;
-  rollSeq: number;
-  turnId: string | null;
-  phase: Phase;
-  price: number;
-}
-
-export type HostCue = "win" | "roll" | "lose" | "wrong" | "card" | "coin" | "hit" | "scoreboard" | "turn" | "tap";
-
-const MONEY: readonly LogEntry["type"][] = ["bought", "paid", "received", "salary", "pot", "traded", "mortgaged", "redeemed", "sold"];
-
-/** At most one sound for each change. `log` is the whole history of the new state. */
-export function cueFor(before: SoundSnapshot, now: SoundSnapshot, log: readonly LogEntry[]): HostCue | null {
-  if (now.phase === "final") return before.phase === "final" ? null : "win";
-  if (now.rollSeq > before.rollSeq) return "roll";
-  const types = log.filter((e) => e.seq > before.logSeq).map((e) => e.type);
-  const has = (...wanted: LogEntry["type"][]) => types.some((t) => wanted.includes(t));
-  if (has("bankrupt", "quit")) return "lose";
-  if (has("arrested")) return "wrong";
-  if (has("last_round")) return "scoreboard";
-  if (has("card")) return "card";
-  if (has(...MONEY)) return "coin";
-  if (has("built")) return "hit";
-  if (now.turnId !== before.turnId && now.turnId !== null) return "turn";
-  return now.price > before.price ? "tap" : null;
 }

@@ -8,10 +8,10 @@ import { SidePanel } from "./host-panel";
 import { BOARD_ASPECT } from "./host-logic";
 import { PickScreen } from "./host-pick";
 import { AuctionScreen, Final, Order, Setup } from "./host-screens";
-import { useHostSounds } from "./host-sounds";
 import type { HostView } from "./types";
 import { Scenery } from "./look";
 import { usePreloadArt } from "./use-art";
+import { useGameSounds } from "./use-game-sounds";
 import { useWalk } from "./use-walk";
 
 /** The board takes the height the shell leaves; the panel takes the rest of the width. */
@@ -30,7 +30,7 @@ export default function MagnatasHost({ view, players }: HostViewProps<HostView>)
   const busy = flying || walk.walking;
   const shown = useHeld(view, busy);
   const card = useShownCard(view, busy);
-  useHostSounds(shown, view.rollSeq);
+  useGameSounds(view, shown, walk);
   usePreloadArt();
 
   if (view.phase === "setup" || view.phase === "pick" || view.phase === "order" || view.phase === "final") {

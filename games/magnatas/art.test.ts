@@ -7,7 +7,9 @@ import { DECKS } from "./cards";
 const files = new Set(
   Object.keys(
     (import.meta as unknown as { glob(pattern: string): Record<string, unknown> }).glob("../../apps/web/public/magnatas/**/*.*"),
-  ).map((path) => path.replace("../../apps/web/public", "")),
+  ).map((path) => path.replace("../../apps/web/public", ""))
+    // Checked in `sounds.test.ts`.
+    .filter((path) => !path.startsWith("/magnatas/sons/")),
 );
 const byName = (name: string) => {
   const found = PROPERTIES.find((p) => p.name === name);
