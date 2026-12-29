@@ -2,6 +2,14 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-28, Last One: novos sons de bloqueio e troca de mãos.** O bloqueio soava como panela e virou um campo de força macio; o da troca era cortado no fim e agora é mais longo e termina em silêncio (o som seguinte espera por ele). Pedido do usuário. **Falta ouvir na TV.**
+
+- **2026-12-28, Last One: novos sons de Inverter e "Esqueceu!".** O usuário não gostou do disco arranhado e do trombone; agora são um "vai e volta" de vento e um "ô-ou" de marimba. Volumes medidos de novo. **Falta ouvir na TV.**
+
+- **2026-12-28, guia para gerar efeitos sonoros.** O `CLAUDE.md` da raiz ganhou o passo a passo da ElevenLabs pelo MCP usado no Last One (um som de cada vez, prompts, download, medição e ligação no jogo), para as próximas gerações seguirem igual. Pedido do usuário.
+
+- **2026-12-28, Last One: sons gravados.** Os sons sintetizados da TV e do tutorial deram lugar a 16 MP3 que o Claude gerou na ElevenLabs pelo MCP: embaralhar, carta, cada carta de ação, corte, compra, bloqueio, troca de mãos, corrida do 9, "Last!", "Esqueceu!", fim de rodada e vitória. A carta bate quando pousa na mesa, e a compra toca uma vez por carta. Volumes medidos nos arquivos. Regras não mudaram. Pedido do usuário. **Falta ouvir na TV.**
+
 - **2026-12-28, Rota Estelar: arte.** O usuário gerou 3 folhas (prompts do Claude) e o Claude recortou 46 peças e o cenário em `apps/web/public/rota-estelar/`: planetas, casas, Portal, dado, efeitos, medalhas, molduras e a lontra astronauta em 10 poses, que reage às jogadas. As naves continuam em código, a pedido do usuário. Regras não mudaram. Conferido no Chrome (TV 1920x1080 e celular de 320 px). **Falta ver na TV e em celulares reais.**
 
 - **2026-12-28, Rota Estelar: ajuda para sair do planeta.** Quem não tem nave em jogo e fica 4 lançamentos sem tirar 6 recebe um 6 no seguinte, sem aviso na tela. Num teste, o usuário passou de 10 lançamentos parado. Pedido do usuário.

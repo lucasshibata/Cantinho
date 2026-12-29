@@ -3,6 +3,7 @@
 import { Actor, CastFace, Finger, Icon, Phone, Tag, cn, type CastId, type GameTutorial } from "@party-games/ui";
 import { CardView } from "./card-view";
 import { HAND_SIZE, LAST_PENALTY, LAST_WINDOW_MS } from "./constants";
+import { SOUNDS } from "./sounds";
 import { COLOR_THEME, ColorShape } from "./theme";
 import { COLORS, type Card, type Color } from "./types";
 
@@ -192,8 +193,8 @@ const tutorial: GameTutorial = {
       durationMs: 8000,
       Stage: MatchStage,
       sounds: [
-        { beat: 2, sound: "card" },
-        { beat: 4, sound: "card" },
+        { beat: 2, sound: { ...SOUNDS.card, delay: 0.45 } },
+        { beat: 4, sound: { ...SOUNDS.card, delay: 0.45 } },
       ],
     },
     {
@@ -204,8 +205,8 @@ const tutorial: GameTutorial = {
       durationMs: 7500,
       Stage: DrawStage,
       sounds: [
-        { beat: 2, sound: "tap" },
-        { beat: 3, sound: "card" },
+        { beat: 2, sound: SOUNDS.draw },
+        { beat: 3, sound: { ...SOUNDS.card, delay: 0.45 } },
       ],
     },
     {
@@ -216,9 +217,9 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: ActionsStage,
       sounds: [
-        { beat: 1, sound: "whoosh" },
-        { beat: 2, sound: "whoosh" },
-        { beat: 3, sound: "hit" },
+        { beat: 1, sound: SOUNDS.skip },
+        { beat: 2, sound: SOUNDS.reverse },
+        { beat: 3, sound: SOUNDS.draw2 },
       ],
     },
     {
@@ -228,7 +229,10 @@ const tutorial: GameTutorial = {
       beats: [0, 900, 2500, 4300],
       durationMs: 8500,
       Stage: WildStage,
-      sounds: [{ beat: 2, sound: "match" }],
+      sounds: [
+        { beat: 2, sound: SOUNDS.wild },
+        { beat: 3, sound: SOUNDS.wild4 },
+      ],
     },
     {
       id: "last",
@@ -238,8 +242,8 @@ const tutorial: GameTutorial = {
       durationMs: 9500,
       Stage: LastStage,
       sounds: [
-        { beat: 2, sound: "point" },
-        { beat: 4, sound: "wrong" },
+        { beat: 2, sound: SOUNDS.called },
+        { beat: 4, sound: SOUNDS.denounced },
       ],
     },
   ],

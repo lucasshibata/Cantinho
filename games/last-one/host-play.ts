@@ -14,7 +14,7 @@ export const FLY_MS = 950;
 export const LAND_MS = FLY_MS * 0.85;
 const MOOD_MS = 2_600;
 /** The winning play stays on the table this long before the result. */
-const LAST_PLAY_MS = 1_900;
+export const LAST_PLAY_MS = 1_900;
 
 /* Seats sit on an ellipse, in turn order (clockwise), starting at the bottom. % of the arena. */
 const SEAT_RX = 42;

@@ -2,7 +2,7 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn, useEventSound } from "@party-games/ui";
+import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ART, gemArt, mascotArt, usePreloadArt } from "./art";
 import { CardView } from "./card-view";
@@ -10,11 +10,11 @@ import { RACE_MS, RACE_PENALTY } from "./constants";
 import { FLY_MS, LAND_MS, seatOffset, useDiscard, useMood, useShowTable, type Discard } from "./host-play";
 import { Result } from "./host-result";
 import { activeRules, modeText } from "./options-text";
-import { soundFor } from "./sounds";
 import { describeEvent } from "./text";
 import { COLOR_THEME } from "./theme";
 import { TurnClock } from "./turn-clock";
 import type { HostView, SeatInfo } from "./types";
+import { useGameSounds } from "./use-game-sounds";
 
 type ById = ReadonlyMap<string, PublicPlayer>;
 
@@ -237,8 +237,8 @@ function Setup({ view }: { view: HostView }) {
   );
 }
 
-export default function LastOneHost({ view, players, lastEvent }: HostViewProps<HostView>) {
-  useEventSound(lastEvent, soundFor);
+export default function LastOneHost({ view, players }: HostViewProps<HostView>) {
+  useGameSounds(view.log);
   const byId = new Map(players.map((p) => [p.id, p]));
 
   usePreloadArt();
