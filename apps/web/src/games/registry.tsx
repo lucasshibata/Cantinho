@@ -132,6 +132,13 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-rota-estelar/controller"), { ssr: false }),
     ),
   },
+  magnatas: {
+    orientation: "portrait",
+    Host: widenHost(dynamic(() => import("@party-games/game-magnatas/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-magnatas/controller"), { ssr: false }),
+    ),
+  },
   "elemental-cards": {
     Host: widenHost(
       dynamic(() => import("@party-games/game-elemental-cards/host"), { ssr: false }),

@@ -84,6 +84,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo; duelo ou torneio)     |
 | `games/last-one`        | Last One (cartas: combine cor, número ou símbolo e avise "Last!"; 2 a 8 jogadores) |
 | `games/rota-estelar`    | Rota Estelar (tabuleiro no estilo ludo, com naves e dado 3D; 2 a 4 jogadores) |
+| `games/magnatas`        | Magnatas (compra, aluguel e negociação de propriedades; 2 a 8 jogadores) |
 | `games/most-likely`     | Quem é mais provável…                                               |
 | `games/symbol-match`    | Par Perfeito (estilo Dobble, 2 a 8 jogadores)                       |
 

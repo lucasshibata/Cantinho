@@ -20,6 +20,7 @@
     "@party-games/game-dobradinha": "workspace:*",
     "@party-games/game-last-one": "workspace:*",
     "@party-games/game-rota-estelar": "workspace:*",
+    "@party-games/game-magnatas": "workspace:*",
     "@party-games/game-dungeon-brawl": "workspace:*",
     "@party-games/game-rei-das-lendas": "workspace:*",
     "@party-games/game-table-tennis": "workspace:*",

@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
     "@party-games/game-elemental-cards",
     "@party-games/game-last-one",
     "@party-games/game-rota-estelar",
+    "@party-games/game-magnatas",
     "@party-games/game-most-likely",
     "@party-games/game-rei-das-lendas",
     "@party-games/game-symbol-match",

@@ -2,6 +2,10 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-29, Magnatas: casas sorteadas e tabuleiro mais legível.** A cada partida as casas mudam de lugar, menos as 4 pontas (o VIP pode desligar). O tabuleiro ficou retangular, com nomes maiores e centro menor; o painel dos jogadores estreitou; os peões saíram de cima dos nomes. As cartas agora são vermelhas quando tiram e azuis quando dão (antes a cor era do baralho e parecia trocada). Conferido no Chrome (TV 1920x1080 e 1280x720). Pedido do usuário. **Falta ver na TV.**
+
+- **2026-12-28, novo jogo: Magnatas.** Tabuleiro de compra, aluguel e negociação de propriedades, para 2 a 8 (sozinho, com 3 bots): leilões, trocas, construções, hipotecas, Detenção, cartas, dívidas e falência; com tempo limite ou Clássico, e 5 opções escolhidas pelo VIP. Regras do documento do usuário, com os 12 critérios em teste; ele decidiu bots, peão, pontos e tutorial, e as outras interpretações estão em `games/magnatas/CLAUDE.md`. Visual provisório, em código. Pedido do usuário. **Faltam arte, ícone, sons, tutorial e jogar com gente em celulares reais.**
+
 - **2026-12-28, Rota Estelar: sons gravados.** Os sons sintetizados da TV e do tutorial deram lugar a 14 MP3 da ElevenLabs (3 pelo MCP, até a fila gratuita ocupar, e 11 gerados pelo usuário com prompts do Claude). Novos momentos com som: começo, túnel, casa segura, "Lança de novo!", jogador removido, chegada e tela final. `launch`, `zap` e `warp`, que só este jogo usava, saíram de `packages/ui/src/sound.ts`. Volumes medidos nos arquivos; regras não mudaram. Pedido do usuário. **Falta ouvir na TV.**
 
 - **2026-12-28, Last One: novos sons de bloqueio e troca de mãos.** O bloqueio soava como panela e virou um campo de força macio; o da troca era cortado no fim e agora é mais longo e termina em silêncio (o som seguinte espera por ele). Pedido do usuário. **Falta ouvir na TV.**
