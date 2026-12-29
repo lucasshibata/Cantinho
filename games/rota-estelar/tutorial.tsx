@@ -8,6 +8,7 @@ import { Board, type BoardSeat } from "./board-view";
 import { ACTION_MS, SHIPS } from "./constants";
 import { DICE_SKIN } from "./dice";
 import { ShipArt } from "./ship";
+import { SOUNDS } from "./sounds";
 
 /* Tutorial shown before the match (see packages/ui/src/tutorial/README.md). */
 
@@ -176,8 +177,8 @@ const tutorial: GameTutorial = {
       durationMs: 6500,
       Stage: LaunchStage,
       sounds: [
-        { beat: 1, sound: "roll" },
-        { beat: 2, sound: "launch" },
+        { beat: 1, sound: SOUNDS.roll },
+        { beat: 2, sound: SOUNDS.launch },
       ],
     },
     {
@@ -187,7 +188,12 @@ const tutorial: GameTutorial = {
       beats: [0, 1200, 1500, 1800, 2200],
       durationMs: 7000,
       Stage: CaptureStage,
-      sounds: [{ beat: 4, sound: "zap" }],
+      sounds: [
+        { beat: 1, sound: SOUNDS.step },
+        { beat: 2, sound: SOUNDS.step },
+        { beat: 3, sound: SOUNDS.step },
+        { beat: 4, sound: SOUNDS.capture },
+      ],
     },
     {
       id: "safe",
@@ -196,7 +202,12 @@ const tutorial: GameTutorial = {
       beats: [0, 1000, 1300, 1600, 2100],
       durationMs: 6500,
       Stage: SafeStage,
-      sounds: [{ beat: 4, sound: "plim" }],
+      sounds: [
+        { beat: 1, sound: SOUNDS.step },
+        { beat: 2, sound: SOUNDS.step },
+        { beat: 3, sound: SOUNDS.step },
+        { beat: 4, sound: SOUNDS.safe },
+      ],
     },
     {
       id: "portal",
@@ -206,8 +217,9 @@ const tutorial: GameTutorial = {
       durationMs: 8000,
       Stage: PortalStage,
       sounds: [
-        { beat: 1, sound: "wrong" },
-        { beat: 4, sound: "warp" },
+        { beat: 1, sound: SOUNDS.stuck },
+        { beat: 3, sound: SOUNDS.step },
+        { beat: 4, sound: SOUNDS.portal },
       ],
     },
     {
@@ -218,8 +230,8 @@ const tutorial: GameTutorial = {
       durationMs: 9000,
       Stage: ExtraStage,
       sounds: [
-        { beat: 3, sound: "plim" },
-        { beat: 5, sound: "wrong" },
+        { beat: 3, sound: SOUNDS.again },
+        { beat: 5, sound: SOUNDS.thirdSix },
       ],
     },
   ],

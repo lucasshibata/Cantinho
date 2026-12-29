@@ -41,8 +41,8 @@ Contexto deste jogo (`games/rota-estelar`). O funcionamento geral (salas, bots, 
 - `use-flight.ts` anda a nave casa por casa e segura capturadas, textos e sons até ela pousar. Quem abre a tela no meio vê o tabuleiro parado.
 - Dado 3D (`dice.tsx`): na TV pousa no painel da esquerda; no celular, na barra da vez.
 - Celular em pé (obrigatório): barra da vez, tabuleiro e, embaixo, "Lançar o dado", os botões numerados ou o aviso. Também dá para tocar na nave ou no destino.
-- Sons sintetizados, só na TV (`use-game-sounds.ts`): `launch`, `zap` e `warp` foram criados em `packages/ui/src/sound.ts` para este jogo.
+- **Sons gravados**, só na TV e no tutorial (`sounds.ts`, `use-game-sounds.ts`): 14 MP3 da ElevenLabs em `apps/web/public/rota-estelar/sons/` (3 gerados pelo MCP e 11 pelo usuário, com prompts do Claude). Volumes medidos nos arquivos: trocou um, meça de novo. O resultado soa quando a nave pousa (`outcomeSounds`), menos o foguete, que soa ao sair do planeta; casa comum só tem o som do passo. "Lança de novo!" espera o som do pouso. A chegada (`finished`) só toca na classificação completa, se a partida continua; no fim toca a vitória.
 
 ## Testes
 
-`rules.test.ts` (coordenadas e os 9 cenários do documento) e `server.test.ts` (relógio, saídas e 64 partidas só com bots, com e sem as opcionais). Telas conferidas no Chrome. **Falta jogar com gente, ouvir na TV e ver em celulares reais.**
+`rules.test.ts` (coordenadas e os 9 cenários do documento) e `server.test.ts` (relógio, saídas e 64 partidas só com bots, com e sem as opcionais), `art.test.ts` e `sounds.test.ts` (arquivos e qual som toca em cada jogada). Telas conferidas no Chrome. **Falta jogar com gente, ouvir na TV e ver em celulares reais.**

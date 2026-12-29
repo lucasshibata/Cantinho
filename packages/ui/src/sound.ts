@@ -27,10 +27,7 @@ export type SoundCue =
   | "roll"
   | "pins"
   | "strike"
-  | "plim"
-  | "launch"
-  | "zap"
-  | "warp";
+  | "plim";
 
 interface Note {
   /** Pitch in Hz (for `noise`, the center of the filter). */
@@ -112,20 +109,6 @@ export const cues: Record<SoundCue, readonly Note[]> = {
   plim: [
     { freq: 1568, start: 0, duration: 0.5, type: "sine", volume: 0.16 },
     { freq: 2093, start: 0.08, duration: 0.7, type: "sine", volume: 0.12 },
-  ],
-  launch: [
-    { freq: 500, start: 0, duration: 0.6, noise: true, volume: 0.2 },
-    { freq: 180, start: 0, duration: 0.6, type: "sawtooth", slideTo: 900, volume: 0.09 },
-  ],
-  zap: [
-    { freq: 1600, start: 0, duration: 0.16, type: "square", slideTo: 200, volume: 0.1 },
-    { freq: 1300, start: 0.12, duration: 0.18, type: "square", slideTo: 150, volume: 0.1 },
-    { freq: 700, start: 0.26, duration: 0.4, noise: true, volume: 0.24 },
-  ],
-  warp: [
-    { freq: 330, start: 0, duration: 0.5, type: "sine", slideTo: 1320, volume: 0.18 },
-    { freq: 1320, start: 0.42, duration: 0.5, type: "triangle", volume: 0.14 },
-    { freq: 1980, start: 0.52, duration: 0.6, type: "sine", volume: 0.1 },
   ],
 };
 

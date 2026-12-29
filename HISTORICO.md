@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-28, Rota Estelar: sons gravados.** Os sons sintetizados da TV e do tutorial deram lugar a 14 MP3 da ElevenLabs (3 pelo MCP, até a fila gratuita ocupar, e 11 gerados pelo usuário com prompts do Claude). Novos momentos com som: começo, túnel, casa segura, "Lança de novo!", jogador removido, chegada e tela final. `launch`, `zap` e `warp`, que só este jogo usava, saíram de `packages/ui/src/sound.ts`. Volumes medidos nos arquivos; regras não mudaram. Pedido do usuário. **Falta ouvir na TV.**
+
 - **2026-12-28, Last One: novos sons de bloqueio e troca de mãos.** O bloqueio soava como panela e virou um campo de força macio; o da troca era cortado no fim e agora é mais longo e termina em silêncio (o som seguinte espera por ele). Pedido do usuário. **Falta ouvir na TV.**
 
 - **2026-12-28, Last One: novos sons de Inverter e "Esqueceu!".** O usuário não gostou do disco arranhado e do trombone; agora são um "vai e volta" de vento e um "ô-ou" de marimba. Volumes medidos de novo. **Falta ouvir na TV.**
