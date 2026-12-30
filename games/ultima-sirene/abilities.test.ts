@@ -205,7 +205,7 @@ describe("pile of zombies and houses", () => {
     const door = t.door(CENTER, "school");
     Object.assign(door, { state: "destroyed", hp: 0 });
     expect(t.state.unexplored).toContain("school");
-    t.cards("stray").do("a", { type: "move", to: "school" });
+    t.cards("pair").do("a", { type: "move", to: "school" });
     expect(t.state.log.slice(-2)).toMatchObject([
       { type: "moved" },
       { type: "zombie_card", reason: "house", place: "school", zombies: { walker: 1 } },

@@ -232,10 +232,17 @@ export function startHorde(state: State, ctx: Ctx): void {
   state.phase = "horde";
   state.turn = null;
   state.attackCycles = {};
+  // The last action was an attack: first its dice land and are read.
+  if (state.diceUntil > ctx.now) {
+    state.hordeStep = null;
+    state.stepSeq++;
+    state.endsAt = state.diceUntil;
+    return;
+  }
   runFrom(state, ctx, 0);
 }
 
 export function nextHordeStep(state: State, ctx: Ctx): void {
-  if (state.phase !== "horde" || !state.hordeStep) return;
-  runFrom(state, ctx, STEPS.indexOf(state.hordeStep) + 1);
+  if (state.phase !== "horde") return;
+  runFrom(state, ctx, state.hordeStep ? STEPS.indexOf(state.hordeStep) + 1 : 0);
 }

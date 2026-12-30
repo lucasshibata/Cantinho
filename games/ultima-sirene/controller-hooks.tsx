@@ -1,5 +1,6 @@
 "use client";
 
+import { DICE_THROW_MS } from "@party-games/dice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { entriesAfter, lastSeq, queueNews, vibrationFor, type NewsEntry } from "./controller-logic";
 import type { Input, PlayerView } from "./types";
@@ -64,7 +65,10 @@ export function useNews(view: PlayerView, meId: string) {
     setQueue((q) => queueNews(q, fresh, meId, away));
     if (away) return;
     const pattern = vibrationFor(fresh, meId) ?? (offered || called ? [120, 60, 120] : null);
-    if (pattern) vibrate(pattern);
+    if (!pattern) return;
+    // A wound by a shot is only felt when its dice land.
+    if (fresh.some((e) => e.type === "attacked")) setTimeout(() => vibrate(pattern), DICE_THROW_MS);
+    else vibrate(pattern);
   }, [view, meId]);
 
   const dismiss = useCallback(() => setQueue((q) => q.slice(1)), []);

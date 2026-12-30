@@ -2,14 +2,15 @@
 
 import { playCue, type SoundCue } from "@party-games/ui";
 import { useCallback, useEffect, useRef } from "react";
-import { SOUND_GAP_MS, soundSlot } from "./host-logic";
+import { SOUND_GAP_MS, hitCount, soundSlot } from "./host-logic";
 import type { LogEntry } from "./types";
 
 /** The cue of an event; null for silence. */
 export function cueFor(e: LogEntry): SoundCue | null {
   switch (e.type) {
+    // When the dice land; the throw itself sounds before.
     case "attacked":
-      return "hit";
+      return hitCount(e) > 0 ? "hit" : null;
     case "molotov":
       return "pins";
     case "bitten":
@@ -48,11 +49,19 @@ export function cueFor(e: LogEntry): SoundCue | null {
 }
 
 /** Synthesized cues, never more than one per `SOUND_GAP_MS`. Returns the throttled player. */
-export function useGameSounds(): (cue: SoundCue) => void {
+export function useGameSounds(): (cue: SoundCue, delayMs?: number) => void {
   const freeAt = useRef(0);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
-  const play = useCallback((cue: SoundCue) => {
+  const play = useCallback((cue: SoundCue, delayMs = 0) => {
+    if (delayMs > 0) {
+      const wait = setTimeout(() => {
+        timers.current.delete(wait);
+        play(cue);
+      }, delayMs);
+      timers.current.add(wait);
+      return;
+    }
     const now = performance.now();
     const at = soundSlot(now, freeAt.current);
     if (at === null) return;

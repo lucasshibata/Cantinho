@@ -61,6 +61,7 @@ export function MapView({ view, players, horde, shown }: MapProps) {
   for (const e of horde)
     if (e.type === "door_hit") hits.set(e.door, (hits.get(e.door) ?? 0) + e.damage);
   const open = reachable(view, layout);
+  const searched = new Set(view.survivors.find((s) => s.playerId === view.turn)?.searched);
   const unexplored = new Set<string>(view.unexplored);
   const ratio = layout.columns / layout.rows;
 
@@ -97,6 +98,7 @@ export function MapView({ view, players, horde, shown }: MapProps) {
               blocked={view.gate === info.id || view.entrances.includes(info.id)}
               dark={building !== null && unexplored.has(building)}
               reachable={open.has(info.id)}
+              searched={searched.has(info.id)}
               turn={view.turn}
               survivors={view.survivors}
               zombies={view.zombies}

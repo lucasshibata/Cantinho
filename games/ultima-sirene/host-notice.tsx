@@ -1,10 +1,11 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, cn } from "@party-games/ui";
-import { ITEMS, WEAPONS, isWeapon } from "./constants";
+import { cn } from "@party-games/ui";
+import { ITEMS } from "./constants";
+import { useAttackDice } from "./dice";
 import { ItemGlyph, ZombieGlyph } from "./glyphs";
-import { Face, dieIcon, nameIn, playerOf } from "./host-common";
+import { Face, nameIn, playerOf } from "./host-common";
 import { eventText, hitCount } from "./host-logic";
 import type { LogEntry } from "./types";
 
@@ -13,7 +14,7 @@ type Attack = Extract<LogEntry, { type: "attacked" }>;
 function AttackCard({ attack, players }: { attack: Attack; players: readonly PublicPlayer[] }) {
   const nameOf = nameIn(players);
   const hits = hitCount(attack);
-  const shot = isWeapon(attack.weapon) && WEAPONS[attack.weapon].range > 0;
+  const { tray, flying } = useAttackDice(attack);
   return (
     <>
       <p className="flex items-center gap-[0.5rem] text-[1.8rem] leading-tight">
@@ -22,27 +23,21 @@ function AttackCard({ attack, players }: { attack: Attack; players: readonly Pub
         <ItemGlyph kind={attack.weapon} className="size-[2.4rem]" />
         {ITEMS[attack.weapon].name}
       </p>
-      <p className="flex justify-center gap-[0.4rem] text-[3.2rem] leading-none">
-        {attack.dice.map((value, i) => (
-          <Icon
-            key={i}
-            name={dieIcon(value)}
-            label={`Dado ${value}`}
-            className={cn(
-              value >= attack.hits ? "text-pop-yellow" : "text-white/35",
-              shot && value === 1 && attack.friendly.length > 0 && "text-rose-500",
-            )}
-          />
-        ))}
-      </p>
-      <p className="flex items-center justify-center gap-[0.4rem] text-[1.6rem] leading-tight">
+      {tray("py-[0.3rem] text-[4rem]")}
+      {/* Keeps its room while the dice fly. */}
+      <p
+        className={cn(
+          "flex items-center justify-center gap-[0.4rem] text-[1.6rem] leading-tight",
+          flying && "invisible",
+        )}
+      >
         {hits} {hits === 1 ? "acerto" : "acertos"}
         {attack.kills.map((kind, i) => (
           <ZombieGlyph key={i} kind={kind} className="size-[2rem] text-rose-400" />
         ))}
         {attack.kills.length > 0 && (attack.kills.length === 1 ? "eliminado" : "eliminados")}
       </p>
-      {attack.friendly.length > 0 && (
+      {!flying && attack.friendly.length > 0 && (
         <p className="rounded-lg bg-rose-600 px-[0.6rem] text-[1.5rem] leading-tight">
           Fogo amigo: {attack.friendly.map(nameOf).join(", ")}
         </p>

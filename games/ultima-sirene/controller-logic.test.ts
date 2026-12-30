@@ -51,6 +51,7 @@ const survivor = (playerId: string, extra: Partial<SurvivorInfo> = {}): Survivor
   level: 1,
   nextLevelXp: 4,
   done: false,
+  searched: [],
   stats: { kills: 0, damageTaken: 0, revives: 0, noise: 0 },
   ...extra,
 });

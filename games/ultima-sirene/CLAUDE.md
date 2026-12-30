@@ -31,9 +31,11 @@ O documento do usuário, `prompt-jogo-ultima-sirene.md`, é a fonte das regras, 
 - **Ninguém começa com itens.** Sem arma, há o soco (`FIST_ID`): 1 dado, 5+, 1 de dano.
 - **Níveis, no estilo Zombicide:** 1 de experiência por zumbi (Colosso, 5). 4 níveis (`LEVELS`); do 2 em diante, +1 ação por turno. O que cada carta de zumbi traz depende do **maior nível entre os vivos**, não mais da rodada.
 - **Vitória:** depois da transmissão (`progress.escape`), todos os que estão de pé na saída. **Sem limite de rodadas:** só se perde com todos caídos.
-- **Zumbis vêm de um monte de cartas** (`ZOMBIE_CARDS`, 24): cada grupo que chega vira uma carta, e a carta diz o que vem em cada nível. O Colosso é uma carta à parte, posta no topo na rodada 8.
+- **Zumbis vêm de um monte de cartas** (`ZOMBIE_CARDS`, 26): cada grupo que chega vira uma carta, e a carta diz o que vem em cada nível. O Colosso é uma carta à parte, posta no topo na rodada 8.
 - **Casa fechada é surpresa** (`state.unexplored`, "?" no mapa): na primeira vez que alguém abre uma porta do prédio (ou entra por uma porta derrubada), vira-se uma carta de zumbi para o cômodo daquela porta. Não há mais zumbis adormecidos.
-- **Itens também vêm de um monte só** (`ITEM_DECK`, 44), para qualquer prédio: cada busca tira uma carta. O que é gasto vai para o descarte, que é embaralhado quando o monte acaba.
+- **Itens também vêm de um monte só** (`ITEM_DECK`, 44), para qualquer prédio: cada busca tira uma carta. **Vasculha-se quantas vezes a energia deixar, mas cada lugar uma vez só por pessoa, na partida toda** (`Survivor.searched`); os outros ainda podem vasculhar o mesmo lugar e achar itens. O que é gasto vai para o descarte, que é embaralhado quando o monte acaba.
+- **Dados em 3D** (`packages/dice`) em toda rolagem: ordem dos turnos e ataques, na TV e no celular.
+- **Horda mais leve no começo:** com o grupo nos níveis 1 e 2, as cartas de zumbi trazem pouca gente (veja "Equilíbrio").
 - **Sem tempo nas jogadas** nem nas ofertas (quem ofereceu pode desistir). Só o dado da ordem (12 s) e o turno de quem caiu da rede (15 s) andam sozinhos.
 - **Habilidades** (seção 4 do documento, `CHARACTERS` e `ABILITY`): Íris cura +1 e reanima por 1 a menos; Tonho usa cada Tábuas 2 vezes; o primeiro passo de Dara na rodada é de graça; Ramiro joga +1 dado corpo a corpo; Lúcia vasculha sem barulho; Caíque faz 3 de barulho a até 3 passos, de graça, uma vez por rodada.
 - **Descrições só nas cartas:** o celular não tem lista de itens nem de zumbis; toca-se na carta da mão para ler (estilo Masmorra do Rolê).
@@ -71,7 +73,7 @@ O documento do usuário, `prompt-jogo-ultima-sirene.md`, é a fonte das regras, 
 - Quem é reanimado e ainda não jogou na rodada joga, mesmo que a sua posição já tenha passado.
 - A ação do nível 2 vale na hora em que se sobe. Caídos longe da saída não impedem a vitória, e zumbis na saída também não.
 - O soco aparece para quem não tem arma que acerte no próprio local (só Rifle, ou arma sem cargas), e não faz barulho.
-- O número de grupos continua dependendo dos jogadores, ajustado pelas partidas de bots (`GROUPS_BY_PLAYERS`: 1, 2, 4, 5 e 7 grupos com 2 a 6 jogadores). O Colosso segue na rodada 8.
+- O número de grupos continua dependendo dos jogadores, ajustado pelas partidas de bots (`GROUPS_BY_PLAYERS`: 1, 2, 3, 4 e 5 grupos com 2 a 6 jogadores). O Colosso segue na rodada 8.
 - Quem não joga o dado da ordem em 12 s tem o dado jogado pelo jogo. Turno de desconectado é pulado após 15 s.
 - Kit Médico cura as mesmas pessoas que a Bandagem: você ou alguém de pé no mesmo local.
 - O barulho do Molotov conta como do sobrevivente (o documento só exclui o Despertador e a habilidade de Caíque).
@@ -82,7 +84,7 @@ O documento do usuário, `prompt-jogo-ultima-sirene.md`, é a fonte das regras, 
 - Porta destruída pelo primeiro zumbi já deixa passar os seguintes na mesma fase.
 - Todos caídos é derrota na hora, sem esperar o fim da rodada.
 - Sem ninguém conectado, a partida espera. Quem está conectado e não joga segura a partida: não há tempo limite.
-- Vasculhar continua uma vez por turno, em cômodo ou trecho com carro, sem zumbis; praça, bombas e pátio do posto não têm o que vasculhar; nenhum prédio se esgota. Com a Lanterna, a carta recusada vai para o fundo do monte.
+- "Cada lugar uma vez" vale para a partida toda, não por turno. Vasculha-se em cômodo ou trecho com carro, sem zumbis; praça, bombas e pátio do posto não têm o que vasculhar; nenhum prédio se esgota. Com a Lanterna, a carta recusada vai para o fundo do monte.
 - "Reforçar porta" só aparece no celular para quem tem Tábuas.
 
 ## Código
@@ -91,13 +93,15 @@ O documento do usuário, `prompt-jogo-ultima-sirene.md`, é a fonte das regras, 
 - `world.ts` (consultas e mudanças comuns: barulho, dano, queda, ofertas), `actions.ts` (ações), `combat.ts`, `horde.ts` (gritos, ataques, movimento, chegada), `match.ts` (missão, início, rodadas, transmissão), `turns.ts` (dado da ordem e vez de cada um), `rules.ts` (`parseInput`, `applyInput`, prazos), `options.ts`, `views.ts`, `bot.ts`, `server.ts` (um relógio só).
 - **Cada ação tem uma função `...Error`** em `actions.ts`, usada para recusar o input e para o motivo do botão bloqueado (`options.ts`). O celular nunca calcula regra.
 - A horda roda em etapas (`hordeStep`): o servidor muda o estado no começo de cada uma e o `log` conta o que houve; a TV só anima. Etapa sem acontecimento é pulada (`HORDE_STEP_MS`). A chegada dura `CARD_SHOW_MS` (3 s) por carta.
+- **Dados do ataque:** `state.diceUntil` (`DICE_SHOW_MS`, 2,6 s: o lançamento e um tempo para ler) segura os bots e o começo da horda, que fica com `hordeStep` nulo até lá.
 - As cartas que a TV ainda não virou não aparecem antes no mapa nem no log (`beforeCards`).
 - No `log`, `attacked.hits` é o valor que o dado precisa, não quantos acertaram (`hitCount`).
 
 ## Telas
 
-- Mapa com a arte dos blocos (`city-art.tsx`, usada na TV e na preparação), que também desenha faixas, barreiras, carros (SVG provisório) e os blocos da borda. Na TV: prédio que ninguém abriu fica escuro com um "?"; o olho verde marca onde dá para vasculhar; o tracejado verde, para onde quem está na vez pode ir; o símbolo azul, o Estúdio da Rádio. O resto é provisório: silhuetas em SVG em `glyphs.tsx` (zumbis diferentes pela forma), usadas na TV e no celular. Sons sintetizados.
+- Mapa com a arte dos blocos (`city-art.tsx`, usada na TV e na preparação), que também desenha faixas, barreiras, carros (SVG provisório) e os blocos da borda. Na TV: prédio que ninguém abriu fica escuro com um "?"; o olho verde marca onde dá para vasculhar (apagado onde quem está na vez já vasculhou); o tracejado verde, para onde quem está na vez pode ir; o símbolo azul, o Estúdio da Rádio. O resto é provisório: silhuetas em SVG em `glyphs.tsx` (zumbis diferentes pela forma), usadas na TV e no celular. Sons sintetizados.
 - **Cartas** (`cards.tsx`): `ItemCard`, `ZombieCard`, `CardBack` e `DrawnCard` (sai do monte e vira), na TV e no celular. Crescem com a largura (`cqw`). Sem arte ainda: a área do meio espera as imagens do usuário.
+- **Dados** (`dice.tsx`, `dice-skin.ts`): `useAttackDice` (anel verde = acerto, vermelho = fogo amigo), `useOrderDice` (TV) e `MyOrderDice` (celular). Um lançamento novo substitui o que está no ar (a cena é uma só). Enquanto os dados de um ataque voam, a TV mantém o mapa e o painel de antes (`useHeldView`) e adia os sons; o ataque entra na tela na hora, no lugar do aviso ou da carta que estava lá (`enqueue`).
 - TV: `host.tsx`, `map-view.tsx`, `host-*.tsx`. As peças de cada local têm 3 tamanhos, conforme a lotação e o espaço (`placeSize`). Os montes ficam embaixo do mapa, e o log, embaixo dos jogadores, no painel da direita. Cartas tiradas aparecem grandes no centro (`host-draw.tsx`), em fila com os avisos de ataque (`use-log-feed.ts`), sem bloquear ninguém.
 - Celular deitado (obrigatório): `controller-*.tsx`. Setas à esquerda (`controller-move.tsx`; o lado vem do servidor, `sideOf`), ações no meio, mão de cartas embaixo (`controller-hand.tsx`) e a carta aberta em tamanho grande com o que dá para fazer com ela. **Sem mapa no celular** (decisão do usuário). Um caminho por seta; seta com porta fechada abre a porta. A escolha aberta só fecha se deixar de ser possível (`controller-logic.ts`). Resultado do ataque e cartas tiradas por mim entram numa fila (`controller-news.tsx`).
 
@@ -109,4 +113,14 @@ Conferido no Chrome em 2026-12-29, com sala real e 5 bots: preparação, dados, 
 
 **Pendente, além da lista de etapas:** jogar com gente, na TV e em celulares reais; ver no navegador a vitória, o Colosso, o fogo amigo e o Molotov (só testados nas regras); um local lotado (6 pessoas e vários tipos de zumbi num cômodo pequeno); ouvir os sons.
 
-**Equilíbrio (2026-12-29, ruas divididas e carros, 20 partidas só com bots por mesa):** vitórias com 2, 3, 4, 5 e 6 jogadores: 15, 16, 11, 13 e 11 (média de 19 a 21 rodadas). Com 2 e 3 está fácil, mas um grupo a mais derruba para 4 a 8 vitórias. Os bots são simples; pessoas devem ir melhor.
+**Equilíbrio (2026-12-29, 40 partidas só com bots por mesa):** o usuário achou o mapa lotado já no nível 1. Menos grupos por rodada (com 4 ou mais jogadores) e cartas mais fracas nos níveis 1 e 2; os níveis 3 e 4 não mudaram.
+
+| Jogadores | Zumbis no mapa, rodada 5 (antes → agora) | Rodada 10 | Vitórias dos bots |
+| --- | --- | --- | --- |
+| 2 | 4,5 → 3,1 | 6,7 → 4,6 | 26 → 33 |
+| 3 | 8,3 → 5,8 | 14,6 → 9,1 | 23 → 38 |
+| 4 | 16,3 → 8,2 | 29,1 → 12,7 | 19 → 35 |
+| 5 | 19,8 → 9,8 | 34,7 → 18,4 | 23 → 39 |
+| 6 | 27,6 → 12,9 | 39,7 → 21,1 | 26 → 38 |
+
+Se ficar fácil demais, o primeiro número a mexer é `GROUPS_BY_PLAYERS`.

@@ -29,12 +29,14 @@ export const ABSENT_SKIP_MS = 15_000;
 export const FINAL_MS = 15_000;
 /** How long a drawn card stays on the TV: it leaves the pile, turns and is read. */
 export const CARD_SHOW_MS = 3_000;
+/** The 3D dice of an attack (`DICE_THROW_MS`, 1.4 s) and a moment to read them: the horde and the bots wait for it. */
+export const DICE_SHOW_MS = 2_600;
 /** Length of each step of the horde on the TV; steps where nothing happens are skipped. `arrive` takes `CARD_SHOW_MS` per card. */
 export const HORDE_STEP_MS = { shout: 2_500, attack: 4_000, move: 3_500 } as const;
 export const LOG_SIZE = 60;
 
 /** Groups per round, by the number of players at the start. */
-export const GROUPS_BY_PLAYERS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 5, 6: 7 };
+export const GROUPS_BY_PLAYERS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 };
 
 export type ActionKind =
   "move" | "open" | "close" | "reinforce" | "search" | "attack" | "use" | "give" | "pickup" | "revive" | "shout" | "mission" | "decoy";
@@ -91,13 +93,13 @@ export type ZombieCardId = "silence" | "stray" | "pair" | "pack" | "scouts" | "s
  * time. `groups[level - 1]`: what comes, by the highest level in the group. `copies`: how many in the pile.
  */
 export const ZOMBIE_CARDS: Readonly<Record<ZombieCardId, { name: string; copies: number; groups: readonly [Group, Group, Group, Group] }>> = {
-  silence: { name: "Silêncio", copies: 3, groups: [{}, {}, { walker: 1 }, { walker: 2 }] },
-  stray: { name: "Perdido", copies: 4, groups: [{ walker: 1 }, { walker: 1 }, { walker: 2 }, { walker: 3 }] },
+  silence: { name: "Silêncio", copies: 5, groups: [{}, {}, { walker: 1 }, { walker: 2 }] },
+  stray: { name: "Perdido", copies: 4, groups: [{}, { walker: 1 }, { walker: 2 }, { walker: 3 }] },
   pair: { name: "Dupla", copies: 4, groups: [{ walker: 1 }, { walker: 2 }, { walker: 3 }, { walker: 4 }] },
   pack: { name: "Bando", copies: 4, groups: [{ walker: 2 }, { walker: 2 }, { walker: 3 }, { sniffer: 2, walker: 2 }] },
-  scouts: { name: "Batedores", copies: 3, groups: [{ sniffer: 1 }, { sniffer: 1, walker: 1 }, { sniffer: 1, walker: 2 }, { sniffer: 2, walker: 2 }] },
-  scream: { name: "Grito na Noite", copies: 3, groups: [{ walker: 1 }, { screamer: 1, walker: 1 }, { screamer: 1, walker: 2 }, { screamer: 1, walker: 3 }] },
-  heavy: { name: "Tropa de Choque", copies: 3, groups: [{ walker: 2 }, { armored: 1, walker: 1 }, { armored: 1, walker: 2 }, { armored: 2, walker: 2 }] },
+  scouts: { name: "Batedores", copies: 3, groups: [{ sniffer: 1 }, { sniffer: 1 }, { sniffer: 1, walker: 2 }, { sniffer: 2, walker: 2 }] },
+  scream: { name: "Grito na Noite", copies: 3, groups: [{ walker: 1 }, { screamer: 1 }, { screamer: 1, walker: 2 }, { screamer: 1, walker: 3 }] },
+  heavy: { name: "Tropa de Choque", copies: 3, groups: [{ walker: 1 }, { armored: 1 }, { armored: 1, walker: 2 }, { armored: 2, walker: 2 }] },
   /** Never shuffled in: it is put on the top of the pile for the arrival of round `COLOSSUS_ROUND`. */
   colossus: { name: "Colosso", copies: 0, groups: [{ colossus: 1 }, { colossus: 1 }, { colossus: 1 }, { colossus: 1 }] },
 };

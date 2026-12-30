@@ -1,5 +1,5 @@
 /** Attacks and the molotov. The input is already validated. */
-import { ABILITY, MOLOTOV, WEAPONS, ZOMBIES, type WeaponKind, type ZombieKind } from "./constants";
+import { ABILITY, DICE_SHOW_MS, MOLOTOV, WEAPONS, ZOMBIES, type WeaponKind, type ZombieKind } from "./constants";
 import type { PlaceId } from "./map";
 import type { Item, State, Survivor, Zombie } from "./types";
 import {
@@ -74,6 +74,7 @@ export function attack(
   }
 
   addNoise(state, from, spec.noise, survivor);
+  state.diceUntil = ctx.now + DICE_SHOW_MS;
   log(state, {
     type: "attacked",
     playerId: survivor.playerId,

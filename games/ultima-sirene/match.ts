@@ -55,6 +55,7 @@ export function createInitialState(playerIds: readonly string[], mission: Missio
     progress: { id: mission, installed: 0, broadcast: null, escape: false },
     offers: [],
     hordeStep: null,
+    diceUntil: 0,
     destinations: {},
     result: null,
     endsAt: null,
@@ -93,7 +94,7 @@ function newSurvivor(playerId: string, character: CharacterId, place: PlaceId): 
     xp: 0,
     done: false,
     noise: 0,
-    searched: false,
+    searched: [],
     movedFree: false,
     decoyed: false,
     pending: null,
@@ -165,7 +166,6 @@ export function endRound(state: State, ctx: Ctx): void {
   state.noise = {};
   for (const s of state.survivors) {
     s.noise = 0;
-    s.searched = false;
     s.movedFree = false;
     s.decoyed = false;
     s.energy = energyAt(levelOf(s.xp));

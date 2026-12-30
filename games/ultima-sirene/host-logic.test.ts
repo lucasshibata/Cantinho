@@ -21,7 +21,8 @@ import {
   toPlace,
   zombieCount,
 } from "./host-logic";
-import { CARD_SHOW_MS } from "./constants";
+import { DICE_THROW_MS } from "@party-games/dice";
+import { CARD_SHOW_MS, DICE_SHOW_MS } from "./constants";
 import { MISSIONS, gatePlaces } from "./map";
 import type { HostView, LogEntry, Zombie } from "./types";
 
@@ -126,6 +127,23 @@ describe("queue", () => {
     expect(enqueue([fell(100)], [...cards, fell(101)]).filter(isCardDraw)).toHaveLength(15);
     expect(noticeDuration(found(1), 9)).toBe(CARD_SHOW_MS);
     expect(noticeDuration(fell(1), 9)).toBe(500);
+  });
+  it("puts an attack on the screen at once, with time for the dice", () => {
+    const attack: LogEntry = {
+      type: "attacked",
+      playerId: "a",
+      weapon: "pipe",
+      from: "school",
+      place: "school",
+      dice: [6, 1],
+      hits: 4,
+      kills: [],
+      friendly: [],
+      seq: 9,
+    };
+    expect(enqueue([found(1), fell(2)], [fell(8), attack, fell(10)])).toEqual([attack, fell(10)]);
+    expect(noticeDuration(attack, 9)).toBe(DICE_SHOW_MS);
+    expect(DICE_SHOW_MS).toBeGreaterThan(DICE_THROW_MS);
   });
   it("is faster when long", () => {
     expect([noticeMs(0), noticeMs(3), noticeMs(9)]).toEqual([1200, 800, 500]);

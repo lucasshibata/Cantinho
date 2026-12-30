@@ -92,7 +92,7 @@ function nearestStock(state: State, s: Survivor): PlaceId | undefined {
   if (state.itemDeck.length + state.itemDiscard.length === 0) return undefined;
   const away = costs(state.layout, s.place, () => 1);
   return best(
-    state.layout.places.filter((p) => isSearchable(state.layout, p) && zombiesAt(state, p).length === 0),
+    state.layout.places.filter((p) => isSearchable(state.layout, p) && !s.searched.includes(p) && zombiesAt(state, p).length === 0),
     (p) => -(away.get(p) ?? Infinity),
   );
 }
@@ -195,5 +195,5 @@ export function decideBot(state: State, ctx: Ctx, botId: string): BotPlan<Input>
   if (!survivor || !input) return null;
   const key = `${botId}:${state.stepSeq}:${survivor.energy}:${JSON.stringify(input)}`;
   const reaction = between(DELAY.min, DELAY.max, rollOnce(state, key, ctx.random));
-  return { input, key, delayMs: reaction + (showingCard(state) ? CARD_SHOW_MS : 0) };
+  return { input, key, delayMs: reaction + Math.max(showingCard(state) ? CARD_SHOW_MS : 0, state.diceUntil - ctx.now) };
 }

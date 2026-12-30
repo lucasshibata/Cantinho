@@ -51,8 +51,8 @@ export interface Survivor {
   done: boolean;
   /** This round. */
   noise: number;
-  /** Already searched this round. */
-  searched: boolean;
+  /** Places this survivor already searched, in the whole match: once each. The others still can. */
+  searched: PlaceId[];
   /** Dara: already had the free move of this round. */
   movedFree: boolean;
   /** Caíque: already used the ability in this round. */
@@ -186,7 +186,10 @@ export interface State {
   groups: PlaceId[];
   progress: MissionProgress;
   offers: Offer[];
+  /** Null too while the horde waits for the dice of the last attack. */
   hordeStep: HordeStep | null;
+  /** Room time until when the dice of the last attack are on the screens. */
+  diceUntil: number;
   /** Where each zombie goes in this horde phase, decided after the shouts. */
   destinations: Record<number, PlaceId>;
   result: Result | null;
@@ -271,6 +274,8 @@ export interface SurvivorInfo {
   nextLevelXp: number | null;
   /** Already had the turn of this round. */
   done: boolean;
+  /** Where this one can no longer search. */
+  searched: PlaceId[];
   stats: Stats;
 }
 

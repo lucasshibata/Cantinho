@@ -14,6 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@party-games/dice": "workspace:*",
     "@party-games/game-sdk": "workspace:*",
     "@party-games/protocol": "workspace:*",
     "@party-games/ui": "workspace:*"

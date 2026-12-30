@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ABSENT_SKIP_MS,
+  DICE_SHOW_MS,
   FIST_ID,
   GROUPS_BY_PLAYERS,
   ITEM_DECK,
@@ -78,11 +79,27 @@ describe("doors", () => {
 });
 
 describe("search and items", () => {
-  it("searches once per turn, only in a building without zombies", () => {
+  it("searches each place once, also in later rounds, and leaves items for the others", () => {
     const t = new Table().start().kitted().quiet();
     t.do("a", { type: "search" });
     expect(t.survivor("a").items).toHaveLength(3);
-    expect(t.refuse("a", { type: "search" })).toBe("Você já vasculhou neste turno");
+    expect(t.refuse("a", { type: "search" })).toBe("Você já vasculhou este lugar");
+    t.do("b", { type: "search" });
+    expect(t.survivor("b").items).toHaveLength(3);
+    t.quiet().endRound();
+    expect(t.state.round).toBe(2);
+    expect(t.refuse("a", { type: "search" })).toBe("Você já vasculhou este lugar");
+  });
+
+  it("searches more than once in a turn, in different places", () => {
+    const t = new Table().start().kitted().quiet();
+    t.do("a", { type: "search" }).put("a", WEST).do("a", { type: "search" });
+    expect(t.survivor("a").items).toHaveLength(4);
+    expect(t.host().survivors[0]?.searched).toEqual(["school", WEST]);
+  });
+
+  it("can't search with zombies there", () => {
+    const t = new Table().start().kitted().quiet();
     t.zombie("walker", "school");
     expect(t.refuse("b", { type: "search" })).toBe("Há zumbis aqui");
   });
@@ -172,14 +189,14 @@ describe("cars", () => {
   /** WEST has a car; BANDSTAND is a street without one. */
   const street = () => new Table().start().quiet().put("a", WEST).put("b", BANDSTAND).turn("a");
 
-  it("can be searched like a room, once per turn", () => {
+  it("can be searched like a room, once", () => {
     const t = street();
     const [axe] = t.pile("axe");
     expect(t.view("a").actions?.search.blocked).toBeNull();
     t.do("a", { type: "search" });
     expect(t.survivor("a").items).toEqual([axe]);
     expect(t.state.noise[WEST]).toBe(1);
-    expect(t.refuse("a", { type: "search" })).toBe("Você já vasculhou neste turno");
+    expect(t.refuse("a", { type: "search" })).toBe("Você já vasculhou este lugar");
   });
 
   it("can't be searched with zombies there", () => {
@@ -383,6 +400,20 @@ describe("order of the turns", () => {
     expect(t.state.turnOrder).toEqual(["a", "b"]);
     const other = new Table(2).toOrder().dice(1, 2).timeout();
     expect(other.state.turnOrder).toEqual(["b", "a"]);
+  });
+});
+
+describe("dice of the last attack", () => {
+  it("make the horde wait until they are read", () => {
+    const t = inSquare(1);
+    t.zombie("walker", CENTER);
+    const target = t.zombie("walker", CENTER);
+    t.survivor("a").energy = 1;
+    t.dice(6, 6).do("a", { type: "attack", item: t.held("a", "pipe").id, place: CENTER, target: target.id });
+    expect(t.state).toMatchObject({ phase: "horde", hordeStep: null, endsAt: t.time + DICE_SHOW_MS });
+    expect(t.events("bitten")).toHaveLength(0);
+    t.timeout();
+    expect(t.state.hordeStep === null && t.state.phase === "horde").toBe(false);
   });
 });
 

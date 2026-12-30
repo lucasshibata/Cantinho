@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { DrawnCard, ItemCard, ZombieCard } from "./cards";
-import { CARD_SHOW_MS, ITEMS, ZOMBIE_CARDS } from "./constants";
+import { CARD_SHOW_MS, DICE_SHOW_MS, ITEMS, ZOMBIE_CARDS } from "./constants";
 import { AttackResult } from "./controller-attack";
 import {
   whereText,
@@ -16,6 +16,7 @@ import type { Layout } from "./map";
 import { Action, BIG_CARD, CardOverlay } from "./controller-ui";
 
 const RESULT_MS = 3_500;
+const DICE_MS = DICE_SHOW_MS + 2_000;
 /** The card turns and there is still time to read it. */
 const DRAWN_MS = CARD_SHOW_MS + 1_500;
 
@@ -62,11 +63,12 @@ export function News({
   layout,
   onClose,
 }: Pick<PanelProps, "nameOf"> & { layout: Layout; entry: NewsEntry; onClose(): void }) {
-  const attack = entry.type === "attacked" || entry.type === "molotov";
+  const duration =
+    entry.type === "attacked" ? DICE_MS : entry.type === "molotov" ? RESULT_MS : DRAWN_MS;
   useEffect(() => {
-    const id = setTimeout(onClose, attack ? RESULT_MS : DRAWN_MS);
+    const id = setTimeout(onClose, duration);
     return () => clearTimeout(id);
-  }, [attack, onClose]);
+  }, [duration, onClose]);
   if (entry.type === "attacked" || entry.type === "molotov") {
     // Where it hit, seen from where it was done.
     const where = whereText(layout, entry.from, entry.place);

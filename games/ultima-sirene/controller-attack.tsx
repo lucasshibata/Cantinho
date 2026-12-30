@@ -3,6 +3,7 @@
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { FIST_ID, ITEMS, WEAPONS, isWeapon } from "./constants";
+import { useAttackDice } from "./dice";
 import {
   chanceText,
   itemName,
@@ -201,30 +202,18 @@ export function AttackResult({
   where,
   onClose,
 }: Pick<PanelProps, "nameOf"> & { entry: AttackEntry; where: string; onClose(): void }) {
+  const { tray, flying } = useAttackDice(entry.type === "attacked" ? entry : null);
   return (
     <SheetFrame
       title={entry.type === "attacked" ? ITEMS[entry.weapon].name : ITEMS.molotov.name}
       onClose={onClose}
     >
-      {entry.type === "attacked" && (
-        <ul className="flex flex-wrap justify-center gap-2" aria-label="Dados">
-          {entry.dice.map((die, i) => (
-            <li
-              key={i}
-              aria-label={`${die}${die >= entry.hits ? ", acerto" : ""}`}
-              className={cn(
-                "flex size-12 items-center justify-center rounded-xl text-3xl ring-2",
-                die >= entry.hits
-                  ? "bg-emerald-700 ring-pop-lime"
-                  : "bg-ink-3 text-white/60 ring-white/20",
-              )}
-            >
-              {die}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div aria-live="polite" className="text-center text-xl leading-tight">
+      {entry.type === "attacked" && tray("py-1 text-6xl")}
+      {/* Keeps its room while the dice fly. */}
+      <div
+        aria-live="polite"
+        className={cn("text-center text-xl leading-tight", flying && "invisible")}
+      >
         <p className="text-base text-white/70">{where}</p>
         {resultLines(entry, nameOf).map((line) => (
           <p key={line}>{line}</p>

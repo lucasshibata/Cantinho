@@ -4,14 +4,16 @@ import { Icon } from "@party-games/ui";
 import { useState } from "react";
 import type { PanelProps } from "./controller-props";
 import { Action, Clock } from "./controller-ui";
-import { dieIcon } from "./host-common";
+import { MyOrderDice, useOrderRolling } from "./dice";
 
 /** The die that says who plays first. */
 export function Order({ view, me, nameOf, send, locked }: PanelProps) {
   const { rolls, waiting } = view.order;
   const mine = rolls.find((r) => r.playerId === me.id)?.dice ?? [];
-  const place = view.turnOrder.indexOf(me.id) + 1;
-  const rolling = waiting.includes(me.id);
+  // The order and the ties are only told after the dice land.
+  const flying = useOrderRolling(view.order);
+  const place = flying ? 0 : view.turnOrder.indexOf(me.id) + 1;
+  const rolling = waiting.includes(me.id) && !(flying && mine.length > 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto text-center landscape:gap-2">
       <div className="w-full rounded-2xl bg-ink-2 px-3 py-2">
@@ -28,13 +30,7 @@ export function Order({ view, me, nameOf, send, locked }: PanelProps) {
               : "Esperando os outros dados…"}
         </p>
       </div>
-      {mine.length > 0 && (
-        <p className="flex justify-center gap-2 text-8xl text-pop-yellow landscape:text-6xl">
-          {mine.slice(-3).map((die, i) => (
-            <Icon key={i} name={dieIcon(die)} label={`Dado ${die}`} />
-          ))}
-        </p>
-      )}
+      <MyOrderDice dice={mine} className="text-8xl landscape:text-7xl" />
       {rolling && (
         <>
           <Action tone="main" locked={locked} onClick={() => send({ type: "roll" })}>

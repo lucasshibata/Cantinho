@@ -116,7 +116,7 @@ Bots são **jogadores da sala** (`PublicPlayer.isBot`), sem celular. O host ou o
 
 ## Dados 3D (`packages/dice`)
 
-Os dados do Rei das Lendas, do Ventania, da Masmorra do Rolê, da Rota Estelar e do Magnatas são lançados em 3D por cima da página, na TV e nos celulares, e pousam no lugar onde ficam parados. **O servidor sorteia**; o lançamento é só visual e cai sempre na face sorteada (por isso a TV e o celular mostram trajetórias diferentes e o mesmo resultado).
+Os dados do Rei das Lendas, do Ventania, da Masmorra do Rolê, da Rota Estelar, do Magnatas e da Última Sirene são lançados em 3D por cima da página, na TV e nos celulares, e pousam no lugar onde ficam parados. **O servidor sorteia**; o lançamento é só visual e cai sempre na face sorteada (por isso a TV e o celular mostram trajetórias diferentes e o mesmo resultado).
 
 - `useDiceThrow({ rollKey, dice, skin, onMount })` devolve `trayRef` e `flying`: marque cada dado parado com `data-die-slot={i}`, esconda os lançados com `visibility` e **segure o resultado** (textos, sons, prévia) enquanto `flying`. Dura `DICE_THROW_MS` (1,4 s). `StillDie` é o dado parado.
 - **Faces:** cada jogo tem um `dice-skin.ts` com 6 imagens (`DiceSkin`; `numberSkin` para uma imagem por valor, `pipSkin` desenha os pontinhos). A mesma imagem serve ao dado 3D e ao parado.

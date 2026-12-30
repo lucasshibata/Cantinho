@@ -1,7 +1,8 @@
 "use client";
 
+import { DICE_THROW_MS } from "@party-games/dice";
 import type { HostViewProps } from "@party-games/game-sdk";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CardBack } from "./cards";
 import { CARD_SHOW_MS } from "./constants";
 import { CardDraws } from "./host-draw";
@@ -15,6 +16,27 @@ import { MapView } from "./map-view";
 import type { HostView, Input, LogEntry } from "./types";
 import { cueFor, useGameSounds } from "./use-game-sounds";
 import { useLogFeed } from "./use-log-feed";
+
+/** The card or the dice of the last action of the round are still shown when the horde begins. */
+const staysInHorde = (e: LogEntry) => isCardDraw(e) || e.type === "attacked";
+
+/** True from the moment an attack arrives until its dice land. Nothing is thrown again on mount. */
+function useRollingAttack(view: HostView): boolean {
+  const last = view.log.findLast((e) => e.type === "attacked")?.seq ?? 0;
+  const [landed, setLanded] = useState(last);
+  useEffect(() => {
+    const timer = setTimeout(() => setLanded(last), DICE_THROW_MS);
+    return () => clearTimeout(timer);
+  }, [last]);
+  return last > landed;
+}
+
+/** The last view from before the dice: the map and the panel don't tell the result while they fly. */
+function useHeldView(view: HostView, held: boolean): HostView {
+  const before = useRef(view);
+  if (!held) before.current = view;
+  return before.current;
+}
 
 /** What is being animated: the queue of notices and the events of the horde step. */
 function useAnimations(view: HostView) {
@@ -33,20 +55,21 @@ function useAnimations(view: HostView) {
         stepSeq: view.stepSeq,
         events: current.stepSeq === view.stepSeq ? [...current.events, ...fresh] : fresh,
       }));
-    // The card of the last action of the round comes together with the horde: it is still shown.
-    setQueue((current) => enqueue(current, inHorde ? fresh.filter(isCardDraw) : fresh));
+    setQueue((current) => enqueue(current, inHorde ? fresh.filter(staysInHorde) : fresh));
     // Attacks and cards sound when they show up; the others at once, each kind of sound once.
     const later = (e: LogEntry) =>
       e.type === "attacked" || e.type === "searched" || e.type === "zombie_card";
     const cues = fresh.filter((e) => !later(e)).map(cueFor);
-    for (const cue of new Set(cues)) if (cue) play(cue);
+    // What an attack caused waits for its dice.
+    const wait = fresh.some((e) => e.type === "attacked") ? DICE_THROW_MS : 0;
+    for (const cue of new Set(cues)) if (cue) play(cue, wait);
   });
 
   const playing = view.phase === "survivors" || view.phase === "horde";
   const head = playing ? (queue[0] ?? null) : null;
-  // In the horde only the cards survive; outside of the match, nothing.
+  // In the horde only cards and dice survive; outside of the match, nothing.
   useEffect(() => {
-    if (view.phase === "horde") setQueue((current) => current.filter(isCardDraw));
+    if (view.phase === "horde") setQueue((current) => current.filter(staysInHorde));
     else if (view.phase !== "survivors") setQueue([]);
   }, [view.phase]);
 
@@ -54,8 +77,10 @@ function useAnimations(view: HostView) {
   const headSeq = head?.seq;
   useEffect(() => {
     if (!head) return;
-    const cue = head.type === "attacked" ? "hit" : isCardDraw(head) ? cueFor(head) : null;
-    if (cue) play(cue);
+    const rolled = head.type === "attacked";
+    if (rolled) play("bounce");
+    const cue = rolled || isCardDraw(head) ? cueFor(head) : null;
+    if (cue) play(cue, rolled ? DICE_THROW_MS : 0);
     const timer = setTimeout(
       () => setQueue((current) => current.slice(1)),
       noticeDuration(head, waiting - 1),
@@ -123,18 +148,21 @@ export default function UltimaSireneHost({
 }: HostViewProps<HostView, Input>) {
   const { notice, horde, arrival, arrivalCount, waiting } = useAnimations(view);
 
+  const rolling = useRollingAttack(view);
+  const held = useHeldView(view, rolling);
+
   if (view.phase === "setup") return <Setup view={view} players={players} sendInput={sendInput} />;
   if (view.phase === "order") return <Order view={view} players={players} />;
   if (view.phase === "final") return <Final view={view} players={players} />;
 
-  const seen = beforeCards(view, waiting);
+  const seen = beforeCards(held, waiting);
   return (
     <div className="flex h-[calc(100dvh-9.25rem)] min-h-0 items-stretch gap-[1rem] text-white">
       <div className="relative flex min-w-0 flex-1 flex-col gap-[0.4rem]">
         <MapView
           view={seen}
           players={players}
-          horde={horde}
+          horde={rolling ? [] : horde}
           shown={[notice, arrival].filter((e) => e !== null)}
         />
         <Piles decks={view.decks} />

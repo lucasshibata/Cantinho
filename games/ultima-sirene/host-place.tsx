@@ -146,7 +146,20 @@ function ZombieChip({ stack, size }: { stack: ZombieStack; size: PlaceSize }) {
   );
 }
 
-function Badges({ info, dark, layout }: { info: PlaceInfo; dark: boolean; layout: Layout }) {
+/** Green where who has the turn can still search; faded where they already did. */
+const eyeColor = (searched: boolean) => (searched ? "text-white/35" : "text-pop-lime");
+
+function Badges({
+  info,
+  dark,
+  searched,
+  layout,
+}: {
+  info: PlaceInfo;
+  dark: boolean;
+  searched: boolean;
+  layout: Layout;
+}) {
   const { building } = placeOf(info.id);
   return (
     <>
@@ -168,8 +181,13 @@ function Badges({ info, dark, layout }: { info: PlaceInfo; dark: boolean; layout
         </span>
       )}
       {isSearchable(layout, info.id) && !dark && !isStreet(info.id) && (
-        <span className="absolute right-[0.25rem] top-[0.25rem] rounded-md bg-ink/80 p-[0.15rem] text-[1.15rem] leading-none text-pop-lime">
-          <Icon name="eye" label="Dá para vasculhar" />
+        <span
+          className={cn(
+            "absolute right-[0.25rem] top-[0.25rem] rounded-md bg-ink/80 p-[0.15rem] text-[1.15rem] leading-none",
+            eyeColor(searched),
+          )}
+        >
+          <Icon name="eye" label={searched ? "Já vasculhado" : "Dá para vasculhar"} />
         </span>
       )}
     </>
@@ -222,6 +240,8 @@ interface PlaceProps {
   reachable: boolean;
   /** Who has the turn. */
   turn: string | null;
+  /** Who has the turn already searched here. */
+  searched: boolean;
   survivors: readonly SurvivorInfo[];
   zombies: readonly Zombie[];
   players: readonly PublicPlayer[];
@@ -254,6 +274,7 @@ export function PlaceTile({
   blocked,
   dark,
   reachable,
+  searched,
   turn,
   survivors,
   zombies,
@@ -282,11 +303,17 @@ export function PlaceTile({
       {/* On the car itself: it is the car that is searched. */}
       {layout.cars.some((car) => car === info.id) && (
         <span
-          className="absolute flex items-center justify-center text-[1.15rem] leading-none text-pop-lime"
+          className={cn(
+            "absolute flex items-center justify-center text-[1.15rem] leading-none",
+            eyeColor(searched),
+          )}
           style={boxStyle(layout, carBox(box))}
         >
           <span className="rounded-md bg-ink/80 p-[0.15rem]">
-            <Icon name="eye" label="Carro: dá para vasculhar" />
+            <Icon
+              name="eye"
+              label={searched ? "Carro já vasculhado" : "Carro: dá para vasculhar"}
+            />
           </span>
         </span>
       )}
@@ -297,7 +324,7 @@ export function PlaceTile({
         )}
         style={side ? besideBlock(layout, room, side) : boxStyle(layout, box)}
       >
-        <Badges info={info} dark={dark} layout={layout} />
+        <Badges info={info} dark={dark} searched={searched} layout={layout} />
         {here.map((s) => (
           <SurvivorChip
             key={s.playerId}

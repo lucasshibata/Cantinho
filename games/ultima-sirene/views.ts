@@ -19,6 +19,7 @@ function survivorInfo(state: State, s: Survivor): SurvivorInfo {
     level: levelOf(s.xp),
     nextLevelXp: LEVELS[levelOf(s.xp)]?.xp ?? null,
     done: s.done,
+    searched: s.searched,
     stats: s.stats,
   };
 }

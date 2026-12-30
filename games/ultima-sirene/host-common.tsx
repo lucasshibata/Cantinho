@@ -1,7 +1,7 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn, type IconName } from "@party-games/ui";
+import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import type { NameOf } from "./host-logic";
 
 export const playerOf = (players: readonly PublicPlayer[], id: string): PublicPlayer | undefined =>
@@ -32,6 +32,3 @@ export function Face({
     </span>
   );
 }
-
-export const dieIcon = (value: number): IconName =>
-  `die${Math.min(6, Math.max(1, Math.round(value))) as 1 | 2 | 3 | 4 | 5 | 6}`;

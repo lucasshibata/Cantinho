@@ -168,7 +168,7 @@ export function searchError(state: State, s: Survivor): string | null {
   const error = actorError(state, s);
   if (error) return error;
   if (!isSearchable(state.layout, s.place)) return "Não há o que vasculhar aqui";
-  if (s.searched) return "Você já vasculhou neste turno";
+  if (s.searched.includes(s.place)) return "Você já vasculhou este lugar";
   if (hasZombies(state, s.place)) return "Há zumbis aqui";
   if (state.itemDeck.length + state.itemDiscard.length === 0) return "O monte de itens acabou";
   return energyError(s, ACTION_COST.search);
@@ -176,7 +176,7 @@ export function searchError(state: State, s: Survivor): string | null {
 
 function search(state: State, ctx: Ctx, s: Survivor): void {
   s.energy -= ACTION_COST.search;
-  s.searched = true;
+  s.searched.push(s.place);
   addNoise(state, s.place, searchNoise(s), s);
   const first = drawItem(state, ctx);
   if (!first) return;

@@ -3,6 +3,7 @@ import {
   BANDAGE_HEAL,
   BROADCAST,
   CARD_SHOW_MS,
+  DICE_SHOW_MS,
   energyAt,
   ENERGY_DRINK,
   ITEMS,
@@ -250,14 +251,18 @@ export const isNotice = (e: LogEntry): boolean => isCardDraw(e) || NOTICES.has(e
 
 const NOTICE_LIMIT = 12;
 
-/** Adds to the queue; when it gets too long, the oldest ones other than attacks go first. Cards stay. */
+/**
+ * Adds to the queue. An attack goes straight to the screen, in place of what was there: its dice are
+ * thrown while the phone throws them, and the map waits for them (`useRollingAttack`). When
+ * it gets too long, the oldest ones go first. Cards stay.
+ */
 export function enqueue(queue: readonly LogEntry[], fresh: readonly LogEntry[]): LogEntry[] {
-  const next = [...queue, ...fresh.filter(isNotice)];
+  const attack = fresh.findLastIndex((e) => e.type === "attacked");
+  const next =
+    attack < 0 ? [...queue, ...fresh.filter(isNotice)] : fresh.slice(attack).filter(isNotice);
   while (next.length > NOTICE_LIMIT) {
     // Never the first one: it is on the screen.
-    const droppable = (e: LogEntry, i: number) => i > 0 && !isCardDraw(e);
-    let at = next.findIndex((e, i) => droppable(e, i) && e.type !== "attacked");
-    if (at === -1) at = next.findIndex(droppable);
+    const at = next.findIndex((e, i) => i > 0 && !isCardDraw(e));
     if (at === -1) break;
     next.splice(at, 1);
   }
@@ -270,9 +275,11 @@ export function noticeMs(waiting: number): number {
   return waiting > 2 ? 800 : 1200;
 }
 
-/** A card always has its whole time. */
-export const noticeDuration = (e: LogEntry, waiting: number): number =>
-  isCardDraw(e) ? CARD_SHOW_MS : noticeMs(waiting);
+/** Cards and dice always have their whole time. */
+export function noticeDuration(e: LogEntry, waiting: number): number {
+  if (e.type === "attacked") return DICE_SHOW_MS;
+  return isCardDraw(e) ? CARD_SHOW_MS : noticeMs(waiting);
+}
 
 export const SOUND_GAP_MS = 150;
 const SOUND_MAX_WAIT_MS = 900;

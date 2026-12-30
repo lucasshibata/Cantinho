@@ -823,6 +823,9 @@ importers:
 
   games/ultima-sirene:
     dependencies:
+      '@party-games/dice':
+        specifier: workspace:*
+        version: link:../../packages/dice
       '@party-games/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
