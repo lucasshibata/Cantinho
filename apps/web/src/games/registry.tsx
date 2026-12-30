@@ -140,7 +140,7 @@ const gameRegistry: Record<string, GameComponents> = {
     ),
   },
   "ultima-sirene": {
-    orientation: "portrait",
+    orientation: "landscape",
     Host: widenHost(dynamic(() => import("@party-games/game-ultima-sirene/host"), { ssr: false })),
     Controller: widenController(
       dynamic(() => import("@party-games/game-ultima-sirene/controller"), { ssr: false }),

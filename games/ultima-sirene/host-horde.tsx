@@ -5,7 +5,7 @@ import { Icon } from "@party-games/ui";
 import { useEffect, useState } from "react";
 import { pointStyle } from "./city-art";
 import { ZombieGlyph } from "./glyphs";
-import { Face, dieIcon, playerOf } from "./host-common";
+import { Face, playerOf } from "./host-common";
 import type { Box, Layout, PlaceId } from "./map";
 import { ZOMBIE_COLORS } from "./theme";
 import type { LogEntry } from "./types";
@@ -17,11 +17,11 @@ function center(layout: Layout, place: PlaceId) {
   return pointStyle(layout, (left + right) / 2, (top + bottom) / 2);
 }
 
-/** Middle of the top or bottom border: badges there leave the pieces visible. Kept off the ends of the map. */
-function edge(layout: Layout, place: PlaceId, side: "top" | "bottom") {
+/** Middle of the top border: badges there leave the pieces visible. Kept off the ends of the map. */
+function edge(layout: Layout, place: PlaceId) {
   const box = layout.areas[place] ?? NOWHERE;
   const x = Math.min(Math.max((box[0] + box[2]) / 2, 0.3), layout.columns - 0.3);
-  return pointStyle(layout, x, Math.max(side === "top" ? box[1] : box[3], 0.02));
+  return pointStyle(layout, x, Math.max(box[1], 0.02));
 }
 
 type Moved = Extract<LogEntry, { type: "zombies_moved" }>;
@@ -54,7 +54,7 @@ interface OverlayProps {
   players: readonly PublicPlayer[];
 }
 
-/** Drawn over the map during the horde: travelling groups, bites and arrival dice. */
+/** Drawn over the map during the horde: travelling groups and bites. */
 export function HordeOverlay({ events, layout, players }: OverlayProps) {
   const bites = new Map<string, { playerId: string; place: PlaceId; damage: number }>();
   for (const e of events) {
@@ -63,20 +63,16 @@ export function HordeOverlay({ events, layout, players }: OverlayProps) {
     bites.set(e.playerId, { ...bite, damage: bite.damage + e.damage });
   }
   const bitePlaces = [...new Set([...bites.values()].map((b) => b.place))];
-  const arrivals = events.flatMap((e) => (e.type === "arrived" ? [e] : []));
-  const arrivalPlaces = [...new Set(arrivals.map((a) => a.place))];
   return (
     <div className="pointer-events-none absolute inset-0">
       {events.map((e) =>
-        e.type === "zombies_moved" ? (
-          <Traveller key={e.seq} move={e} layout={layout} />
-        ) : null,
+        e.type === "zombies_moved" ? <Traveller key={e.seq} move={e} layout={layout} /> : null,
       )}
       {bitePlaces.map((place) => (
         <div
           key={`bite-${place}`}
           className="absolute z-20 flex w-[13rem] -translate-x-1/2 animate-pop-in flex-wrap justify-center gap-[0.2rem]"
-          style={edge(layout, place, "top")}
+          style={edge(layout, place)}
         >
           {[...bites.values()]
             .filter((b) => b.place === place)
@@ -89,23 +85,6 @@ export function HordeOverlay({ events, layout, players }: OverlayProps) {
                 {b.damage > 0 ? `-${b.damage}` : <Icon name="armor" label="Colete" />}
               </span>
             ))}
-        </div>
-      ))}
-      {arrivalPlaces.map((place) => (
-        <div
-          key={`arrive-${place}`}
-          className="absolute z-20 flex -translate-x-1/2 -translate-y-3/4 animate-pop-in gap-[0.3rem] rounded-xl bg-ink px-[0.5rem] text-[2rem] leading-none text-pop-yellow ring-4 ring-pop-yellow"
-          style={edge(layout, place, "bottom")}
-        >
-          {arrivals
-            .filter((a) => a.place === place)
-            .map((a) =>
-              a.die === null ? (
-                <Icon key={a.seq} name="deadly" />
-              ) : (
-                <Icon key={a.seq} name={dieIcon(a.die)} label={`Dado ${a.die}`} />
-              ),
-            )}
         </div>
       ))}
     </div>

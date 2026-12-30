@@ -2,14 +2,24 @@
 import {
   DEADLY_FALL,
   FINAL_MS,
+  energyAt,
   INVENTORY_SLOTS,
+  isMissionItem,
   isWeapon,
+  ITEM_DECK,
+  levelOf,
   LOG_SIZE,
+  MAX_ZOMBIES,
   VEST_ABSORBS,
   WEAPONS,
+  ZOMBIE_CARDS,
+  ZOMBIES,
+  type Group,
   type ItemKind,
+  type ZombieCardId,
+  type ZombieKind,
 } from "./constants";
-import { PLACES, type BuildingId, type Door, type PlaceId } from "./map";
+import { placeOf, type BuildingId, type PlaceId } from "./map";
 import type { GameEvent, Item, Result, State, Survivor, Zombie } from "./types";
 
 export interface Ctx {
@@ -54,13 +64,7 @@ export const standingAt = (state: State, place: PlaceId): Survivor[] =>
 export const zombiesAt = (state: State, place: PlaceId): Zombie[] => state.zombies.filter((z) => z.place === place);
 
 /** Null outdoors. */
-export const buildingOf = (place: PlaceId): BuildingId | null => PLACES[place].building;
-
-/** What is left to find in the building of the place, shared by its rooms. */
-export function stockAt(state: State, place: PlaceId): readonly Item[] {
-  const building = buildingOf(place);
-  return building ? state.stock[building] : [];
-}
+export const buildingOf = (place: PlaceId): BuildingId | null => placeOf(place).building;
 
 /** `by`: the survivor the noise counts for. */
 export function addNoise(state: State, place: PlaceId, amount: number, by?: Survivor): void {
@@ -83,12 +87,99 @@ export const newItem = (state: State, kind: ItemKind): Item => ({
   charges: maxCharges(kind),
 });
 
+/* The pile of items */
+
+const deckKinds = (): ItemKind[] =>
+  (Object.entries(ITEM_DECK) as [ItemKind, number][]).flatMap(([kind, count]) => Array<ItemKind>(count).fill(kind));
+
+const shuffledItems = (state: State, ctx: Ctx, kinds: readonly ItemKind[]): Item[] =>
+  shuffled(ctx, kinds).map((kind) => newItem(state, kind));
+
+export const newItemDeck = (state: State, ctx: Ctx): Item[] => shuffledItems(state, ctx, deckKinds());
+
+/** The top of the pile; when it ends, what was used up is shuffled into new items. */
+export function drawItem(state: State, ctx: Ctx): Item | undefined {
+  if (state.itemDeck.length === 0) state.itemDeck = shuffledItems(state, ctx, state.itemDiscard.splice(0));
+  return state.itemDeck.shift();
+}
+
+/** What a search left to be chosen goes back under the pile. */
+export function returnFound(state: State, survivor: Survivor): void {
+  if (survivor.pending?.type === "search") state.itemDeck.push(...survivor.pending.options);
+}
+
+/* The pile of zombies and the houses */
+
+export const newZombie = (state: State, kind: ZombieKind, place: PlaceId): Zombie => ({
+  id: state.nextId++,
+  kind,
+  place,
+  health: ZOMBIES[kind].health,
+});
+
+/** One of each copy; the colossus is never shuffled in. */
+export const newZombieDeck = (ctx: Ctx): ZombieCardId[] =>
+  shuffled(
+    ctx,
+    (Object.keys(ZOMBIE_CARDS) as ZombieCardId[]).flatMap((id) => Array<ZombieCardId>(ZOMBIE_CARDS[id].copies).fill(id)),
+  );
+
+/** The top of the pile, which goes to the discard; an empty pile is the discard shuffled again. */
+export function drawZombieCard(state: State, ctx: Ctx): ZombieCardId {
+  if (state.zombieDeck.length === 0) state.zombieDeck = shuffled(ctx, state.zombieDiscard.splice(0));
+  const card = state.zombieDeck.shift();
+  if (card === undefined) throw new Error("no zombie cards");
+  state.zombieDiscard.push(card);
+  return card;
+}
+
+/** Lets in what fits under the cap (the colossus always enters). Returns what did. */
+function enter(state: State, place: PlaceId, group: Group): Group {
+  const entered: Group = {};
+  for (const [kind, count] of Object.entries(group) as [ZombieKind, number][]) {
+    for (let i = 0; i < count; i++) {
+      if (kind !== "colossus" && state.zombies.length >= MAX_ZOMBIES) break;
+      state.zombies.push(newZombie(state, kind, place));
+      entered[kind] = (entered[kind] ?? 0) + 1;
+    }
+  }
+  return entered;
+}
+
+/** A drawn card: its zombies for the level of the horde come in, and everybody is told. */
+export function playCard(
+  state: State,
+  card: ZombieCardId,
+  reason: "house" | "arrival",
+  playerId: string | null,
+  place: PlaceId,
+): void {
+  const level = hordeLevel(state);
+  const zombies = enter(state, place, ZOMBIE_CARDS[card].groups[level - 1] ?? {});
+  log(state, { type: "zombie_card", reason, playerId, place, card, level, zombies });
+}
+
+/** The first time somebody opens or enters a house, a card says who is inside. Nothing outdoors. */
+export function reveal(state: State, ctx: Ctx, playerId: string, place: PlaceId): void {
+  const building: BuildingId | null = buildingOf(place);
+  const at = building ? state.unexplored.indexOf(building) : -1;
+  if (at < 0) return;
+  state.unexplored.splice(at, 1);
+  playCard(state, drawZombieCard(state, ctx), "house", playerId, place);
+}
+
 export const itemOf = (survivor: Survivor, itemId: number): Item | undefined =>
   survivor.items.find((i) => i.id === itemId);
 
 export function removeItem(survivor: Survivor, itemId: number): Item | undefined {
   const at = survivor.items.findIndex((i) => i.id === itemId);
   return at < 0 ? undefined : survivor.items.splice(at, 1)[0];
+}
+
+/** Used up: the card goes to the discard of the items (mission items are never cards). */
+export function discardItem(state: State, survivor: Survivor, itemId: number): void {
+  const item = removeItem(survivor, itemId);
+  if (item && !isMissionItem(item.kind)) state.itemDiscard.push(item.kind);
 }
 
 export function putOnFloor(state: State, place: PlaceId, ...items: Item[]): void {
@@ -106,7 +197,7 @@ export function keepFound(state: State, survivor: Survivor, itemId: number): voi
   if (pending?.type !== "search") return;
   const [first, second] = pending.options;
   const [kept, other] = second.id === itemId ? [second, first] : [first, second];
-  state.stock[pending.building].push(other);
+  state.itemDeck.push(other);
   survivor.pending = null;
   receiveItem(survivor, kept);
 }
@@ -127,13 +218,13 @@ export function resolvePending(state: State, survivor: Survivor): void {
 }
 
 /** Takes the damage, vest first. Who calls logs what happened and then calls `fallIfEmpty`. */
-export function hurt(survivor: Survivor, amount: number): { absorbed: number; lost: number } {
+export function hurt(state: State, survivor: Survivor, amount: number): { absorbed: number; lost: number } {
   let left = amount;
   for (const vest of survivor.items.filter((i) => i.kind === "vest")) {
     const soaked = Math.min(left, vest.charges ?? 0);
     vest.charges = (vest.charges ?? 0) - soaked;
     left -= soaked;
-    if (vest.charges === 0) removeItem(survivor, vest.id);
+    if (vest.charges === 0) discardItem(state, survivor, vest.id);
   }
   const lost = Math.min(left, survivor.health);
   survivor.health -= lost;
@@ -142,12 +233,11 @@ export function hurt(survivor: Survivor, amount: number): { absorbed: number; lo
 }
 
 function die(state: State, survivor: Survivor): void {
-  if (survivor.pending?.type === "search") state.stock[survivor.pending.building].push(...survivor.pending.options);
+  returnFound(state, survivor);
   survivor.pending = null;
   survivor.status = "dead";
   survivor.health = 0;
   survivor.downRound = null;
-  survivor.ready = false;
   putOnFloor(state, survivor.place, ...survivor.items.splice(0));
   log(state, { type: "died", playerId: survivor.playerId });
 }
@@ -159,7 +249,6 @@ export function fallIfEmpty(state: State, survivor: Survivor): void {
   resolvePending(state, survivor);
   survivor.status = "down";
   survivor.downRound = state.round;
-  survivor.ready = false;
   log(state, { type: "fell", playerId: survivor.playerId });
 }
 
@@ -169,19 +258,6 @@ export function killDowned(state: State): void {
     if (s.status === "down" && s.downRound !== null && state.round > s.downRound) die(state, s);
   }
 }
-
-export function wake(state: State, zombies: Zombie[]): void {
-  const asleep = zombies.filter((z) => z.dormant);
-  for (const z of asleep) z.dormant = false;
-  for (const place of new Set(asleep.map((z) => z.place))) log(state, { type: "woke", place });
-}
-
-/** A door opened or broken wakes the whole building. */
-export const wakeBuilding = (state: State, door: Door): void =>
-  wake(state, state.zombies.filter((z) => {
-    const building = buildingOf(z.place);
-    return building !== null && (building === buildingOf(door.a) || building === buildingOf(door.b));
-  }));
 
 /** Cancels an offer, giving the energy back. */
 export function refuseOffer(state: State, offerId: number): void {
@@ -212,11 +288,34 @@ export function finish(state: State, ctx: Ctx, result: Result): void {
   state.phase = "final";
   state.result = result;
   state.hordeStep = null;
+  state.turn = null;
   state.offers = [];
   state.endsAt = ctx.now + FINAL_MS;
   state.stepSeq++;
   log(state, { type: "over", result });
 }
+
+/** Mission accomplished and everybody standing at the gate: the match is won at once. */
+export function checkEscape(state: State, ctx: Ctx): boolean {
+  const left = standing(state);
+  if (!state.progress.escape || left.length === 0 || left.some((s) => s.place !== state.gate)) return false;
+  finish(state, ctx, "won");
+  return true;
+}
+
+/** A new level gives its extra actions at once. */
+export function gainXp(state: State, survivor: Survivor, amount: number): void {
+  const before = levelOf(survivor.xp);
+  survivor.xp += amount;
+  const level = levelOf(survivor.xp);
+  if (level === before) return;
+  survivor.energy += energyAt(level) - energyAt(before);
+  log(state, { type: "leveled", playerId: survivor.playerId, level });
+}
+
+/** The highest level among who is alive. */
+export const hordeLevel = (state: State): number =>
+  Math.max(1, ...state.survivors.filter((s) => s.status !== "dead").map((s) => levelOf(s.xp)));
 
 /** Nobody standing: the match is lost at once. */
 export function checkDefeat(state: State, ctx: Ctx): boolean {

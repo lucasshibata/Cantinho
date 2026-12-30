@@ -1,82 +1,56 @@
 "use client";
 
 import { Icon, cn } from "@party-games/ui";
-import { INVENTORY_SLOTS } from "./constants";
-import { atPlace } from "./host-logic";
-import { characterName, itemName, mySurvivor } from "./controller-logic";
+import type { ReactNode } from "react";
+import { characterName, mySurvivor } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
-import { Clock } from "./controller-ui";
-import { ItemGlyph } from "./glyphs";
+import { atPlace } from "./host-logic";
+import { LEVEL_CLASS } from "./theme";
 
-/** Health, energy, place, clock and the inventory: always on screen during the match. */
-export function Header({ view, me, onItem }: PanelProps & { onItem(id: number): void }) {
+/** The status line: health, energy, level, who and where. Always on screen during the match. */
+export function Header({
+  view,
+  me,
+  onAbility,
+  end,
+}: PanelProps & {
+  onAbility(): void;
+  /** "Encerrar turno", on the player's turn. */
+  end?: ReactNode;
+}) {
   const mine = mySurvivor(view, me.id);
-  const slots = mine ? Math.max(INVENTORY_SLOTS, mine.items.length) : 0;
   return (
-    <header className="flex shrink-0 flex-col gap-1 rounded-2xl bg-ink-2 p-2 ring-2 ring-white/20">
-      <div className="flex items-center gap-2 text-2xl leading-none tabular-nums">
-        {mine && (
-          <>
-            <span aria-label={`Vida ${mine.health} de ${mine.maxHealth}`} className="text-rose-400">
-              <Icon name="heart" /> {mine.health}/{mine.maxHealth}
-            </span>
-            <span aria-label={`Energia ${mine.energy}`} className="text-pop-cyan">
-              <Icon name="zap" /> {mine.energy}
-            </span>
-          </>
-        )}
-        <span
-          role="group"
-          aria-label={`Rodada ${view.round} de ${view.rounds}`}
-          className="min-w-0 flex-1 whitespace-nowrap text-right text-base text-white/70"
-        >
-          <span className="max-[379px]:hidden">Rodada </span>
-          {view.round}/{view.rounds}
-        </span>
-        <Clock remainingMs={view.remainingMs} stepSeq={view.stepSeq} />
-      </div>
+    <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-ink/85 pl-2 text-2xl leading-none tabular-nums landscape:flex-nowrap">
       {mine && (
-        <p className="truncate text-lg leading-tight">
-          <span className="text-white/70">{characterName(mine)} </span>
-          {atPlace(mine.place)}
-        </p>
+        <>
+          <span aria-label={`Vida ${mine.health} de ${mine.maxHealth}`} className="text-rose-400">
+            <Icon name="heart" /> {mine.health}/{mine.maxHealth}
+          </span>
+          <span aria-label={`Energia ${mine.energy}`} className="text-pop-cyan">
+            <Icon name="zap" /> {mine.energy}
+          </span>
+          <span
+            className={cn("shrink-0 rounded-lg px-2 py-1 text-base", LEVEL_CLASS[mine.level - 1])}
+          >
+            Nível {mine.level}
+            {mine.nextLevelXp !== null && ` · ${mine.xp}/${mine.nextLevelXp}`}
+          </span>
+        </>
       )}
+      <span className="min-w-0 flex-1 truncate text-base">
+        {mine && `${characterName(mine)} ${atPlace(mine.place)}`}
+      </span>
       {mine && (
-        <ul
-          className="grid gap-1"
-          style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}
+        <button
+          type="button"
+          aria-label="Sua habilidade"
+          onClick={onAbility}
+          className="flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-xl bg-ink-3 text-2xl ring-2 ring-white/30"
         >
-          {Array.from({ length: slots }, (_, i) => {
-            const item = mine.items[i];
-            return (
-              <li key={item?.id ?? `empty-${i}`}>
-                <button
-                  type="button"
-                  disabled={!item}
-                  aria-label={item ? itemName(item) : "Espaço vazio"}
-                  onClick={() => item && onItem(item.id)}
-                  className={cn(
-                    "relative flex h-12 [@media(max-height:640px)]:h-10 w-full touch-manipulation items-center justify-center rounded-xl text-2xl",
-                    item ? "bg-ink-3 ring-2 ring-white/30" : "bg-ink ring-1 ring-white/15",
-                  )}
-                >
-                  {item && (
-                    <ItemGlyph
-                      kind={item.kind}
-                      className="size-9 [@media(max-height:640px)]:size-8"
-                    />
-                  )}
-                  {item && item.charges !== null && (
-                    <span className="absolute -bottom-0.5 -right-0.5 rounded-md bg-pop-yellow px-1 text-base leading-none text-ink">
-                      {item.charges}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          <Icon name="star" />
+        </button>
       )}
+      {end && <div className="shrink-0">{end}</div>}
     </header>
   );
 }

@@ -1,16 +1,19 @@
 /** The door of the rules: reading inputs, applying them and the clock. */
-import { act } from "./actions";
-import { ABSENT_READY_MS, CHARACTERS, SURVIVORS_MS, type CharacterId } from "./constants";
+import { act, moveError, moveCost } from "./actions";
+import { ABSENT_SKIP_MS, CHARACTERS, type CharacterId } from "./constants";
 import { nextHordeStep, startHorde } from "./horde";
-import { startMatch } from "./match";
-import { doorIds, MISSIONS, PLACES, type DoorId, type PlaceId } from "./map";
+import { chooseMission, startMatch, startRounds } from "./match";
+import { doorIds, MISSIONS, isPlaceId, neighbors, type DoorId, type MissionId, type PlaceId } from "./map";
+import { nextTurn, rollFor, settleOrder } from "./turns";
 import type { Input, State } from "./types";
 import {
   checkDefeat,
+  checkEscape,
+  log,
   putOnFloor,
   refuseOffer,
-  log,
-  standing,
+  resolvePending,
+  returnFound,
   survivorOf,
   sweepOffers,
   type Ctx,
@@ -24,8 +27,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isInt = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const isName = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 64;
-const isPlace = (value: unknown): value is PlaceId => typeof value === "string" && Object.hasOwn(PLACES, value);
+const isPlace = (value: unknown): value is PlaceId => typeof value === "string" && isPlaceId(value);
 const isDoor = (value: unknown): value is DoorId => typeof value === "string" && DOOR_IDS.has(value);
+const isMission = (value: unknown): value is MissionId => typeof value === "string" && Object.hasOwn(MISSIONS, value);
 const isCharacter = (value: unknown): value is CharacterId =>
   typeof value === "string" && Object.hasOwn(CHARACTERS, value);
 
@@ -55,7 +59,11 @@ export function parseInput(raw: unknown): Input | null {
     case "start":
     case "search":
     case "shout":
+    case "roll":
+    case "end_turn":
       return { type };
+    case "mission":
+      return isMission(raw.mission) ? { type, mission: raw.mission } : null;
     case "character":
       return raw.character === null || isCharacter(raw.character) ? { type, character: raw.character } : null;
     case "move":
@@ -82,39 +90,61 @@ export function parseInput(raw: unknown): Input | null {
       return isInt(raw.offer) && typeof raw.accept === "boolean"
         ? { type, offer: raw.offer, accept: raw.accept }
         : null;
+    case "decoy":
+      return isPlace(raw.place) ? { type, place: raw.place } : null;
     case "revive":
       return isName(raw.targetId) ? { type, targetId: raw.targetId } : null;
-    case "ready":
-      return typeof raw.ready === "boolean" ? { type, ready: raw.ready } : null;
     default:
       return null;
   }
 }
 
-/** When a disconnected player starts to count as ready. */
-const readyAt = (state: State, playerId: string): number | null => {
+/** When the turn of a disconnected player ends, counted from the later of the drop and the turn; null for who is here. */
+const skipAt = (state: State, playerId: string): number | null => {
   const since = state.absent[playerId];
-  return since === undefined ? null : since + ABSENT_READY_MS;
+  return since === undefined ? null : Math.max(since, state.turnStartedAt) + ABSENT_SKIP_MS;
 };
 
-/** Ends the phase of the survivors when everybody standing is done. */
-function checkReady(state: State, ctx: Ctx): void {
-  if (state.phase !== "survivors") return;
-  // With no person around, only the clock ends the phase (a table of bots, in tests, goes on).
+/** With no person around, no turn is skipped (a table of bots, in tests, goes on). */
+function someoneIsHere(state: State, ctx: Ctx): boolean {
   const people = state.survivors.filter((s) => !ctx.isBot(s.playerId));
-  if (people.length > 0 && !people.some((s) => ctx.isConnected(s.playerId))) return;
-  const done = standing(state).every((s) => {
-    const at = readyAt(state, s.playerId);
-    return s.ready || (at !== null && at <= ctx.now);
-  });
-  if (done) startHorde(state, ctx);
+  return people.length === 0 || people.some((s) => ctx.isConnected(s.playerId));
+}
+
+/** Nothing left to do: no energy, no choice or answer to wait for, no drink and nothing free. */
+function isSpent(state: State, playerId: string): boolean {
+  const s = survivorOf(state, playerId);
+  if (!s || s.energy > 0 || s.pending) return false;
+  if (s.character === "caique" && !s.decoyed) return false;
+  if (moveCost(state, s) === 0 && neighbors(state.layout, s.place).some((to) => !moveError(state, s, to))) return false;
+  return !s.items.some((i) => i.kind === "energy") && !state.offers.some((o) => o.fromId === playerId);
+}
+
+function endTurn(state: State, ctx: Ctx): void {
+  const s = survivorOf(state, state.turn ?? "");
+  // The offer of who stops playing goes with the turn.
+  for (const offer of [...state.offers]) refuseOffer(state, offer.id);
+  if (s) {
+    resolvePending(state, s);
+    s.done = true;
+  }
+  if (!nextTurn(state, ctx)) startHorde(state, ctx);
+}
+
+/** Passes the turn when who has it is done, spent, no longer standing or gone for too long. */
+function checkTurn(state: State, ctx: Ctx): void {
+  if (state.phase !== "survivors") return;
+  const s = survivorOf(state, state.turn ?? "");
+  const at = s ? skipAt(state, s.playerId) : null;
+  const gone = at !== null && at <= ctx.now && someoneIsHere(state, ctx);
+  if (!s || s.status !== "standing" || s.done || gone || isSpent(state, s.playerId)) endTurn(state, ctx);
 }
 
 /** After any change. */
 function settle(state: State, ctx: Ctx): void {
   if (state.phase !== "survivors") return;
   sweepOffers(state);
-  if (!checkDefeat(state, ctx)) checkReady(state, ctx);
+  if (!checkDefeat(state, ctx) && !checkEscape(state, ctx)) checkTurn(state, ctx);
 }
 
 const refuse = (error: string): Outcome => ({ ok: false, error });
@@ -124,6 +154,11 @@ function applySetup(state: State, playerId: string, input: Input, ctx: Ctx): Out
   if (input.type === "start") {
     if (ctx.configurerId !== playerId) return refuse("Só o VIP começa a partida");
     startMatch(state, ctx);
+    return { ok: true };
+  }
+  if (input.type === "mission") {
+    if (ctx.configurerId !== playerId) return refuse("Só o VIP escolhe a missão");
+    chooseMission(state, input.mission);
     return { ok: true };
   }
   if (input.type !== "character") return refuse("A partida ainda não começou");
@@ -139,28 +174,34 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
   if (state.phase === "setup") return applySetup(state, playerId, input, ctx);
   const survivor = survivorOf(state, playerId);
   if (!survivor) return refuse("Você não está nesta partida");
+  if (state.phase === "order") {
+    if (input.type !== "roll" || !state.order.waiting.includes(playerId)) return refuse("Espere os outros dados");
+    rollFor(state, ctx, playerId);
+    return { ok: true };
+  }
   const error = act(state, ctx, survivor, input);
   if (error) return refuse(error);
   settle(state, ctx);
   return { ok: true };
 }
 
-const FIRST_LOOK_MS = 1_000;
+/** The TV only chooses the mission. */
+export function applyHostInput(state: State, input: Input): Outcome {
+  if (input.type !== "mission") return refuse("A TV só escolhe a missão");
+  if (state.phase !== "setup") return refuse("A partida já começou");
+  chooseMission(state, input.mission);
+  return { ok: true };
+}
 
-/** The next moment something happens by itself. */
+/**
+ * The next moment something happens by itself. Turns have no time limit: in them, only the skip of a
+ * disconnected player; one already due (nobody was here then) waits for `setConnected`.
+ */
 export function deadline(state: State, now: number): number | null {
   if (state.phase === "setup") return null;
   if (state.phase !== "survivors") return state.endsAt;
-  const times = [state.endsAt ?? now, ...state.offers.map((o) => o.endsAt)];
-  // One look right after the phase starts, for who was already gone when it did.
-  const firstLook = (state.endsAt ?? now) - SURVIVORS_MS + FIRST_LOOK_MS;
-  for (const s of standing(state)) {
-    const at = readyAt(state, s.playerId);
-    if (at === null || s.ready) continue;
-    if (at > now) times.push(at);
-    else if (firstLook > now) times.push(firstLook);
-  }
-  return Math.min(...times);
+  const at = state.turn === null ? null : skipAt(state, state.turn);
+  return at !== null && at > now ? at : null;
 }
 
 /** The clock of the match (the final screen is closed by who runs the room). */
@@ -169,17 +210,25 @@ export function onTimeout(state: State, ctx: Ctx): void {
     if (ctx.now >= (state.endsAt ?? 0)) nextHordeStep(state, ctx);
     return;
   }
-  if (state.phase !== "survivors") return;
-  for (const offer of [...state.offers]) if (offer.endsAt <= ctx.now) refuseOffer(state, offer.id);
-  if (ctx.now >= (state.endsAt ?? 0)) {
-    for (const s of standing(state)) s.ready = true;
-    startHorde(state, ctx);
-  } else checkReady(state, ctx);
+  if (state.phase === "order") {
+    if (ctx.now < (state.endsAt ?? 0)) return;
+    if (state.order.waiting.length === 0) return startRounds(state, ctx);
+    for (const id of [...state.order.waiting]) rollFor(state, ctx, id);
+    return;
+  }
+  checkTurn(state, ctx);
 }
 
 export function setConnected(state: State, playerId: string, connected: boolean, now: number): void {
-  if (connected) Reflect.deleteProperty(state.absent, playerId);
-  else state.absent[playerId] ??= now;
+  if (connected) {
+    Reflect.deleteProperty(state.absent, playerId);
+    // Somebody is back: a skip that came due with nobody here waits once more.
+    const at = state.turn === null ? null : skipAt(state, state.turn);
+    if (at !== null && at <= now) state.turnStartedAt = now;
+    return;
+  }
+  state.absent[playerId] ??= now;
+  for (const offer of state.offers.filter((o) => o.toId === playerId)) refuseOffer(state, offer.id);
 }
 
 /** Gone for good: the survivor leaves the city, everything carried stays on the floor. */
@@ -188,10 +237,17 @@ export function removePlayer(state: State, playerId: string, ctx: Ctx): void {
   state.picks = state.picks.filter((p) => p.playerId !== playerId);
   const survivor = survivorOf(state, playerId);
   if (!survivor || state.phase === "final") return;
-  if (survivor.pending?.type === "search") state.stock[survivor.pending.building].push(...survivor.pending.options);
+  returnFound(state, survivor);
   putOnFloor(state, survivor.place, ...survivor.items);
   state.survivors.splice(state.survivors.indexOf(survivor), 1);
-  sweepOffers(state);
+  state.turnOrder = state.turnOrder.filter((id) => id !== playerId);
   log(state, { type: "left", playerId });
-  if (!checkDefeat(state, ctx)) checkReady(state, ctx);
+  if (checkDefeat(state, ctx)) return;
+  if (state.phase === "order") {
+    const { rolls, waiting } = state.order;
+    const wasRolling = waiting.length > 0;
+    state.order = { rolls: rolls.filter((r) => r.playerId !== playerId), waiting: waiting.filter((id) => id !== playerId) };
+    if (wasRolling) settleOrder(state, ctx);
+  }
+  settle(state, ctx);
 }

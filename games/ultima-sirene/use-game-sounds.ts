@@ -2,9 +2,8 @@
 
 import { playCue, type SoundCue } from "@party-games/ui";
 import { useCallback, useEffect, useRef } from "react";
-import { LAST_CALL_MS } from "./constants";
 import { SOUND_GAP_MS, soundSlot } from "./host-logic";
-import type { HostView, LogEntry } from "./types";
+import type { LogEntry } from "./types";
 
 /** The cue of an event; null for silence. */
 export function cueFor(e: LogEntry): SoundCue | null {
@@ -18,19 +17,28 @@ export function cueFor(e: LogEntry): SoundCue | null {
     case "door_hit":
       return e.destroyed ? "strike" : "bounce";
     case "searched":
+      return "card";
+    case "zombie_card":
+      // A gasp when somebody comes out of the card.
+      return Object.keys(e.zombies).length > 0 ? "wrong" : "plim";
     case "picked":
     case "mission_item":
       return "coin";
     case "revived":
       return "plim";
     case "screamed":
+    case "decoy":
     case "shouted":
     case "alarm":
       return "serve";
     case "fell":
     case "died":
       return "death";
-    case "round":
+    case "rolled":
+      return "bounce";
+    case "leveled":
+      return "plim";
+    case "turn":
       return "turn";
     case "over":
       return e.result === "won" ? "win" : "lose";
@@ -40,9 +48,7 @@ export function cueFor(e: LogEntry): SoundCue | null {
 }
 
 /** Synthesized cues, never more than one per `SOUND_GAP_MS`. Returns the throttled player. */
-export function useGameSounds(
-  view: Pick<HostView, "phase" | "remainingMs" | "stepSeq">,
-): (cue: SoundCue) => void {
+export function useGameSounds(): (cue: SoundCue) => void {
   const freeAt = useRef(0);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
@@ -62,23 +68,6 @@ export function useGameSounds(
     const pending = timers.current;
     return () => pending.forEach(clearTimeout);
   }, []);
-
-  const { phase, remainingMs, stepSeq } = view;
-  const warned = useRef(-1);
-  useEffect(() => {
-    if (
-      phase !== "survivors" ||
-      remainingMs === null ||
-      remainingMs <= LAST_CALL_MS ||
-      warned.current === stepSeq
-    )
-      return;
-    const timer = setTimeout(() => {
-      warned.current = stepSeq;
-      play("match");
-    }, remainingMs - LAST_CALL_MS);
-    return () => clearTimeout(timer);
-  }, [phase, remainingMs, stepSeq, play]);
 
   return play;
 }

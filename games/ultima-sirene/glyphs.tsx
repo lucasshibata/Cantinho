@@ -79,6 +79,7 @@ const ZOMBIE_SHAPES: Record<ZombieKind, ReactNode> = {
 };
 
 const ITEM_SHAPES: Record<ItemKind, ReactNode> = {
+  fist: <path d="M4 9q0-3 3-3 1-2 3.500-1 2-1.500 4 0 3-.500 3.500 2 2.500 1 2 4-.500 5-4 7v3H8v-3q-4-3-4-9zM8 6v5M11.500 5v6M15 5.500V11" strokeWidth="2" {...line} />,
   pipe: <path d="M4 20L20 4M3 17l4 4M17 3l4 4" strokeWidth="3" {...line} />,
   knife: (
     <>

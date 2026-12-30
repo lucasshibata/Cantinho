@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- o teste falha se faltar */
 import { createTestRoom, makePlayer } from "@party-games/game-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { FINAL_MS, SURVIVORS_MS } from "./constants";
+import { ABSENT_SKIP_MS, FINAL_MS, ORDER_ROLL_MS, ORDER_SHOW_MS } from "./constants";
 import { parseInput } from "./rules";
 import game from "./server";
+import { CENTER } from "./test-helpers";
 
 const room = () => {
   const r = createTestRoom(game, [makePlayer("a", { isVip: true }), makePlayer("b")]);
@@ -12,10 +13,14 @@ const room = () => {
 };
 
 describe("server", () => {
-  it("runs a whole match by its own clock until it ends the game", () => {
+  it("runs a whole match until it ends the game", () => {
     const r = room();
     game.onInput(r, r.players[0]!, { type: "start" });
-    r.advance(12 * (SURVIVORS_MS + 60_000));
+    for (let i = 0; i < 2_000 && r.state.phase !== "final"; i++) {
+      const current = r.players.find((p) => p.id === r.state.turn);
+      if (current) game.onInput(r, current, { type: "end_turn" });
+      else r.advance(1_000);
+    }
     expect(r.state.phase).toBe("final");
     expect(r.announcedEndMs).toBe(FINAL_MS);
     r.advance(FINAL_MS);
@@ -23,10 +28,27 @@ describe("server", () => {
     expect(r.endedWith).toEqual({ a: won, b: won });
   });
 
+  it("waits for who has the turn, but skips who disconnected", () => {
+    const r = room();
+    game.onInput(r, r.players[0]!, { type: "start" });
+    for (let i = 0; i < 20 && r.state.phase !== "survivors"; i++)
+      r.advance(ORDER_ROLL_MS + ORDER_SHOW_MS);
+    const { turn } = r.state;
+    r.advance(3_600_000);
+    expect(r.state.turn).toBe(turn);
+    const current = r.players.find((p) => p.id === turn)!;
+    r.setPlayers(r.players.map((p) => (p === current ? { ...p, connected: false } : p)));
+    game.onPlayerLeave(r, current, "disconnected");
+    r.advance(ABSENT_SKIP_MS);
+    expect(r.state.turn).not.toBe(turn);
+  });
+
   it("tells only about refused inputs, and lets only the VIP start", () => {
     const r = room();
     game.onInput(r, r.players[1]!, { type: "start" });
-    expect(r.events).toEqual([{ type: "rejected", playerId: "b", message: "Só o VIP começa a partida" }]);
+    expect(r.events).toEqual([
+      { type: "rejected", playerId: "b", message: "Só o VIP começa a partida" },
+    ]);
     expect(r.state.phase).toBe("setup");
   });
 
@@ -53,8 +75,15 @@ describe("server", () => {
   });
 
   it("reads inputs strictly", () => {
-    expect(parseInput({ type: "move", to: "center", extra: 1 })).toEqual({ type: "move", to: "center" });
-    expect(parseInput({ type: "open", door: "school|center" })).toEqual({ type: "open", door: "school|center" });
+    expect(parseInput({ type: "move", to: CENTER, extra: 1 })).toEqual({
+      type: "move",
+      to: CENTER,
+    });
+    expect(parseInput({ type: "decoy", place: CENTER })).toEqual({ type: "decoy", place: CENTER });
+    expect(parseInput({ type: "open", door: `school|${CENTER}` })).toEqual({
+      type: "open",
+      door: `school|${CENTER}`,
+    });
     for (const bad of [
       null,
       "start",
@@ -62,13 +91,15 @@ describe("server", () => {
       { type: "nope" },
       { type: "move", to: "toString" },
       { type: "move", to: "moon" },
+      { type: "decoy", place: "moon" },
+      { type: "decoy" },
       { type: "open", door: "school|square" },
       { type: "character", character: "constructor" },
       { type: "drop", item: -1 },
       { type: "drop", item: 1.5 },
-      { type: "attack", item: 1, place: "center" },
+      { type: "attack", item: 1, place: CENTER },
       { type: "use", item: 1, place: "moon" },
-      { type: "ready", ready: "yes" },
+      { type: "mission", mission: "constructor" },
       { type: "give", item: 1, toId: "" },
     ])
       expect(parseInput(bad)).toBeNull();

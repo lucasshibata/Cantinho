@@ -2,68 +2,152 @@
 
 import type { HostViewProps } from "@party-games/game-sdk";
 import { useEffect, useState } from "react";
+import { CardBack } from "./cards";
+import { CARD_SHOW_MS } from "./constants";
+import { CardDraws } from "./host-draw";
 import { Final } from "./host-final";
-import { enqueue, noticeMs } from "./host-logic";
+import { arrivalCards, beforeCards, enqueue, isCardDraw, noticeDuration } from "./host-logic";
 import { Notice } from "./host-notice";
-import { Feed, SidePanel } from "./host-panel";
+import { SidePanel } from "./host-panel";
+import { Order } from "./host-order";
 import { Setup } from "./host-setup";
 import { MapView } from "./map-view";
-import type { HostView, LogEntry } from "./types";
+import type { HostView, Input, LogEntry } from "./types";
 import { cueFor, useGameSounds } from "./use-game-sounds";
 import { useLogFeed } from "./use-log-feed";
 
-/** What is being animated: the queue of notices (survivors) and the events of the horde step. */
+/** What is being animated: the queue of notices and the events of the horde step. */
 function useAnimations(view: HostView) {
   const [queue, setQueue] = useState<LogEntry[]>([]);
   const [horde, setHorde] = useState<{ stepSeq: number; events: LogEntry[] }>({
     stepSeq: -1,
     events: [],
   });
-  const play = useGameSounds(view);
+  const [arrived, setArrived] = useState({ stepSeq: -1, index: 0 });
+  const play = useGameSounds();
 
   useLogFeed(view.log, (fresh) => {
     const inHorde = view.phase === "horde";
-    if (inHorde) setHorde({ stepSeq: view.stepSeq, events: fresh });
-    else setQueue((current) => enqueue(current, fresh));
-    // Attacks sound when their popup shows up; the others at once, each kind of sound once.
-    const cues = fresh.filter((e) => inHorde || e.type !== "attacked").map(cueFor);
+    if (inHorde)
+      setHorde((current) => ({
+        stepSeq: view.stepSeq,
+        events: current.stepSeq === view.stepSeq ? [...current.events, ...fresh] : fresh,
+      }));
+    // The card of the last action of the round comes together with the horde: it is still shown.
+    setQueue((current) => enqueue(current, inHorde ? fresh.filter(isCardDraw) : fresh));
+    // Attacks and cards sound when they show up; the others at once, each kind of sound once.
+    const later = (e: LogEntry) =>
+      e.type === "attacked" || e.type === "searched" || e.type === "zombie_card";
+    const cues = fresh.filter((e) => !later(e)).map(cueFor);
     for (const cue of new Set(cues)) if (cue) play(cue);
   });
 
-  const head = view.phase === "survivors" ? (queue[0] ?? null) : null;
-  // The queue only lives during the survivors phase.
+  const playing = view.phase === "survivors" || view.phase === "horde";
+  const head = playing ? (queue[0] ?? null) : null;
+  // In the horde only the cards survive; outside of the match, nothing.
   useEffect(() => {
-    if (view.phase === "horde") setQueue([]);
+    if (view.phase === "horde") setQueue((current) => current.filter(isCardDraw));
+    else if (view.phase !== "survivors") setQueue([]);
   }, [view.phase]);
 
   const waiting = queue.length;
   const headSeq = head?.seq;
   useEffect(() => {
     if (!head) return;
-    if (head.type === "attacked") play("hit");
-    const timer = setTimeout(() => setQueue((current) => current.slice(1)), noticeMs(waiting - 1));
+    const cue = head.type === "attacked" ? "hit" : isCardDraw(head) ? cueFor(head) : null;
+    if (cue) play(cue);
+    const timer = setTimeout(
+      () => setQueue((current) => current.slice(1)),
+      noticeDuration(head, waiting - 1),
+    );
     return () => clearTimeout(timer);
     // Only a new head restarts the timer: what arrives behind it must not.
   }, [headSeq]);
 
   const events = view.phase === "horde" && horde.stepSeq === view.stepSeq ? horde.events : [];
-  return { notice: head, horde: events };
+
+  // The cards of the groups, one at a time; the last one stays until the step ends.
+  const cards = arrivalCards(events);
+  const index = arrived.stepSeq === view.stepSeq ? arrived.index : 0;
+  const arrival = cards[index] ?? null;
+  useEffect(() => {
+    if (!arrival) return;
+    const cue = cueFor(arrival);
+    if (cue) play(cue);
+    if (index >= cards.length - 1) return;
+    const timer = setTimeout(
+      () => setArrived({ stepSeq: view.stepSeq, index: index + 1 }),
+      CARD_SHOW_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [arrival?.seq]);
+
+  return {
+    notice: head,
+    horde: events,
+    arrival,
+    arrivalCount: { index, total: cards.length },
+    waiting: cards.slice(index + 1),
+  };
 }
 
-export default function UltimaSireneHost({ view, players }: HostViewProps<HostView>) {
-  const { notice, horde } = useAnimations(view);
+const PILES = [
+  { pile: "items", label: "Itens" },
+  { pile: "zombies", label: "Zumbis" },
+] as const;
 
-  if (view.phase === "setup") return <Setup view={view} players={players} />;
+/** The two piles, with what is left in each. */
+function Piles({ decks }: { decks: HostView["decks"] }) {
+  return (
+    <ul className="flex shrink-0 justify-center gap-[1.5rem]">
+      {PILES.map(({ pile, label }) => (
+        <li
+          key={pile}
+          className="flex items-center gap-[0.6rem] rounded-2xl bg-ink/85 px-[0.8rem] py-[0.3rem]"
+        >
+          <CardBack pile={pile} width="3.8rem" />
+          <p className="text-[1.3rem] leading-none">
+            <span className="block text-[2.2rem] tabular-nums text-pop-yellow">{decks[pile]}</span>
+            {label}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function UltimaSireneHost({
+  view,
+  players,
+  sendInput,
+}: HostViewProps<HostView, Input>) {
+  const { notice, horde, arrival, arrivalCount, waiting } = useAnimations(view);
+
+  if (view.phase === "setup") return <Setup view={view} players={players} sendInput={sendInput} />;
+  if (view.phase === "order") return <Order view={view} players={players} />;
   if (view.phase === "final") return <Final view={view} players={players} />;
 
+  const seen = beforeCards(view, waiting);
   return (
     <div className="flex h-[calc(100dvh-9.25rem)] min-h-0 items-stretch gap-[1rem] text-white">
-      <div className="relative flex min-w-0 flex-1 flex-col gap-[0.5rem]">
-        <MapView view={view} players={players} horde={horde} notice={notice} />
-        <Feed view={view} players={players} />
-        {notice && <Notice notice={notice} players={players} />}
+      <div className="relative flex min-w-0 flex-1 flex-col gap-[0.4rem]">
+        <MapView
+          view={seen}
+          players={players}
+          horde={horde}
+          shown={[notice, arrival].filter((e) => e !== null)}
+        />
+        <Piles decks={view.decks} />
+        {notice && !isCardDraw(notice) && <Notice notice={notice} players={players} />}
+        <CardDraws
+          draw={notice && isCardDraw(notice) ? notice : null}
+          arrival={arrival}
+          arrivalCount={arrivalCount}
+          entrances={view.entrances}
+          players={players}
+        />
       </div>
-      <SidePanel view={view} players={players} />
+      <SidePanel view={seen} players={players} />
     </div>
   );
 }

@@ -1,20 +1,21 @@
-import type { ActionKind, CharacterId, ItemKind, ZombieKind } from "./constants";
+import type { ActionKind, CharacterId, Group, ItemKind, ZombieCardId, ZombieKind } from "./constants";
 import type { BuildingId, Door, DoorId, Layout, MissionId, PlaceId, Side } from "./map";
 
 /** Shared contract of Última Sirene. Safe to import from host and controller. */
 
 /**
- * setup (characters) -> survivors -> horde (shout, attack, move, arrive) -> survivors... -> final.
+ * setup (mission, characters) -> order (one die each) -> survivors (one turn each) -> horde (shout,
+ * attack, move, arrive) -> survivors... -> final.
  * `horde` is an animation in steps: nobody can act. The end of the round has no phase of its own.
  */
-export type Phase = "setup" | "survivors" | "horde" | "final";
+export type Phase = "setup" | "order" | "survivors" | "horde" | "final";
 export type HordeStep = "shout" | "attack" | "move" | "arrive";
 
 export interface Item {
   /** Unique in the match. */
   id: number;
   kind: ItemKind;
-  /** Weapons with charges: how many are left. Vest: damage it still absorbs. Null for the others. */
+  /** Weapons with charges: how many are left. Vest: damage it still absorbs. Planks half used by Tonho: 1. Null for the others. */
   charges: number | null;
 }
 
@@ -29,8 +30,8 @@ export interface Stats {
 export type Pending =
   /** Received an item with the inventory full: `items` has one too many, pick which one goes to the floor. */
   | { type: "overflow" }
-  /** Flashlight: keep one of the two; the other goes back to the end of the stock of `place`. */
-  | { type: "search"; place: PlaceId; building: BuildingId; options: [Item, Item] };
+  /** Flashlight: keep one of the two; the other goes to the bottom of the pile. */
+  | { type: "search"; options: [Item, Item] };
 
 export interface Survivor {
   playerId: string;
@@ -44,11 +45,18 @@ export interface Survivor {
   /** Round of the last fall; dies at the end of the next one. */
   downRound: number | null;
   items: Item[];
-  ready: boolean;
+  /** Eliminating zombies; the level comes from it (`levelOf`). */
+  xp: number;
+  /** Already had the turn of this round. */
+  done: boolean;
   /** This round. */
   noise: number;
   /** Already searched this round. */
   searched: boolean;
+  /** Dara: already had the free move of this round. */
+  movedFree: boolean;
+  /** Caíque: already used the ability in this round. */
+  decoyed: boolean;
   pending: Pending | null;
   stats: Stats;
 }
@@ -58,7 +66,6 @@ export interface Zombie {
   kind: ZombieKind;
   place: PlaceId;
   health: number;
-  dormant: boolean;
 }
 
 export interface Offer {
@@ -74,17 +81,30 @@ export interface MissionProgress {
   installed: number;
   /** `from`: first round of the current attempt. */
   broadcast: { from: number; held: number } | null;
+  /** The mission is accomplished: now everybody standing has to get to the gate. */
+  escape: boolean;
 }
 
-export type Result = "won" | "all_down" | "out_of_time";
+/** The dice for the order of the turns. Ties roll again, only between them. */
+export interface OrderRoll {
+  /** Every die of each player, in the order they were rolled. */
+  rolls: { playerId: string; dice: number[] }[];
+  /** Who still has to roll. Empty = the order is settled. */
+  waiting: string[];
+}
+
+export type Result = "won" | "all_down";
 
 /** Things that happened, for the TV animations, the texts and the sounds. All of them public. */
 export type GameEvent =
   | { type: "round"; round: number }
+  | { type: "rolled"; playerId: string; die: number }
+  | { type: "turn"; playerId: string }
+  | { type: "leveled"; playerId: string; level: number }
   | { type: "moved"; playerId: string; from: PlaceId; to: PlaceId }
   | { type: "door"; playerId: string; door: DoorId; what: "opened" | "closed" | "reinforced" }
-  /** Without saying what was found. */
-  | { type: "searched"; playerId: string; place: PlaceId }
+  /** The cards drawn from the pile of items, face up for everybody: two with the flashlight. */
+  | { type: "searched"; playerId: string; place: PlaceId; items: ItemKind[] }
   | {
       type: "attacked";
       playerId: string;
@@ -108,15 +128,20 @@ export type GameEvent =
   | { type: "dropped"; playerId: string; item: ItemKind; place: PlaceId }
   | { type: "revived"; playerId: string; targetId: string }
   | { type: "shouted"; playerId: string; place: PlaceId }
-  | { type: "woke"; place: PlaceId }
+  /** The ability of Caíque: noise somewhere else. */
+  | { type: "decoy"; playerId: string; place: PlaceId }
   | { type: "mission_item"; playerId: string; what: "took" | "installed"; item: ItemKind; place: PlaceId }
-  | { type: "broadcast"; what: "started" | "held" | "restarted" }
+  | { type: "broadcast"; what: "started" | "held" | "restarted" | "done" }
   /** Horde. */
   | { type: "screamed"; from: PlaceId; place: PlaceId }
   | { type: "bitten"; playerId: string; by: ZombieKind; place: PlaceId; damage: number; absorbed: number }
   | { type: "zombies_moved"; kind: ZombieKind; count: number; from: PlaceId; to: PlaceId }
   | { type: "door_hit"; door: DoorId; damage: number; destroyed: boolean }
-  | { type: "arrived"; place: PlaceId; die: number | null; zombies: Partial<Record<ZombieKind, number>> }
+  /**
+   * A card drawn from the pile of zombies. `house`: somebody opened (or entered) a house nobody had
+   * been to; `arrival`: a group of the horde, with no `playerId`. `zombies`: what really came in ({} = nobody).
+   */
+  | { type: "zombie_card"; reason: "house" | "arrival"; playerId: string | null; place: PlaceId; card: ZombieCardId; level: number; zombies: Group }
   | { type: "fell"; playerId: string }
   | { type: "died"; playerId: string }
   | { type: "left"; playerId: string }
@@ -134,22 +159,38 @@ export interface State {
   /** Players at the start, for the size of the groups. */
   initialPlayers: number;
   round: number;
+  order: OrderRoll;
+  /** Who plays first, second... Settled by the dice, the same for the whole match. */
+  turnOrder: string[];
+  /** Whose turn it is; null outside the phase of the survivors. */
+  turn: string | null;
+  /** When that turn began (or when somebody came back to it): a disconnected player is skipped some time after. */
+  turnStartedAt: number;
+  /** Where everybody starts and escapes from: a border of the map, drawn at the start; null in `setup`. */
+  gate: PlaceId | null;
+  /** Where the horde comes in: the ones of the mission, but the gate. */
+  entrances: PlaceId[];
   layout: Layout;
   doors: Door[];
   zombies: Zombie[];
   noise: Partial<Record<PlaceId, number>>;
-  /** Top of the pile first. */
-  stock: Record<BuildingId, Item[]>;
+  /** Piles: the top first. What is used up waits in the discard until the pile ends. */
+  itemDeck: Item[];
+  itemDiscard: ItemKind[];
+  zombieDeck: ZombieCardId[];
+  zombieDiscard: ZombieCardId[];
+  /** Houses nobody opened yet: the first time, a zombie card says who is inside. */
+  unexplored: BuildingId[];
   floor: Partial<Record<PlaceId, Item[]>>;
   /** Entrance of each group that comes at the end of this round. */
   groups: PlaceId[];
   progress: MissionProgress;
-  offers: (Offer & { endsAt: number })[];
+  offers: Offer[];
   hordeStep: HordeStep | null;
   /** Where each zombie goes in this horde phase, decided after the shouts. */
   destinations: Record<number, PlaceId>;
   result: Result | null;
-  /** Room time when the current phase or horde step ends; null in `setup`. */
+  /** Room time when the current phase or horde step ends; null in `setup` and in `survivors` (turns have no time limit). */
   endsAt: number | null;
   /** Grows at every new phase or horde step. */
   stepSeq: number;
@@ -167,14 +208,18 @@ export interface State {
 export type Input =
   /** `setup`. Null = gives it back. */
   | { type: "character"; character: CharacterId | null }
+  /** `setup`, VIP or TV. */
+  | { type: "mission"; mission: MissionId }
   /** `setup`, VIP. Who didn't pick gets a free character by draw. */
   | { type: "start" }
+  /** `order`: rolls the die. */
+  | { type: "roll" }
   | { type: "move"; to: PlaceId }
   | { type: "open" | "close" | "reinforce"; door: DoorId }
   | { type: "search" }
   /** Answers `pending` "search": the item to keep. */
   | { type: "keep"; item: number }
-  /** `target`: the first zombie to be hit. */
+  /** `target`: the first zombie to be hit. `item`: `FIST_ID` for who has no weapon. */
   | { type: "attack"; item: number; place: PlaceId; target: number }
   /**
    * `bandage`, `medkit`: `targetId`. `ammo`, `fuel`: `weapon` (item id). `molotov`, `alarm`: `place`.
@@ -182,6 +227,7 @@ export type Input =
    */
   | { type: "use"; item: number; targetId?: string; weapon?: number; place?: PlaceId }
   | { type: "give"; item: number; toId: string }
+  /** From who receives; `accept: false` from who offered takes the offer back. */
   | { type: "answer"; offer: number; accept: boolean }
   /** Not for mission items (these use "take"). */
   | { type: "pickup"; item: number }
@@ -189,9 +235,11 @@ export type Input =
   | { type: "drop"; item: number }
   | { type: "revive"; targetId: string }
   | { type: "shout" }
+  /** Caíque only. */
+  | { type: "decoy"; place: PlaceId }
   /** Mission actions. `item`: the mission item on the floor, or in the inventory. */
   | { type: "take" | "install"; item: number }
-  | { type: "ready"; ready: boolean };
+  | { type: "end_turn" };
 
 /** Only for the phone that sent a refused input. Nothing was spent. */
 export interface RejectedEvent {
@@ -216,15 +264,19 @@ export interface SurvivorInfo {
   /** Down: rounds left to be revived, counting this one (1 or 2). */
   roundsToLive: number | null;
   items: Item[];
-  ready: boolean;
+  xp: number;
+  /** 1 to 4. */
+  level: number;
+  /** Experience of the next level; null at the last one. */
+  nextLevelXp: number | null;
+  /** Already had the turn of this round. */
+  done: boolean;
   stats: Stats;
 }
 
 export interface PlaceInfo {
   id: PlaceId;
   noise: number;
-  /** Items left in the stock of the building, shared by its rooms. */
-  stock: number;
   floor: Item[];
   /** Groups that come in here at the end of the round. */
   groups: number;
@@ -236,17 +288,25 @@ export interface HostView {
   picks: State["picks"];
   survivors: SurvivorInfo[];
   round: number;
-  rounds: number;
+  order: OrderRoll;
+  turnOrder: string[];
+  turn: string | null;
+  gate: PlaceId | null;
+  /** The highest level in the group: how big the horde groups are. */
+  hordeLevel: number;
   /** In the order of the layout. */
   places: PlaceInfo[];
   entrances: PlaceId[];
+  /** Cards left in each pile. */
+  decks: { items: number; zombies: number };
+  unexplored: BuildingId[];
   doors: Door[];
   zombies: Zombie[];
   progress: MissionProgress;
   hordeStep: HordeStep | null;
   result: Result | null;
   stepSeq: number;
-  /** Duration of the phase or step; null in `setup`. */
+  /** Of the phase or step; null in `setup` and `survivors`, that have no time limit. */
   remainingMs: number | null;
   limitMs: number;
   /** Oldest first. */
@@ -277,7 +337,7 @@ export interface Actions {
   /** One entry per action that makes sense in the state of each door of the place. */
   doors: (Option & { door: DoorId; to: PlaceId; what: "open" | "close" | "reinforce" })[];
   search: Option;
-  /** Every weapon in the inventory. Blocked when there is nothing to hit or no charges. */
+  /** Every weapon in the inventory, or the fist (`FIST_ID`). Blocked when there is nothing to hit or no charges. */
   attacks: (Option & { item: number; dice: number; hits: number; damage: number; targets: AttackTarget[] })[];
   /** Every item that is not a weapon, a vest, a flashlight, planks or a mission item. Lists that don't apply are []. */
   uses: (Option & {
@@ -295,6 +355,8 @@ export interface Actions {
   pickups: (Option & { item: number })[];
   revives: (Option & { targetId: string })[];
   shout: Option;
+  /** The ability of Caíque, with where the noise can go; null for the others. */
+  decoy: (Option & { places: PlaceId[] }) | null;
   /** Mission items that may be taken or installed here. */
   mission: (Option & { what: "take" | "install"; item: number })[];
 }
@@ -303,11 +365,11 @@ export interface PlayerView extends HostView {
   canConfigure: boolean;
   /** Not in the match: arrived late. */
   spectator: boolean;
-  /** Null unless this player is standing in the phase of the survivors. */
+  /** Null unless it is the turn of this player. */
   actions: Actions | null;
   pending: Pending | null;
   /** Waiting for this player's answer. */
-  offersToMe: (Offer & { item: Item; remainingMs: number })[];
+  offersToMe: (Offer & { item: Item })[];
   /** Made by this player and not answered yet. */
   myOffer: Offer | null;
 }

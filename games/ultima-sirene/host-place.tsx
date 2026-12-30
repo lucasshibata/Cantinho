@@ -3,11 +3,27 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
 import { ZOMBIES, isMissionItem } from "./constants";
-import { boxStyle } from "./city-art";
+import { boxStyle, carBox } from "./city-art";
 import { ItemGlyph, ZombieGlyph } from "./glyphs";
 import { Face, playerOf } from "./host-common";
-import { placeSize, stackZombies, type PlaceSize, type ZombieStack } from "./host-logic";
-import { PLACES, type Box, type Layout } from "./map";
+import {
+  GATE_TILE,
+  gateMark,
+  gatePieces,
+  placeSize,
+  stackZombies,
+  type PlaceSize,
+  type ZombieStack,
+} from "./host-logic";
+import {
+  isSearchable,
+  isStreet,
+  placeOf,
+  RADIO_PLACE,
+  type Box,
+  type Layout,
+  type Side,
+} from "./map";
 import { ZOMBIE_COLORS } from "./theme";
 import type { PlaceInfo, SurvivorInfo, Zombie } from "./types";
 
@@ -68,13 +84,21 @@ const SIZES: Record<
 function SurvivorChip({
   survivor,
   player,
+  playing,
 }: {
+  /** Has the turn. */
+  playing: boolean;
   survivor: SurvivorInfo;
   player: PublicPlayer | undefined;
 }) {
   const down = survivor.status === "down";
   return (
-    <span className="relative inline-flex leading-none">
+    <span
+      className={cn(
+        "relative inline-flex rounded-full leading-none",
+        playing && "outline outline-[0.3rem] outline-pop-yellow",
+      )}
+    >
       <Face player={player} className={cn(down && "rotate-90 grayscale")} />
       {down && (
         <span className="absolute -bottom-1 -right-1 rounded-full bg-rose-600 p-[0.1em] text-[0.55em] text-white">
@@ -94,11 +118,10 @@ function ZombieChip({ stack, size }: { stack: ZombieStack; size: PlaceSize }) {
       className={cn(
         "relative flex items-center justify-center gap-[0.15rem] rounded-lg bg-ink/85 leading-none",
         sizes.chip,
-        stack.dormant && "border-2 border-dashed border-white/50",
       )}
       title={ZOMBIES[stack.kind].name}
     >
-      <ZombieGlyph kind={stack.kind} className={cn(sizes.glyph, stack.dormant && "opacity-55")} />
+      <ZombieGlyph kind={stack.kind} className={sizes.glyph} />
       <span
         className={cn(
           "tabular-nums",
@@ -119,47 +142,34 @@ function ZombieChip({ stack, size }: { stack: ZombieStack; size: PlaceSize }) {
           stack.count
         )}
       </span>
-      {stack.dormant && (
-        <span
-          className={cn(
-            "text-[1.15rem] text-pop-cyan",
-            corner ? "absolute right-0 top-0" : "self-start",
-          )}
-        >
-          zz
-        </span>
-      )}
     </span>
   );
 }
 
-function Badges({
-  info,
-  stock,
-  entrance,
-}: {
-  info: PlaceInfo;
-  stock: boolean;
-  entrance: boolean;
-}) {
+function Badges({ info, dark, layout }: { info: PlaceInfo; dark: boolean; layout: Layout }) {
+  const { building } = placeOf(info.id);
   return (
     <>
+      {/* Shown once, in the first room of the house: nobody knows what is inside. */}
+      {dark && building === info.id && (
+        <span className={cn(BADGE, "bg-ink text-[1.6rem] text-pop-yellow")}>
+          <Icon name="question" label="Ninguém entrou ainda" />
+        </span>
+      )}
+      {info.id === RADIO_PLACE && (
+        <span className={cn(BADGE, "bg-pop-cyan text-[1.6rem] text-ink")}>
+          <Icon name="signal" label="Instalar as peças aqui" />
+        </span>
+      )}
       {info.noise > 0 && (
         <span className={cn(BADGE, "bg-pop-cyan text-ink")}>
           <Icon name="sound" label="Barulho" />
           {info.noise}
         </span>
       )}
-      {stock && (
-        <span className={cn(BADGE, "bg-ink/80")}>
-          <Icon name="chest" label="Itens para vasculhar" />
-          {info.stock}
-        </span>
-      )}
-      {entrance && (
-        <span className={cn(BADGE, info.groups > 0 ? "bg-rose-600" : "bg-ink/80 text-rose-300")}>
-          <Icon name="warning" label="Entrada da horda" />
-          {info.groups > 0 && `+${info.groups}`}
+      {isSearchable(layout, info.id) && !dark && !isStreet(info.id) && (
+        <span className="absolute right-[0.25rem] top-[0.25rem] rounded-md bg-ink/80 p-[0.15rem] text-[1.15rem] leading-none text-pop-lime">
+          <Icon name="eye" label="Dá para vasculhar" />
         </span>
       )}
     </>
@@ -204,50 +214,103 @@ interface PlaceProps {
   info: PlaceInfo;
   layout: Layout;
   box: Box;
-  entrance: boolean;
+  /** A block of the border (exit or horde) takes the start of the street. */
+  blocked: boolean;
+  /** In a house nobody has looked into yet. */
+  dark: boolean;
+  /** Who has the turn can go there now. */
+  reachable: boolean;
+  /** Who has the turn. */
+  turn: string | null;
   survivors: readonly SurvivorInfo[];
   zombies: readonly Zombie[];
   players: readonly PublicPlayer[];
   flash: Flash | null;
 }
 
-/** What is in a place, over the picture. Everything flows in lines, so it fits rooms and narrow streets. */
+/** The part of the street given by `gatePieces`, less the half of the block that lies over it. */
+function besideBlock(layout: Layout, box: Box, side: Side) {
+  const style = boxStyle(layout, box);
+  if (side === "top" || side === "bottom") {
+    const cut = `${GATE_TILE.width / 2}rem`;
+    return {
+      ...style,
+      left: `calc(${style.left} + ${cut})`,
+      width: `calc(${style.width} - ${cut})`,
+    };
+  }
+  const cut = `${GATE_TILE.height / 2}rem`;
+  return { ...style, top: `calc(${style.top} + ${cut})`, height: `calc(${style.height} - ${cut})` };
+}
+
+/**
+ * A place, over the picture: its outline and what is in it. No names: rooms are told apart by the
+ * picture and the outline, streets by the crosswalks.
+ */
 export function PlaceTile({
   info,
   layout,
   box,
-  entrance,
+  blocked,
+  dark,
+  reachable,
+  turn,
   survivors,
   zombies,
   players,
   flash,
 }: PlaceProps) {
-  const place = PLACES[info.id];
   const here = survivors.filter((s) => s.place === info.id && s.status !== "dead");
   const stacks = stackZombies(zombies, info.id);
-  const size = placeSize(here.length + stacks.length + Math.min(info.floor.length, 3), box);
+  const side = blocked ? gateMark(layout, box).side : null;
+  const room = side ? gatePieces(box, side) : box;
+  const size = placeSize(here.length + stacks.length + Math.min(info.floor.length, 3), room);
   return (
-    <div
-      className={cn(
-        "absolute flex flex-wrap content-center items-center justify-center gap-[0.2rem] p-[0.15rem] leading-none text-white",
-        place.building === null && "border border-dashed border-white/25",
-        flash && `outline outline-[0.35rem] -outline-offset-[0.35rem] ${FLASH_CLASS[flash]}`,
-        SIZES[size].avatar,
+    <>
+      <div
+        className={cn(
+          "absolute",
+          !isStreet(info.id) && "border-[0.15rem] border-white/80",
+          dark && "bg-ink/55",
+          reachable &&
+            "bg-pop-lime/25 outline-dashed outline-[0.2rem] -outline-offset-[0.2rem] outline-pop-lime",
+          flash &&
+            `outline-solid outline-[0.35rem] -outline-offset-[0.35rem] ${FLASH_CLASS[flash]}`,
+        )}
+        style={boxStyle(layout, box)}
+      />
+      {/* On the car itself: it is the car that is searched. */}
+      {layout.cars.some((car) => car === info.id) && (
+        <span
+          className="absolute flex items-center justify-center text-[1.15rem] leading-none text-pop-lime"
+          style={boxStyle(layout, carBox(box))}
+        >
+          <span className="rounded-md bg-ink/80 p-[0.15rem]">
+            <Icon name="eye" label="Carro: dá para vasculhar" />
+          </span>
+        </span>
       )}
-      style={boxStyle(layout, box)}
-    >
-      <h3 className="rounded-md bg-ink/80 px-[0.3rem] text-center text-[1.1rem] leading-[1.05]">
-        {place.name}
-      </h3>
-      {/* The stock belongs to the building: shown once, in its first room. */}
-      <Badges info={info} stock={place.building === info.id} entrance={entrance} />
-      {here.map((s) => (
-        <SurvivorChip key={s.playerId} survivor={s} player={playerOf(players, s.playerId)} />
-      ))}
-      {stacks.map((stack) => (
-        <ZombieChip key={`${stack.kind}-${stack.dormant}`} stack={stack} size={size} />
-      ))}
-      <FloorItems info={info} size={size} />
-    </div>
+      <div
+        className={cn(
+          "absolute flex flex-wrap content-center items-center justify-center gap-[0.2rem] p-[0.15rem] leading-none text-white",
+          SIZES[size].avatar,
+        )}
+        style={side ? besideBlock(layout, room, side) : boxStyle(layout, box)}
+      >
+        <Badges info={info} dark={dark} layout={layout} />
+        {here.map((s) => (
+          <SurvivorChip
+            key={s.playerId}
+            survivor={s}
+            player={playerOf(players, s.playerId)}
+            playing={turn === s.playerId}
+          />
+        ))}
+        {stacks.map((stack) => (
+          <ZombieChip key={stack.kind} stack={stack} size={size} />
+        ))}
+        <FloorItems info={info} size={size} />
+      </div>
+    </>
   );
 }

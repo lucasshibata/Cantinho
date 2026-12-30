@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import { CLOSED_DOOR_HP } from "./constants";
 import {
   BLOCKS,
+  costs,
   doorIds,
+  gatePlaces,
+  isCrossing,
+  isSearchable,
+  isStreet,
   MISSIONS,
   neighbors,
+  placeOf,
   sideOf,
-  PLACES,
   walkDistances,
+  wayTo,
   zombieDistances,
   zombieNextStep,
   type Door,
@@ -16,85 +22,137 @@ import {
 } from "./map";
 
 const { layout } = MISSIONS.radio;
-const doors = (changes: Partial<Record<string, DoorState>> = {}): Door[] =>
-  doorIds(layout).map((id) => {
+const doors = (changes: Partial<Record<string, DoorState>> = {}, of = layout): Door[] =>
+  doorIds(of).map((id) => {
     const [a, b] = id.split("|") as [PlaceId, PlaceId];
     return { id, a, b, state: changes[id] ?? "closed", hp: CLOSED_DOOR_HP };
   });
 
 describe.each(Object.entries(MISSIONS))("mission %s", (_, mission) => {
-  const { places, areas, links, blocks } = mission.layout;
+  const { places, areas, links, blocks, cars } = mission.layout;
 
   it("covers the whole map with places that never overlap", () => {
     const boxes = places.map((p) => areas[p] ?? [0, 0, 0, 0]);
     const covering = (x: number, y: number) =>
       boxes.filter(([l, t, r, b]) => x > l && x < r && y > t && y < b).length;
     for (let x = 0.05; x < mission.layout.columns; x += 0.1)
-      for (let y = 0.05; y < mission.layout.rows; y += 0.1) expect([x, y, covering(x, y)]).toEqual([x, y, 1]);
+      for (let y = 0.05; y < mission.layout.rows; y += 0.1)
+        expect([x, y, covering(x, y)]).toEqual([x, y, 1]);
+  });
+
+  it("has at most one way out on each side of every place", () => {
+    for (const place of places) {
+      const sides = neighbors(mission.layout, place).map((next) =>
+        sideOf(mission.layout, place, next),
+      );
+      expect([place, [...new Set(sides)]]).toEqual([place, sides]);
+    }
   });
 
   it("gives every door of the blocks a way out, and reaches every place", () => {
     const inBlocks = blocks.reduce((sum, id) => sum + (BLOCKS[id].doors?.length ?? 0), 0);
     expect(links.filter((l) => l.door)).toHaveLength(inBlocks);
-    const open = doorIds(mission.layout).map((id): Door => {
-      const [a, b] = id.split("|") as [PlaceId, PlaceId];
-      return { id, a, b, state: "open", hp: 1 };
-    });
-    expect(walkDistances(mission.layout, open, mission.start).size).toBe(places.length);
+    const open = doors(
+      Object.fromEntries(doorIds(mission.layout).map((id) => [id, "open"])),
+      mission.layout,
+    );
+    expect(walkDistances(mission.layout, open, places[0] ?? "plaza").size).toBe(places.length);
   });
 
   it("puts doors exactly between buildings and the outside", () => {
-    for (const { a, b, door } of links)
-      expect(door !== null).toBe((PLACES[a].building === null) !== (PLACES[b].building === null));
-    for (const { a, b } of links) if (PLACES[a].building) expect([PLACES[a].building, null]).toContain(PLACES[b].building);
+    for (const { a, b, door } of links) {
+      const [from, to] = [placeOf(a).building, placeOf(b).building];
+      expect(door !== null).toBe((from === null) !== (to === null));
+      if (from && to) expect(from).toBe(to);
+    }
   });
 
   it("uses places of its own map", () => {
-    const used = [mission.start, ...mission.entrances, ...mission.sleepers, ...mission.items.map((i) => i.place)];
-    for (const place of used) expect(places).toContain(place);
+    for (const place of [...mission.entrances, ...cars, ...mission.items.map((i) => i.place)])
+      expect(places).toContain(place);
+  });
+
+  it("has gates on the border, away from the horde and without a car", () => {
+    const gates = gatePlaces(mission);
+    expect(gates.length).toBeGreaterThan(1);
+    for (const gate of gates) {
+      expect(isCrossing(gate) || cars.includes(gate)).toBe(false);
+      const away = costs(mission.layout, gate, () => 1);
+      for (const entrance of mission.entrances)
+        expect(away.get(entrance)).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 
-describe("mission radio", () => {
-  it("joins the two blocks of the hospital by the hall", () => {
+describe("streets", () => {
+  it("are cut into crossings and stretches", () => {
+    expect(isCrossing("s2-2")).toBe(true);
+    expect(isCrossing("s3-2")).toBe(false);
+    expect([...neighbors(layout, "s2-2")].sort()).toEqual(["s1-2", "s2-1", "s3-2"]);
+    expect([...neighbors(layout, "s3-2")].sort()).toEqual(["s2-2", "s4-2", "school"]);
+    expect(placeOf("s3-2").name).toBe("rua");
+  });
+
+  it("don't cross the hospital, that takes two blocks", () => {
+    expect(layout.places).not.toContain("s2-3");
     expect(neighbors(layout, "hall")).toEqual(["hospital", "ward"]);
   });
 
-  it("completes the streets between the blocks", () => {
-    expect([...neighbors(layout, "center")].sort()).toEqual(["bandstand", "clock", "flowers", "mill", "post", "school"]);
+  it("are shut by the barriers of the gas station", () => {
+    expect([...neighbors(layout, "pumps")].sort()).toEqual(["gas", "s6-3", "yard"]);
+    expect([...neighbors(layout, "yard")].sort()).toEqual(["garage", "pumps", "s8-3"]);
+  });
+
+  it("can be searched only with a car", () => {
+    for (const place of layout.places)
+      expect(isSearchable(layout, place)).toBe(
+        isStreet(place) ? layout.cars.includes(place) : placeOf(place).building !== null,
+      );
   });
 });
 
 describe("sides", () => {
   it("point at the border shared with each neighbour, and back", () => {
-    expect(sideOf(layout, "center", "school")).toBe("top");
-    expect(sideOf(layout, "center", "flowers")).toBe("bottom");
+    expect(sideOf(layout, "s3-2", "school")).toBe("top");
     expect(sideOf(layout, "hall", "ward")).toBe("right");
     const back = { left: "right", right: "left", top: "bottom", bottom: "top" } as const;
-    for (const { a, b } of layout.links) expect(sideOf(layout, b, a)).toBe(back[sideOf(layout, a, b)]);
+    for (const { a, b } of layout.links)
+      expect(sideOf(layout, b, a)).toBe(back[sideOf(layout, a, b)]);
+  });
+
+  it("tell the way to a place", () => {
+    expect(wayTo(layout, "s3-2", "s3-2")).toEqual([]);
+    expect(wayTo(layout, "s3-2", "s5-2")).toEqual([{ side: "right", steps: 2 }]);
+    expect(wayTo(layout, "s2-0", "s3-2")).toEqual([
+      { side: "bottom", steps: 2 },
+      { side: "right", steps: 1 },
+    ]);
   });
 });
 
 describe("distances", () => {
   it("survivors never go through closed doors", () => {
     expect([...walkDistances(layout, doors(), "school").keys()]).toEqual(["school", "classroom"]);
-    const free = walkDistances(layout, doors({ "school|center": "open" }), "school");
-    expect(free.get("center")).toBe(1);
-    expect(free.get("harbor")).toBe(3);
+    const free = walkDistances(layout, doors({ "school|s3-2": "open" }), "school");
+    expect(free.get("s3-2")).toBe(1);
+    expect(free.get("s2-0")).toBe(4);
     expect(free.has("police")).toBe(false);
   });
 
   it("zombies pay 1, 3 and 5", () => {
-    const from = zombieDistances(layout, doors({ "school|center": "reinforced", "police|mill": "destroyed" }), "center");
-    expect(from.get("bandstand")).toBe(1);
-    expect(from.get("police")).toBe(2);
-    expect(from.get("market")).toBe(4);
+    const from = zombieDistances(
+      layout,
+      doors({ "school|s3-2": "reinforced", "cells|s5-2": "destroyed" }),
+      "s3-2",
+    );
+    expect(from.get("s4-2")).toBe(1);
+    expect(from.get("cells")).toBe(3);
+    expect(from.get("market")).toBe(5);
     expect(from.get("school")).toBe(5);
   });
 
   it("breaks path ties by the order of the layout", () => {
-    expect(zombieNextStep(layout, doors(), "bandstand", "post")).toBe("center");
-    expect(zombieNextStep(layout, doors(), "harbor", "center")).toBe("clock");
-    expect(zombieNextStep(layout, doors(), "west", "west")).toBeNull();
+    expect(zombieNextStep(layout, doors(), "s1-2", "s5-2")).toBe("s2-2");
+    expect(zombieNextStep(layout, doors(), "s2-0", "s2-0")).toBeNull();
   });
 });

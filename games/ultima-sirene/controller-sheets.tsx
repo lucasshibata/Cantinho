@@ -1,20 +1,22 @@
 "use client";
 
-import { ITEMS, isWeapon } from "./constants";
+import { ItemCard } from "./cards";
+import { CHARACTERS, ITEMS, isWeapon } from "./constants";
 import { AttackFlow } from "./controller-attack";
+import { CardButton } from "./controller-hand";
 import {
   itemName,
   listNames,
   mySurvivor,
+  nearestFirst,
   newAttack,
-  placeName,
   plural,
+  whereText,
   type Sheet,
 } from "./controller-logic";
-import { atPlace } from "./host-logic";
+import { MISSIONS } from "./map";
 import type { PanelProps } from "./controller-props";
-import { Action, Cost, SheetFrame, WeaponFacts, chargesText } from "./controller-ui";
-import { ItemGlyph } from "./glyphs";
+import { Action, BIG_CARD, CardOverlay, Cost, SheetFrame } from "./controller-ui";
 import type { Input } from "./types";
 
 interface Props<S extends Sheet = Sheet> extends PanelProps {
@@ -31,27 +33,29 @@ const sender =
     if (send(input)) setSheet(null);
   };
 
-/** What an item of the inventory is and what can be done with it. */
+/** The card large, with what can be done with it beside it. */
 function ItemSheet(props: Of<"item">) {
   const { view, me, sheet, setSheet, locked, explain } = props;
   const item = mySurvivor(view, me.id)?.items.find((i) => i.id === sheet.item);
   if (!item) return null;
-  const actions = view.actions;
+  const overflow = view.pending?.type === "overflow";
+  // With a choice pending, nothing else can be done.
+  const actions = view.pending ? null : view.actions;
   const attack = actions?.attacks.find((a) => a.item === item.id);
   const use = actions?.uses.find((u) => u.item === item.id);
   const install = actions?.mission.find((m) => m.item === item.id);
   const run = sender(props);
-  const charges = chargesText(item);
+  const close = () => setSheet(null);
   return (
-    <SheetFrame title={ITEMS[item.kind].name} onClose={() => setSheet(null)}>
-      <div className="flex items-center gap-3">
-        <ItemGlyph kind={item.kind} className="size-14 shrink-0 text-4xl" />
-        <div className="min-w-0 text-lg leading-tight">
-          <p>{ITEMS[item.kind].text}</p>
-          <WeaponFacts kind={item.kind} />
-          {charges && <p className="text-pop-yellow">{charges}</p>}
-        </div>
-      </div>
+    <CardOverlay
+      label={ITEMS[item.kind].name}
+      card={<ItemCard kind={item.kind} charges={item.charges} width={BIG_CARD} />}
+    >
+      {overflow && (
+        <Action tone="bad" locked={locked} onClick={() => run({ type: "drop", item: item.id })}>
+          <span>Deixar no chão</span>
+        </Action>
+      )}
       {isWeapon(item.kind) && attack && (
         <Action
           tone="bad"
@@ -107,6 +111,51 @@ function ItemSheet(props: Of<"item">) {
           </Action>
         </>
       )}
+      <Action onClick={close}>Fechar</Action>
+    </CardOverlay>
+  );
+}
+
+/** The own ability, to read again. */
+function AbilitySheet({ view, me, setSheet }: Props) {
+  const mine = mySurvivor(view, me.id);
+  if (!mine) return null;
+  const { name, job, ability } = CHARACTERS[mine.character];
+  return (
+    <SheetFrame title={`${name}, ${job}`} onClose={() => setSheet(null)}>
+      <p className="text-xl leading-tight">{ability}</p>
+    </SheetFrame>
+  );
+}
+
+/** Where the radio of Caíque makes noise. */
+function DecoySheet(props: Props) {
+  const { view, me, locked, setSheet } = props;
+  const decoy = view.actions?.decoy;
+  const from = mySurvivor(view, me.id)?.place;
+  if (!decoy || !from) return null;
+  const { layout } = MISSIONS[view.mission];
+  const run = sender(props);
+  return (
+    <SheetFrame title="Rádio: barulho onde?" onClose={() => setSheet(null)}>
+      <p>
+        <Cost energy={decoy.energy} noise={decoy.noise} />
+      </p>
+      {/* Some twenty places: small buttons, the nearest first; the sheet scrolls. */}
+      <div className="grid grid-cols-2 gap-1.5 p-0.5 landscape:grid-cols-3">
+        {nearestFirst(layout, from, decoy.places, (place) => place).map((place) => (
+          <Action
+            key={place}
+            compact
+            tone="main"
+            locked={locked}
+            className="min-h-11!"
+            onClick={() => run({ type: "decoy", place })}
+          >
+            {whereText(layout, from, place)}
+          </Action>
+        ))}
+      </div>
     </SheetFrame>
   );
 }
@@ -116,7 +165,9 @@ function UseSheet(props: Of<"use">) {
   const items = mySurvivor(view, me.id)?.items ?? [];
   const item = items.find((i) => i.id === sheet.item);
   const use = view.actions?.uses.find((u) => u.item === sheet.item);
-  if (!item || !use) return null;
+  const from = mySurvivor(view, me.id)?.place;
+  if (!item || !use || !from) return null;
+  const { layout } = MISSIONS[view.mission];
   const run = sender(props);
   const close = () => setSheet(null);
   const chosen = use.places.find((p) => p.place === sheet.place);
@@ -127,7 +178,7 @@ function UseSheet(props: Of<"use">) {
     return (
       <SheetFrame title="Cuidado!" onClose={close}>
         <p className="rounded-xl bg-rose-700 p-3 text-center text-xl leading-tight">
-          O {ITEMS[item.kind].name} {atPlace(chosen.place)} também fere:{" "}
+          {whereText(layout, from, chosen.place)}: o {ITEMS[item.kind].name} também fere{" "}
           {listNames(chosen.atRisk.map(nameOf))}.
         </p>
         <Action tone="bad" locked={locked} onClick={() => throwAt(chosen.place)}>
@@ -148,8 +199,9 @@ function UseSheet(props: Of<"use">) {
       : thrown && use.places.length === 0;
   return (
     <SheetFrame title={`Usar ${ITEMS[item.kind].name}`} onClose={close}>
-      <p className="text-lg leading-tight">{ITEMS[item.kind].text}</p>
-      <Cost energy={use.energy} noise={use.noise} />
+      <p>
+        <Cost energy={use.energy} noise={use.noise} />
+      </p>
       {empty && <p className="text-center text-lg text-white/70">Não há em quem usar agora.</p>}
       {targets &&
         use.healTargets.map((id) => {
@@ -181,12 +233,13 @@ function UseSheet(props: Of<"use">) {
               onClick={() => run({ type: "use", item: item.id, weapon: id })}
             >
               <span>Recarregar {itemName(weapon)}</span>
-              {weapon && <span className="text-base">{chargesText(weapon)}</span>}
+              {/* The card tells the uses left. */}
+              {weapon && <ItemCard kind={weapon.kind} charges={weapon.charges} width="4rem" />}
             </Action>
           );
         })}
       {thrown &&
-        use.places.map(({ place, atRisk }) => {
+        nearestFirst(layout, from, use.places, (p) => p.place).map(({ place, atRisk }) => {
           const zombies = view.zombies.filter((z) => z.place === place).length;
           return (
             <Action
@@ -195,7 +248,7 @@ function UseSheet(props: Of<"use">) {
               locked={locked}
               onClick={() => (atRisk.length ? setSheet({ ...sheet, place }) : throwAt(place))}
             >
-              <span>{placeName(place)}</span>
+              <span>{whereText(layout, from, place)}</span>
               <span className="text-base leading-tight">
                 {plural(zombies, "zumbi", "zumbis")}
                 {atRisk.length > 0 && ` · fere: ${listNames(atRisk.map(nameOf))}`}
@@ -219,14 +272,16 @@ function GiveSheet(props: Of<"give">) {
   if (!item) {
     return (
       <SheetFrame title="Dar o quê?" onClose={close}>
-        {items.map((i) => (
-          <Action key={i.id} onClick={() => setSheet({ ...sheet, item: i.id })}>
-            <span>
-              <ItemGlyph kind={i.kind} className="mr-1 size-7" />
-              {ITEMS[i.kind].name}
-            </span>
-          </Action>
-        ))}
+        <div className="flex flex-wrap justify-center gap-2 p-1">
+          {items.map((i) => (
+            <CardButton
+              key={i.id}
+              item={i}
+              width="4.5rem"
+              onClick={() => setSheet({ ...sheet, item: i.id })}
+            />
+          ))}
+        </div>
         {items.length === 0 && <p className="text-center text-lg">Você não tem itens.</p>}
       </SheetFrame>
     );
@@ -277,6 +332,8 @@ export function Sheets(props: Props) {
   const { sheet } = props;
   if (sheet.kind === "attack") return <AttackFlow {...props} sheet={sheet} />;
   if (sheet.kind === "item") return <ItemSheet {...props} sheet={sheet} />;
+  if (sheet.kind === "ability") return <AbilitySheet {...props} />;
+  if (sheet.kind === "decoy") return <DecoySheet {...props} />;
   if (sheet.kind === "use") return <UseSheet {...props} sheet={sheet} />;
   return <GiveSheet {...props} sheet={sheet} />;
 }

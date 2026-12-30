@@ -2,36 +2,32 @@
 import {
   BROADCAST,
   CHARACTER_IDS,
-  CHARACTERS,
   CLOSED_DOOR_HP,
-  ENERGY_PER_ROUND,
+  energyAt,
   GROUPS_BY_PLAYERS,
   MAX_HEALTH,
-  ROUNDS,
-  STARTING_WEAPON,
-  SURVIVORS_MS,
-  ZOMBIES,
+  levelOf,
   type CharacterId,
 } from "./constants";
-import { BUILDING_IDS, doorIds, MISSIONS, RADIO_PLACE, STOCK, type BuildingId, type MissionId, type PlaceId } from "./map";
-import type { Item, State, Survivor, Zombie } from "./types";
+import { gatePlaces, buildingsOf, doorIds, MISSIONS, RADIO_PLACE, type MissionId, type PlaceId } from "./map";
+import { nextTurn, startOrder } from "./turns";
+import type { State, Survivor } from "./types";
 import {
   addNoise,
   checkDefeat,
-  finish,
+  checkEscape,
   killDowned,
   log,
   newItem,
+  newItemDeck,
+  newZombieDeck,
   pickOne,
   shuffled,
-  standing,
   standingAt,
   type Ctx,
 } from "./world";
 
 export function createInitialState(playerIds: readonly string[], mission: MissionId = "radio"): State {
-  const stock = {} as Record<BuildingId, Item[]>;
-  for (const building of BUILDING_IDS) stock[building] = [];
   return {
     phase: "setup",
     mission,
@@ -39,14 +35,24 @@ export function createInitialState(playerIds: readonly string[], mission: Missio
     survivors: [],
     initialPlayers: playerIds.length,
     round: 0,
+    order: { rolls: [], waiting: [] },
+    turnOrder: [],
+    turn: null,
+    turnStartedAt: 0,
+    gate: null,
+    entrances: [...MISSIONS[mission].entrances],
     layout: MISSIONS[mission].layout,
     doors: [],
     zombies: [],
     noise: {},
-    stock,
+    itemDeck: [],
+    itemDiscard: [],
+    zombieDeck: [],
+    zombieDiscard: [],
+    unexplored: buildingsOf(MISSIONS[mission].layout),
     floor: {},
     groups: [],
-    progress: { id: mission, installed: 0, broadcast: null },
+    progress: { id: mission, installed: 0, broadcast: null, escape: false },
     offers: [],
     hordeStep: null,
     destinations: {},
@@ -62,29 +68,34 @@ export function createInitialState(playerIds: readonly string[], mission: Missio
   };
 }
 
-export const newZombie = (state: State, kind: Zombie["kind"], place: PlaceId, dormant = false): Zombie => ({
-  id: state.nextId++,
-  kind,
-  place,
-  health: ZOMBIES[kind].health,
-  dormant,
-});
+/** `setup`. */
+export function chooseMission(state: State, mission: MissionId): void {
+  const { layout, entrances } = MISSIONS[mission];
+  state.mission = mission;
+  state.layout = layout;
+  state.entrances = [...entrances];
+  state.unexplored = buildingsOf(layout);
+  state.progress.id = mission;
+}
 
-function newSurvivor(state: State, playerId: string, character: CharacterId): Survivor {
+function newSurvivor(playerId: string, character: CharacterId, place: PlaceId): Survivor {
   return {
     playerId,
     character,
-    place: MISSIONS[state.mission].start,
+    place,
     health: MAX_HEALTH,
     maxHealth: MAX_HEALTH,
-    energy: ENERGY_PER_ROUND,
+    energy: energyAt(1),
     status: "standing",
     falls: 0,
     downRound: null,
-    items: [newItem(state, STARTING_WEAPON), newItem(state, CHARACTERS[character].item)],
-    ready: false,
+    items: [],
+    xp: 0,
+    done: false,
     noise: 0,
     searched: false,
+    movedFree: false,
+    decoyed: false,
     pending: null,
     stats: { kills: 0, damageTaken: 0, revives: 0, noise: 0 },
   };
@@ -92,7 +103,7 @@ function newSurvivor(state: State, playerId: string, character: CharacterId): Su
 
 function drawGroups(state: State, ctx: Ctx): void {
   const count = GROUPS_BY_PLAYERS[state.initialPlayers] ?? 2;
-  state.groups = Array.from({ length: count }, () => pickOne(ctx, MISSIONS[state.mission].entrances));
+  state.groups = Array.from({ length: count }, () => pickOne(ctx, state.entrances));
 }
 
 function enterSurvivors(state: State, ctx: Ctx): void {
@@ -100,58 +111,65 @@ function enterSurvivors(state: State, ctx: Ctx): void {
   state.hordeStep = null;
   state.destinations = {};
   state.attackCycles = {};
-  state.endsAt = ctx.now + SURVIVORS_MS;
-  state.stepSeq++;
   log(state, { type: "round", round: state.round });
-  const { broadcast } = state.progress;
-  if (broadcast && state.round >= broadcast.from) addNoise(state, RADIO_PLACE, BROADCAST.noise);
+  const { broadcast, escape } = state.progress;
+  if (broadcast && !escape && state.round >= broadcast.from) addNoise(state, RADIO_PLACE, BROADCAST.noise);
+  nextTurn(state, ctx);
 }
 
 export function startMatch(state: State, ctx: Ctx): void {
   if (state.phase !== "setup") return;
   const mission = MISSIONS[state.mission];
   state.initialPlayers = state.picks.length;
+  const gate = pickOne(ctx, gatePlaces(mission));
+  state.gate = gate;
+  state.entrances = [...mission.entrances];
   const free = shuffled(ctx, CHARACTER_IDS.filter((c) => !state.picks.some((p) => p.character === c)));
   for (const pick of state.picks) pick.character ??= free.pop() ?? null;
-  state.survivors = state.picks.flatMap((p) => (p.character ? [newSurvivor(state, p.playerId, p.character)] : []));
+  state.survivors = state.picks.flatMap((p) => (p.character ? [newSurvivor(p.playerId, p.character, gate)] : []));
   state.doors = doorIds(state.layout).map((id) => {
     const [a, b] = id.split("|") as [PlaceId, PlaceId];
     return { id, a, b, state: "closed", hp: CLOSED_DOOR_HP };
   });
-  for (const building of BUILDING_IDS)
-    state.stock[building] = shuffled(ctx, STOCK[building]).map((kind) => newItem(state, kind));
+  state.itemDeck = newItemDeck(state, ctx);
+  state.zombieDeck = newZombieDeck(ctx);
   for (const { place, kind } of mission.items) (state.floor[place] ??= []).push(newItem(state, kind));
-  state.zombies = mission.sleepers.map((place) => newZombie(state, "walker", place, true));
+  startOrder(state, ctx);
+}
+
+/** After the order of the turns is settled. */
+export function startRounds(state: State, ctx: Ctx): void {
   state.round = 1;
   drawGroups(state, ctx);
   enterSurvivors(state, ctx);
 }
 
-/** The transmission: somebody standing at the radio keeps it; otherwise it starts over. */
-function holdBroadcast(state: State): boolean {
-  const { broadcast } = state.progress;
-  if (!broadcast || state.round < broadcast.from) return false;
+/** The transmission: somebody standing at the radio keeps it; otherwise it starts over. Once held, it is time to go. */
+function holdBroadcast(state: State): void {
+  const { broadcast, escape } = state.progress;
+  if (!broadcast || escape || state.round < broadcast.from) return;
   if (standingAt(state, RADIO_PLACE).length === 0) {
     state.progress.broadcast = { from: state.round + 1, held: 0 };
     log(state, { type: "broadcast", what: "restarted" });
-    return false;
+    return;
   }
   broadcast.held++;
-  log(state, { type: "broadcast", what: "held" });
-  return broadcast.held >= BROADCAST.rounds;
+  state.progress.escape = broadcast.held >= BROADCAST.rounds;
+  log(state, { type: "broadcast", what: state.progress.escape ? "done" : "held" });
 }
 
 export function endRound(state: State, ctx: Ctx): void {
   killDowned(state);
-  if (holdBroadcast(state) && standing(state).length > 0) return finish(state, ctx, "won");
-  if (checkDefeat(state, ctx)) return;
-  if (state.round >= ROUNDS) return finish(state, ctx, "out_of_time");
+  holdBroadcast(state);
+  if (checkDefeat(state, ctx) || checkEscape(state, ctx)) return;
   state.noise = {};
   for (const s of state.survivors) {
     s.noise = 0;
     s.searched = false;
-    s.energy = ENERGY_PER_ROUND;
-    s.ready = false;
+    s.movedFree = false;
+    s.decoyed = false;
+    s.energy = energyAt(levelOf(s.xp));
+    s.done = false;
   }
   drawGroups(state, ctx);
   state.round++;

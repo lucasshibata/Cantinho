@@ -2,24 +2,27 @@
 
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
-import { ITEMS, WEAPONS, isWeapon } from "./constants";
+import { FIST_ID, ITEMS, WEAPONS, isWeapon } from "./constants";
 import {
   chanceText,
   itemName,
   listNames,
   mySurvivor,
-  placeName,
+  nearestFirst,
   plural,
   resultLines,
+  whereText,
   zombieGroups,
   zombieText,
   type AttackEntry,
   type AttackSheet,
   type Sheet,
 } from "./controller-logic";
+import { MISSIONS, type PlaceId } from "./map";
 import type { PanelProps } from "./controller-props";
-import { Action, Cost, SheetFrame, chargesText } from "./controller-ui";
+import { Action, Cost, SheetFrame } from "./controller-ui";
 import { ItemGlyph, ZombieGlyph } from "./glyphs";
+import type { Item } from "./types";
 
 interface Props extends PanelProps {
   sheet: AttackSheet;
@@ -48,12 +51,17 @@ function Picked({
   );
 }
 
+const FIST: Item = { id: FIST_ID, kind: "fist", charges: null };
+
 /** Weapon, place, first target, confirm. Single choices are filled in by `reconcile`. */
 export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, setSheet }: Props) {
   const close = () => setSheet(null);
-  const items = mySurvivor(view, me.id)?.items ?? [];
+  const items = [...(mySurvivor(view, me.id)?.items ?? []), FIST];
   const attacks = view.actions?.attacks ?? [];
   const weapon = items.find((i) => i.id === sheet.item);
+  const { layout } = MISSIONS[view.mission];
+  const from = mySurvivor(view, me.id)?.place;
+  const where = (place: PlaceId) => (from ? whereText(layout, from, place) : "");
   const attack = attacks.find((a) => a.item === sheet.item);
 
   if (!attack || !weapon) {
@@ -72,9 +80,7 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
                 {item && <ItemGlyph kind={item.kind} className="mr-1 size-7" />}
                 {itemName(item)}
               </span>
-              <span className="text-base leading-tight">
-                {plural(a.dice, "dado", "dados")} · {chanceText(a.hits)} · {a.damage} de dano
-              </span>
+              <span className="text-base leading-tight">{chanceText(a.hits)}</span>
               <Cost energy={a.energy} noise={a.noise} />
             </Action>
           );
@@ -87,15 +93,21 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
   if (!target) {
     return (
       <SheetFrame title={`${itemName(weapon)}: onde?`} onClose={close}>
-        {attack.targets.map((t) => (
-          <Action key={t.place} tone="main" onClick={() => setSheet({ ...sheet, place: t.place })}>
-            <span>{placeName(t.place)}</span>
-            <span className="text-base leading-tight">
-              {plural(t.zombies.length, "zumbi", "zumbis")}
-              {t.atRisk.length > 0 && ` · aliados em risco: ${listNames(t.atRisk.map(nameOf))}`}
-            </span>
-          </Action>
-        ))}
+        {(from ? nearestFirst(layout, from, attack.targets, (t) => t.place) : attack.targets).map(
+          (t) => (
+            <Action
+              key={t.place}
+              tone="main"
+              onClick={() => setSheet({ ...sheet, place: t.place })}
+            >
+              <span>{where(t.place)}</span>
+              <span className="text-base leading-tight">
+                {plural(t.zombies.length, "zumbi", "zumbis")}
+                {t.atRisk.length > 0 && ` · aliados em risco: ${listNames(t.atRisk.map(nameOf))}`}
+              </span>
+            </Action>
+          ),
+        )}
       </SheetFrame>
     );
   }
@@ -156,19 +168,21 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
         {ITEMS[weapon.kind].name}
       </Picked>
       <Picked label="Local" onClick={() => setSheet({ ...sheet, place: null, target: null })}>
-        {placeName(target.place)}
+        {where(target.place)}
       </Picked>
       <Picked label="Alvo" onClick={() => setSheet({ ...sheet, target: null })}>
         {zombieText(group)}
       </Picked>
+      <Action
+        tone="bad"
+        locked={locked}
+        onClick={risk === "" ? shoot : () => setSheet({ ...sheet, warned: risk })}
+      >
+        <span className="text-2xl">Atacar</span>
+      </Action>
       <div className="rounded-xl bg-ink-3 p-2 text-center leading-tight">
         <p className="text-2xl">
-          <Icon name="dice" /> {plural(attack.dice, "dado", "dados")} · {chanceText(attack.hits)}{" "}
-          cada
-        </p>
-        <p className="text-lg">
-          {attack.damage} de dano por acerto
-          {weapon.charges !== null && ` · ${chargesText(weapon)}`}
+          <Icon name="dice" /> {chanceText(attack.hits)} em cada dado
         </p>
         <Cost energy={attack.energy} noise={attack.noise} />
       </div>
@@ -177,13 +191,6 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
           <Icon name="warning" /> Aliados em risco: {listNames(target.atRisk.map(nameOf))}
         </p>
       )}
-      <Action
-        tone="bad"
-        locked={locked}
-        onClick={risk === "" ? shoot : () => setSheet({ ...sheet, warned: risk })}
-      >
-        <span className="text-2xl">Atacar</span>
-      </Action>
     </SheetFrame>
   );
 }
@@ -191,8 +198,9 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
 export function AttackResult({
   entry,
   nameOf,
+  where,
   onClose,
-}: Pick<PanelProps, "nameOf"> & { entry: AttackEntry; onClose(): void }) {
+}: Pick<PanelProps, "nameOf"> & { entry: AttackEntry; where: string; onClose(): void }) {
   return (
     <SheetFrame
       title={entry.type === "attacked" ? ITEMS[entry.weapon].name : ITEMS.molotov.name}
@@ -217,11 +225,12 @@ export function AttackResult({
         </ul>
       )}
       <div aria-live="polite" className="text-center text-xl leading-tight">
+        <p className="text-base text-white/70">{where}</p>
         {resultLines(entry, nameOf).map((line) => (
           <p key={line}>{line}</p>
         ))}
       </div>
-      <Action tone="main" onClick={onClose}>
+      <Action tone="main" onClick={onClose} className="landscape:col-span-2">
         Ok
       </Action>
     </SheetFrame>

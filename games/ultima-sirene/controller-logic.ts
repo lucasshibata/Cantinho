@@ -1,5 +1,14 @@
-import { CHARACTERS, ITEMS, ZOMBIES, type ZombieKind } from "./constants";
-import { PLACES, type DoorId, type PlaceId, type Side } from "./map";
+import { CHARACTERS, ITEMS, ZOMBIES, type Group, type ZombieKind } from "./constants";
+import {
+  isCrossing,
+  isStreet,
+  placeOf,
+  wayTo,
+  type DoorId,
+  type Layout,
+  type PlaceId,
+  type Side,
+} from "./map";
 import type { Actions, Item, LogEntry, PlayerView, SurvivorInfo, Zombie } from "./types";
 
 /*
@@ -7,7 +16,53 @@ import type { Actions, Item, LogEntry, PlayerView, SurvivorInfo, Zombie } from "
  * the server (`view.actions`).
  */
 
-export const placeName = (id: PlaceId): string => PLACES[id].name;
+/* ---------- Places: told by what they are and which way, streets have no names ---------- */
+
+/** A very short word for a place. */
+export const shortName = (place: PlaceId): string => {
+  if (!isStreet(place)) return placeOf(place).name;
+  return isCrossing(place) ? "Cruzamento" : "Rua";
+};
+
+const SIDE_TEXT: Readonly<Record<Side, string>> = {
+  left: "para a esquerda",
+  top: "para cima",
+  right: "para a direita",
+  bottom: "para baixo",
+};
+
+/** "Aqui", or "Rua · 2 para a direita, 1 para cima". */
+export function whereText(layout: Layout, from: PlaceId, to: PlaceId): string {
+  if (from === to) return "Aqui";
+  const steps = new Map<Side, number>();
+  for (const leg of wayTo(layout, from, to))
+    steps.set(leg.side, (steps.get(leg.side) ?? 0) + leg.steps);
+  const way = [...steps].map(([side, count]) => `${count} ${SIDE_TEXT[side]}`).join(", ");
+  return `${shortName(to)} · ${way}`;
+}
+
+const distance = (layout: Layout, from: PlaceId, to: PlaceId): number =>
+  wayTo(layout, from, to).reduce((sum, leg) => sum + leg.steps, 0);
+
+/** A copy with the nearest places first. */
+export const nearestFirst = <T>(
+  layout: Layout,
+  from: PlaceId,
+  list: readonly T[],
+  placeFrom: (entry: T) => PlaceId,
+): T[] =>
+  [...list].sort(
+    (a, b) => distance(layout, from, placeFrom(a)) - distance(layout, from, placeFrom(b)),
+  );
+
+const DOOR_SIDE: Readonly<Record<Side, string>> = {
+  left: "à esquerda",
+  top: "de cima",
+  right: "à direita",
+  bottom: "de baixo",
+};
+
+export const doorText = (side: Side): string => `porta ${DOOR_SIDE[side]}`;
 
 export const chancePercent = (hits: number): number => Math.round(((7 - hits) / 6) * 100);
 export const chanceText = (hits: number): string => `${hits}+ = ${chancePercent(hits)}%`;
@@ -20,13 +75,13 @@ export function listNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }
 
-export type Panel = "setup" | "final" | "act" | "consult";
+export type Panel = "setup" | "order" | "final" | "act" | "watch";
 
 export function panelFor(view: PlayerView): Panel {
   if (view.phase === "final") return "final";
-  if (view.spectator) return "consult";
-  if (view.phase === "setup") return "setup";
-  return view.phase === "survivors" && view.actions !== null ? "act" : "consult";
+  if (view.spectator) return "watch";
+  if (view.phase === "setup" || view.phase === "order") return view.phase;
+  return view.phase === "survivors" && view.actions !== null ? "act" : "watch";
 }
 
 export const mySurvivor = (view: PlayerView, meId: string): SurvivorInfo | undefined =>
@@ -40,7 +95,7 @@ const HORDE_TEXT = {
 } as const;
 
 /** What is happening, for who can't act. */
-export function statusLine(view: PlayerView, meId: string): string {
+export function statusLine(view: PlayerView, meId: string, nameOf: (id: string) => string): string {
   const mine = mySurvivor(view, meId);
   if (view.spectator || !mine) return "Você está assistindo a esta partida.";
   if (mine.status === "dead") return "Você morreu. Pode continuar acompanhando a partida.";
@@ -53,7 +108,7 @@ export function statusLine(view: PlayerView, meId: string): string {
   }
   if (view.phase === "horde")
     return view.hordeStep ? HORDE_TEXT[view.hordeStep] : "A horda está agindo…";
-  return "Aguarde a sua vez de agir.";
+  return view.turn ? `Vez de ${nameOf(view.turn)}. Aguarde a sua.` : "Aguarde a sua vez.";
 }
 
 export interface ZombieGroup {
@@ -61,29 +116,24 @@ export interface ZombieGroup {
   key: string;
   kind: ZombieKind;
   health: number;
-  dormant: boolean;
   ids: number[];
 }
 
 export function zombieGroups(zombies: readonly Zombie[]): ZombieGroup[] {
   const groups = new Map<string, ZombieGroup>();
-  for (const { id, kind, health, dormant } of zombies) {
-    const key = `${kind}:${health}:${dormant}`;
+  for (const { id, kind, health } of zombies) {
+    const key = `${kind}:${health}`;
     const group = groups.get(key);
     if (group) group.ids.push(id);
-    else groups.set(key, { key, kind, health, dormant, ids: [id] });
+    else groups.set(key, { key, kind, health, ids: [id] });
   }
   return [...groups.values()];
 }
 
-export function zombieText({
-  kind,
-  health,
-  dormant,
-}: Pick<ZombieGroup, "kind" | "health" | "dormant">): string {
+export function zombieText({ kind, health }: Pick<ZombieGroup, "kind" | "health">): string {
   const spec = ZOMBIES[kind];
   const hurt = health < spec.health ? ` (vida ${health} de ${spec.health})` : "";
-  return `${spec.name}${dormant ? " adormecido" : ""}${hurt}`;
+  return `${spec.name}${hurt}`;
 }
 
 /* ---------- Open sheet ---------- */
@@ -97,6 +147,8 @@ export type Sheet =
       warned: string | null;
     }
   | { kind: "item"; item: number }
+  | { kind: "ability" }
+  | { kind: "decoy" }
   | { kind: "use"; item: number; place: PlaceId | null }
   | { kind: "give"; item: number | null; toId: string | null };
 
@@ -157,13 +209,18 @@ function reconcileAttack(sheet: AttackSheet, actions: Actions): Reconciled {
 export function reconcile(sheet: Sheet, view: PlayerView, meId: string): Reconciled {
   const items = mySurvivor(view, meId)?.items ?? [];
   const actions = view.actions;
+  if (sheet.kind === "ability") return { sheet, notice: null };
   if (sheet.kind === "item") {
     return items.some((i) => i.id === sheet.item)
       ? { sheet, notice: null }
       : closed("Esse item não está mais com você.");
   }
-  if (!actions) return closed("A fase dos sobreviventes acabou.");
+  if (!actions) return closed("Seu turno acabou.");
   if (sheet.kind === "attack") return reconcileAttack(sheet, actions);
+  if (sheet.kind === "decoy") {
+    if (!actions.decoy) return closed("O rádio não está disponível.");
+    return actions.decoy.blocked === null ? { sheet, notice: null } : closed(actions.decoy.blocked);
+  }
   if (sheet.kind === "use") {
     const use = actions.uses.find((u) => u.item === sheet.item);
     if (!use) return closed("Esse item não está mais com você.");
@@ -191,23 +248,24 @@ export function reconcile(sheet: Sheet, view: PlayerView, meId: string): Reconci
 
 /* ---------- Arrows ---------- */
 
-/** What one arrow (or one of its ways) does. */
+/** What one arrow does. */
 export interface Way {
   to: PlaceId;
   input: { type: "move"; to: PlaceId } | { type: "open"; door: DoorId };
   blocked: string | null;
+  /** There is a closed door in the way. */
+  door: boolean;
 }
 
-/** The ways on each side, in the order of the map. A closed door in the way is opened first. */
-export function waysBySide(actions: Pick<Actions, "moves" | "doors">): Record<Side, Way[]> {
-  const ways: Record<Side, Way[]> = { left: [], top: [], right: [], bottom: [] };
+/** The way on each side, if any. A closed door in the way is opened first. */
+export function waysBySide(actions: Pick<Actions, "moves" | "doors">): Record<Side, Way | null> {
+  const ways: Record<Side, Way | null> = { left: null, top: null, right: null, bottom: null };
   for (const { to, side, blocked } of actions.moves) {
-    const door = actions.doors.find((d) => d.to === to && d.what === "open" && d.blocked === null);
-    ways[side].push(
-      door
-        ? { to, input: { type: "open", door: door.door }, blocked: null }
-        : { to, input: { type: "move", to }, blocked },
-    );
+    const door = actions.doors.find((d) => d.to === to && d.what === "open");
+    ways[side] =
+      door && door.blocked === null
+        ? { to, input: { type: "open", door: door.door }, blocked: null, door: true }
+        : { to, input: { type: "move", to }, blocked, door: door !== undefined };
   }
   return ways;
 }
@@ -232,12 +290,45 @@ export function vibrationFor(entries: readonly LogEntry[], meId: string): number
 
 export type AttackEntry = Extract<LogEntry, { type: "attacked" | "molotov" }>;
 
-export function myAttack(entries: readonly LogEntry[], meId: string): AttackEntry | null {
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const e = entries[i];
-    if (e && (e.type === "attacked" || e.type === "molotov") && e.playerId === meId) return e;
+export type FoundEntry = Extract<LogEntry, { type: "searched" }>;
+export type HouseEntry = Extract<LogEntry, { type: "zombie_card" }>;
+/** What opens by itself on the phone: the result of my attack and the cards I drew. */
+export type NewsEntry = AttackEntry | FoundEntry | HouseEntry;
+
+function isMyNews(entry: LogEntry, meId: string): entry is NewsEntry {
+  switch (entry.type) {
+    case "attacked":
+    case "molotov":
+    case "zombie_card":
+      return entry.playerId === meId;
+    // Two cards (flashlight) are shown by the choice itself.
+    case "searched":
+      return entry.playerId === meId && entry.items.length === 1;
+    default:
+      return false;
   }
-  return null;
+}
+
+/** Adds the new entries to the queue; after being away everything is old news. */
+export function queueNews(
+  queue: readonly NewsEntry[],
+  fresh: readonly LogEntry[],
+  meId: string,
+  away: boolean,
+): readonly NewsEntry[] {
+  if (away) return queue.length ? [] : queue;
+  const added = fresh.filter((e): e is NewsEntry => isMyNews(e, meId));
+  return added.length ? [...queue, ...added] : queue;
+}
+
+/** "2 Errantes e 1 Farejador"; "" for nobody. */
+export function zombieCount(group: Group): string {
+  return listNames(
+    (Object.keys(group) as ZombieKind[]).flatMap((kind) => {
+      const count = group[kind] ?? 0;
+      return count > 0 ? [plural(count, ZOMBIES[kind].name, ZOMBIES[kind].plural)] : [];
+    }),
+  );
 }
 
 export function resultLines(entry: AttackEntry, nameOf: (id: string) => string): string[] {
@@ -247,11 +338,9 @@ export function resultLines(entry: AttackEntry, nameOf: (id: string) => string):
     const hits = entry.dice.filter((die) => die >= entry.hits).length;
     lines.push(hits === 0 ? "Nenhum acerto." : `${plural(hits, "acerto", "acertos")}.`);
   }
-  const kills = [...new Set(entry.kills)].map((kind) => {
-    const count = entry.kills.filter((k) => k === kind).length;
-    return `${count} ${count === 1 ? ZOMBIES[kind].name : ZOMBIES[kind].plural}`;
-  });
-  lines.push(kills.length ? `Eliminou ${listNames(kills)}.` : "Nenhum zumbi eliminado.");
+  const kills: Group = {};
+  for (const kind of entry.kills) kills[kind] = (kills[kind] ?? 0) + 1;
+  lines.push(entry.kills.length ? `Eliminou ${zombieCount(kills)}.` : "Nenhum zumbi eliminado.");
   const hit = [...new Set(entry.friendly)].map(
     (id) => `${nameOf(id)} (${entry.friendly.filter((f) => f === id).length} de dano)`,
   );
@@ -267,11 +356,14 @@ export function lockSignature(view: PlayerView, meId: string): string {
   return JSON.stringify([
     view.phase,
     view.stepSeq,
+    view.mission,
+    view.order.waiting.includes(meId),
     view.picks.find((p) => p.playerId === meId)?.character,
-    mine && [mine.place, mine.health, mine.energy, mine.status, mine.ready, mine.items],
+    mine && [mine.place, mine.health, mine.energy, mine.status, mine.done, mine.items],
     view.pending,
     view.offersToMe.map((o) => o.id),
     view.myOffer?.id,
+    view.actions?.decoy?.blocked,
   ]);
 }
 
@@ -287,9 +379,3 @@ export const itemName = (item: Item | undefined): string => (item ? ITEMS[item.k
 
 export const characterName = (survivor: Pick<SurvivorInfo, "character">): string =>
   CHARACTERS[survivor.character].name;
-
-/** Standing survivors the phase is still waiting for, but this player. */
-export const notReady = (view: PlayerView, meId: string): string[] =>
-  view.survivors
-    .filter((s) => s.playerId !== meId && s.status === "standing" && !s.ready)
-    .map((s) => s.playerId);

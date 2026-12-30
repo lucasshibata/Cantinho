@@ -1,18 +1,18 @@
 /** Attacks and the molotov. The input is already validated. */
-import { MOLOTOV, WEAPONS, type WeaponKind, type ZombieKind } from "./constants";
+import { ABILITY, MOLOTOV, WEAPONS, ZOMBIES, type WeaponKind, type ZombieKind } from "./constants";
 import type { PlaceId } from "./map";
 import type { Item, State, Survivor, Zombie } from "./types";
 import {
   addNoise,
+  discardItem,
   fallIfEmpty,
+  gainXp,
   hurt,
   log,
   pickOne,
   refuseOffer,
-  removeItem,
   rollDie,
   standingAt,
-  wake,
   zombiesAt,
   type Ctx,
 } from "./world";
@@ -21,6 +21,10 @@ import {
 export const weakestFirst = (zombies: readonly Zombie[]): Zombie[] =>
   [...zombies].sort((a, b) => a.health - b.health || a.id - b.id);
 
+/** Ramiro rolls one more die hand to hand. */
+export const diceOf = (s: Survivor, kind: WeaponKind): number =>
+  WEAPONS[kind].dice + (s.character === "ramiro" && WEAPONS[kind].range === 0 ? ABILITY.extraMeleeDice : 0);
+
 function damageZombie(state: State, by: Survivor, zombie: Zombie, damage: number, kills: ZombieKind[]): void {
   zombie.health -= damage;
   if (zombie.health > 0) return;
@@ -28,6 +32,10 @@ function damageZombie(state: State, by: Survivor, zombie: Zombie, damage: number
   kills.push(zombie.kind);
   by.stats.kills++;
 }
+
+/** After the attack is told in the log. */
+const rewardKills = (state: State, by: Survivor, kills: readonly ZombieKind[]): void =>
+  gainXp(state, by, kills.reduce((sum, kind) => sum + ZOMBIES[kind].xp, 0));
 
 export function attack(
   state: State,
@@ -43,14 +51,12 @@ export function attack(
   if (offered) refuseOffer(state, offered.id);
   if (weapon.charges !== null) weapon.charges--;
 
-  const dice = Array.from({ length: spec.dice }, () => rollDie(ctx));
+  const dice = Array.from({ length: diceOf(survivor, weapon.kind) }, () => rollDie(ctx));
   const kills: ZombieKind[] = [];
-  const hit = new Set<Zombie>();
   let target = state.zombies.find((z) => z.id === targetId);
   for (let hits = dice.filter((d) => d >= spec.hits).length; hits > 0; hits--) {
     if (!target || target.health <= 0) target = weakestFirst(zombiesAt(state, place))[0];
     if (!target) break;
-    hit.add(target);
     damageZombie(state, survivor, target, spec.damage, kills);
   }
 
@@ -61,7 +67,7 @@ export function attack(
       const others = standingAt(state, place).filter((s) => s !== survivor && s.health > 0);
       if (die !== 1 || others.length === 0) continue;
       const victim = pickOne(ctx, others);
-      hurt(victim, 1);
+      hurt(state, victim, 1);
       friendly.push(victim.playerId);
       wounded.push(victim);
     }
@@ -79,18 +85,18 @@ export function attack(
     kills,
     friendly,
   });
-  wake(state, [...hit].filter((z) => z.health > 0));
+  rewardKills(state, survivor, kills);
   for (const victim of wounded) fallIfEmpty(state, victim);
 }
 
 export function molotov(state: State, survivor: Survivor, item: Item, place: PlaceId): void {
   const from = survivor.place;
-  removeItem(survivor, item.id);
+  discardItem(state, survivor, item.id);
   const kills: ZombieKind[] = [];
   const zombies = zombiesAt(state, place);
   for (const zombie of zombies) damageZombie(state, survivor, zombie, MOLOTOV.damage, kills);
   const victims = standingAt(state, place);
-  for (const victim of victims) hurt(victim, MOLOTOV.damage);
+  for (const victim of victims) hurt(state, victim, MOLOTOV.damage);
   addNoise(state, place, MOLOTOV.noise, survivor);
   log(state, {
     type: "molotov",
@@ -100,6 +106,6 @@ export function molotov(state: State, survivor: Survivor, item: Item, place: Pla
     kills,
     friendly: victims.map((v) => v.playerId),
   });
-  wake(state, zombies.filter((z) => z.health > 0));
+  rewardKills(state, survivor, kills);
   for (const victim of victims) fallIfEmpty(state, victim);
 }

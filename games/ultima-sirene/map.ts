@@ -3,19 +3,23 @@ import { ZOMBIE_PATH_COST, type ItemKind } from "./constants";
 /**
  * The city is made of square blocks (`BLOCKS`, one picture each). A block has rooms in the middle and
  * half of a street on some borders: put side by side, blocks complete the streets, and open borders
- * join two blocks into one building. A mission is an arrangement of blocks plus the names of its
- * streets. Every place is a rectangle, in blocks (1 = the side of a block), and what is next to what
- * comes from there: never assume where a place is.
+ * join two blocks into one building. A mission is an arrangement of blocks; its streets come from
+ * there, cut by crosswalks into crossings and stretches. Every place is a rectangle, in blocks (1 = the
+ * side of a block), with at most ONE way out on each side (up, right, down, left). What is next to what
+ * comes from the geometry: never assume where a place is.
  */
 export type BuildingId = "market" | "school" | "police" | "radio" | "hospital" | "gas";
 /** The first room of each building has its id. */
-export type RoomId = BuildingId | "storage" | "classroom" | "cells" | "lounge" | "hall" | "ward" | "garage";
-export type OutdoorId =
-  | "harbor" | "station" | "west" | "east" | "hill" | "river"
-  | "bandstand" | "center" | "post" | "workshops"
-  | "clock" | "mill" | "tower" | "flowers" | "well"
-  | "plaza" | "pumps";
+export type RoomId =
+  BuildingId | "storage" | "classroom" | "cells" | "lounge" | "hall" | "ward" | "garage";
+/**
+ * A piece of street, by its column and row in a grid where the even ones are streets and the odd ones
+ * are blocks: two even numbers are a crossing, one odd is a stretch between two crossings.
+ */
+export type StreetId = `s${number}-${number}`;
+export type OutdoorId = StreetId | "plaza" | "pumps" | "yard";
 export type PlaceId = RoomId | OutdoorId;
+type NamedPlace = Exclude<PlaceId, StreetId>;
 
 export interface Place {
   name: string;
@@ -25,10 +29,18 @@ export interface Place {
   building: BuildingId | null;
 }
 
-const outdoor = (article: Place["article"], name: string): Place => ({ name, article, building: null });
-const room = (building: BuildingId, article: Place["article"], name: string): Place => ({ name, article, building });
+const outdoor = (article: Place["article"], name: string): Place => ({
+  name,
+  article,
+  building: null,
+});
+const room = (building: BuildingId, article: Place["article"], name: string): Place => ({
+  name,
+  article,
+  building,
+});
 
-export const PLACES: Readonly<Record<PlaceId, Place>> = {
+const NAMED: Readonly<Record<NamedPlace, Place>> = {
   market: room("market", "o", "Mercado"),
   storage: room("market", "o", "Depósito"),
   school: room("school", "a", "Biblioteca"),
@@ -44,34 +56,26 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
   garage: room("gas", "a", "Oficina do Posto"),
   pumps: outdoor("o", "Pátio do Posto"),
   plaza: outdoor("a", "Praça Central"),
-  harbor: outdoor("a", "Rua do Porto"),
-  station: outdoor("a", "Rua da Estação"),
-  west: outdoor("a", "Avenida Oeste"),
-  east: outdoor("a", "Avenida Leste"),
-  hill: outdoor("a", "Rua da Serra"),
-  river: outdoor("a", "Rua do Rio"),
-  bandstand: outdoor("a", "Rua do Coreto"),
-  center: outdoor("a", "Rua do Cinema"),
-  post: outdoor("a", "Rua dos Correios"),
-  workshops: outdoor("a", "Rua do Teatro"),
-  clock: outdoor("a", "Travessa do Relógio"),
-  mill: outdoor("a", "Travessa do Moinho"),
-  tower: outdoor("a", "Travessa da Torre"),
-  flowers: outdoor("a", "Travessa das Flores"),
-  well: outdoor("a", "Travessa do Poço"),
+  yard: outdoor("a", "Saída da Oficina"),
 };
+const CROSSING = outdoor("o", "cruzamento");
+const STRETCH = outdoor("a", "rua");
 
-/** What can be found in each building, in any of its rooms. */
-export const STOCK: Readonly<Record<BuildingId, readonly ItemKind[]>> = {
-  hospital: ["bandage", "bandage", "bandage", "medkit", "medkit", "energy", "knife"],
-  police: ["pistol", "pistol", "shotgun", "rifle", "ammo", "ammo", "vest"],
-  radio: ["flashlight", "alarm", "alarm", "bandage", "ammo", "crowbar", "vest"],
-  market: ["knife", "bat", "crossbow", "energy", "energy", "bandage", "molotov"],
-  school: ["bat", "bandage", "flashlight", "alarm", "planks", "planks", "ammo"],
-  gas: ["fuel", "fuel", "molotov", "molotov", "chainsaw", "axe", "planks"],
-};
-export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
-export const BUILDING_IDS = Object.keys(STOCK) as BuildingId[];
+const isNamed = (place: PlaceId): place is NamedPlace => Object.hasOwn(NAMED, place);
+export const isStreet = (place: PlaceId): place is StreetId => !isNamed(place);
+const gridOf = (street: StreetId): number[] => street.slice(1).split("-").map(Number);
+export const isCrossing = (place: PlaceId): boolean =>
+  isStreet(place) && gridOf(place).every((n) => n % 2 === 0);
+
+/** What a place is called. Streets have no names of their own. */
+export function placeOf(place: PlaceId): Place {
+  if (isNamed(place)) return NAMED[place];
+  return isCrossing(place) ? CROSSING : STRETCH;
+}
+
+export const BUILDING_IDS = [
+  ...new Set(Object.values(NAMED).flatMap((place) => place.building ?? [])),
+];
 
 /** Left, top, right, bottom. */
 export type Box = readonly [number, number, number, number];
@@ -86,12 +90,15 @@ interface Block {
   openings?: readonly (readonly [PlaceId, PlaceId])[];
   /** Doors to the outside: on which side of the room, and where along it. */
   doors?: readonly { room: RoomId; side: Side; at: number }[];
+  /** Sides of outdoor places shut by a barrier: they touch the street there, but nobody passes. */
+  barriers?: readonly { place: PlaceId; side: Side }[];
 }
 
 /** Where the outer walls are, in every block. */
 const [A, B] = [0.17, 0.83];
 
-export type BlockId = "market" | "school" | "police" | "radio" | "hospitalWest" | "hospitalEast" | "plaza" | "gas";
+export type BlockId =
+  "market" | "school" | "police" | "radio" | "hospitalWest" | "hospitalEast" | "plaza" | "gas";
 export const BLOCKS: Readonly<Record<BlockId, Block>> = {
   market: {
     art: "1-4",
@@ -142,10 +149,20 @@ export const BLOCKS: Readonly<Record<BlockId, Block>> = {
   plaza: { art: "3-1", rooms: { plaza: [A, A, B, B] } },
   gas: {
     art: "1-6",
-    rooms: { gas: [A, A, 0.5, 0.56], garage: [0.5, A, B, 0.56], pumps: [A, 0.56, B, B] },
+    rooms: {
+      gas: [A, A, 0.5, 0.56],
+      garage: [0.5, A, B, 0.56],
+      pumps: [A, 0.56, 0.5, B],
+      yard: [0.5, 0.56, B, B],
+    },
     doors: [
       { room: "gas", side: "bottom", at: 0.38 },
       { room: "garage", side: "bottom", at: 0.66 },
+    ],
+    // Both would be "up" from the same stretch of street.
+    barriers: [
+      { place: "pumps", side: "bottom" },
+      { place: "yard", side: "bottom" },
     ],
   },
 };
@@ -166,9 +183,10 @@ export interface Layout {
   areas: Partial<Record<PlaceId, Box>>;
   links: readonly Link[];
   neighbors: Partial<Record<PlaceId, readonly PlaceId[]>>;
+  barriers: readonly { place: PlaceId; side: Side }[];
+  /** Streets with a car: it can be searched like a room. */
+  cars: readonly StreetId[];
 }
-
-type Streets = Partial<Record<OutdoorId, Box>>;
 
 const union = (a: Box | undefined, b: Box): Box =>
   a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b;
@@ -194,14 +212,46 @@ function placeDoor(box: Box, side: Side, at: number, column: number, row: number
   return { x, y, vertical, outX: vertical ? x + out : x, outY: vertical ? y : y + out };
 }
 
-function buildLayout(columns: number, blocks: readonly BlockId[], streets: Streets): Layout {
-  const areas: Partial<Record<PlaceId, Box>> = { ...streets };
+/** From where to where goes a column (or row) of the grid of streets, on a map with `blocks` blocks that way. */
+function gridSpan(at: number, blocks: number): readonly [number, number] {
+  const block = Math.floor(at / 2);
+  return at % 2 === 1
+    ? [block + A, block + B]
+    : [Math.max(0, block - 1 + B), Math.min(blocks, block + A)];
+}
+
+/** Crossings and stretches of street around the blocks, but where a building goes from one block to the next. */
+function streetsOf(
+  columns: number,
+  rows: number,
+  rooms: readonly Box[],
+): Partial<Record<PlaceId, Box>> {
+  const streets: Partial<Record<PlaceId, Box>> = {};
+  for (let c = 0; c <= 2 * columns; c++) {
+    for (let r = 0; r <= 2 * rows; r++) {
+      if (c % 2 === 1 && r % 2 === 1) continue;
+      const [[left, right], [top, bottom]] = [gridSpan(c, columns), gridSpan(r, rows)];
+      if (rooms.some((box) => inside(box, (left + right) / 2, (top + bottom) / 2))) continue;
+      streets[`s${c}-${r}`] = [left, top, right, bottom];
+    }
+  }
+  return streets;
+}
+
+function buildLayout(
+  columns: number,
+  blocks: readonly BlockId[],
+  cars: readonly StreetId[],
+): Layout {
+  const rows = blocks.length / columns;
+  const areas: Partial<Record<PlaceId, Box>> = {};
   const at = (index: number) => ({ column: index % columns, row: Math.floor(index / columns) });
   blocks.forEach((id, i) => {
     const { column, row } = at(i);
     for (const [place, [l, t, r, b]] of Object.entries(BLOCKS[id].rooms) as [PlaceId, Box][])
       areas[place] = union(areas[place], [column + l, row + t, column + r, row + b]);
   });
+  Object.assign(areas, streetsOf(columns, rows, Object.values(areas) as Box[]));
   const boxes = Object.entries(areas) as [PlaceId, Box][];
   const middle = (box: Box) => [box[1] + box[3], box[0] + box[2]] as const;
   boxes.sort(([, a], [, b]) => middle(a)[0] - middle(b)[0] || middle(a)[1] - middle(b)[1]);
@@ -212,9 +262,17 @@ function buildLayout(columns: number, blocks: readonly BlockId[], streets: Stree
     const [first, second] = places.indexOf(a) < places.indexOf(b) ? [a, b] : [b, a];
     links.push({ a: first, b: second, door });
   };
-  const outdoors = boxes.filter(([place]) => PLACES[place].building === null);
+  const outdoors = boxes.filter(([place]) => placeOf(place).building === null);
+  const barriers = blocks.flatMap((id) => BLOCKS[id].barriers ?? []);
+  const shut = (a: PlaceId, b: PlaceId): boolean =>
+    barriers.some(
+      ({ place, side }) =>
+        (place === a && sideOf({ areas }, a, b) === side) ||
+        (place === b && sideOf({ areas }, b, a) === side),
+    );
   outdoors.forEach(([a, boxA], i) => {
-    for (const [b, boxB] of outdoors.slice(i + 1)) if (touch(boxA, boxB)) link(a, b, null);
+    for (const [b, boxB] of outdoors.slice(i + 1))
+      if (touch(boxA, boxB) && !shut(a, b)) link(a, b, null);
   });
   blocks.forEach((id, i) => {
     const { column, row } = at(i);
@@ -228,9 +286,11 @@ function buildLayout(columns: number, blocks: readonly BlockId[], streets: Stree
     }
   });
   const near = (place: PlaceId) =>
-    places.filter((other) => links.some((l) => (l.a === place && l.b === other) || (l.b === place && l.a === other)));
+    places.filter((other) =>
+      links.some((l) => (l.a === place && l.b === other) || (l.b === place && l.a === other)),
+    );
   const neighbors = Object.fromEntries(places.map((place) => [place, near(place)]));
-  return { columns, rows: blocks.length / columns, blocks, places, areas, links, neighbors };
+  return { columns, rows, blocks, places, areas, links, neighbors, barriers, cars };
 }
 
 export type MissionId = "radio";
@@ -243,35 +303,29 @@ export interface Mission {
   /** One line: what to do. */
   goal: string;
   layout: Layout;
-  start: RoomId;
-  /** Where the horde comes in. */
-  entrances: readonly OutdoorId[];
-  /** Rooms with a sleeping walker. */
-  sleepers: readonly RoomId[];
+  /** Where the horde comes in: stretches of street on the border. */
+  entrances: readonly StreetId[];
   /** Mission items on the floor at the start. */
   items: readonly { place: PlaceId; kind: ItemKind }[];
 }
 
-/** To add a mission, arrange blocks in another way and name the streets (`map.test.ts` checks it). */
+/** The buildings of a map, in the order of its places. */
+export const buildingsOf = (layout: Layout): BuildingId[] => [
+  ...new Set(layout.places.flatMap((place) => placeOf(place).building ?? [])),
+];
+
+/** To add a mission, arrange blocks in another way and say where the cars and the entrances are (`map.test.ts` checks it). */
 export const MISSIONS: Readonly<Record<MissionId, Mission>> = {
   radio: {
     name: "Sinal de Rádio",
-    goal: "Instale as 3 Peças de Antena no Estúdio da Rádio e defenda a transmissão por 2 rodadas.",
+    goal: "Instalem as 3 Peças de Antena no Estúdio da Rádio, defendam a transmissão por 2 rodadas e fujam pela saída.",
     // prettier-ignore
     layout: buildLayout(4, [
       "market",       "school",       "police", "radio",
       "hospitalWest", "hospitalEast", "plaza",  "gas",
-    ], {
-      harbor: [0, 0, 2, A], station: [2, 0, 4, A],
-      west: [0, A, A, 1 + B], east: [3 + B, A, 4, 1 + B],
-      clock: [B, A, 1 + A, B], mill: [1 + B, A, 2 + A, B], tower: [2 + B, A, 3 + A, B],
-      bandstand: [A, B, 1, 1 + A], center: [1, B, 2, 1 + A], post: [2, B, 3, 1 + A], workshops: [3, B, 3 + B, 1 + A],
-      flowers: [1 + B, 1 + A, 2 + A, 1 + B], well: [2 + B, 1 + A, 3 + A, 1 + B],
-      hill: [0, 1 + B, 2, 2], river: [2, 1 + B, 4, 2],
-    }),
-    start: "school",
-    entrances: ["harbor", "river", "west", "east"],
-    sleepers: ["storage", "cells", "radio", "ward", "garage"],
+    ], ["s2-1", "s3-2", "s6-1", "s4-3", "s7-2", "s1-2"]),
+    // Two opposite corners; the gate is drawn near the other two.
+    entrances: ["s1-0", "s0-1", "s8-3", "s7-4"],
     items: [
       { place: "storage", kind: "antenna" },
       { place: "cells", kind: "antenna" },
@@ -279,6 +333,49 @@ export const MISSIONS: Readonly<Record<MissionId, Mission>> = {
     ],
   },
 };
+
+export const MISSION_IDS = Object.keys(MISSIONS) as MissionId[];
+
+const ALL_PLACES = new Set<string>(MISSION_IDS.flatMap((id) => MISSIONS[id].layout.places));
+/** Some mission has it. */
+export const isPlaceId = (value: string): value is PlaceId => ALL_PLACES.has(value);
+
+/** Shown in the choice of the mission, but still to be made (they need a map of their own). */
+export const COMING_MISSIONS: readonly { name: string; goal: string }[] = [
+  { name: "Último Ônibus", goal: "Levem a chave e os galões ao ônibus e partam juntos." },
+  {
+    name: "Amostra Zero",
+    goal: "Colham amostras de três zumbis e concluam a pesquisa no hospital.",
+  },
+];
+
+/** A room, or a street with a car. */
+export const isSearchable = (layout: Layout, place: PlaceId): boolean =>
+  placeOf(place).building !== null || (isStreet(place) && layout.cars.includes(place));
+
+/** Steps away from the entrances of the horde, whenever possible. */
+const GATE_DISTANCE = 3;
+
+/** Where the gate can be: stretches of street on the border, without a car, away from the horde. */
+export function gatePlaces({ layout, entrances }: Mission): StreetId[] {
+  const free = layout.places.filter((place): place is StreetId => {
+    const box = layout.areas[place];
+    if (
+      !box ||
+      !isStreet(place) ||
+      isCrossing(place) ||
+      layout.cars.includes(place) ||
+      entrances.includes(place)
+    )
+      return false;
+    return box[0] <= 0 || box[1] <= 0 || box[2] >= layout.columns || box[3] >= layout.rows;
+  });
+  const far = free.filter((place) => {
+    const away = costs(layout, place, () => 1);
+    return entrances.every((entrance) => (away.get(entrance) ?? Infinity) >= GATE_DISTANCE);
+  });
+  return far.length > 0 ? far : free;
+}
 
 /** "place|place", the first one of the layout first. */
 export type DoorId = `${PlaceId}|${PlaceId}`;
@@ -294,10 +391,11 @@ export interface Door {
 }
 
 /** In the order of the layout. */
-export const neighbors = (layout: Layout, place: PlaceId): readonly PlaceId[] => layout.neighbors[place] ?? [];
+export const neighbors = (layout: Layout, place: PlaceId): readonly PlaceId[] =>
+  layout.neighbors[place] ?? [];
 
 /** Which way `to` is from `from`, both neighbours: the border they share. */
-export function sideOf(layout: Layout, from: PlaceId, to: PlaceId): Side {
+export function sideOf(layout: Pick<Layout, "areas">, from: PlaceId, to: PlaceId): Side {
   const [a, b] = [layout.areas[from], layout.areas[to]];
   if (!a || !b) return "top";
   const near = 0.01;
@@ -323,7 +421,11 @@ export function zombieStep(door: Door | undefined): number {
 }
 
 /** Cheapest cost from `from` to every place; places that can't be reached are missing. */
-export function costs(layout: Layout, from: PlaceId, step: (a: PlaceId, b: PlaceId) => number): Map<PlaceId, number> {
+export function costs(
+  layout: Layout,
+  from: PlaceId,
+  step: (a: PlaceId, b: PlaceId) => number,
+): Map<PlaceId, number> {
   const best = new Map<PlaceId, number>([[from, 0]]);
   const queue: PlaceId[] = [from];
   for (let place = queue.shift(); place !== undefined; place = queue.shift()) {
@@ -339,15 +441,27 @@ export function costs(layout: Layout, from: PlaceId, step: (a: PlaceId, b: Place
 }
 
 /** For survivors and shots: steps through free passages only. */
-export const walkDistances = (layout: Layout, doors: readonly Door[], from: PlaceId): Map<PlaceId, number> =>
+export const walkDistances = (
+  layout: Layout,
+  doors: readonly Door[],
+  from: PlaceId,
+): Map<PlaceId, number> =>
   costs(layout, from, (a, b) => (isPassable(doorBetween(doors, a, b)) ? 1 : Infinity));
 
 /** For zombies: doors cost more. */
-export const zombieDistances = (layout: Layout, doors: readonly Door[], from: PlaceId): Map<PlaceId, number> =>
-  costs(layout, from, (a, b) => zombieStep(doorBetween(doors, a, b)));
+export const zombieDistances = (
+  layout: Layout,
+  doors: readonly Door[],
+  from: PlaceId,
+): Map<PlaceId, number> => costs(layout, from, (a, b) => zombieStep(doorBetween(doors, a, b)));
 
 /** Next place of the cheapest path of a zombie; ties go to the first of the layout. Null when already there. */
-export function zombieNextStep(layout: Layout, doors: readonly Door[], from: PlaceId, to: PlaceId): PlaceId | null {
+export function zombieNextStep(
+  layout: Layout,
+  doors: readonly Door[],
+  from: PlaceId,
+  to: PlaceId,
+): PlaceId | null {
   if (from === to) return null;
   // Costs are the same both ways, so distances from the destination are enough.
   const left = zombieDistances(layout, doors, to);
@@ -361,4 +475,22 @@ export function zombieNextStep(layout: Layout, doors: readonly Door[], from: Pla
     }
   }
   return best;
+}
+
+/** The way from a place to another by the sides of the map, doors or not, with equal steps in a row together. */
+export function wayTo(layout: Layout, from: PlaceId, to: PlaceId): { side: Side; steps: number }[] {
+  const left = costs(layout, to, () => 1);
+  const way: { side: Side; steps: number }[] = [];
+  for (let place = from; place !== to;) {
+    const next = neighbors(layout, place).find(
+      (n) => (left.get(n) ?? Infinity) < (left.get(place) ?? Infinity),
+    );
+    if (next === undefined) return way;
+    const side = sideOf(layout, place, next);
+    const last = way.at(-1);
+    if (last?.side === side) last.steps++;
+    else way.push({ side, steps: 1 });
+    place = next;
+  }
+  return way;
 }

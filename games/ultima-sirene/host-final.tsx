@@ -9,6 +9,7 @@ import type { HostView } from "./types";
 
 const HEADERS = [
   "Sobrevivente",
+  "Nível",
   "Zumbis eliminados",
   "Dano sofrido",
   "Reanimações",
@@ -52,6 +53,7 @@ export function Final({ view, players }: { view: HostView; players: readonly Pub
           {view.survivors.map((s) => {
             const player = playerOf(players, s.playerId);
             const values = [
+              s.level,
               s.stats.kills,
               s.stats.damageTaken,
               s.stats.revives,

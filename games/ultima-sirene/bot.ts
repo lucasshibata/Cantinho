@@ -3,10 +3,18 @@
  * the radio. They read only what a phone gets (`Actions`, own items) and what is on the table.
  */
 import { between, rollOnce, type BotPlan } from "@party-games/game-sdk";
-import { isMissionItem, isWeapon, WEAPONS, ZOMBIES, type ItemKind } from "./constants";
-import { costs, doorBetween, isPassable, neighbors, RADIO_PLACE, type PlaceId } from "./map";
+import {
+  CARD_SHOW_MS,
+  INVENTORY_SLOTS,
+  isMissionItem,
+  isWeapon,
+  WEAPONS,
+  ZOMBIES,
+  type ItemKind,
+} from "./constants";
+import { costs, doorBetween, isPassable, isSearchable, neighbors, RADIO_PLACE, type PlaceId } from "./map";
 import { buildActions } from "./options";
-import type { Actions, AttackTarget, Input, Item, State, Survivor, Zombie } from "./types";
+import type { Actions, AttackTarget, Input, Item, State, Survivor } from "./types";
 import { standing, survivorOf, zombiesAt, type Ctx } from "./world";
 
 /** Reaction time, in ms. */
@@ -15,9 +23,12 @@ const DELAY = { min: 900, max: 2_000 } as const;
 const HURT = 3;
 /** Bots stop searching with this many items, to have room for a part. */
 const ENOUGH_ITEMS = 4;
-/** Extra cost, in the choice of the way, of a closed door and of each zombie awake. */
+/** Extra cost, in the choice of the way, of a closed door and of each zombie. */
 const DOOR_COST = 1;
 const ZOMBIE_COST = 1;
+
+/** Without a weapon better than this, bots look for one before anything else. */
+const ARMED = 1;
 
 const KEEP: Partial<Record<ItemKind, number>> = {
   medkit: 8, bandage: 7, vest: 7, energy: 4, ammo: 3, molotov: 1, alarm: 1, planks: 1, flashlight: 2, fuel: 1,
@@ -39,8 +50,6 @@ export const itemValue = (item: Item): number => {
 const best = <T>(list: readonly T[], score: (value: T) => number): T | undefined =>
   list.reduce<T | undefined>((top, value) => (top === undefined || score(value) > score(top) ? value : top), undefined);
 
-const awakeAt = (state: State, place: PlaceId): Zombie[] => zombiesAt(state, place).filter((z) => !z.dormant);
-
 /** Never shoots where it may hit a friend; whoever is in the same place comes first. */
 function attackInput(s: Survivor, actions: Actions): Input | null {
   const choices = actions.attacks
@@ -48,7 +57,7 @@ function attackInput(s: Survivor, actions: Actions): Input | null {
     .flatMap((a) => {
       const weapon = s.items.find((i) => i.id === a.item);
       return a.targets
-        .filter((t: AttackTarget) => t.atRisk.length === 0 && t.zombies.some((z) => !z.dormant))
+        .filter((t: AttackTarget) => t.atRisk.length === 0)
         .map((target) => ({
           item: a.item,
           target,
@@ -75,8 +84,22 @@ function healInput(state: State, s: Survivor, actions: Actions): Input | null {
   return null;
 }
 
-/** Where this bot should be: with who is down, at a part or at the radio. */
+/** Nothing better than bare hands: worth searching even with a full backpack (the worst item is left). */
+const unarmed = (s: Survivor): boolean => !s.items.some((i) => i.charges !== 0 && strength(i.kind) >= ARMED);
+
+/** The nearest room to search, without zombies. None when the pile of items is over. */
+function nearestStock(state: State, s: Survivor): PlaceId | undefined {
+  if (state.itemDeck.length + state.itemDiscard.length === 0) return undefined;
+  const away = costs(state.layout, s.place, () => 1);
+  return best(
+    state.layout.places.filter((p) => isSearchable(state.layout, p) && zombiesAt(state, p).length === 0),
+    (p) => -(away.get(p) ?? Infinity),
+  );
+}
+
+/** Where this bot should be: at the gate in the end, with who is down, looking for a weapon, at a part or at the radio. */
 export function goalOf(state: State, isBot: (id: string) => boolean, s: Survivor): PlaceId {
+  if (state.progress.escape && state.gate) return state.gate;
   if (s.items.some((i) => isMissionItem(i.kind))) return RADIO_PLACE;
   const bots = standing(state).filter((o) => isBot(o.playerId) && !o.items.some((i) => isMissionItem(i.kind)));
   const down = state.survivors.filter((o) => o.status === "down");
@@ -86,6 +109,8 @@ export function goalOf(state: State, isBot: (id: string) => boolean, s: Survivor
     if (nearest === s) return fallen.place;
   }
   if (state.progress.broadcast) return RADIO_PLACE;
+  const stock = unarmed(s) ? nearestStock(state, s) : undefined;
+  if (stock) return stock;
   const parts = state.layout.places.flatMap((place) =>
     (state.floor[place] ?? []).filter((i) => isMissionItem(i.kind)).map(() => place),
   );
@@ -97,7 +122,7 @@ function nextPlace(state: State, from: PlaceId, to: PlaceId): PlaceId | undefine
   const enter = (a: PlaceId, b: PlaceId): number =>
     1 +
     (isPassable(doorBetween(state.doors, a, b)) ? 0 : DOOR_COST) +
-    awakeAt(state, b).length * ZOMBIE_COST;
+    zombiesAt(state, b).length * ZOMBIE_COST;
   // Measured from the destination, so each step is walked the other way round.
   const left = costs(state.layout, to, (a, b) => enter(b, a));
   return best(neighbors(state.layout, from), (next) => -(enter(from, next) + (left.get(next) ?? Infinity)));
@@ -119,15 +144,18 @@ function drinkInput(s: Survivor, actions: Actions): Input | null {
 
 /** Shuts everybody in during the transmission. */
 function closeInput(state: State, s: Survivor, actions: Actions): Input | null {
-  if (!state.progress.broadcast || s.place !== RADIO_PLACE) return null;
+  if (!state.progress.broadcast || state.progress.escape || s.place !== RADIO_PLACE) return null;
   if (standing(state).some((o) => o.place !== RADIO_PLACE)) return null;
   const door = actions.doors.find((d) => d.what === "close" && d.blocked === null);
   return door ? { type: "close", door: door.door } : null;
 }
 
 export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
+  if (state.phase === "order") return state.order.waiting.includes(s.playerId) ? { type: "roll" } : null;
   const offer = state.offers.find((o) => o.toId === s.playerId);
   if (state.phase !== "survivors" || s.status !== "standing") return null;
+  if (offer) return { type: "answer", offer: offer.id, accept: true };
+  if (state.turn !== s.playerId) return null;
   if (s.pending?.type === "search") {
     const kept = best(s.pending.options, itemValue);
     return kept ? { type: "keep", item: kept.id } : null;
@@ -136,15 +164,16 @@ export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
     const worst = best(s.items, (i) => -itemValue(i));
     return worst ? { type: "drop", item: worst.id } : null;
   }
-  if (offer) return { type: "answer", offer: offer.id, accept: true };
-  if (s.ready) return null;
   const actions = buildActions(state, ctx, s);
   if (!actions) return null;
 
   const revive = actions.revives.find((r) => r.blocked === null);
   if (revive) return { type: "revive", targetId: revive.targetId };
   const part = actions.mission.find((m) => m.blocked === null);
-  const search = actions.search.blocked === null && s.items.length < ENOUGH_ITEMS;
+  const search =
+    !state.progress.escape &&
+    actions.search.blocked === null &&
+    (s.items.length < ENOUGH_ITEMS || (unarmed(s) && s.items.length <= INVENTORY_SLOTS));
   return (
     healInput(state, s, actions) ??
     attackInput(s, actions) ??
@@ -152,14 +181,19 @@ export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
     (search ? { type: "search" } : null) ??
     walkInput(state, s, actions, goalOf(state, ctx.isBot, s)) ??
     closeInput(state, s, actions) ??
-    drinkInput(s, actions) ?? { type: "ready", ready: true }
+    drinkInput(s, actions) ?? { type: "end_turn" }
   );
 }
+
+/** A card just drawn is still being shown on the TV. */
+const showingCard = (state: State): boolean =>
+  state.log.slice(-2).some((e) => e.type === "zombie_card" || e.type === "searched");
 
 export function decideBot(state: State, ctx: Ctx, botId: string): BotPlan<Input> | null {
   const survivor = survivorOf(state, botId);
   const input = survivor ? chooseInput(state, ctx, survivor) : null;
   if (!survivor || !input) return null;
-  const key = `${botId}:${state.round}:${survivor.energy}:${JSON.stringify(input)}`;
-  return { input, key, delayMs: between(DELAY.min, DELAY.max, rollOnce(state, key, ctx.random)) };
+  const key = `${botId}:${state.stepSeq}:${survivor.energy}:${JSON.stringify(input)}`;
+  const reaction = between(DELAY.min, DELAY.max, rollOnce(state, key, ctx.random));
+  return { input, key, delayMs: reaction + (showingCard(state) ? CARD_SHOW_MS : 0) };
 }

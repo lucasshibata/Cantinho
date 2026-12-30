@@ -68,7 +68,7 @@ export function Notice({
         {notice.type === "attacked" ? (
           <AttackCard attack={notice} players={players} />
         ) : (
-          <p className="text-[1.8rem] leading-tight">{eventText(notice, nameIn(players))}</p>
+          <p className="text-[1.8rem] leading-tight">{eventText(notice, nameIn(players), [])}</p>
         )}
       </div>
     </div>

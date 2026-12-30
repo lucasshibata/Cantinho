@@ -1,10 +1,9 @@
 "use client";
 
 import { Icon, cn } from "@party-games/ui";
-import { useState } from "react";
-import { placeName, waysBySide, type Way } from "./controller-logic";
+import { shortName, waysBySide, type Way } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
-import type { PlaceId, Side } from "./map";
+import { placeOf, type BuildingId, type PlaceId, type Side } from "./map";
 import type { Actions } from "./types";
 
 const ARROWS: Readonly<Record<Side, { label: string; cell: string; turn: string }>> = {
@@ -16,7 +15,7 @@ const ARROWS: Readonly<Record<Side, { label: string; cell: string; turn: string 
 const SIDES = Object.keys(ARROWS) as Side[];
 
 const BUTTON =
-  "flex min-w-0 touch-manipulation select-none flex-col items-center justify-center rounded-2xl px-1 text-center leading-tight ring-2 disabled:opacity-50";
+  "flex min-h-11 min-w-0 touch-manipulation select-none flex-col items-center justify-center overflow-hidden rounded-2xl px-0.5 text-center text-sm leading-none [@media(max-width:640px)]:text-xs ring-2 disabled:opacity-50";
 
 /** Green to walk, amber to open the door in the way, gray when it can't be done. */
 const toneOf = (way: Way): string => {
@@ -29,93 +28,71 @@ const toneOf = (way: Way): string => {
 type MovePadProps = Pick<PanelProps, "send" | "locked" | "explain"> & {
   actions: Actions;
   place: PlaceId;
+  /** Houses nobody opened yet. */
+  unexplored: readonly BuildingId[];
 };
 
-/** The four arrows. One way on that side: goes at once (or opens the door). More than one: asks which. */
-export function MovePad({ actions, place, send, locked, explain }: MovePadProps) {
-  const [asked, setAsked] = useState<Side | null>(null);
+/** The four arrows, as a cross: each goes at once (or opens the door). */
+export function MovePad({ actions, place, unexplored, send, locked, explain }: MovePadProps) {
   const ways = waysBySide(actions);
+  const energy = actions.moves[0]?.energy ?? 0;
 
   const take = (way: Way) => {
-    setAsked(null);
     if (way.blocked !== null) explain(way.blocked);
     else send(way.input);
   };
 
-  if (asked && ways[asked].length > 1) {
-    return (
-      <section
-        aria-label={ARROWS[asked].label}
-        className="flex flex-col gap-2 rounded-2xl bg-ink-2 p-2"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xl leading-tight text-pop-yellow">{ARROWS[asked].label}: qual caminho?</p>
-          <button
-            type="button"
-            aria-label="Voltar às setas"
-            onClick={() => setAsked(null)}
-            className="flex size-12 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-ink-3 text-2xl ring-2 ring-white/30"
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-        {ways[asked].map((way) => (
-          <button
-            key={way.to}
-            type="button"
-            disabled={locked}
-            aria-disabled={way.blocked !== null}
-            onClick={() => take(way)}
-            className={cn(BUTTON, "min-h-14 text-xl", toneOf(way))}
-          >
-            {way.input.type === "open" && "Abrir porta: "}
-            {placeName(way.to)}
-          </button>
-        ))}
-      </section>
-    );
-  }
-
   return (
-    <section aria-label="Mover" className="grid grid-cols-3 grid-rows-[repeat(3,4.75rem)] gap-2">
-      <p className="col-start-2 row-start-2 flex flex-col items-center justify-center rounded-2xl bg-ink-2 px-1 text-center text-base leading-tight">
-        {placeName(place)}
+    <section
+      aria-label="Mover"
+      className="grid grid-cols-3 grid-rows-[repeat(3,4.75rem)] gap-1 p-0.5 landscape:h-full landscape:min-h-0 landscape:grid-rows-[repeat(3,minmax(2.75rem,1fr))]"
+    >
+      <p className="col-start-2 row-start-2 flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl bg-ink-2 px-0.5 text-center text-sm leading-none [@media(max-width:640px)]:text-xs">
+        <span className="line-clamp-1">{shortName(place)}</span>
         <span className="text-pop-yellow">
-          <Icon name="zap" label="Energia para andar" /> {actions.moves[0]?.energy ?? 0}
+          {energy === 0 ? (
+            "De graça"
+          ) : (
+            <>
+              <Icon name="zap" label="Energia para andar" /> {energy}
+            </>
+          )}
         </span>
       </p>
       {SIDES.map((side) => {
-        const [first, ...others] = ways[side];
+        const way = ways[side];
         const { label, cell, turn } = ARROWS[side];
-        if (!first)
+        if (!way)
           return (
             <span
               key={side}
               aria-hidden="true"
-              className={cn(cell, "flex items-center justify-center rounded-2xl bg-ink/40 text-3xl text-white/20")}
+              className={cn(
+                cell,
+                "flex items-center justify-center rounded-2xl bg-ink/40 text-3xl text-white/20",
+              )}
             >
               <Icon name="back" className={turn} />
             </span>
           );
-        const many = others.length > 0;
-        // With a choice to make, the arrow is as good as its best way.
-        const best = ways[side].find((w) => w.blocked === null) ?? first;
-        const door = !many && first.input.type === "open";
+        const building = placeOf(way.to).building;
+        const unknown = building !== null && unexplored.includes(building);
+        const word = unknown ? "não explorado" : way.door ? "Abrir porta" : shortName(way.to);
         return (
           <button
             key={side}
             type="button"
             disabled={locked}
-            aria-disabled={best.blocked !== null}
-            aria-label={`${label}: ${many ? `${others.length + 1} caminhos` : `${door ? "abrir porta, " : ""}${placeName(first.to)}`}`}
-            onClick={() => (many ? setAsked(side) : take(first))}
-            className={cn(BUTTON, cell, "text-base", toneOf(best))}
+            aria-disabled={way.blocked !== null}
+            aria-label={`${label}: ${way.door ? "abrir porta, " : ""}${shortName(way.to)}${unknown ? ", não explorado" : ""}`}
+            onClick={() => take(way)}
+            className={cn(BUTTON, cell, toneOf(way))}
           >
-            <span className="flex items-center gap-1 text-3xl leading-none">
+            <span className="flex shrink-0 items-center gap-1 text-3xl leading-none [@media(max-height:300px)]:text-2xl">
               <Icon name="back" className={turn} />
-              {door && <Icon name="door" className="text-2xl" />}
+              {way.door && <Icon name="door" />}
             </span>
-            {many ? `${others.length + 1} caminhos` : placeName(first.to)}
+            <span className={cn("line-clamp-2", unknown && "text-pop-yellow")}>{word}</span>
           </button>
         );
       })}

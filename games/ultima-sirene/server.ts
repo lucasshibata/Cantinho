@@ -3,7 +3,7 @@ import type { Cancel, GameScores, Room } from "@party-games/game-sdk";
 import { decideBot } from "./bot";
 import { FINAL_MS } from "./constants";
 import { createInitialState, startMatch } from "./match";
-import { applyInput, deadline, onTimeout, parseInput, removePlayer, setConnected } from "./rules";
+import { applyHostInput, applyInput, deadline, onTimeout, parseInput, removePlayer, setConnected } from "./rules";
 import type { HostView, Input, PlayerView, RejectedEvent, State } from "./types";
 import { buildHostView, buildPlayerView } from "./views";
 import type { Ctx } from "./world";
@@ -61,7 +61,7 @@ function reconcile(room: Room<State>): void {
 export default defineGame<State, Input, HostView, PlayerView>({
   id: "ultima-sirene",
   name: "Última Sirene",
-  description: "Sobrevivam juntos à cidade tomada por zumbis e cumpram a missão antes do prazo.",
+  description: "Sobrevivam juntos à cidade tomada por zumbis, cumpram a missão e fujam.",
   minPlayers: 2,
   maxPlayers: 6,
   soloPlayers: 4,
@@ -95,6 +95,10 @@ export default defineGame<State, Input, HostView, PlayerView>({
     const result = applyInput(room.state, player.id, input, makeCtx(room));
     if (result.ok) reconcile(room);
     else room.emit({ type: "rejected", playerId: player.id, message: result.error } satisfies RejectedEvent);
+  },
+
+  onHostInput(room, input) {
+    if (applyHostInput(room.state, input).ok) reconcile(room);
   },
 
   getHostView: (room) => buildHostView(room.state, room.now()),

@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  arrivalCards,
   atPlace,
   doorName,
+  drawCaption,
   enqueue,
   eventText,
+  beforeCards,
+  gateMark,
+  gatePieces,
+  isCardDraw,
+  isNotice,
+  itemFacts,
+  noticeDuration,
   nextStep,
   noticeMs,
   placeSize,
@@ -12,6 +21,8 @@ import {
   toPlace,
   zombieCount,
 } from "./host-logic";
+import { CARD_SHOW_MS } from "./constants";
+import { MISSIONS, gatePlaces } from "./map";
 import type { HostView, LogEntry, Zombie } from "./types";
 
 const zombie = (id: number, kind: Zombie["kind"], extra: Partial<Zombie> = {}): Zombie => ({
@@ -19,16 +30,14 @@ const zombie = (id: number, kind: Zombie["kind"], extra: Partial<Zombie> = {}): 
   kind,
   place: "police",
   health: 1,
-  dormant: false,
   ...extra,
 });
 const nameOf = () => "Ana";
 
 describe("stackZombies", () => {
-  it("groups by kind and sleep, dangerous first and sleeping last", () => {
+  it("groups by kind, dangerous first", () => {
     const stacks = stackZombies(
       [
-        zombie(1, "walker", { dormant: true }),
         zombie(2, "walker"),
         zombie(3, "walker"),
         zombie(4, "colossus", { health: 7 }),
@@ -37,9 +46,8 @@ describe("stackZombies", () => {
       "police",
     );
     expect(stacks).toEqual([
-      { kind: "colossus", dormant: false, count: 1, health: 7 },
-      { kind: "walker", dormant: false, count: 2, health: 1 },
-      { kind: "walker", dormant: true, count: 1, health: 1 },
+      { kind: "colossus", count: 1, health: 7 },
+      { kind: "walker", count: 2, health: 1 },
     ]);
   });
 });
@@ -48,7 +56,7 @@ describe("texts", () => {
   it("uses the article of the place", () => {
     expect(atPlace("market")).toBe("no Mercado");
     expect(toPlace("school")).toBe("para a Biblioteca");
-    expect(doorName("west|market")).toBe("porta do Mercado");
+    expect(doorName("s1-2|market")).toBe("porta do Mercado");
   });
   it("lists zombies", () => {
     expect(zombieCount({ walker: 2, armored: 1 })).toBe("1 Blindado e 2 Errantes");
@@ -66,8 +74,12 @@ describe("texts", () => {
       kills: [],
       friendly: [],
     });
-    expect(eventText(attack([1, 3]), nameOf)).toBe("Ana atacou com Cano de Ferro: errou");
-    expect(eventText(attack([1, 4]), nameOf)).toBe("Ana atacou com Cano de Ferro: feriu");
+    expect(eventText(attack([1, 3]), nameOf, entrances)).toBe(
+      "Ana atacou com Cano de Ferro: errou",
+    );
+    expect(eventText(attack([1, 4]), nameOf, entrances)).toBe(
+      "Ana atacou com Cano de Ferro: feriu",
+    );
   });
   it("writes a sentence for events", () => {
     const e: LogEntry = {
@@ -79,7 +91,7 @@ describe("texts", () => {
       damage: 0,
       absorbed: 1,
     };
-    expect(eventText(e, nameOf)).toBe("Errante atacou Ana: o Colete segurou");
+    expect(eventText(e, nameOf, entrances)).toBe("Errante atacou Ana: o Colete segurou");
   });
 });
 
@@ -89,17 +101,31 @@ describe("queue", () => {
     type: "moved",
     playerId: "p",
     from: "school",
-    to: "river",
+    to: "s8-3",
   });
-  const woke = (seq: number): LogEntry => ({ seq, type: "woke", place: "gas" });
+  const fell = (seq: number): LogEntry => ({ seq, type: "fell", playerId: "p" });
+  const found = (seq: number): LogEntry => ({
+    seq,
+    type: "searched",
+    playerId: "p",
+    place: "market",
+    items: ["knife"],
+  });
   it("keeps only what gets a popup and stays short", () => {
-    expect(enqueue([], [moved(1), woke(2)])).toEqual([woke(2)]);
+    expect(enqueue([], [moved(1), fell(2)])).toEqual([fell(2)]);
     const long = enqueue(
       [],
-      Array.from({ length: 20 }, (_, i) => woke(i + 1)),
+      Array.from({ length: 20 }, (_, i) => fell(i + 1)),
     );
     expect(long).toHaveLength(12);
     expect(long[0]?.seq).toBe(1);
+  });
+  it("never drops a card and gives it its whole time", () => {
+    const cards = Array.from({ length: 15 }, (_, i) => found(i + 1));
+    expect(enqueue([], cards)).toHaveLength(15);
+    expect(enqueue([fell(100)], [...cards, fell(101)]).filter(isCardDraw)).toHaveLength(15);
+    expect(noticeDuration(found(1), 9)).toBe(CARD_SHOW_MS);
+    expect(noticeDuration(fell(1), 9)).toBe(500);
   });
   it("is faster when long", () => {
     expect([noticeMs(0), noticeMs(3), noticeMs(9)]).toEqual([1200, 800, 500]);
@@ -112,8 +138,14 @@ describe("queue", () => {
 });
 
 describe("nextStep", () => {
-  const view = (installed: number, broadcast: HostView["progress"]["broadcast"], floor = true) => ({
-    progress: { id: "radio" as const, installed, broadcast },
+  const view = (
+    installed: number,
+    broadcast: HostView["progress"]["broadcast"],
+    floor = true,
+    escape = false,
+  ) => ({
+    gate: "s5-0" as const,
+    progress: { id: "radio" as const, installed, broadcast, escape },
     round: 3,
     survivors: [],
     places: floor
@@ -121,7 +153,6 @@ describe("nextStep", () => {
           {
             id: "police" as const,
             noise: 0,
-            stock: 0,
             groups: 0,
             floor: [{ id: 1, kind: "antenna" as const, charges: null }],
           },
@@ -129,36 +160,158 @@ describe("nextStep", () => {
       : [],
   });
   it("follows the mission", () => {
-    expect(nextStep(view(0, null))).toBe("Peguem a peça: Delegacia.");
+    expect(nextStep(view(0, null))).toContain("a Peça de Antena que falta");
     expect(nextStep(view(2, null, false))).toContain("Levem as peças");
     expect(nextStep(view(3, { from: 4, held: 0 }))).toContain("próxima rodada");
     expect(nextStep(view(3, { from: 3, held: 0 }))).toContain("de pé");
+    expect(nextStep(view(3, { from: 3, held: 2 }, false, true))).toContain("à saída");
+  });
+});
+
+const zombieCard = (
+  zombies: Partial<Record<Zombie["kind"], number>>,
+  reason: "house" | "arrival" = "arrival",
+  place: "s8-3" | "cells" = "s8-3",
+): Extract<LogEntry, { type: "zombie_card" }> => ({
+  seq: 1,
+  type: "zombie_card",
+  reason,
+  playerId: reason === "house" ? "p" : null,
+  place,
+  card: "pair",
+  level: 1,
+  zombies,
+});
+
+describe("beforeCards", () => {
+  it("hides the groups whose card was not shown yet", () => {
+    const zombie = (id: number): Zombie => ({ id, kind: "walker", place: "s8-3", health: 1 });
+    const shown = { ...zombieCard({ walker: 1 }), seq: 1 };
+    const waiting = { ...zombieCard({ walker: 2 }), seq: 2 };
+    const view = {
+      zombies: [4, 1, 3, 2].map(zombie),
+      log: [shown, waiting],
+    } as unknown as HostView;
+    const seen = beforeCards(view, [waiting]);
+    expect(seen.zombies.map((z) => z.id)).toEqual([1, 2]);
+    expect(seen.log).toEqual([shown]);
+    expect(beforeCards(view, [])).toBe(view);
+  });
+});
+
+const { entrances } = MISSIONS.radio;
+
+describe("streets in the texts", () => {
+  it("are never named: the map shows them", () => {
+    const nameOf = () => "Ana";
+    expect(
+      eventText(
+        { seq: 1, type: "moved", playerId: "a", from: "s2-2", to: "s2-1" },
+        nameOf,
+        entrances,
+      ),
+    ).toBeNull();
+    expect(
+      eventText(
+        { type: "searched", playerId: "a", place: "s2-1", items: ["knife"], seq: 1 },
+        nameOf,
+        entrances,
+      ),
+    ).toBe("Ana vasculhou um carro e achou Faca");
   });
 });
 
 describe("agreement", () => {
-  const arrived = (zombies: Partial<Record<Zombie["kind"], number>>): LogEntry => ({
-    seq: 1,
-    type: "arrived",
-    place: "river",
-    die: 1,
-    zombies,
-  });
   it("follows the total of zombies", () => {
-    expect(eventText(arrived({ walker: 1 }), nameOf)).toBe("Chegou 1 Errante na Rua do Rio");
-    expect(eventText(arrived({ walker: 2 }), nameOf)).toBe("Chegaram 2 Errantes na Rua do Rio");
-    expect(eventText(arrived({ walker: 1, screamer: 1 }), nameOf)).toBe(
-      "Chegaram 1 Gritador e 1 Errante na Rua do Rio",
+    expect(eventText(zombieCard({ walker: 1 }), nameOf, entrances)).toBe(
+      "Chegou 1 Errante pela entrada C",
     );
+    expect(eventText(zombieCard({ walker: 2 }), nameOf, entrances)).toBe(
+      "Chegaram 2 Errantes pela entrada C",
+    );
+    expect(eventText(zombieCard({ walker: 1, screamer: 1 }), nameOf, entrances)).toBe(
+      "Chegaram 1 Gritador e 1 Errante pela entrada C",
+    );
+    expect(eventText(zombieCard({}), nameOf, entrances)).toBe("Não chegou ninguém pela entrada C");
     const moved: LogEntry = {
       seq: 2,
       type: "zombies_moved",
       kind: "walker",
       count: 1,
-      from: "river",
+      from: "s8-3",
       to: "school",
     };
-    expect(eventText(moved, nameOf)).toBe("1 Errante foi para a Biblioteca");
+    expect(eventText(moved, nameOf, entrances)).toBe("1 Errante foi para a Biblioteca");
+  });
+});
+
+describe("cards", () => {
+  const searched: Extract<LogEntry, { type: "searched" }> = {
+    seq: 1,
+    type: "searched",
+    playerId: "p",
+    place: "market",
+    items: ["knife", "bat"],
+  };
+  it("writes what was drawn", () => {
+    expect(eventText(searched, nameOf, entrances)).toBe(
+      "Ana vasculhou o Mercado e achou Faca e Taco",
+    );
+    expect(eventText(zombieCard({ walker: 2 }, "house", "cells"), nameOf, entrances)).toBe(
+      "Ana abriu a Delegacia: 2 Errantes",
+    );
+    expect(
+      eventText({ seq: 1, type: "decoy", playerId: "p", place: "s8-3" }, nameOf, entrances),
+    ).toBe("Ana fez barulho na rua");
+  });
+  it("captions the card", () => {
+    expect(drawCaption(searched, nameOf, entrances)).toEqual({
+      title: "Ana encontrou",
+      detail: "Escolhe uma",
+    });
+    expect(drawCaption(zombieCard({}, "house", "cells"), nameOf, entrances)).toEqual({
+      title: "Ana abriu a Delegacia",
+      detail: "Ninguém!",
+    });
+    expect(drawCaption(zombieCard({ walker: 1 }), nameOf, entrances).title).toBe("Entrada C");
+  });
+  it("separates the cards of the survivors from the ones of the horde", () => {
+    const events = [zombieCard({}), zombieCard({}, "house", "cells"), searched];
+    expect(events.map(isNotice)).toEqual([false, true, true]);
+    expect(arrivalCards(events)).toEqual([events[0]]);
+  });
+  it("prints the numbers of the item", () => {
+    expect(itemFacts("rifle", 2)).toEqual([
+      "2 dados",
+      "Acerta com 3+",
+      "Dano 2",
+      "Barulho 3",
+      "Distância 1 a 2",
+      "Cargas 2/5",
+    ]);
+    expect(itemFacts("knife")).toContain("No próprio local");
+    expect(itemFacts("vest")).toContain("Absorve 3/3");
+  });
+});
+
+describe("gate block", () => {
+  const { layout } = MISSIONS.radio;
+  it("lies on the border of the longer side of the street", () => {
+    expect(gateMark(layout, [0, 0, 2, 0.17])).toEqual({ side: "top", x: 0.14, y: 0 });
+    expect(gateMark(layout, [3.83, 0.17, 4, 1.83])).toMatchObject({ side: "right", x: 4 });
+    expect(gateMark(layout, [2, 1.83, 4, 2])).toEqual({ side: "bottom", x: 2.14, y: 2 });
+  });
+  it("is on the border for every possible gate", () => {
+    for (const place of [...gatePlaces(MISSIONS.radio), ...MISSIONS.radio.entrances]) {
+      const box = layout.areas[place];
+      if (!box) throw new Error(place);
+      const { x, y } = gateMark(layout, box);
+      expect(x === 0 || y === 0 || x === layout.columns || y === layout.rows).toBe(true);
+    }
+  });
+  it("leaves most of the street for the pieces", () => {
+    expect(gatePieces([0, 0, 2, 0.17], "top")).toEqual([0.14, 0, 2, 0.17]);
+    expect(gatePieces([0, 0.17, 0.17, 1.83], "left")[1]).toBeCloseTo(0.31);
   });
 });
 
@@ -167,7 +320,7 @@ describe("placeSize", () => {
     const room = [0.17, 0.17, 0.55, 0.83] as const;
     expect(placeSize(6, room)).toBe("big");
     expect(placeSize(10, room)).toBe("medium");
-    expect(placeSize(14, room)).toBe("small");
+    expect(placeSize(18, room)).toBe("small");
     expect(placeSize(2, [0, 0.17, 0.17, 1.83])).toBe("big");
   });
 });

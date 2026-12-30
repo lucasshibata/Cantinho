@@ -2,9 +2,7 @@
 
 import { Icon, cn } from "@party-games/ui";
 import { useEffect, useState, type ReactNode } from "react";
-import { LAST_CALL_MS, WEAPONS, isWeapon, type ItemKind } from "./constants";
-import { chanceText, plural } from "./controller-logic";
-import type { Item } from "./types";
+import { plural } from "./controller-logic";
 
 const TONES = {
   main: "bg-violet-600 ring-violet-300",
@@ -24,6 +22,8 @@ interface ActionProps {
   locked?: boolean;
   explain?: (message: string) => void;
   onClick(): void;
+  /** One 44px line (icon, name, cost), for the grid of actions; wraps only if the name needs it. */
+  compact?: boolean;
   /** Extra classes that don't clash with the base ones. */
   className?: string;
   children: ReactNode;
@@ -35,6 +35,7 @@ export function Action({
   locked,
   explain,
   onClick,
+  compact,
   className,
   children,
 }: ActionProps) {
@@ -45,7 +46,10 @@ export function Action({
       aria-disabled={reason !== null}
       onClick={() => (reason === null ? onClick() : explain?.(reason))}
       className={cn(
-        "flex min-h-14 w-full shrink-0 touch-manipulation select-none flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-center text-xl leading-tight ring-2 disabled:opacity-50",
+        "flex w-full min-w-0 shrink-0 touch-manipulation select-none items-center justify-center text-center leading-tight ring-2 disabled:opacity-50",
+        compact
+          ? "min-h-11 flex-row flex-wrap gap-x-1.5 rounded-xl px-1 py-0.5 text-base [@media(max-height:300px)]:min-h-10"
+          : "min-h-14 flex-col gap-1 rounded-2xl px-2 py-2 text-xl",
         reason === null
           ? `${TONES[tone]} active:brightness-75`
           : "bg-zinc-700 text-zinc-200 ring-zinc-500",
@@ -57,16 +61,35 @@ export function Action({
   );
 }
 
-/** Energy and noise of an option, as the server sent them. */
-export function Cost({ energy, noise }: { energy: number; noise?: number }) {
+/** Energy and noise of an option, as the server sent them. `short`: only icons and numbers. */
+export function Cost({
+  energy,
+  noise,
+  short,
+}: {
+  energy: number;
+  noise?: number;
+  short?: boolean;
+}) {
   return (
-    <span className="flex flex-wrap items-center justify-center gap-x-3 text-base leading-tight">
-      <span>
-        <Icon name="zap" /> {energy} de energia
-      </span>
-      {noise !== undefined && (
+    <span
+      className={cn(
+        "flex flex-wrap items-center justify-center text-base leading-tight",
+        short ? "gap-x-1.5" : "gap-x-3",
+      )}
+    >
+      {energy === 0 ? (
+        <span>De graça</span>
+      ) : (
         <span>
-          <Icon name="sound" /> {noise === 0 ? "sem barulho" : `${noise} de barulho`}
+          <Icon name="zap" label={short ? "Energia" : undefined} /> {energy}
+          {!short && " de energia"}
+        </span>
+      )}
+      {noise !== undefined && !(short && noise === 0) && (
+        <span>
+          <Icon name="sound" label={short ? "Barulho" : undefined} />{" "}
+          {short ? noise : noise === 0 ? "sem barulho" : `${noise} de barulho`}
         </span>
       )}
     </span>
@@ -89,11 +112,13 @@ export function useCountdown(remainingMs: number | null, restartKey: number): nu
   return left;
 }
 
+const HURRY_MS = 3_000;
+
 export function Clock({ remainingMs, stepSeq }: { remainingMs: number | null; stepSeq: number }) {
   const left = useCountdown(remainingMs, stepSeq);
   if (remainingMs === null) return null;
   const seconds = Math.ceil(left / 1000);
-  const late = left <= LAST_CALL_MS;
+  const late = left <= HURRY_MS;
   return (
     <span
       role="timer"
@@ -108,24 +133,45 @@ export function Clock({ remainingMs, stepSeq }: { remainingMs: number | null; st
   );
 }
 
-/** Numbers of a weapon, in one or two lines. */
-export function WeaponFacts({ kind }: { kind: ItemKind }) {
-  if (!isWeapon(kind)) return null;
-  const w = WEAPONS[kind];
-  const reach = w.range === 0 ? "corpo a corpo" : `alcance ${w.minRange} a ${w.range}`;
-  return (
-    <p className="text-base leading-tight text-white/75">
-      {plural(w.dice, "dado", "dados")}, acerta com {chanceText(w.hits)}, {w.damage} de dano,
-      barulho {w.noise}, {reach}
-    </p>
-  );
-}
+/** Width of a card opened large: the whole height of a phone lying down. */
+export const BIG_CARD = "min(70vw, 20rem, calc((100dvh - 1rem) * 5 / 7))";
 
-export function chargesText({ kind, charges }: Item): string | null {
-  if (charges === null) return null;
-  if (kind === "vest") return `Ainda absorve ${charges} de dano`;
-  const max = isWeapon(kind) ? WEAPONS[kind].charges : null;
-  return max === null ? `Cargas: ${charges}` : `Cargas: ${charges} de ${max}`;
+/** On a very low screen the buttons beside a card take one line each, so all of them show. */
+const SHORT_BUTTONS =
+  "[@media(max-height:300px)]:gap-1.5 [@media(max-height:300px)]:[&>button]:min-h-11 [@media(max-height:300px)]:[&>button]:flex-row [@media(max-height:300px)]:[&>button]:flex-wrap [@media(max-height:300px)]:[&>button]:gap-x-2 [@media(max-height:300px)]:[&>button]:py-0.5";
+
+/** A card large on one side and what goes with it on the other (below, when upright). */
+export function CardOverlay({
+  label,
+  card,
+  onBackdrop,
+  children,
+}: {
+  label: string;
+  card: ReactNode;
+  /** Tap anywhere to close. */
+  onBackdrop?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      onClick={onBackdrop}
+      className="fixed inset-0 z-40 flex touch-manipulation flex-col items-center justify-center gap-3 bg-black/85 p-2 text-white landscape:flex-row landscape:px-[max(0.5rem,env(safe-area-inset-left))]"
+    >
+      <div className="shrink-0">{card}</div>
+      <div
+        className={cn(
+          "flex min-h-0 w-full max-w-xs min-w-0 flex-col gap-2 overflow-y-auto p-0.5 landscape:max-h-full",
+          SHORT_BUTTONS,
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /** Panel above the screen, from the bottom, within reach of the thumb. */
@@ -145,7 +191,7 @@ export function SheetFrame({
       aria-label={title}
       className="fixed inset-0 z-40 flex items-end justify-center bg-black/70"
     >
-      <div className="flex max-h-[88dvh] w-full max-w-md flex-col gap-2 rounded-t-3xl bg-ink-2 p-3 text-white ring-2 ring-white/30">
+      <div className="flex max-h-[88dvh] w-full max-w-md flex-col gap-2 rounded-t-3xl bg-ink-2 p-3 text-white ring-2 ring-white/30 landscape:max-h-[98dvh] landscape:max-w-2xl landscape:p-2">
         <div className="flex shrink-0 items-center gap-2">
           <h2 className="min-w-0 flex-1 text-2xl leading-tight text-pop-yellow">{title}</h2>
           {onClose && (
@@ -159,7 +205,10 @@ export function SheetFrame({
             </button>
           )}
         </div>
-        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-0.5">{children}</div>
+        {/* Lying down there is little height: the buttons go two by two, the texts take the whole row. */}
+        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-0.5 landscape:grid landscape:grid-cols-2 landscape:content-start landscape:[&>div]:col-span-2 landscape:[&>p]:col-span-2 landscape:[&>ul]:col-span-2">
+          {children}
+        </div>
       </div>
     </div>
   );

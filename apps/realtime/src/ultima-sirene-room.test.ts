@@ -16,9 +16,11 @@ afterEach(async () => {
 
 interface View {
   phase: string;
-  survivors: { playerId: string; place: string; energy: number }[];
+  survivors: { playerId: string; place: string; energy: number; character: string }[];
   remainingMs: number | null;
-  actions?: { doors: { door: string; what: string; to: string }[] } | null;
+  turn: string | null;
+  order: { rolls: { playerId: string; dice: number[] }[]; waiting: string[] };
+  actions?: { moves: { to: string; blocked: string | null }[] } | null;
 }
 
 type Client = Awaited<ReturnType<Harness["host"]>> | Awaited<ReturnType<Harness["player"]>>;
@@ -33,27 +35,39 @@ async function until(client: Client, check: (v: View) => boolean): Promise<void>
 }
 
 describe("ultima-sirene in a real room", () => {
-  it("starts, moves and gives a phone that reconnects mid-phase the same view", async () => {
+  it("chooses the mission on the TV, rolls the order, moves and gives a phone that reconnects mid-phase the same view", async () => {
     const host = await h.host();
     const players = [await h.player("Ana"), await h.player("Bia")];
     host.send(ClientMessage.SelectGame, { gameId: "ultima-sirene" });
     await host.untilState((s) => s.selectedGameId === "ultima-sirene");
     host.send(ClientMessage.StartGame, {});
-    const [vip, other] = [players[0]!, players[1]!];
+    const vip = players[0]!;
     await until(vip, (v) => v.phase === "setup");
-    vip.input({ type: "character", character: "dara" });
+    host.send(ClientMessage.HostGameInput, { input: { type: "mission", mission: "radio" } });
+    vip.input({ type: "character", character: "iris" });
     vip.input({ type: "start" });
-    await until(other, (v) => v.phase === "survivors" && !!v.actions);
+    // Ties roll again, as many times as needed.
+    const count = (v: View) => v.order.rolls.reduce((sum, r) => sum + r.dice.length, 0);
+    await until(host, (v) => v.phase === "order");
+    while (view(host).order.waiting.length > 0) {
+      const { waiting } = view(host).order;
+      const expected = count(view(host)) + waiting.length;
+      for (const p of players) if (waiting.includes(p.id)) p.input({ type: "roll" });
+      await until(host, (v) => count(v) === expected);
+    }
+    await until(host, (v) => v.phase === "survivors");
+    const other = players.find((p) => p.id === view(host).turn)!;
+    await until(other, (v) => !!v.actions);
 
-    const door = view(other).actions!.doors.find((d) => d.what === "open")!;
-    other.input({ type: "open", door: door.door });
-    await until(other, (v) => v.actions!.doors.some((d) => d.door === door.door && d.what === "close"));
-    other.input({ type: "move", to: door.to });
+    const to = view(other).actions!.moves.find((m) => m.blocked === null)!.to;
+    other.input({ type: "move", to });
     const mine = (v: View) => v.survivors.find((s) => s.playerId === other.id);
-    await until(host, (v) => mine(v)?.place === door.to);
-    expect(mine(view(host))?.energy).toBe(2);
+    await until(host, (v) => mine(v)?.place === to);
+    // Dara's first move of the round is free, when the draw gives Dara to who plays first.
+    expect(mine(view(host))?.energy).toBe(mine(view(host))?.character === "dara" ? 3 : 2);
+    expect(view(players.find((p) => p !== other)!).actions).toBeNull();
 
-    await until(other, (v) => mine(v)?.place === door.to);
+    await until(other, (v) => mine(v)?.place === to);
     const before = view(other);
     const id = other.id;
     const token = other.room.reconnectionToken;

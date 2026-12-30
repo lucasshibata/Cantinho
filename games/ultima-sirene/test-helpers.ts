@@ -1,13 +1,31 @@
 /** A table for the tests: drives the rules with a fake clock and chosen dice. */
 import { seededRandom } from "@party-games/game-sdk/testing";
 import { expect } from "vitest";
-import { CHARACTER_IDS, type ItemKind, type ZombieKind } from "./constants";
+import { CHARACTER_IDS, type ItemKind, type ZombieCardId, type ZombieKind } from "./constants";
 import { doorBetween, type DoorState, type PlaceId } from "./map";
-import { createInitialState, newZombie } from "./match";
+import { createInitialState } from "./match";
 import { applyInput, deadline, onTimeout, removePlayer, setConnected, type Outcome } from "./rules";
 import type { GameEvent, Input, Item, State, Survivor, Zombie } from "./types";
 import { buildHostView, buildPlayerView } from "./views";
-import { newItem, type Ctx } from "./world";
+import { newItem, newZombie, type Ctx } from "./world";
+
+/**
+ * Streets of mission "radio" used by the tests. CENTER is at the library door, between BANDSTAND (left)
+ * and POST (right); WEST (with a car) and HARBOR are two steps from CENTER, to each side.
+ */
+export const CENTER: PlaceId = "s3-2";
+export const BANDSTAND: PlaceId = "s2-2";
+export const POST: PlaceId = "s4-2";
+export const WEST: PlaceId = "s1-2";
+export const HARBOR: PlaceId = "s5-2";
+/** North of BANDSTAND. */
+export const CLOCK: PlaceId = "s2-1";
+/** Three steps from CLOCK. */
+export const STATION: PlaceId = "s4-2";
+/** At the door of the police station. */
+export const MILL: PlaceId = "s4-1";
+/** At the door of the ward. */
+export const FLOWERS: PlaceId = "s4-3";
 
 export const IDS = ["a", "b", "c", "d", "e", "f"] as const;
 
@@ -33,16 +51,48 @@ export class Table {
     };
   }
 
-  /** a is Íris, b is Tonho, c is Dara... */
-  start(): this {
+  /** a is Íris, b is Tonho, c is Dara... Stops at the dice for the order. */
+  toOrder(): this {
     this.state.picks.forEach((p, i) => (p.character = CHARACTER_IDS[i] ?? null));
     return this.do("a", { type: "start" });
   }
 
-  /** No zombies and nobody arriving: only what the test puts on the map. */
+  /** The first round, with the turns in the order a, b, c... */
+  start(): this {
+    this.toOrder();
+    while (this.state.phase === "order") this.timeout();
+    this.state.turnOrder = this.state.survivors.map((s) => s.playerId);
+    this.state.turn = "a";
+    return this;
+  }
+
+  /** Everybody in the library, with a weapon and one more item. */
+  kitted(): this {
+    this.state.survivors.forEach((s, i) => {
+      s.place = "school";
+      this.item(s.playerId, "pipe");
+      this.item(
+        s.playerId,
+        (["bandage", "planks", "energy", "bat", "flashlight", "alarm"] as const)[i] ?? "bat",
+      );
+    });
+    return this;
+  }
+
+  /** Gives the turn to a player, whoever has it. */
+  turn(id: string): this {
+    if (this.state.phase === "survivors" && this.survivor(id).status === "standing") {
+      this.state.turn = id;
+      this.survivor(id).done = false;
+    }
+    return this;
+  }
+
+  /** No zombies, nobody arriving and every house already seen: only what the test puts on the map. */
   quiet(): this {
     this.state.zombies = [];
     this.state.groups = [];
+    this.state.unexplored = [];
     return this;
   }
 
@@ -82,6 +132,19 @@ export class Table {
     return item;
   }
 
+  /** Puts these on the top of the pile of items, the first one first. */
+  pile(...kinds: ItemKind[]): Item[] {
+    const items = kinds.map((kind) => newItem(this.state, kind));
+    this.state.itemDeck.unshift(...items);
+    return items;
+  }
+
+  /** The next zombie cards to be drawn. */
+  cards(...ids: ZombieCardId[]): this {
+    this.state.zombieDeck.unshift(...ids);
+    return this;
+  }
+
   /** The next dice to be rolled. */
   dice(...values: number[]): this {
     this.forced.push(...values.map((v) => (v - 1) / 6 + 0.01));
@@ -92,13 +155,16 @@ export class Table {
     return applyInput(this.state, id, input, this.ctx());
   }
 
+  /** Whoever acts gets the turn first (only the answer to an offer needs none). */
   do(id: string, input: Input): this {
+    if (input.type !== "answer") this.turn(id);
     expect(this.act(id, input)).toEqual({ ok: true });
     return this;
   }
 
   /** The input has to be refused without changing anything. */
   refuse(id: string, input: Input): string {
+    if (input.type !== "answer") this.turn(id);
     const before = JSON.stringify(this.state);
     const result = this.act(id, input);
     expect(result.ok).toBe(false);
@@ -127,12 +193,12 @@ export class Table {
     return this;
   }
 
-  /** Everybody standing says they are done: the horde starts. */
+  /** Everybody standing ends their turn: the horde starts. */
   ready(): this {
-    for (const s of this.state.survivors) {
-      if (this.state.phase === "survivors" && s.status === "standing" && !s.ready)
-        this.do(s.playerId, { type: "ready", ready: true });
-    }
+    const { round } = this.state;
+    // Without events in the horde, the next round starts at once.
+    while (this.state.phase === "survivors" && this.state.round === round && this.state.turn)
+      this.do(this.state.turn, { type: "end_turn" });
     return this;
   }
 
@@ -172,6 +238,8 @@ export class Table {
   }
 
   events<T extends GameEvent["type"]>(type: T) {
-    return this.state.log.filter((e): e is Extract<GameEvent, { type: T }> & { seq: number } => e.type === type);
+    return this.state.log.filter(
+      (e): e is Extract<GameEvent, { type: T }> & { seq: number } => e.type === type,
+    );
   }
 }

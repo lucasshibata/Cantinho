@@ -2,11 +2,12 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
-import { CHARACTERS, LAST_CALL_MS, isMissionItem } from "./constants";
+import { CHARACTERS, isMissionItem } from "./constants";
 import { ItemGlyph } from "./glyphs";
-import { Face, nameIn, playerOf, useCountdown } from "./host-common";
+import { Face, nameIn, playerOf } from "./host-common";
 import { PARTS, broadcastText, eventText, nextStep } from "./host-logic";
 import { MISSIONS } from "./map";
+import { LEVEL_CLASS } from "./theme";
 import type { HordeStep, HostView, SurvivorInfo } from "./types";
 
 const STEP_TEXT: Record<HordeStep, { title: string; detail: string }> = {
@@ -18,30 +19,27 @@ const STEP_TEXT: Record<HordeStep, { title: string; detail: string }> = {
 
 const BOX = "rounded-2xl bg-ink/85 px-[0.8rem] py-[0.4rem]";
 
-function RoundBox({ view }: { view: HostView }) {
-  const left = useCountdown(view.remainingMs, view.stepSeq);
+function RoundBox({ view, players }: { view: HostView; players: readonly PublicPlayer[] }) {
   const horde = view.phase === "horde" && view.hordeStep ? STEP_TEXT[view.hordeStep] : null;
-  const last = left !== null && left <= LAST_CALL_MS;
-  const seconds = Math.ceil((left ?? 0) / 1000);
   return (
     <div className={cn(BOX, "shrink-0", horde && "bg-rose-700")}>
-      <div className="flex items-center justify-between gap-[0.5rem] text-[1.6rem] leading-tight">
-        <span>
-          Rodada {view.round} de {view.rounds}
+      <p className="text-[1.6rem] leading-tight">
+        Rodada {view.round}
+        <span
+          className={cn(
+            "ml-[0.5rem] rounded-md px-[0.4rem] text-[1.3rem]",
+            LEVEL_CLASS[view.hordeLevel - 1],
+          )}
+        >
+          Horda nível {view.hordeLevel}
         </span>
-        {!horde && left !== null && (
-          <span
-            role="timer"
-            className={cn(
-              "flex items-center gap-[0.3rem] text-[2.4rem] leading-none tabular-nums",
-              last && "text-rose-400 motion-safe:animate-pulse",
-            )}
-          >
-            <Icon name="timer" />
-            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-          </span>
-        )}
-      </div>
+      </p>
+      {view.turn && (
+        <p className="flex items-center gap-[0.4rem] text-[1.6rem] leading-tight text-pop-yellow">
+          <Face player={playerOf(players, view.turn)} />
+          <span className="truncate">Vez de {nameIn(players)(view.turn)}</span>
+        </p>
+      )}
       {horde && (
         <div key={view.stepSeq} className="animate-pop-in motion-reduce:animate-none">
           <p className="text-[2.6rem] leading-none text-pop-yellow">{horde.title}</p>
@@ -53,7 +51,7 @@ function RoundBox({ view }: { view: HostView }) {
 }
 
 function MissionBox({ view }: { view: HostView }) {
-  const { installed, broadcast } = view.progress;
+  const { installed, broadcast, escape } = view.progress;
   return (
     <div className={cn(BOX, "shrink-0")}>
       <p className="text-[1.5rem] leading-tight text-pop-yellow">{MISSIONS[view.mission].name}</p>
@@ -68,7 +66,7 @@ function MissionBox({ view }: { view: HostView }) {
           ))}
           Peças: {installed}/{PARTS}
         </span>
-        {broadcast && (
+        {broadcast && !escape && (
           <span className="flex items-center gap-[0.2rem] text-pop-cyan">
             <Icon name="signal" />
             Transmissão {broadcastText(broadcast.held)}
@@ -86,10 +84,13 @@ function SurvivorRow({
   survivor,
   player,
   dense,
+  playing,
 }: {
   survivor: SurvivorInfo;
   player: PublicPlayer | undefined;
   dense: boolean;
+  /** Has the turn. */
+  playing: boolean;
 }) {
   const { status } = survivor;
   return (
@@ -99,6 +100,7 @@ function SurvivorRow({
         "flex items-center gap-[0.5rem]",
         dense && "py-[0.15rem]",
         STATUS_CLASS[status],
+        playing && "ring-4 ring-pop-yellow",
       )}
     >
       <Face player={player} className={cn("text-[1.9rem]", status !== "standing" && "grayscale")} />
@@ -117,6 +119,9 @@ function SurvivorRow({
               <span className="flex items-center gap-[0.15rem] text-pop-yellow">
                 <Icon name="zap" label="Energia" />
                 {survivor.energy}
+              </span>
+              <span className={cn("rounded-md px-[0.3rem]", LEVEL_CLASS[survivor.level - 1])}>
+                Nível {survivor.level}
               </span>
             </>
           )}
@@ -139,27 +144,27 @@ function SurvivorRow({
       {player && !player.connected && (
         <Icon name="plug" label="Desconectado" className="text-[1.6rem] text-amber-400" />
       )}
-      {survivor.ready && status === "standing" && (
-        <Icon name="checkCircle" label="Pronto" className="text-[1.8rem] text-pop-lime" />
+      {survivor.done && status === "standing" && (
+        <Icon name="checkCircle" label="Já jogou" className="text-[1.8rem] text-pop-lime" />
       )}
     </li>
   );
 }
 
-/** What just happened, below the map. */
-export function Feed({ view, players }: { view: HostView; players: readonly PublicPlayer[] }) {
+/** What just happened, below the players: newest on top, cut where the space ends. */
+function Feed({ view, players }: { view: HostView; players: readonly PublicPlayer[] }) {
   const nameOf = nameIn(players);
   const lines = view.log
-    .slice(-12)
+    .slice(-20)
     .reverse()
     .flatMap((e) => {
-      const text = eventText(e, nameOf);
+      const text = eventText(e, nameOf, view.entrances);
       return text ? [{ seq: e.seq, text }] : [];
     });
   return (
-    <ul className={cn(BOX, "min-h-0 w-full flex-1 columns-2 gap-[1.5rem] overflow-hidden text-[1.2rem] leading-tight")}>
+    <ul className={cn(BOX, "min-h-0 w-full flex-1 overflow-hidden text-[1.2rem] leading-tight")}>
       {lines.map((line, i) => (
-        <li key={line.seq} className={cn("truncate", i > 0 && "text-white/65")}>
+        <li key={line.seq} className={cn("line-clamp-2", i > 0 && "text-white/65")}>
           {line.text}
         </li>
       ))}
@@ -167,21 +172,26 @@ export function Feed({ view, players }: { view: HostView; players: readonly Publ
   );
 }
 
+const inTurnOrder = (view: HostView): SurvivorInfo[] =>
+  view.turnOrder.flatMap((id) => view.survivors.find((s) => s.playerId === id) ?? []);
+
 export function SidePanel({ view, players }: { view: HostView; players: readonly PublicPlayer[] }) {
   return (
     <aside className="flex h-full min-h-0 w-[25rem] shrink-0 flex-col gap-[0.4rem]">
-      <RoundBox view={view} />
+      <RoundBox view={view} players={players} />
       <MissionBox view={view} />
       <ul className="flex shrink-0 flex-col gap-[0.25rem]">
-        {view.survivors.map((s) => (
+        {inTurnOrder(view).map((s) => (
           <SurvivorRow
             key={s.playerId}
             survivor={s}
             player={playerOf(players, s.playerId)}
             dense={view.survivors.length > 4}
+            playing={view.turn === s.playerId}
           />
         ))}
       </ul>
+      <Feed view={view} players={players} />
     </aside>
   );
 }

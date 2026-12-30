@@ -1,24 +1,44 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { CityArt } from "./city-art";
+import { CityArt, EntranceBlock, GateBlock } from "./city-art";
 import { DoorMark } from "./host-doors";
 import { HordeOverlay } from "./host-horde";
+import { GATE_TILE, entranceLetter } from "./host-logic";
 import { PlaceTile, type Flash } from "./host-place";
-import { MISSIONS, doorBetween, type PlaceId } from "./map";
+import {
+  MISSIONS,
+  doorBetween,
+  isPassable,
+  neighbors,
+  placeOf,
+  type Layout,
+  type PlaceId,
+} from "./map";
 import type { HostView, LogEntry } from "./types";
 
 /** Which places light up for what is being shown. Arrivals win over bites, bites over noise. */
 function flashes(events: readonly LogEntry[]): Partial<Record<PlaceId, Flash>> {
   const found: Partial<Record<PlaceId, Flash>> = {};
   for (const e of events) {
-    if (e.type === "screamed" || e.type === "alarm" || e.type === "shouted")
+    if (e.type === "screamed" || e.type === "alarm" || e.type === "shouted" || e.type === "decoy")
       found[e.place] ??= "noise";
-    if (e.type === "attacked" || e.type === "molotov" || e.type === "bitten" || e.type === "woke")
+    if (e.type === "attacked" || e.type === "molotov" || e.type === "bitten")
       found[e.place] = "hit";
-    if (e.type === "arrived") found[e.place] = "arrive";
+    if (e.type === "zombie_card") found[e.place] = "arrive";
   }
   return found;
+}
+
+/** Where who has the turn can go now: the neighbours without a closed door in the way. */
+function reachable(view: HostView, layout: Layout): ReadonlySet<PlaceId> {
+  const mover = view.survivors.find((s) => s.playerId === view.turn);
+  if (!mover || mover.status !== "standing" || mover.energy === 0) return new Set();
+  return new Set(
+    neighbors(layout, mover.place).filter((to) =>
+      isPassable(doorBetween(view.doors, mover.place, to)),
+    ),
+  );
 }
 
 interface MapProps {
@@ -26,56 +46,79 @@ interface MapProps {
   players: readonly PublicPlayer[];
   /** Events of the current horde step. */
   horde: readonly LogEntry[];
-  /** The notice on the screen in the phase of the survivors. */
-  notice: LogEntry | null;
+  /** The notice on the screen, and the card of the group arriving now. */
+  shown: readonly LogEntry[];
 }
 
-export function MapView({ view, players, horde, notice }: MapProps) {
+/** Room around the board (rem, both sides) for the half of the gate block that sticks out. */
+const MARGIN = { x: GATE_TILE.width + 0.8, y: GATE_TILE.height + 0.8 };
+
+export function MapView({ view, players, horde, shown }: MapProps) {
   const { layout } = MISSIONS[view.mission];
-  const lit = flashes(notice ? [notice, ...horde] : horde);
+  // The arrivals light up one at a time, with their cards.
+  const lit = flashes([...horde.filter((e) => e.type !== "zombie_card"), ...shown]);
   const hits = new Map<string, number>();
   for (const e of horde)
     if (e.type === "door_hit") hits.set(e.door, (hits.get(e.door) ?? 0) + e.damage);
+  const open = reachable(view, layout);
+  const unexplored = new Set<string>(view.unexplored);
+  const ratio = layout.columns / layout.rows;
 
   return (
-    <div
-      className="relative mx-auto w-full shrink-0"
-      style={{
-        aspectRatio: `${layout.columns} / ${layout.rows}`,
-        // Leaves room for the news below the map.
-        maxWidth: `calc((100dvh - 14rem) * ${layout.columns / layout.rows})`,
-      }}
-    >
-      <CityArt layout={layout} />
-      {view.places.map((info) => {
-        const box = layout.areas[info.id];
-        return box ? (
-          <PlaceTile
-            key={info.id}
-            info={info}
+    <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+      <div
+        className="relative shrink-0"
+        style={{
+          aspectRatio: `${layout.columns} / ${layout.rows}`,
+          width: `min(calc(100cqw - ${MARGIN.x}rem), calc((100cqh - ${MARGIN.y}rem) * ${ratio}))`,
+        }}
+      >
+        <CityArt layout={layout} />
+        {/* Under the places: they never hide who is there. */}
+        {view.gate && <GateBlock layout={layout} place={view.gate} escape={view.progress.escape} />}
+        {view.entrances.map((place) => (
+          <EntranceBlock
+            key={place}
             layout={layout}
-            box={box}
-            entrance={view.entrances.includes(info.id)}
-            survivors={view.survivors}
-            zombies={view.zombies}
-            players={players}
-            flash={lit[info.id] ?? null}
+            place={place}
+            letter={entranceLetter(view.entrances, place)}
+            groups={view.places.find((p) => p.id === place)?.groups ?? 0}
           />
-        ) : null;
-      })}
-      {layout.links.map((link) => {
-        const door = doorBetween(view.doors, link.a, link.b);
-        return link.door && door ? (
-          <DoorMark
-            key={door.id}
-            door={door}
-            layout={layout}
-            at={link.door}
-            hit={hits.get(door.id) ?? null}
-          />
-        ) : null;
-      })}
-      <HordeOverlay key={view.stepSeq} events={horde} layout={layout} players={players} />
+        ))}
+        {view.places.map((info) => {
+          const box = layout.areas[info.id];
+          const { building } = placeOf(info.id);
+          return box ? (
+            <PlaceTile
+              key={info.id}
+              info={info}
+              layout={layout}
+              box={box}
+              blocked={view.gate === info.id || view.entrances.includes(info.id)}
+              dark={building !== null && unexplored.has(building)}
+              reachable={open.has(info.id)}
+              turn={view.turn}
+              survivors={view.survivors}
+              zombies={view.zombies}
+              players={players}
+              flash={lit[info.id] ?? null}
+            />
+          ) : null;
+        })}
+        {layout.links.map((link) => {
+          const door = doorBetween(view.doors, link.a, link.b);
+          return link.door && door ? (
+            <DoorMark
+              key={door.id}
+              door={door}
+              layout={layout}
+              at={link.door}
+              hit={hits.get(door.id) ?? null}
+            />
+          ) : null;
+        })}
+        <HordeOverlay key={view.stepSeq} events={horde} layout={layout} players={players} />
+      </div>
     </div>
   );
 }

@@ -1,20 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  entriesAfter,
-  lastSeq,
-  myAttack,
-  vibrationFor,
-  type AttackEntry,
-} from "./controller-logic";
+import { entriesAfter, lastSeq, queueNews, vibrationFor, type NewsEntry } from "./controller-logic";
 import type { Input, PlayerView } from "./types";
 
 /** Buttons unlock by themselves after this, so a lost message never traps the player. */
 const UNLOCK_MS = 1_500;
 /** Taps closer than this are one double tap. */
 const DOUBLE_TAP_MS = 300;
-const RESULT_MS = 3_500;
 /** More steps than this between two views means the phone was away: old news, no effects. */
 const MISSED_STEPS = 2;
 
@@ -50,10 +43,14 @@ export function useLockedSend(signature: string, sendInput: (input: Input) => vo
   return { send, locked: lock === signature };
 }
 
-/** Vibrations and the result of my attack, from what is new in the log (never what was there on mount). */
+/**
+ * Vibrations (hurt, an offer, my turn) and the queue of what to show (my attack, my cards), from what
+ * is new in the log (never what was there on mount).
+ */
 export function useNews(view: PlayerView, meId: string) {
-  const [result, setResult] = useState<AttackEntry | null>(null);
+  const [queue, setQueue] = useState<readonly NewsEntry[]>([]);
   const seen = useRef({ seq: lastSeq(view.log), step: view.stepSeq });
+  const turn = useRef(view.turn);
   const offers = useRef(new Set(view.offersToMe.map((o) => o.id)));
 
   useEffect(() => {
@@ -62,19 +59,14 @@ export function useNews(view: PlayerView, meId: string) {
     seen.current = { seq: lastSeq(view.log), step: view.stepSeq };
     const offered = view.offersToMe.some((o) => !offers.current.has(o.id));
     offers.current = new Set(view.offersToMe.map((o) => o.id));
+    const called = view.turn === meId && turn.current !== meId;
+    turn.current = view.turn;
+    setQueue((q) => queueNews(q, fresh, meId, away));
     if (away) return;
-    const pattern = vibrationFor(fresh, meId) ?? (offered ? [120, 60, 120] : null);
+    const pattern = vibrationFor(fresh, meId) ?? (offered || called ? [120, 60, 120] : null);
     if (pattern) vibrate(pattern);
-    const attack = myAttack(fresh, meId);
-    if (attack) setResult(attack);
   }, [view, meId]);
 
-  useEffect(() => {
-    if (!result) return;
-    const id = setTimeout(() => setResult(null), RESULT_MS);
-    return () => clearTimeout(id);
-  }, [result]);
-
-  const dismiss = useCallback(() => setResult(null), []);
-  return { result, dismiss };
+  const dismiss = useCallback(() => setQueue((q) => q.slice(1)), []);
+  return { current: queue[0] ?? null, dismiss };
 }

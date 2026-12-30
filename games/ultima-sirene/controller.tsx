@@ -1,58 +1,36 @@
 "use client";
 
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { Icon, Toast, cn, type IconName } from "@party-games/ui";
+import { Toast } from "@party-games/ui";
 import { useCallback, useEffect, useState } from "react";
-import { LAST_CALL_MS } from "./constants";
 import { ActionsPanel } from "./controller-actions";
-import { AttackResult } from "./controller-attack";
-import { ItemsRules, ZombiesRules } from "./controller-consult";
 import { Final } from "./controller-final";
+import { Hand } from "./controller-hand";
 import { Header } from "./controller-header";
 import { useLockedSend, useNews } from "./controller-hooks";
 import {
   itemName,
-  listNames,
   lockSignature,
   mySurvivor,
-  notReady,
   panelFor,
   reconcile,
   statusLine,
   type Sheet,
 } from "./controller-logic";
+import { MovePad } from "./controller-move";
+import { News } from "./controller-news";
+import { MISSIONS } from "./map";
 import { OfferSheet, PendingPanel } from "./controller-pending";
 import type { PanelProps } from "./controller-props";
 import { Setup } from "./controller-setup";
 import { Sheets } from "./controller-sheets";
-import { Action, useCountdown } from "./controller-ui";
+import { EndTurn, Order } from "./controller-turn";
+import { Action } from "./controller-ui";
 import { isRejected, type Input, type PlayerView } from "./types";
 
 type Props = ControllerViewProps<PlayerView, Input>;
-type Tab = "act" | "items" | "zombies";
-
-const TABS: readonly { id: Tab; label: string; icon: IconName }[] = [
-  { id: "act", label: "Agir", icon: "zap" },
-  { id: "items", label: "Itens", icon: "backpack" },
-  { id: "zombies", label: "Zumbis", icon: "skull" },
-];
-
-/** Warns when the phase of the survivors is about to end. */
-function LastCall({ remainingMs, stepSeq }: { remainingMs: number; stepSeq: number }) {
-  const left = useCountdown(remainingMs, stepSeq);
-  if (left > LAST_CALL_MS) return null;
-  return (
-    <p
-      role="alert"
-      className="shrink-0 rounded-xl bg-rose-600 px-2 py-1 text-center text-xl leading-tight"
-    >
-      <Icon name="warning" /> O tempo está acabando!
-    </p>
-  );
-}
 
 export default function UltimaSireneController({ view, me, players, sendInput, lastEvent }: Props) {
-  const [tab, setTab] = useState<Tab>("act");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [notice, setNotice] = useState<{ key: number; message: string } | null>(null);
   const explain = useCallback(
@@ -85,116 +63,104 @@ export default function UltimaSireneController({ view, me, players, sendInput, l
   }, [sheet, view, me.id, explain]);
 
   const panel = panelFor(view);
-  const [shownPanel, setShownPanel] = useState(panel);
-  if (shownPanel !== panel) {
-    setShownPanel(panel);
-    if (panel === "act") setTab("act");
-  }
-
   const nameOf = (id: string) =>
     id === me.id ? "você" : (players.find((p) => p.id === id)?.name ?? "alguém");
   const props: PanelProps = { view, me, players, nameOf, send, locked, explain };
 
   const mine = mySurvivor(view, me.id);
-  const acting = panel === "act";
-  const current: Tab = !acting && tab === "act" ? "zombies" : tab;
-  const pending = acting && view.pending !== null;
+  const inMatch = panel === "act" || panel === "watch";
   const offer = view.phase === "survivors" ? view.offersToMe[0] : undefined;
-  const waiting = notReady(view, me.id);
+  const openItem = (item: number) => setSheet({ kind: "item", item });
+  const myOffer = view.myOffer;
 
   let content;
   if (panel === "setup") content = <Setup {...props} />;
+  else if (panel === "order") content = <Order {...props} />;
   else if (panel === "final") content = <Final {...props} />;
   else
     content = (
       <>
-        <Header {...props} onItem={(item) => setSheet({ kind: "item", item })} />
-        {acting && view.remainingMs !== null && (
-          <LastCall remainingMs={view.remainingMs} stepSeq={view.stepSeq} />
-        )}
-        {!acting && (
-          <p
-            role="status"
-            className="shrink-0 rounded-xl bg-ink-3 px-2 py-1 text-center text-lg leading-tight"
-          >
-            {statusLine(view, me.id)}
-          </p>
-        )}
-        {view.myOffer && (
-          <p
-            role="status"
-            className="shrink-0 rounded-xl bg-ink-2 px-2 py-1 text-center text-base leading-tight text-pop-yellow"
-          >
-            Esperando resposta de {nameOf(view.myOffer.toId)} (
-            {itemName(mine?.items.find((i) => i.id === view.myOffer?.itemId))})
-          </p>
-        )}
-        {acting && mine?.ready && (
-          <p
-            role="status"
-            className="shrink-0 rounded-xl bg-ink-2 px-2 py-1 text-center text-base leading-tight text-pop-lime"
-          >
-            {waiting.length
-              ? `Você está pronto. Falta: ${listNames(waiting.map(nameOf))}.`
-              : "Você está pronto."}
-          </p>
-        )}
-        {!pending && (
-          <nav
-            className="grid shrink-0 gap-1"
-            style={{ gridTemplateColumns: `repeat(${acting ? 3 : 2}, minmax(0, 1fr))` }}
-          >
-            {TABS.filter((t) => acting || t.id !== "act").map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-current={current === t.id ? "page" : undefined}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  "flex min-h-12 min-w-0 touch-manipulation flex-col items-center justify-center rounded-xl text-base leading-none",
-                  current === t.id ? "bg-pop-yellow text-ink" : "bg-ink-2 ring-1 ring-white/20",
-                )}
+        <Header
+          {...props}
+          onAbility={() => setSheet({ kind: "ability" })}
+          end={
+            panel === "act" &&
+            mine &&
+            !view.pending && (
+              <EndTurn
+                key={`${view.stepSeq}-${mine.energy}`}
+                energy={mine.energy}
+                send={send}
+                locked={locked}
+              />
+            )
+          }
+        />
+        {myOffer && (
+          <div className="flex shrink-0 items-center gap-2 rounded-xl bg-ink/85 pl-2">
+            <p role="status" className="min-w-0 flex-1 text-base leading-tight text-pop-yellow">
+              Esperando resposta de {nameOf(myOffer.toId)} (
+              {itemName(mine?.items.find((i) => i.id === myOffer.itemId))})
+            </p>
+            <div className="shrink-0">
+              <Action
+                compact
+                locked={locked}
+                onClick={() => send({ type: "answer", offer: myOffer.id, accept: false })}
               >
-                <Icon name={t.icon} />
-                {t.label}
-              </button>
-            ))}
-          </nav>
+                Desistir da oferta
+              </Action>
+            </div>
+          </div>
         )}
-        <div key={pending ? "pending" : current} className="min-h-0 flex-1 overflow-y-auto">
-          {pending ? (
-            <PendingPanel {...props} />
-          ) : current === "act" ? (
-            <ActionsPanel {...props} open={setSheet} />
-          ) : current === "items" ? (
-            <ItemsRules />
+        {view.pending && <PendingPanel {...props} onItem={openItem} />}
+        {view.pending?.type !== "overflow" &&
+          (panel === "act" && view.actions && mine ? (
+            // Lying down: arrows on the left; actions over the hand on the right.
+            <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto landscape:grid landscape:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] landscape:grid-rows-[minmax(0,1fr)] landscape:overflow-hidden">
+              <div className="shrink-0 landscape:flex landscape:min-h-0 landscape:flex-col">
+                <MovePad
+                  actions={view.actions}
+                  place={mine.place}
+                  unexplored={view.unexplored}
+                  send={send}
+                  locked={locked}
+                  explain={explain}
+                />
+              </div>
+              <div className="flex shrink-0 flex-col gap-1.5 landscape:min-h-0 landscape:shrink">
+                <div className="shrink-0 landscape:min-h-0 landscape:flex-1 landscape:overflow-y-auto">
+                  <ActionsPanel {...props} open={setSheet} />
+                </div>
+                <Hand items={mine.items} onOpen={openItem} />
+              </div>
+            </div>
           ) : (
-            <ZombiesRules />
-          )}
-        </div>
-        {acting && !pending && mine && (
-          <Action
-            tone={mine.ready ? "quiet" : "good"}
-            locked={locked}
-            onClick={() => send({ type: "ready", ready: !mine.ready })}
-          >
-            <span className="text-2xl">
-              <Icon name={mine.ready ? "back" : "check"} />{" "}
-              {mine.ready ? "Voltar a agir" : "Pronto"}
-            </span>
-          </Action>
-        )}
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
+              <p
+                role="status"
+                className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl bg-ink-3 px-3 py-2 text-center text-2xl leading-tight"
+              >
+                {statusLine(view, me.id, nameOf)}
+              </p>
+              {mine && <Hand items={mine.items} onOpen={openItem} />}
+            </div>
+          ))}
       </>
     );
 
   return (
-    <div className="flex min-h-0 flex-1 touch-manipulation flex-col gap-2 text-white">
+    <div className="flex min-h-0 flex-1 touch-manipulation flex-col gap-1.5 text-white">
       {content}
-      {sheet && panel !== "setup" && panel !== "final" && (
-        <Sheets {...props} sheet={sheet} setSheet={setSheet} />
-      )}
-      {news.result && !sheet && panel !== "final" && (
-        <AttackResult entry={news.result} nameOf={nameOf} onClose={news.dismiss} />
+      {sheet && inMatch && <Sheets {...props} sheet={sheet} setSheet={setSheet} />}
+      {news.current && !sheet && !offer && inMatch && (
+        <News
+          key={news.current.seq}
+          entry={news.current}
+          nameOf={nameOf}
+          layout={MISSIONS[view.mission].layout}
+          onClose={news.dismiss}
+        />
       )}
       {offer && <OfferSheet key={offer.id} {...props} offer={offer} />}
       <Toast toastKey={notice?.key ?? 0} message={notice?.message || null} onDismiss={dismiss} />

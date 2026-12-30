@@ -2,6 +2,8 @@
 import {
   attackError,
   attackPlaces,
+  decoyError,
+  decoyPlaces,
   doorError,
   giveError,
   healTargets,
@@ -14,17 +16,21 @@ import {
   presenceError,
   receiverError,
   reloadable,
+  reviveCost,
   reviveError,
   searchError,
+  searchNoise,
   shoutError,
   takeError,
   throwPlaces,
   useCost,
   useError,
+  weaponsOf,
   type DoorAction,
 } from "./actions";
-import { weakestFirst } from "./combat";
+import { diceOf, weakestFirst } from "./combat";
 import {
+  ABILITY,
   ACTION_COST,
   ACTION_NOISE,
   ALARM,
@@ -70,7 +76,7 @@ function doorOptions(state: State, s: Survivor): Actions["doors"] {
 }
 
 function attackOptions(state: State, s: Survivor): Actions["attacks"] {
-  return s.items.flatMap((item) => {
+  return weaponsOf(s).flatMap((item) => {
     if (!isWeapon(item.kind)) return [];
     const spec = WEAPONS[item.kind];
     const targets = attackPlaces(state, s, item).map((place) => ({
@@ -82,7 +88,7 @@ function attackOptions(state: State, s: Survivor): Actions["attacks"] {
       {
         ...option("attack", spec.noise, attackError(state, s, item.id)),
         item: item.id,
-        dice: spec.dice,
+        dice: diceOf(s, item.kind),
         hits: spec.hits,
         damage: spec.damage,
         targets,
@@ -109,9 +115,9 @@ function useOptions(state: State, s: Survivor): Actions["uses"] {
     });
 }
 
-/** Null unless the survivor is standing in the phase of the survivors. */
+/** Null unless it is the turn of the survivor. */
 export function buildActions(state: State, ctx: Ctx, s: Survivor): Actions | null {
-  if (presenceError(state, s)) return null;
+  if (presenceError(state, s) || state.turn !== s.playerId) return null;
   const floor = state.floor[s.place] ?? [];
   return {
     moves: neighbors(state.layout, s.place).map((to) => ({
@@ -120,7 +126,7 @@ export function buildActions(state: State, ctx: Ctx, s: Survivor): Actions | nul
       side: sideOf(state.layout, s.place, to),
     })),
     doors: doorOptions(state, s),
-    search: option("search", ACTION_NOISE.search, searchError(state, s)),
+    search: option("search", searchNoise(s), searchError(state, s)),
     attacks: attackOptions(state, s),
     uses: useOptions(state, s),
     give: {
@@ -134,8 +140,15 @@ export function buildActions(state: State, ctx: Ctx, s: Survivor): Actions | nul
       .map((i) => ({ ...option("pickup", 0, pickupError(state, s, i.id)), item: i.id })),
     revives: state.survivors
       .filter((o) => o.status === "down" && o.place === s.place)
-      .map((o) => ({ ...option("revive", 0, reviveError(state, s, o.playerId)), targetId: o.playerId })),
+      .map((o) => ({
+        ...option("revive", 0, reviveError(state, s, o.playerId), reviveCost(s)),
+        targetId: o.playerId,
+      })),
     shout: option("shout", ACTION_NOISE.shout, shoutError(state, s)),
+    decoy:
+      s.character === "caique"
+        ? { ...option("decoy", ABILITY.decoy.noise, decoyError(state, s)), places: decoyPlaces(state, s) }
+        : null,
     mission: [
       ...floor
         .filter((i) => isMissionItem(i.kind))

@@ -1,8 +1,8 @@
-import { FINAL_MS, HORDE_STEP_MS, ROUNDS, SURVIVORS_MS } from "./constants";
-import { MISSIONS } from "./map";
+import { FINAL_MS, levelOf, LEVELS, ORDER_ROLL_MS, ORDER_SHOW_MS } from "./constants";
+import { stepMs } from "./horde";
 import { buildActions } from "./options";
 import type { HostView, PlayerView, State, Survivor, SurvivorInfo } from "./types";
-import { itemOf, stockAt, survivorOf, type Ctx } from "./world";
+import { hordeLevel, itemOf, survivorOf, type Ctx } from "./world";
 
 function survivorInfo(state: State, s: Survivor): SurvivorInfo {
   return {
@@ -15,14 +15,17 @@ function survivorInfo(state: State, s: Survivor): SurvivorInfo {
     status: s.status,
     roundsToLive: s.status === "down" && s.downRound !== null ? Math.max(1, s.downRound + 2 - state.round) : null,
     items: s.items,
-    ready: s.ready,
+    xp: s.xp,
+    level: levelOf(s.xp),
+    nextLevelXp: LEVELS[levelOf(s.xp)]?.xp ?? null,
+    done: s.done,
     stats: s.stats,
   };
 }
 
 function limitMs(state: State): number {
-  if (state.phase === "survivors") return SURVIVORS_MS;
-  if (state.phase === "horde") return state.hordeStep ? HORDE_STEP_MS[state.hordeStep] : 0;
+  if (state.phase === "order") return state.order.waiting.length > 0 ? ORDER_ROLL_MS : ORDER_SHOW_MS;
+  if (state.phase === "horde") return state.hordeStep ? stepMs(state, state.hordeStep) : 0;
   return state.phase === "final" ? FINAL_MS : 0;
 }
 
@@ -33,15 +36,20 @@ export function buildHostView(state: State, now: number): HostView {
     picks: state.picks,
     survivors: state.survivors.map((s) => survivorInfo(state, s)),
     round: state.round,
-    rounds: ROUNDS,
+    order: state.order,
+    turnOrder: state.turnOrder,
+    turn: state.turn,
+    gate: state.gate,
+    hordeLevel: hordeLevel(state),
     places: state.layout.places.map((id) => ({
       id,
       noise: state.noise[id] ?? 0,
-      stock: stockAt(state, id).length,
       floor: state.floor[id] ?? [],
       groups: state.groups.filter((g) => g === id).length,
     })),
-    entrances: [...MISSIONS[state.mission].entrances],
+    entrances: state.entrances,
+    decks: { items: state.itemDeck.length, zombies: state.zombieDeck.length },
+    unexplored: state.unexplored,
     doors: state.doors,
     zombies: state.zombies,
     progress: state.progress,
@@ -57,10 +65,10 @@ export function buildHostView(state: State, now: number): HostView {
 export function buildPlayerView(state: State, playerId: string, ctx: Ctx): PlayerView {
   const me = survivorOf(state, playerId);
   const inSetup = state.phase === "setup";
-  const offersToMe = state.offers.flatMap(({ endsAt, ...offer }) => {
+  const offersToMe = state.offers.flatMap((offer) => {
     const giver = survivorOf(state, offer.fromId);
     const item = giver && itemOf(giver, offer.itemId);
-    return offer.toId === playerId && item ? [{ ...offer, item, remainingMs: Math.max(0, endsAt - ctx.now) }] : [];
+    return offer.toId === playerId && item ? [{ ...offer, item }] : [];
   });
   const mine = state.offers.find((o) => o.fromId === playerId);
   return {
@@ -70,6 +78,6 @@ export function buildPlayerView(state: State, playerId: string, ctx: Ctx): Playe
     actions: me ? buildActions(state, ctx, me) : null,
     pending: me?.pending ?? null,
     offersToMe,
-    myOffer: mine ? { id: mine.id, fromId: mine.fromId, toId: mine.toId, itemId: mine.itemId } : null,
+    myOffer: mine ?? null,
   };
 }

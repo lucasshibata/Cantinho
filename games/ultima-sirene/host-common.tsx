@@ -2,7 +2,6 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn, type IconName } from "@party-games/ui";
-import { useEffect, useState } from "react";
 import type { NameOf } from "./host-logic";
 
 export const playerOf = (players: readonly PublicPlayer[], id: string): PublicPlayer | undefined =>
@@ -36,19 +35,3 @@ export function Face({
 
 export const dieIcon = (value: number): IconName =>
   `die${Math.min(6, Math.max(1, Math.round(value))) as 1 | 2 | 3 | 4 | 5 | 6}`;
-
-/** Counts down locally from the duration the server sent; a new value or `resetKey` restarts it. */
-export function useCountdown(remainingMs: number | null, resetKey: number): number | null {
-  const [left, setLeft] = useState(remainingMs);
-  useEffect(() => {
-    setLeft(remainingMs);
-    if (remainingMs === null) return;
-    const start = performance.now();
-    const id = setInterval(
-      () => setLeft(Math.max(0, remainingMs - (performance.now() - start))),
-      200,
-    );
-    return () => clearInterval(id);
-  }, [remainingMs, resetKey]);
-  return remainingMs === null ? null : (left ?? remainingMs);
-}
