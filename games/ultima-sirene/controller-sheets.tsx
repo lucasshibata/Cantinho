@@ -1,10 +1,12 @@
 "use client";
 
+import { cn } from "@party-games/ui";
 import { ItemCard } from "./cards";
-import { CHARACTERS, ITEMS, isWeapon } from "./constants";
+import { CHARACTERS, EVENTS, ITEMS, isWeapon, PERKS, WATCH_NOISE } from "./constants";
 import { AttackFlow } from "./controller-attack";
 import { CardButton } from "./controller-hand";
 import {
+  deliverText,
   itemName,
   listNames,
   mySurvivor,
@@ -14,9 +16,10 @@ import {
   whereText,
   type Sheet,
 } from "./controller-logic";
-import { MISSIONS } from "./map";
+import { layoutOf } from "./map";
 import type { PanelProps } from "./controller-props";
 import { Action, BIG_CARD, CardOverlay, Cost, SheetFrame } from "./controller-ui";
+import { roundEventText } from "./host-logic";
 import type { Input } from "./types";
 
 interface Props<S extends Sheet = Sheet> extends PanelProps {
@@ -91,7 +94,7 @@ function ItemSheet(props: Of<"item">) {
           explain={explain}
           onClick={() => run({ type: install.what, item: item.id })}
         >
-          <span>{install.what === "install" ? "Instalar" : "Pegar"}</span>
+          <span>{install.what === "install" ? deliverText(item) : "Pegar"}</span>
           <Cost energy={install.energy} noise={install.noise} />
         </Action>
       )}
@@ -116,7 +119,63 @@ function ItemSheet(props: Of<"item">) {
   );
 }
 
-/** The own ability, to read again. */
+/** Leaving ends the match: it is always confirmed, and who stays behind is named. */
+function DepartSheet(props: Props) {
+  const { view, nameOf, locked, setSheet } = props;
+  const depart = view.actions?.depart;
+  if (!depart) return null;
+  const run = sender(props);
+  return (
+    <SheetFrame title="Partir agora?" onClose={() => setSheet(null)}>
+      <p className={cn("rounded-xl p-3 text-center text-xl leading-tight", depart.left.length > 0 ? "bg-rose-700" : "bg-ink")}>
+        {depart.left.length > 0
+          ? `Vai ficar para trás: ${listNames(depart.left.map(nameOf))}. Ainda dá tempo de reanimar.`
+          : "Estão todos aqui. O ônibus sai e a missão termina."}
+      </p>
+      <Action tone={depart.left.length > 0 ? "bad" : "good"} locked={locked} onClick={() => run({ type: "depart" })}>
+        <span>{depart.left.length > 0 ? "Partir mesmo assim" : "Partir"}</span>
+        <Cost energy={depart.energy} noise={depart.noise} />
+      </Action>
+      <Action onClick={() => setSheet(null)}>Esperar</Action>
+    </SheetFrame>
+  );
+}
+
+/** Who died makes noise anywhere, to draw the zombies away. */
+function WatchSheet(props: Props) {
+  const { view, me, locked, setSheet } = props;
+  const from = mySurvivor(view, me.id)?.place;
+  if (!from) return null;
+  const layout = layoutOf(view);
+  const run = sender(props);
+  return (
+    <SheetFrame title={`${WATCH_NOISE} de barulho onde?`} onClose={() => setSheet(null)}>
+      <p className="text-center text-base leading-tight text-white/70">
+        A direção é a partir de onde você morreu.
+      </p>
+      <div className="grid grid-cols-2 gap-1.5 p-0.5 landscape:grid-cols-3">
+        {nearestFirst(layout, from, layout.places, (place) => place).map((place) => {
+          const zombies = view.zombies.filter((z) => z.place === place).length;
+          return (
+            <Action
+              key={place}
+              compact
+              tone={zombies > 0 ? "bad" : "main"}
+              locked={locked}
+              className="min-h-11!"
+              onClick={() => run({ type: "watch", place })}
+            >
+              <span>{whereText(layout, from, place)}</span>
+              {zombies > 0 && <span className="text-sm">{plural(zombies, "zumbi", "zumbis")}</span>}
+            </Action>
+          );
+        })}
+      </div>
+    </SheetFrame>
+  );
+}
+
+/** The own ability, the bonus and the event of the round, to read again. */
 function AbilitySheet({ view, me, setSheet }: Props) {
   const mine = mySurvivor(view, me.id);
   if (!mine) return null;
@@ -124,6 +183,18 @@ function AbilitySheet({ view, me, setSheet }: Props) {
   return (
     <SheetFrame title={`${name}, ${job}`} onClose={() => setSheet(null)}>
       <p className="text-xl leading-tight">{ability}</p>
+      {mine.perk && (
+        <p className="text-xl leading-tight">
+          <span className="text-pop-yellow">{PERKS[mine.perk].name}: </span>
+          {PERKS[mine.perk].text}
+        </p>
+      )}
+      {view.event && (
+        <p className="text-xl leading-tight">
+          <span className="text-pop-yellow">Nesta rodada, {EVENTS[view.event.id].name}: </span>
+          {roundEventText(view.event.id, view.event.place, view.entrances)}
+        </p>
+      )}
     </SheetFrame>
   );
 }
@@ -134,7 +205,7 @@ function DecoySheet(props: Props) {
   const decoy = view.actions?.decoy;
   const from = mySurvivor(view, me.id)?.place;
   if (!decoy || !from) return null;
-  const { layout } = MISSIONS[view.mission];
+  const layout = layoutOf(view);
   const run = sender(props);
   return (
     <SheetFrame title="Rádio: barulho onde?" onClose={() => setSheet(null)}>
@@ -167,7 +238,7 @@ function UseSheet(props: Of<"use">) {
   const use = view.actions?.uses.find((u) => u.item === sheet.item);
   const from = mySurvivor(view, me.id)?.place;
   if (!item || !use || !from) return null;
-  const { layout } = MISSIONS[view.mission];
+  const layout = layoutOf(view);
   const run = sender(props);
   const close = () => setSheet(null);
   const chosen = use.places.find((p) => p.place === sheet.place);
@@ -334,6 +405,8 @@ export function Sheets(props: Props) {
   if (sheet.kind === "item") return <ItemSheet {...props} sheet={sheet} />;
   if (sheet.kind === "ability") return <AbilitySheet {...props} />;
   if (sheet.kind === "decoy") return <DecoySheet {...props} />;
+  if (sheet.kind === "depart") return <DepartSheet {...props} />;
+  if (sheet.kind === "watch") return <WatchSheet {...props} />;
   if (sheet.kind === "use") return <UseSheet {...props} sheet={sheet} />;
   return <GiveSheet {...props} sheet={sheet} />;
 }

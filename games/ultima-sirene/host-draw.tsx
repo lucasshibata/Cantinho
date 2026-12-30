@@ -1,9 +1,9 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { DrawnCard, ItemCard, ZombieCard } from "./cards";
+import { DrawnCard, EventCard, ItemCard, ZombieCard } from "./cards";
 import { nameIn } from "./host-common";
-import { drawCaption, type CardDraw } from "./host-logic";
+import { drawCaption, roundEventText, type CardDraw } from "./host-logic";
 import type { PlaceId } from "./map";
 
 type Arrival = Extract<CardDraw, { type: "zombie_card" }>;
@@ -40,6 +40,10 @@ function Draw({
         {draw.type === "zombie_card" ? (
           <DrawnCard pile="zombies" width="20rem">
             <ZombieCard card={draw.card} level={draw.level} width="20rem" />
+          </DrawnCard>
+        ) : draw.type === "event" ? (
+          <DrawnCard pile="events" width="20rem">
+            <EventCard event={draw.event} text={roundEventText(draw.event, draw.place, entrances)} width="20rem" />
           </DrawnCard>
         ) : (
           draw.items.map((kind, i) => (

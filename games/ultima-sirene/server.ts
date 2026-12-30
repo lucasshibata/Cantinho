@@ -65,6 +65,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   minPlayers: 2,
   maxPlayers: 6,
   soloPlayers: 4,
+  hasTutorial: true,
 
   createState: (players) => createInitialState(players.map((p) => p.id)),
   parseInput,

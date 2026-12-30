@@ -1,8 +1,8 @@
 /** A table for the tests: drives the rules with a fake clock and chosen dice. */
 import { seededRandom } from "@party-games/game-sdk/testing";
 import { expect } from "vitest";
-import { CHARACTER_IDS, type ItemKind, type ZombieCardId, type ZombieKind } from "./constants";
-import { doorBetween, type DoorState, type PlaceId } from "./map";
+import { CHARACTER_IDS, type ItemKind, type PerkId, type ZombieCardId, type ZombieKind } from "./constants";
+import { doorBetween, type DoorState, type MapId, type MissionId, type PlaceId } from "./map";
 import { createInitialState } from "./match";
 import { applyInput, deadline, onTimeout, removePlayer, setConnected, type Outcome } from "./rules";
 import type { GameEvent, Input, Item, State, Survivor, Zombie } from "./types";
@@ -29,6 +29,9 @@ export const FLOWERS: PlaceId = "s4-3";
 
 export const IDS = ["a", "b", "c", "d", "e", "f"] as const;
 
+/** Inputs that need no turn. */
+const ANYTIME = new Set<Input["type"]>(["answer", "perk", "watch", "peek", "takeover"]);
+
 export class Table {
   readonly state: State;
   time = 1_000;
@@ -36,8 +39,8 @@ export class Table {
   private readonly forced: number[] = [];
   private readonly random: () => number;
 
-  constructor(players = 2, seed = 7) {
-    this.state = createInitialState(IDS.slice(0, players));
+  constructor(players = 2, seed = 7, mission: MissionId = "radio", map: MapId = "grid") {
+    this.state = createInitialState(IDS.slice(0, players), mission, map);
     this.random = seededRandom(seed);
   }
 
@@ -57,12 +60,13 @@ export class Table {
     return this.do("a", { type: "start" });
   }
 
-  /** The first round, with the turns in the order a, b, c... */
+  /** The first round, with the turns in the order a, b, c... No events, but the ones a test puts on the pile. */
   start(): this {
     this.toOrder();
     while (this.state.phase === "order") this.timeout();
     this.state.turnOrder = this.state.survivors.map((s) => s.playerId);
     this.state.turn = "a";
+    this.state.eventDeck = [];
     return this;
   }
 
@@ -76,6 +80,12 @@ export class Table {
         (["bandage", "planks", "energy", "bat", "flashlight", "alarm"] as const)[i] ?? "bat",
       );
     });
+    return this;
+  }
+
+  /** Everybody picks the same bonus, so that the match goes on. */
+  determined(perk: PerkId = "energy"): this {
+    for (const id of [...(this.state.determination?.waiting ?? [])]) this.act(id, { type: "perk", perk });
     return this;
   }
 
@@ -155,16 +165,16 @@ export class Table {
     return applyInput(this.state, id, input, this.ctx());
   }
 
-  /** Whoever acts gets the turn first (only the answer to an offer needs none). */
+  /** Whoever acts gets the turn first (but for `ANYTIME`). */
   do(id: string, input: Input): this {
-    if (input.type !== "answer") this.turn(id);
+    if (!ANYTIME.has(input.type)) this.turn(id);
     expect(this.act(id, input)).toEqual({ ok: true });
     return this;
   }
 
   /** The input has to be refused without changing anything. */
   refuse(id: string, input: Input): string {
-    if (input.type !== "answer") this.turn(id);
+    if (!ANYTIME.has(input.type)) this.turn(id);
     const before = JSON.stringify(this.state);
     const result = this.act(id, input);
     expect(result.ok).toBe(false);

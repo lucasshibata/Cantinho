@@ -3,8 +3,8 @@ import { ZOMBIE_PATH_COST, type ItemKind } from "./constants";
 /**
  * The city is made of square blocks (`BLOCKS`, one picture each). A block has rooms in the middle and
  * half of a street on some borders: put side by side, blocks complete the streets, and open borders
- * join two blocks into one building. A mission is an arrangement of blocks; its streets come from
- * there, cut by crosswalks into crossings and stretches. Every place is a rectangle, in blocks (1 = the
+ * join two blocks into one building. A map is an arrangement of blocks, with empty squares if it isn't
+ * a rectangle; its streets come from there, cut by crosswalks into crossings and stretches. Every place is a rectangle, in blocks (1 = the
  * side of a block), with at most ONE way out on each side (up, right, down, left). What is next to what
  * comes from the geometry: never assume where a place is.
  */
@@ -177,7 +177,8 @@ export interface Link {
 export interface Layout {
   columns: number;
   rows: number;
-  blocks: readonly BlockId[];
+  /** Row by row; null = nothing there (the map is not a rectangle). */
+  blocks: readonly (BlockId | null)[];
   /** From top to bottom and left to right: the order that breaks ties. */
   places: readonly PlaceId[];
   areas: Partial<Record<PlaceId, Box>>;
@@ -212,46 +213,92 @@ function placeDoor(box: Box, side: Side, at: number, column: number, row: number
   return { x, y, vertical, outX: vertical ? x + out : x, outY: vertical ? y : y + out };
 }
 
-/** From where to where goes a column (or row) of the grid of streets, on a map with `blocks` blocks that way. */
-function gridSpan(at: number, blocks: number): readonly [number, number] {
+/** What a block gives to the streets of a column (or row) of the grid: the half on its side, or its whole middle. */
+function streetParts(at: number): { block: number; from: number; to: number }[] {
   const block = Math.floor(at / 2);
-  return at % 2 === 1
-    ? [block + A, block + B]
-    : [Math.max(0, block - 1 + B), Math.min(blocks, block + A)];
+  if (at % 2 === 1) return [{ block, from: block + A, to: block + B }];
+  return [
+    { block: block - 1, from: block - 1 + B, to: block },
+    { block, from: block, to: block + A },
+  ];
 }
 
-/** Crossings and stretches of street around the blocks, but where a building goes from one block to the next. */
+type HasBlock = (column: number, row: number) => boolean;
+
+/**
+ * Crossings and stretches of street around the blocks, but where a building goes from one block to the
+ * next. Beside an empty square there is only half a street.
+ */
 function streetsOf(
   columns: number,
   rows: number,
+  has: HasBlock,
   rooms: readonly Box[],
 ): Partial<Record<PlaceId, Box>> {
   const streets: Partial<Record<PlaceId, Box>> = {};
   for (let c = 0; c <= 2 * columns; c++) {
     for (let r = 0; r <= 2 * rows; r++) {
       if (c % 2 === 1 && r % 2 === 1) continue;
-      const [[left, right], [top, bottom]] = [gridSpan(c, columns), gridSpan(r, rows)];
-      if (rooms.some((box) => inside(box, (left + right) / 2, (top + bottom) / 2))) continue;
-      streets[`s${c}-${r}`] = [left, top, right, bottom];
+      let box: Box | undefined;
+      for (const x of streetParts(c))
+        for (const y of streetParts(r))
+          if (has(x.block, y.block)) box = union(box, [x.from, y.from, x.to, y.to]);
+      if (!box) continue;
+      const [left, top, right, bottom] = box;
+      if (rooms.some((other) => inside(other, (left + right) / 2, (top + bottom) / 2))) continue;
+      streets[`s${c}-${r}`] = box;
     }
   }
   return streets;
 }
 
+type Squares = Pick<Layout, "columns" | "rows" | "blocks">;
+
+/** There is a block at this point, in blocks. */
+export const onBlock = ({ columns, rows, blocks }: Squares, x: number, y: number): boolean =>
+  x > 0 && y > 0 && x < columns && y < rows && blocks[Math.floor(y) * columns + Math.floor(x)] != null;
+
+const JUST_OUTSIDE = 0.01;
+
+/** The sides of a box with nothing beyond them: the outer border of the map, or of an empty square in it. */
+export function borderSides(layout: Squares, [left, top, right, bottom]: Box): Side[] {
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  const beyond: readonly (readonly [Side, number, number])[] = [
+    ["top", x, top - JUST_OUTSIDE],
+    ["bottom", x, bottom + JUST_OUTSIDE],
+    ["left", left - JUST_OUTSIDE, y],
+    ["right", right + JUST_OUTSIDE, y],
+  ];
+  return beyond.flatMap(([side, px, py]) => (onBlock(layout, px, py) ? [] : [side]));
+}
+
+/** Where a crossing at an inner corner goes over an empty square: there is no picture there, only asphalt. */
+export function cornerPatches(layout: Layout): Box[] {
+  return layout.places.flatMap((place): Box[] => {
+    const box = layout.areas[place];
+    if (!box || !isCrossing(place)) return [];
+    const [left, top, right, bottom] = box;
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const corners: Box[] = [[left, top, x, y], [x, top, right, y], [left, y, x, bottom], [x, y, right, bottom]];
+    return corners.filter(([l, t, r, b]) => !onBlock(layout, (l + r) / 2, (t + b) / 2));
+  });
+}
+
 function buildLayout(
   columns: number,
-  blocks: readonly BlockId[],
+  blocks: readonly (BlockId | null)[],
   cars: readonly StreetId[],
 ): Layout {
   const rows = blocks.length / columns;
   const areas: Partial<Record<PlaceId, Box>> = {};
   const at = (index: number) => ({ column: index % columns, row: Math.floor(index / columns) });
-  blocks.forEach((id, i) => {
-    const { column, row } = at(i);
+  const present = blocks.flatMap((id, i) => (id ? [{ id, ...at(i) }] : []));
+  const has: HasBlock = (column, row) => present.some((b) => b.column === column && b.row === row);
+  present.forEach(({ id, column, row }) => {
     for (const [place, [l, t, r, b]] of Object.entries(BLOCKS[id].rooms) as [PlaceId, Box][])
       areas[place] = union(areas[place], [column + l, row + t, column + r, row + b]);
   });
-  Object.assign(areas, streetsOf(columns, rows, Object.values(areas) as Box[]));
+  Object.assign(areas, streetsOf(columns, rows, has, Object.values(areas) as Box[]));
   const boxes = Object.entries(areas) as [PlaceId, Box][];
   const middle = (box: Box) => [box[1] + box[3], box[0] + box[2]] as const;
   boxes.sort(([, a], [, b]) => middle(a)[0] - middle(b)[0] || middle(a)[1] - middle(b)[1]);
@@ -263,7 +310,7 @@ function buildLayout(
     links.push({ a: first, b: second, door });
   };
   const outdoors = boxes.filter(([place]) => placeOf(place).building === null);
-  const barriers = blocks.flatMap((id) => BLOCKS[id].barriers ?? []);
+  const barriers = present.flatMap(({ id }) => BLOCKS[id].barriers ?? []);
   const shut = (a: PlaceId, b: PlaceId): boolean =>
     barriers.some(
       ({ place, side }) =>
@@ -274,8 +321,7 @@ function buildLayout(
     for (const [b, boxB] of outdoors.slice(i + 1))
       if (touch(boxA, boxB) && !shut(a, b)) link(a, b, null);
   });
-  blocks.forEach((id, i) => {
-    const { column, row } = at(i);
+  present.forEach(({ id, column, row }) => {
     for (const [a, b] of BLOCKS[id].openings ?? []) link(a, b, null);
     for (const { room: from, side, at: along } of BLOCKS[id].doors ?? []) {
       const box = BLOCKS[id].rooms[from];
@@ -293,61 +339,132 @@ function buildLayout(
   return { columns, rows, blocks, places, areas, links, neighbors, barriers, cars };
 }
 
-export type MissionId = "radio";
+export type MapId = "grid" | "corner" | "cross" | "horseshoe" | "zigzag";
 
-/** Where the parts of mission "radio" are installed and the transmission happens. */
-export const RADIO_PLACE: PlaceId = "radio";
-
-export interface Mission {
+/** A shape of the city. Every map has the same eight blocks, so any mission can be played on any of them. */
+export interface CityMap {
   name: string;
-  /** One line: what to do. */
-  goal: string;
   layout: Layout;
   /** Where the horde comes in: stretches of street on the border. */
   entrances: readonly StreetId[];
-  /** Mission items on the floor at the start. */
-  items: readonly { place: PlaceId; kind: ItemKind }[];
 }
 
-/** The buildings of a map, in the order of its places. */
-export const buildingsOf = (layout: Layout): BuildingId[] => [
-  ...new Set(layout.places.flatMap((place) => placeOf(place).building ?? [])),
-];
+/** An empty square. */
+const __ = null;
 
-/** To add a mission, arrange blocks in another way and say where the cars and the entrances are (`map.test.ts` checks it). */
-export const MISSIONS: Readonly<Record<MissionId, Mission>> = {
-  radio: {
-    name: "Sinal de Rádio",
-    goal: "Instalem as 3 Peças de Antena no Estúdio da Rádio, defendam a transmissão por 2 rodadas e fujam pela saída.",
-    // prettier-ignore
+/** To add a map, arrange the blocks in another way and say where the cars and the entrances are (`map.test.ts` checks it). */
+// prettier-ignore
+export const MAPS: Readonly<Record<MapId, CityMap>> = {
+  grid: {
+    name: "Quarteirão",
     layout: buildLayout(4, [
       "market",       "school",       "police", "radio",
       "hospitalWest", "hospitalEast", "plaza",  "gas",
     ], ["s2-1", "s3-2", "s6-1", "s4-3", "s7-2", "s1-2"]),
     // Two opposite corners; the gate is drawn near the other two.
     entrances: ["s1-0", "s0-1", "s8-3", "s7-4"],
+  },
+  corner: {
+    name: "Esquina",
+    layout: buildLayout(4, [
+      "market",       "school",       __,      __,
+      "police",       "radio",        __,      __,
+      "hospitalWest", "hospitalEast", "plaza", "gas",
+    ], ["s2-1", "s1-2", "s3-2", "s2-3", "s6-5", "s5-6"]),
+    entrances: ["s1-0", "s0-1", "s8-5", "s7-6"],
+  },
+  cross: {
+    name: "Cruz",
+    layout: buildLayout(4, [
+      __,    "market",       "school",       __,
+      "gas", "hospitalWest", "hospitalEast", "radio",
+      __,    "police",       "plaza",        __,
+    ], ["s4-1", "s3-2", "s5-2", "s2-3", "s6-3", "s3-4"]),
+    entrances: ["s3-0", "s5-0", "s0-3", "s1-4"],
+  },
+  horseshoe: {
+    name: "Ferradura",
+    layout: buildLayout(4, [
+      "market", __,             __,             "school",
+      "police", __,             __,             "radio",
+      "plaza",  "hospitalWest", "hospitalEast", "gas",
+    ], ["s1-2", "s7-2", "s1-4", "s7-4", "s2-1", "s6-1"]),
+    entrances: ["s1-0", "s7-0", "s3-6", "s5-6"],
+  },
+  zigzag: {
+    name: "Zigue-zague",
+    layout: buildLayout(4, [
+      "market", "school",       "police",       __,
+      __,       "hospitalWest", "hospitalEast", __,
+      __,       "plaza",        "radio",        "gas",
+    ], ["s2-1", "s3-2", "s4-1", "s5-4", "s4-5", "s6-5"]),
+    entrances: ["s1-0", "s0-1", "s8-5", "s7-6"],
+  },
+};
+export const MAP_IDS = Object.keys(MAPS) as MapId[];
+
+export const layoutOf = (view: { map: MapId }): Layout => MAPS[view.map].layout;
+
+export type MissionId = "radio" | "bus" | "sample";
+
+export interface Mission {
+  name: string;
+  /** One line: what to do. */
+  goal: string;
+  /** Where the mission items are delivered and the mission ends. The same place exists in every map. */
+  objective: PlaceId;
+  /** Mission items on the floor at the start. */
+  items: readonly { place: PlaceId; kind: ItemKind }[];
+  /** How many have to be delivered. */
+  total: number;
+  /** Noise of each delivery. */
+  deliverNoise: number;
+}
+
+export const MISSIONS: Readonly<Record<MissionId, Mission>> = {
+  radio: {
+    name: "Sinal de Rádio",
+    goal: "Instalem as 3 Peças de Antena no Estúdio da Rádio, defendam a transmissão por 2 rodadas e fujam pela saída.",
+    objective: "radio",
     items: [
       { place: "storage", kind: "antenna" },
       { place: "cells", kind: "antenna" },
       { place: "garage", kind: "antenna" },
     ],
+    total: 3,
+    deliverNoise: 0,
+  },
+  bus: {
+    name: "Último Ônibus",
+    goal: "Levem a Chave e os 2 Galões ao ônibus, na Praça Central, e partam com todos os que estão de pé.",
+    objective: "plaza",
+    items: [
+      { place: "cells", kind: "key" },
+      { place: "storage", kind: "canister" },
+      { place: "garage", kind: "canister" },
+    ],
+    total: 3,
+    deliverNoise: 1,
+  },
+  sample: {
+    name: "Amostra Zero",
+    goal: "Eliminem um Farejador, um Gritador e um Blindado, levem as amostras ao Hospital, façam 3 pesquisas e fujam pela saída.",
+    objective: "hospital",
+    items: [],
+    total: 3,
+    deliverNoise: 0,
   },
 };
-
 export const MISSION_IDS = Object.keys(MISSIONS) as MissionId[];
 
-const ALL_PLACES = new Set<string>(MISSION_IDS.flatMap((id) => MISSIONS[id].layout.places));
-/** Some mission has it. */
-export const isPlaceId = (value: string): value is PlaceId => ALL_PLACES.has(value);
-
-/** Shown in the choice of the mission, but still to be made (they need a map of their own). */
-export const COMING_MISSIONS: readonly { name: string; goal: string }[] = [
-  { name: "Último Ônibus", goal: "Levem a chave e os galões ao ônibus e partam juntos." },
-  {
-    name: "Amostra Zero",
-    goal: "Colham amostras de três zumbis e concluam a pesquisa no hospital.",
-  },
+/** The buildings of a map, in the order of its places. */
+export const buildingsOf = (layout: Layout): BuildingId[] => [
+  ...new Set(layout.places.flatMap((place) => placeOf(place).building ?? [])),
 ];
+
+const ALL_PLACES = new Set<string>(MAP_IDS.flatMap((id) => MAPS[id].layout.places));
+/** Some map has it. */
+export const isPlaceId = (value: string): value is PlaceId => ALL_PLACES.has(value);
 
 /** A room, or a street with a car. */
 export const isSearchable = (layout: Layout, place: PlaceId): boolean =>
@@ -357,7 +474,7 @@ export const isSearchable = (layout: Layout, place: PlaceId): boolean =>
 const GATE_DISTANCE = 3;
 
 /** Where the gate can be: stretches of street on the border, without a car, away from the horde. */
-export function gatePlaces({ layout, entrances }: Mission): StreetId[] {
+export function gatePlaces({ layout, entrances }: CityMap): StreetId[] {
   const free = layout.places.filter((place): place is StreetId => {
     const box = layout.areas[place];
     if (
@@ -368,7 +485,7 @@ export function gatePlaces({ layout, entrances }: Mission): StreetId[] {
       entrances.includes(place)
     )
       return false;
-    return box[0] <= 0 || box[1] <= 0 || box[2] >= layout.columns || box[3] >= layout.rows;
+    return borderSides(layout, box).length > 0;
   });
   const far = free.filter((place) => {
     const away = costs(layout, place, () => 1);
@@ -420,18 +537,19 @@ export function zombieStep(door: Door | undefined): number {
   return door.state === "reinforced" ? ZOMBIE_PATH_COST.reinforced : ZOMBIE_PATH_COST.closed;
 }
 
-/** Cheapest cost from `from` to every place; places that can't be reached are missing. */
+/** Cheapest cost from `from` to every place; the ones out of reach, or farther than `limit`, are missing. */
 export function costs(
   layout: Layout,
   from: PlaceId,
   step: (a: PlaceId, b: PlaceId) => number,
+  limit = Infinity,
 ): Map<PlaceId, number> {
   const best = new Map<PlaceId, number>([[from, 0]]);
   const queue: PlaceId[] = [from];
   for (let place = queue.shift(); place !== undefined; place = queue.shift()) {
     for (const next of neighbors(layout, place)) {
       const cost = (best.get(place) ?? 0) + step(place, next);
-      if (cost < (best.get(next) ?? Infinity)) {
+      if (cost <= limit && cost < (best.get(next) ?? Infinity)) {
         best.set(next, cost);
         queue.push(next);
       }
@@ -445,8 +563,9 @@ export const walkDistances = (
   layout: Layout,
   doors: readonly Door[],
   from: PlaceId,
+  limit?: number,
 ): Map<PlaceId, number> =>
-  costs(layout, from, (a, b) => (isPassable(doorBetween(doors, a, b)) ? 1 : Infinity));
+  costs(layout, from, (a, b) => (isPassable(doorBetween(doors, a, b)) ? 1 : Infinity), limit);
 
 /** For zombies: doors cost more. */
 export const zombieDistances = (

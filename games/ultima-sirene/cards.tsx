@@ -3,14 +3,17 @@
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import {
+  EVENTS,
   ITEMS,
   ZOMBIES,
   ZOMBIE_CARDS,
+  isMissionItem,
   isWeapon,
+  type EventId,
   type ItemKind,
   type ZombieCardId,
 } from "./constants";
-import { ItemGlyph, ZombieGlyph } from "./glyphs";
+import { EVENT_ICON, ItemGlyph, ZombieGlyph } from "./glyphs";
 import { groupEntries, itemFacts, itemKindLabel } from "./host-logic";
 import { ZOMBIE_COLORS } from "./theme";
 
@@ -43,7 +46,7 @@ const FACE =
 function itemColor(kind: ItemKind): string {
   if (isWeapon(kind)) return itemKindLabel(kind) === "Disparo" ? "#1e3a8a" : "#9a3412";
   if (kind === "bandage" || kind === "medkit") return "#047857";
-  if (kind === "antenna") return "#a16207";
+  if (isMissionItem(kind)) return "#a16207";
   return "#6d28d9";
 }
 
@@ -153,16 +156,36 @@ export function ZombieCard({
   );
 }
 
+/** The card of the round. `text`: what it does, with what it drew. */
+export function EventCard({ event, text, width, className }: CardFaceProps & { event: EventId; text: string }) {
+  return (
+    <Frame width={width} className={className}>
+      <div className={FACE}>
+        <p className="bg-[#4338ca] px-[2cqw] py-[3cqw] text-center text-[12cqw] leading-none text-white">
+          {EVENTS[event].name}
+        </p>
+        <div className="flex min-h-0 flex-1 items-center justify-center bg-[#22123f] text-white">
+          <Icon name={EVENT_ICON[event]} className="text-[45cqw]" />
+        </div>
+        <p className="flex min-h-[38cqw] items-center justify-center px-[4cqw] py-[3cqw] text-center text-[9.5cqw] leading-[1.05]">
+          {text}
+        </p>
+      </div>
+    </Frame>
+  );
+}
+
 const BACKS = {
   items: { color: "#0e7490", title: "Itens" },
   zombies: { color: "#9f1239", title: "Zumbis" },
+  events: { color: "#4338ca", title: "Eventos" },
 } as const;
 
 export function CardBack({
   pile,
   width,
   className,
-}: CardFaceProps & { pile: "items" | "zombies" }) {
+}: CardFaceProps & { pile: keyof typeof BACKS }) {
   const { color, title } = BACKS[pile];
   return (
     <Frame width={width} className={className}>
@@ -173,6 +196,8 @@ export function CardBack({
         <div className="flex size-full flex-col items-center justify-center gap-[4cqw] rounded-[4cqw] border-[2cqw] border-white/70">
           {pile === "items" ? (
             <Icon name="backpack" className="text-[44cqw]" />
+          ) : pile === "events" ? (
+            <Icon name="warning" className="text-[44cqw]" />
           ) : (
             <ZombieGlyph kind="walker" className="size-[48cqw]" />
           )}
@@ -185,11 +210,11 @@ export function CardBack({
 
 /** Comes from the side of the pile face down, then turns over. */
 const KEYFRAMES = `@keyframes us-draw-card {
-  0% { opacity: 0; transform: translate(-60%, 35%) scale(0.45) rotateY(180deg); }
-  15% { opacity: 1; }
+  0% { transform: translate(-60%, 35%) scale(0.45) rotateY(180deg); }
   50% { transform: translate(0, 0) scale(1) rotateY(180deg); }
-  100% { opacity: 1; transform: translate(0, 0) scale(1) rotateY(0deg); }
-}`;
+  100% { transform: translate(0, 0) scale(1) rotateY(0deg); }
+}
+@keyframes us-fade-card { from { opacity: 0; } to { opacity: 1; } }`;
 
 const SIDE = "[backface-visibility:hidden] [-webkit-backface-visibility:hidden]";
 
@@ -200,13 +225,17 @@ export function DrawnCard({
   delayMs = 0,
   children,
 }: {
-  pile: "items" | "zombies";
+  pile: keyof typeof BACKS;
   width: string;
   delayMs?: number;
   children: ReactNode;
 }) {
   return (
-    <div className="shrink-0 [perspective:1000px]" style={{ width }}>
+    // The fade is out here: on the turning element it would flatten the two sides into one.
+    <div
+      className="shrink-0 [perspective:1000px] motion-reduce:![animation:none]"
+      style={{ width, animation: `us-fade-card 0.15s linear ${delayMs}ms both` }}
+    >
       <style>{KEYFRAMES}</style>
       <div
         className="relative aspect-[5/7] [transform-style:preserve-3d] motion-reduce:![animation:none]"

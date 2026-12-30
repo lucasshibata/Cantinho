@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActionsPanel } from "./controller-actions";
 import { Final } from "./controller-final";
 import { Hand } from "./controller-hand";
+import { PerkSheet, TakeoverSheet, WatchPanel } from "./controller-help";
 import { Header } from "./controller-header";
 import { useLockedSend, useNews } from "./controller-hooks";
 import {
@@ -19,7 +20,7 @@ import {
 } from "./controller-logic";
 import { MovePad } from "./controller-move";
 import { News } from "./controller-news";
-import { MISSIONS } from "./map";
+import { layoutOf } from "./map";
 import { OfferSheet, PendingPanel } from "./controller-pending";
 import type { PanelProps } from "./controller-props";
 import { Setup } from "./controller-setup";
@@ -30,7 +31,15 @@ import { isRejected, type Input, type PlayerView } from "./types";
 
 type Props = ControllerViewProps<PlayerView, Input>;
 
-export default function UltimaSireneController({ view, me, players, sendInput, lastEvent }: Props) {
+export default function UltimaSireneController({
+  view,
+  me: owner,
+  players,
+  sendInput,
+  lastEvent,
+}: Props) {
+  // In the turn of a disconnected player this phone plays for, everything here is about them.
+  const me = view.actingAs === owner.id ? owner : { ...owner, id: view.actingAs };
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [notice, setNotice] = useState<{ key: number; message: string } | null>(null);
   const explain = useCallback(
@@ -47,7 +56,7 @@ export default function UltimaSireneController({ view, me, players, sendInput, l
   const news = useNews(view, me.id);
 
   const rejected =
-    lastEvent && isRejected(lastEvent.event) && lastEvent.event.playerId === me.id
+    lastEvent && isRejected(lastEvent.event) && lastEvent.event.playerId === owner.id
       ? lastEvent.event.message
       : null;
   useEffect(() => {
@@ -64,12 +73,13 @@ export default function UltimaSireneController({ view, me, players, sendInput, l
 
   const panel = panelFor(view);
   const nameOf = (id: string) =>
-    id === me.id ? "você" : (players.find((p) => p.id === id)?.name ?? "alguém");
+    id === owner.id ? "você" : (players.find((p) => p.id === id)?.name ?? "alguém");
   const props: PanelProps = { view, me, players, nameOf, send, locked, explain };
 
   const mine = mySurvivor(view, me.id);
   const inMatch = panel === "act" || panel === "watch";
   const offer = view.phase === "survivors" ? view.offersToMe[0] : undefined;
+  const takeover = view.takeovers[0];
   const openItem = (item: number) => setSheet({ kind: "item", item });
   const myOffer = view.myOffer;
 
@@ -96,6 +106,11 @@ export default function UltimaSireneController({ view, me, players, sendInput, l
             )
           }
         />
+        {me !== owner && (
+          <p className="shrink-0 rounded-xl bg-amber-700 px-2 py-0.5 text-center text-lg leading-tight">
+            Você está jogando por {nameOf(me.id)}
+          </p>
+        )}
         {myOffer && (
           <div className="flex shrink-0 items-center gap-2 rounded-xl bg-ink/85 pl-2">
             <p role="status" className="min-w-0 flex-1 text-base leading-tight text-pop-yellow">
@@ -143,7 +158,8 @@ export default function UltimaSireneController({ view, me, players, sendInput, l
               >
                 {statusLine(view, me.id, nameOf)}
               </p>
-              {mine && <Hand items={mine.items} onOpen={openItem} />}
+              {view.watch && <WatchPanel {...props} onNoise={() => setSheet({ kind: "watch" })} />}
+              {mine && mine.status !== "dead" && <Hand items={mine.items} onOpen={openItem} />}
             </div>
           ))}
       </>
@@ -158,11 +174,13 @@ export default function UltimaSireneController({ view, me, players, sendInput, l
           key={news.current.seq}
           entry={news.current}
           nameOf={nameOf}
-          layout={MISSIONS[view.mission].layout}
+          layout={layoutOf(view)}
           onClose={news.dismiss}
         />
       )}
       {offer && <OfferSheet key={offer.id} {...props} offer={offer} />}
+      {takeover && !offer && !view.perkFor && inMatch && <TakeoverSheet {...props} target={takeover} />}
+      {view.perkFor && inMatch && <PerkSheet {...props} me={owner} target={view.perkFor} />}
       <Toast toastKey={notice?.key ?? 0} message={notice?.message || null} onDismiss={dismiss} />
     </div>
   );

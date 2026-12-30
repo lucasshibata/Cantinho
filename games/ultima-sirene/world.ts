@@ -3,6 +3,7 @@ import {
   DEADLY_FALL,
   FINAL_MS,
   energyAt,
+  EVENT_IDS,
   INVENTORY_SLOTS,
   isMissionItem,
   isWeapon,
@@ -14,6 +15,7 @@ import {
   WEAPONS,
   ZOMBIE_CARDS,
   ZOMBIES,
+  type EventId,
   type Group,
   type ItemKind,
   type ZombieCardId,
@@ -29,6 +31,12 @@ export interface Ctx {
   isConnected(playerId: string): boolean;
   isBot(playerId: string): boolean;
 }
+
+/** Can answer: connected, or with somebody connected playing for them. */
+export const isHere = (state: State, ctx: Ctx, playerId: string): boolean => {
+  const by = state.controls[playerId];
+  return ctx.isConnected(playerId) || (by !== undefined && ctx.isConnected(by));
+};
 
 export function log(state: State, event: GameEvent): void {
   state.log.push({ ...event, seq: ++state.logSeq });
@@ -65,6 +73,15 @@ export const zombiesAt = (state: State, place: PlaceId): Zombie[] => state.zombi
 
 /** Null outdoors. */
 export const buildingOf = (place: PlaceId): BuildingId | null => placeOf(place).building;
+
+export const hasEvent = (state: State, id: EventId): boolean => state.event?.id === id;
+
+/** The noise of an action, less with the rain. */
+export const muffled = (state: State, amount: number): number =>
+  hasEvent(state, "rain") ? Math.max(0, amount - 1) : amount;
+
+/** Actions of a whole turn: the level and the determination. */
+export const roundEnergy = (s: Survivor): number => energyAt(levelOf(s.xp)) + (s.perk === "energy" ? 1 : 0);
 
 /** `by`: the survivor the noise counts for. */
 export function addNoise(state: State, place: PlaceId, amount: number, by?: Survivor): void {
@@ -131,6 +148,24 @@ export function drawZombieCard(state: State, ctx: Ctx): ZombieCardId {
   if (card === undefined) throw new Error("no zombie cards");
   state.zombieDiscard.push(card);
   return card;
+}
+
+export const newEventDeck = (ctx: Ctx): EventId[] => shuffled(ctx, EVENT_IDS);
+
+/** The next event, shuffling the discard when the pile is over. It stays on the top. */
+export function nextEvent(state: State, ctx: Ctx): EventId | undefined {
+  if (state.eventDeck.length === 0) state.eventDeck = shuffled(ctx, state.eventDiscard.splice(0));
+  return state.eventDeck[0];
+}
+
+/** Takes the first item of a kind from the pile, or else from what was used up. */
+export function takeOfKind(state: State, kind: ItemKind): Item | undefined {
+  const at = state.itemDeck.findIndex((i) => i.kind === kind);
+  if (at >= 0) return state.itemDeck.splice(at, 1)[0];
+  const used = state.itemDiscard.indexOf(kind);
+  if (used < 0) return undefined;
+  state.itemDiscard.splice(used, 1);
+  return newItem(state, kind);
 }
 
 /** Lets in what fits under the cap (the colossus always enters). Returns what did. */
@@ -290,6 +325,7 @@ export function finish(state: State, ctx: Ctx, result: Result): void {
   state.hordeStep = null;
   state.turn = null;
   state.offers = [];
+  state.determination = null;
   state.endsAt = ctx.now + FINAL_MS;
   state.stepSeq++;
   log(state, { type: "over", result });
@@ -317,9 +353,17 @@ export function gainXp(state: State, survivor: Survivor, amount: number): void {
 export const hordeLevel = (state: State): number =>
   Math.max(1, ...state.survivors.filter((s) => s.status !== "dead").map((s) => levelOf(s.xp)));
 
-/** Nobody standing: the match is lost at once. */
+/** Mission "bus": half of the group, rounded up. */
+export const crewNeeded = (state: State): number => Math.ceil(state.crew / 2);
+
+const tooFew = (state: State): boolean =>
+  state.mission === "bus" && state.survivors.filter((s) => s.status !== "dead").length < crewNeeded(state);
+
+/** Nobody standing, or not enough people left for the bus: the match is lost at once. */
 export function checkDefeat(state: State, ctx: Ctx): boolean {
-  if (state.phase === "setup" || state.phase === "final" || standing(state).length > 0) return false;
-  finish(state, ctx, "all_down");
+  if (state.phase === "setup" || state.phase === "final") return false;
+  const nobody = standing(state).length === 0;
+  if (!nobody && !tooFew(state)) return false;
+  finish(state, ctx, nobody ? "all_down" : "too_few");
   return true;
 }

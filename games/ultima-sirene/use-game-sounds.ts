@@ -18,12 +18,15 @@ export function cueFor(e: LogEntry): SoundCue | null {
     case "door_hit":
       return e.destroyed ? "strike" : "bounce";
     case "searched":
+    case "event":
       return "card";
     case "zombie_card":
       // A gasp when somebody comes out of the card.
       return Object.keys(e.zombies).length > 0 ? "wrong" : "plim";
     case "picked":
     case "mission_item":
+    case "sample":
+    case "perk":
       return "coin";
     case "revived":
       return "plim";
@@ -31,6 +34,7 @@ export function cueFor(e: LogEntry): SoundCue | null {
     case "decoy":
     case "shouted":
     case "alarm":
+    case "watched":
       return "serve";
     case "fell":
     case "died":
@@ -38,6 +42,8 @@ export function cueFor(e: LogEntry): SoundCue | null {
     case "rolled":
       return "bounce";
     case "leveled":
+    case "research":
+    case "determination":
       return "plim";
     case "turn":
       return "turn";

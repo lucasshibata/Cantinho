@@ -8,7 +8,11 @@ import {
   isCrossing,
   isSearchable,
   isStreet,
+  borderSides,
+  cornerPatches,
+  MAPS,
   MISSIONS,
+  onBlock,
   neighbors,
   placeOf,
   sideOf,
@@ -21,42 +25,52 @@ import {
   type PlaceId,
 } from "./map";
 
-const { layout } = MISSIONS.radio;
+const { layout } = MAPS.grid;
 const doors = (changes: Partial<Record<string, DoorState>> = {}, of = layout): Door[] =>
   doorIds(of).map((id) => {
     const [a, b] = id.split("|") as [PlaceId, PlaceId];
     return { id, a, b, state: changes[id] ?? "closed", hp: CLOSED_DOOR_HP };
   });
 
-describe.each(Object.entries(MISSIONS))("mission %s", (_, mission) => {
-  const { places, areas, links, blocks, cars } = mission.layout;
+describe.each(Object.entries(MAPS))("map %s", (_, map) => {
+  const { places, areas, links, blocks, cars } = map.layout;
 
-  it("covers the whole map with places that never overlap", () => {
+  it("has every block once, so that any mission can be played on it", () => {
+    expect(blocks.filter((id) => id !== null).sort()).toEqual(Object.keys(BLOCKS).sort());
+    for (const { objective, items } of Object.values(MISSIONS))
+      for (const place of [objective, ...items.map((i) => i.place)]) expect(places).toContain(place);
+  });
+
+  it("covers every block with places that never overlap, and nothing else but the inner corners", () => {
+    const patches = cornerPatches(map.layout);
     const boxes = places.map((p) => areas[p] ?? [0, 0, 0, 0]);
     const covering = (x: number, y: number) =>
       boxes.filter(([l, t, r, b]) => x > l && x < r && y > t && y < b).length;
-    for (let x = 0.05; x < mission.layout.columns; x += 0.1)
-      for (let y = 0.05; y < mission.layout.rows; y += 0.1)
-        expect([x, y, covering(x, y)]).toEqual([x, y, 1]);
+    for (let x = 0.05; x < map.layout.columns; x += 0.1)
+      for (let y = 0.05; y < map.layout.rows; y += 0.1)
+        {
+          const corner = patches.some(([l, t, r, b]) => x > l && x < r && y > t && y < b);
+          expect([x, y, covering(x, y)]).toEqual([x, y, onBlock(map.layout, x, y) || corner ? 1 : 0]);
+        }
   });
 
   it("has at most one way out on each side of every place", () => {
     for (const place of places) {
-      const sides = neighbors(mission.layout, place).map((next) =>
-        sideOf(mission.layout, place, next),
+      const sides = neighbors(map.layout, place).map((next) =>
+        sideOf(map.layout, place, next),
       );
       expect([place, [...new Set(sides)]]).toEqual([place, sides]);
     }
   });
 
   it("gives every door of the blocks a way out, and reaches every place", () => {
-    const inBlocks = blocks.reduce((sum, id) => sum + (BLOCKS[id].doors?.length ?? 0), 0);
+    const inBlocks = blocks.reduce((sum, id) => sum + (id ? (BLOCKS[id].doors?.length ?? 0) : 0), 0);
     expect(links.filter((l) => l.door)).toHaveLength(inBlocks);
     const open = doors(
-      Object.fromEntries(doorIds(mission.layout).map((id) => [id, "open"])),
-      mission.layout,
+      Object.fromEntries(doorIds(map.layout).map((id) => [id, "open"])),
+      map.layout,
     );
-    expect(walkDistances(mission.layout, open, places[0] ?? "plaza").size).toBe(places.length);
+    expect(walkDistances(map.layout, open, places[0] ?? "plaza").size).toBe(places.length);
   });
 
   it("puts doors exactly between buildings and the outside", () => {
@@ -68,17 +82,19 @@ describe.each(Object.entries(MISSIONS))("mission %s", (_, mission) => {
   });
 
   it("uses places of its own map", () => {
-    for (const place of [...mission.entrances, ...cars, ...mission.items.map((i) => i.place)])
+    for (const place of [...map.entrances, ...cars])
       expect(places).toContain(place);
   });
 
   it("has gates on the border, away from the horde and without a car", () => {
-    const gates = gatePlaces(mission);
+    const gates = gatePlaces(map);
+    for (const place of [...gates, ...map.entrances])
+      expect(borderSides(map.layout, areas[place] ?? [0, 0, 0, 0])).not.toEqual([]);
     expect(gates.length).toBeGreaterThan(1);
     for (const gate of gates) {
       expect(isCrossing(gate) || cars.includes(gate)).toBe(false);
-      const away = costs(mission.layout, gate, () => 1);
-      for (const entrance of mission.entrances)
+      const away = costs(map.layout, gate, () => 1);
+      for (const entrance of map.entrances)
         expect(away.get(entrance)).toBeGreaterThanOrEqual(3);
     }
   });

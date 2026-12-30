@@ -2,10 +2,10 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
-import { CHARACTERS, isMissionItem } from "./constants";
-import { ItemGlyph } from "./glyphs";
+import { CHARACTERS, DIFFICULTIES, EVENTS, isMissionItem, PERKS, RESEARCHES, SAMPLE_KINDS } from "./constants";
+import { EVENT_ICON, ItemGlyph, PERK_ICON, ZombieGlyph } from "./glyphs";
 import { Face, nameIn, playerOf } from "./host-common";
-import { PARTS, broadcastText, eventText, nextStep } from "./host-logic";
+import { broadcastText, eventText, nextStep, roundEventText } from "./host-logic";
 import { MISSIONS } from "./map";
 import { LEVEL_CLASS } from "./theme";
 import type { HordeStep, HostView, SurvivorInfo } from "./types";
@@ -50,29 +50,69 @@ function RoundBox({ view, players }: { view: HostView; players: readonly PublicP
   );
 }
 
+/** The event of the round, for as long as it lasts. */
+function EventBox({ view }: { view: HostView }) {
+  if (!view.event) return null;
+  const { id, place } = view.event;
+  return (
+    <div className={cn(BOX, "flex shrink-0 items-center gap-[0.6rem] bg-indigo-700")}>
+      <Icon name={EVENT_ICON[id]} className="shrink-0 text-[2rem]" />
+      <div className="min-w-0">
+        <p className="text-[1.4rem] leading-tight text-pop-yellow">{EVENTS[id].name}</p>
+        <p className="text-[1.15rem] leading-tight">{roundEventText(id, place, view.entrances)}</p>
+      </div>
+    </div>
+  );
+}
+
+const doneColor = (done: boolean) => (done ? "text-pop-lime" : "text-white/30");
+
+/** What was delivered, and the counter of each mission. */
+function MissionProgress({ view }: { view: HostView }) {
+  const { id, installed, broadcast, escape, samples, research } = view.progress;
+  const { items, total } = MISSIONS[id];
+  const kinds = items.length > 0 ? items.map((i) => i.kind) : Array.from({ length: total }, () => "sample" as const);
+  return (
+    <p className="flex flex-wrap items-center gap-x-[1rem] text-[1.25rem] leading-tight">
+      {id === "sample" && installed < total && (
+        <span className="flex items-center gap-[0.2rem]">
+          {SAMPLE_KINDS.map((kind) => (
+            <ZombieGlyph key={kind} kind={kind} className={cn("size-[1.8rem]", doneColor(samples.includes(kind)))} />
+          ))}
+        </span>
+      )}
+      <span className="flex items-center gap-[0.2rem]">
+        {kinds.map((kind, i) => (
+          <ItemGlyph key={i} kind={kind} className={cn("size-[1.8rem]", doneColor(i < installed))} />
+        ))}
+        {installed}/{total}
+      </span>
+      {broadcast && !escape && (
+        <span className="flex items-center gap-[0.2rem] text-pop-cyan">
+          <Icon name="signal" />
+          Transmissão {broadcastText(broadcast.held)}
+        </span>
+      )}
+      {id === "sample" && installed >= total && !escape && (
+        <span className="flex items-center gap-[0.2rem] text-pop-cyan">
+          <Icon name="flask" />
+          Pesquisa {research} de {RESEARCHES}
+        </span>
+      )}
+    </p>
+  );
+}
+
 function MissionBox({ view }: { view: HostView }) {
-  const { installed, broadcast, escape } = view.progress;
   return (
     <div className={cn(BOX, "shrink-0")}>
-      <p className="text-[1.5rem] leading-tight text-pop-yellow">{MISSIONS[view.mission].name}</p>
-      <p className="flex flex-wrap items-center gap-x-[1rem] text-[1.25rem] leading-tight">
-        <span className="flex items-center gap-[0.2rem]">
-          {Array.from({ length: PARTS }, (_, i) => (
-            <ItemGlyph
-              key={i}
-              kind="antenna"
-              className={cn("size-[1.8rem]", i < installed ? "text-pop-lime" : "text-white/30")}
-            />
-          ))}
-          Peças: {installed}/{PARTS}
-        </span>
-        {broadcast && !escape && (
-          <span className="flex items-center gap-[0.2rem] text-pop-cyan">
-            <Icon name="signal" />
-            Transmissão {broadcastText(broadcast.held)}
-          </span>
+      <p className="text-[1.5rem] leading-tight text-pop-yellow">
+        {MISSIONS[view.mission].name}
+        {view.difficulty !== "normal" && (
+          <span className="ml-[0.5rem] text-[1.2rem] text-white/70">{DIFFICULTIES[view.difficulty].name}</span>
         )}
       </p>
+      <MissionProgress view={view} />
       <p className="text-[1.2rem] leading-tight text-white/90">{nextStep(view)}</p>
     </div>
   );
@@ -85,7 +125,10 @@ function SurvivorRow({
   player,
   dense,
   playing,
+  substitute,
 }: {
+  /** Who plays for this one, disconnected. */
+  substitute: string | null;
   survivor: SurvivorInfo;
   player: PublicPlayer | undefined;
   dense: boolean;
@@ -107,7 +150,9 @@ function SurvivorRow({
       <div className="min-w-0 flex-1 text-[1.2rem] leading-tight">
         <p className="flex gap-[0.4rem]">
           <span className="min-w-0 truncate">{player?.name ?? "Jogador"}</span>
-          <span className="shrink-0 text-white/65">{CHARACTERS[survivor.character].name}</span>
+          <span className="shrink-0 text-white/65">
+            {substitute ? `com ${substitute}` : CHARACTERS[survivor.character].name}
+          </span>
         </p>
         <p className="flex items-center gap-[0.6rem] tabular-nums">
           {status === "standing" && (
@@ -133,7 +178,10 @@ function SurvivorRow({
                 : `${survivor.roundsToLive ?? 0} rodadas`}
             </span>
           )}
-          {status === "dead" && <span>Morto</span>}
+          {status === "dead" && <span>Morto, de vigia</span>}
+          {survivor.perk && status !== "dead" && (
+            <Icon name={PERK_ICON[survivor.perk]} label={PERKS[survivor.perk].name} className="text-pop-cyan" />
+          )}
           {survivor.items
             .filter((item) => isMissionItem(item.kind))
             .map((item) => (
@@ -179,6 +227,7 @@ export function SidePanel({ view, players }: { view: HostView; players: readonly
   return (
     <aside className="flex h-full min-h-0 w-[25rem] shrink-0 flex-col gap-[0.4rem]">
       <RoundBox view={view} players={players} />
+      <EventBox view={view} />
       <MissionBox view={view} />
       <ul className="flex shrink-0 flex-col gap-[0.25rem]">
         {inTurnOrder(view).map((s) => (
@@ -188,6 +237,7 @@ export function SidePanel({ view, players }: { view: HostView; players: readonly
             player={playerOf(players, s.playerId)}
             dense={view.survivors.length > 4}
             playing={view.turn === s.playerId}
+            substitute={s.controlledBy && nameIn(players)(s.controlledBy)}
           />
         ))}
       </ul>

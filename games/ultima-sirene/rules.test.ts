@@ -9,7 +9,7 @@ import {
   LEVELS,
   ZOMBIE_CARDS,
 } from "./constants";
-import { gatePlaces, MISSIONS } from "./map";
+import { gatePlaces, MAPS } from "./map";
 import { applyHostInput } from "./rules";
 import { BANDSTAND, CENTER, WEST, Table } from "./test-helpers";
 
@@ -24,10 +24,10 @@ describe("setup", () => {
   it("puts everybody at a gate on the border, without items, the piles shuffled and every house unopened", () => {
     const t = new Table(3).start();
     const { gate } = t.state;
-    expect(gatePlaces(MISSIONS.radio)).toContain(gate);
+    expect(gatePlaces(MAPS.grid)).toContain(gate);
     expect(t.state.survivors.map((s) => s.place)).toEqual([gate, gate, gate]);
     expect(t.state.survivors.map((s) => [s.items, s.energy])).toEqual(Array(3).fill([[], 3]));
-    expect(t.state.entrances).toEqual(MISSIONS.radio.entrances);
+    expect(t.state.entrances).toEqual(MAPS.grid.entrances);
     expect(t.state.zombies).toEqual([]);
     expect(t.state.doors).toHaveLength(12);
     expect(t.state.groups).toHaveLength(GROUPS_BY_PLAYERS[3]!);
@@ -485,11 +485,15 @@ describe("fists and levels", () => {
 });
 
 describe("mission", () => {
-  it("is chosen by the VIP or by the TV, only before the match", () => {
+  it("is chosen by the VIP or by the TV, with the map and the difficulty, only before the match", () => {
     const t = new Table();
     t.do("a", { type: "mission", mission: "radio" });
-    expect(t.refuse("b", { type: "mission", mission: "radio" })).toBe("Só o VIP escolhe a missão");
-    expect(applyHostInput(t.state, { type: "mission", mission: "radio" }).ok).toBe(true);
+    expect(t.refuse("b", { type: "mission", mission: "radio" })).toBe("Só o VIP escolhe a partida");
+    expect(applyHostInput(t.state, { type: "mission", mission: "bus" }).ok).toBe(true);
+    t.do("a", { type: "map", map: "cross" }).do("a", { type: "difficulty", difficulty: "hard" });
+    expect(t.host()).toMatchObject({ mission: "bus", map: "cross", difficulty: "hard", progress: { id: "bus" } });
+    expect(t.state.entrances).toEqual(MAPS.cross.entrances);
+    expect(t.host().places).toHaveLength(MAPS.cross.layout.places.length);
     expect(applyHostInput(t.state, { type: "start" }).ok).toBe(false);
     t.toOrder();
     expect(applyHostInput(t.state, { type: "mission", mission: "radio" }).ok).toBe(false);

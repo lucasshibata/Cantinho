@@ -1,11 +1,15 @@
 /** The turn of the zombies, in the steps the TV animates: shout, attack, move, arrive. */
 import {
   CARD_SHOW_MS,
-  COLOSSUS_ROUND,
+  DIFFICULTIES,
   HORDE_STEP_MS,
+  RESTLESS_MOVES,
+  SAMPLE_KINDS,
   SHOUT_NOISE,
   SHOUT_RANGE,
+  TARGET_ROUNDS,
   ZOMBIES,
+  type SampleKind,
   type ZombieKind,
 } from "./constants";
 import { doorBetween, isPassable, zombieDistances, zombieNextStep, type PlaceId } from "./map";
@@ -16,8 +20,10 @@ import {
   checkDefeat,
   drawZombieCard,
   fallIfEmpty,
+  hasEvent,
   hurt,
   log,
+  pickOne,
   playCard,
   resolvePending,
   standing,
@@ -138,7 +144,7 @@ function logMove(state: State, kind: ZombieKind, from: PlaceId, to: PlaceId): vo
 
 function moveZombie(state: State, zombie: Zombie, to: PlaceId): boolean {
   const spec = ZOMBIES[zombie.kind];
-  let moves = spec.moves;
+  let moves: number = zombie.kind === "walker" && hasEvent(state, "restless") ? RESTLESS_MOVES : spec.moves;
   let happened = false;
   while (moves > 0 && zombie.place !== to) {
     const next = zombieNextStep(state.layout, state.doors, zombie.place, to);
@@ -176,12 +182,28 @@ function moveStep(state: State): boolean {
   return happened;
 }
 
-/** One card of the pile for each group; the colossus comes on top of them, once. */
+/** Mission "sample": a kind that is still needed and that nobody can find on the map, once its time has come. */
+const missingTarget = (state: State): SampleKind | undefined =>
+  state.mission !== "sample"
+    ? undefined
+    : SAMPLE_KINDS.find(
+        (kind) =>
+          state.round >= TARGET_ROUNDS[kind] &&
+          !state.progress.samples.includes(kind) &&
+          !state.zombies.some((z) => z.kind === kind),
+      );
+
+/** One card of the pile for each group, after the ones that come by themselves: the colossus (once), a target and a cry. */
 function arriveStep(state: State, ctx: Ctx): boolean {
   const first = state.groups[0];
-  if (state.round === COLOSSUS_ROUND && first) playCard(state, "colossus", "arrival", null, first);
+  const target = missingTarget(state);
+  const cry = hasEvent(state, "cry") ? state.event?.place : null;
+  if (state.round === DIFFICULTIES[state.difficulty].colossusRound)
+    playCard(state, "colossus", "arrival", null, first ?? pickOne(ctx, state.entrances));
+  if (target && first) playCard(state, `target_${target}`, "arrival", null, first);
+  if (cry) playCard(state, "cry", "arrival", null, cry);
   for (const place of state.groups) playCard(state, drawZombieCard(state, ctx), "arrival", null, place);
-  return state.groups.length > 0;
+  return state.logSeq > state.stepLogStart;
 }
 
 /** How long a step stays on the TV: the arrival takes the time of each card drawn in it. */

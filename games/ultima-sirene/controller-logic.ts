@@ -98,7 +98,9 @@ const HORDE_TEXT = {
 export function statusLine(view: PlayerView, meId: string, nameOf: (id: string) => string): string {
   const mine = mySurvivor(view, meId);
   if (view.spectator || !mine) return "Você está assistindo a esta partida.";
-  if (mine.status === "dead") return "Você morreu. Pode continuar acompanhando a partida.";
+  if (view.determination)
+    return `Determinação: esperando a escolha de ${listNames(view.determination.waiting.map(nameOf))}.`;
+  if (mine.status === "dead") return "Você morreu, mas continua de vigia: pode ajudar uma vez por rodada.";
   if (mine.status === "down") {
     const left =
       mine.roundsToLive === null || mine.roundsToLive <= 1
@@ -149,6 +151,9 @@ export type Sheet =
   | { kind: "item"; item: number }
   | { kind: "ability" }
   | { kind: "decoy" }
+  /** Of who died: noise anywhere. */
+  | { kind: "watch" }
+  | { kind: "depart" }
   | { kind: "use"; item: number; place: PlaceId | null }
   | { kind: "give"; item: number | null; toId: string | null };
 
@@ -215,11 +220,16 @@ export function reconcile(sheet: Sheet, view: PlayerView, meId: string): Reconci
       ? { sheet, notice: null }
       : closed("Esse item não está mais com você.");
   }
+  if (sheet.kind === "watch") return { sheet: view.watch?.blocked === null ? sheet : null, notice: null };
   if (!actions) return closed("Seu turno acabou.");
   if (sheet.kind === "attack") return reconcileAttack(sheet, actions);
   if (sheet.kind === "decoy") {
     if (!actions.decoy) return closed("O rádio não está disponível.");
     return actions.decoy.blocked === null ? { sheet, notice: null } : closed(actions.decoy.blocked);
+  }
+  if (sheet.kind === "depart") {
+    const blocked = actions.depart ? actions.depart.blocked : "Não dá mais para partir.";
+    return blocked === null ? { sheet, notice: null } : closed(blocked);
   }
   if (sheet.kind === "use") {
     const use = actions.uses.find((u) => u.item === sheet.item);
@@ -357,6 +367,12 @@ export function lockSignature(view: PlayerView, meId: string): string {
     view.phase,
     view.stepSeq,
     view.mission,
+    view.map,
+    view.difficulty,
+    view.actingAs,
+    view.perkFor,
+    view.takeovers,
+    view.watch?.blocked,
     view.order.waiting.includes(meId),
     view.picks.find((p) => p.playerId === meId)?.character,
     mine && [mine.place, mine.health, mine.energy, mine.status, mine.done, mine.items],
@@ -376,6 +392,9 @@ export function findItem(view: PlayerView, meId: string, id: number): Item | und
 }
 
 export const itemName = (item: Item | undefined): string => (item ? ITEMS[item.kind].name : "Item");
+
+/** "Instalar" only for the parts of the radio. */
+export const deliverText = (item: Item | undefined): string => (item?.kind === "antenna" ? "Instalar" : "Entregar");
 
 export const characterName = (survivor: Pick<SurvivorInfo, "character">): string =>
   CHARACTERS[survivor.character].name;

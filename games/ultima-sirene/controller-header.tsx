@@ -4,6 +4,7 @@ import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { characterName, mySurvivor } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
+import { EVENTS } from "./constants";
 import { atPlace } from "./host-logic";
 import { LEVEL_CLASS } from "./theme";
 
@@ -39,6 +40,7 @@ export function Header({
       )}
       <span className="min-w-0 flex-1 truncate text-base">
         {mine && `${characterName(mine)} ${atPlace(mine.place)}`}
+        {view.event && <span className="text-pop-yellow"> · {EVENTS[view.event.id].name}</span>}
       </span>
       {mine && (
         <button

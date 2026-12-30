@@ -181,7 +181,7 @@ describe("section 15", () => {
       t.put(id, place).do(id, { type: "take", item: t.state.floor[place]![0]!.id });
     }
     for (const id of ["a", "b", "c"]) {
-      t.put(id, "radio").do(id, { type: "install", item: t.held(id, "antenna").id });
+      t.put(id, "radio").do(id, { type: "install", item: t.held(id, "antenna").id }).determined();
     }
     expect(t.state.progress).toMatchObject({ installed: 3, broadcast: { from: 2, held: 0 } });
     t.endRound().quiet();

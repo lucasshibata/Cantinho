@@ -2,6 +2,7 @@
 
 import { DICE_THROW_MS } from "@party-games/dice";
 import type { HostViewProps } from "@party-games/game-sdk";
+import { cn } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import { CardBack } from "./cards";
 import { CARD_SHOW_MS } from "./constants";
@@ -9,10 +10,12 @@ import { CardDraws } from "./host-draw";
 import { Final } from "./host-final";
 import { arrivalCards, beforeCards, enqueue, isCardDraw, noticeDuration } from "./host-logic";
 import { Notice } from "./host-notice";
+import { Determination } from "./host-determination";
 import { SidePanel } from "./host-panel";
 import { Order } from "./host-order";
 import { Setup } from "./host-setup";
-import { MapView } from "./map-view";
+import { layoutOf } from "./map";
+import { isTall, MapView } from "./map-view";
 import type { HostView, Input, LogEntry } from "./types";
 import { cueFor, useGameSounds } from "./use-game-sounds";
 import { useLogFeed } from "./use-log-feed";
@@ -58,7 +61,10 @@ function useAnimations(view: HostView) {
     setQueue((current) => enqueue(current, inHorde ? fresh.filter(staysInHorde) : fresh));
     // Attacks and cards sound when they show up; the others at once, each kind of sound once.
     const later = (e: LogEntry) =>
-      e.type === "attacked" || e.type === "searched" || e.type === "zombie_card";
+      e.type === "attacked" ||
+      e.type === "searched" ||
+      e.type === "zombie_card" ||
+      e.type === "event";
     const cues = fresh.filter((e) => !later(e)).map(cueFor);
     // What an attack caused waits for its dice.
     const wait = fresh.some((e) => e.type === "attacked") ? DICE_THROW_MS : 0;
@@ -121,10 +127,10 @@ const PILES = [
   { pile: "zombies", label: "Zumbis" },
 ] as const;
 
-/** The two piles, with what is left in each. */
-function Piles({ decks }: { decks: HostView["decks"] }) {
+/** The two piles, with what is left in each. `beside`: one over the other, to leave the height to the map. */
+function Piles({ decks, beside }: { decks: HostView["decks"]; beside: boolean }) {
   return (
-    <ul className="flex shrink-0 justify-center gap-[1.5rem]">
+    <ul className={cn("flex shrink-0 justify-center gap-[1.5rem]", beside && "flex-col")}>
       {PILES.map(({ pile, label }) => (
         <li
           key={pile}
@@ -156,16 +162,19 @@ export default function UltimaSireneHost({
   if (view.phase === "final") return <Final view={view} players={players} />;
 
   const seen = beforeCards(held, waiting);
+  const tall = isTall(layoutOf(view));
   return (
     <div className="flex h-[calc(100dvh-9.25rem)] min-h-0 items-stretch gap-[1rem] text-white">
       <div className="relative flex min-w-0 flex-1 flex-col gap-[0.4rem]">
-        <MapView
-          view={seen}
-          players={players}
-          horde={rolling ? [] : horde}
-          shown={[notice, arrival].filter((e) => e !== null)}
-        />
-        <Piles decks={view.decks} />
+        <div className={cn("flex min-h-0 flex-1 gap-[0.4rem]", tall ? "flex-row-reverse" : "flex-col")}>
+          <MapView
+            view={seen}
+            players={players}
+            horde={rolling ? [] : horde}
+            shown={[notice, arrival].filter((e) => e !== null)}
+          />
+          <Piles decks={view.decks} beside={tall} />
+        </div>
         {notice && !isCardDraw(notice) && <Notice notice={notice} players={players} />}
         <CardDraws
           draw={notice && isCardDraw(notice) ? notice : null}
@@ -174,6 +183,7 @@ export default function UltimaSireneHost({
           entrances={view.entrances}
           players={players}
         />
+        {view.determination && <Determination view={view} players={players} />}
       </div>
       <SidePanel view={seen} players={players} />
     </div>

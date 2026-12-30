@@ -6,8 +6,9 @@ import type { PanelProps } from "./controller-props";
 import type { Result } from "./types";
 
 const RESULTS: Readonly<Record<Result, { title: string; text: string }>> = {
-  won: { title: "Vocês venceram!", text: "Missão cumprida, e todos escaparam da cidade." },
+  won: { title: "Vocês venceram!", text: "Missão cumprida: o grupo escapou da cidade." },
   all_down: { title: "Derrota", text: "Todos os sobreviventes caíram." },
+  too_few: { title: "Derrota", text: "Sobrou menos da metade do grupo: o ônibus não parte." },
 };
 
 export function Final({ view, me }: PanelProps) {

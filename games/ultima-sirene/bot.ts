@@ -1,6 +1,6 @@
 /**
- * Bots, made for testing alone: simple teammates that fight, revive, heal, bring the parts and hold
- * the radio. They read only what a phone gets (`Actions`, own items) and what is on the table.
+ * Bots, made for testing alone: simple teammates that fight, revive, heal, bring the mission items and
+ * finish the mission. They read only what a phone gets (`Actions`, own items) and what is on the table.
  */
 import { between, rollOnce, type BotPlan } from "@party-games/game-sdk";
 import {
@@ -10,9 +10,11 @@ import {
   isWeapon,
   WEAPONS,
   ZOMBIES,
+  SAMPLE_KINDS,
   type ItemKind,
+  type PerkId,
 } from "./constants";
-import { costs, doorBetween, isPassable, isSearchable, neighbors, RADIO_PLACE, type PlaceId } from "./map";
+import { costs, doorBetween, isPassable, isSearchable, MISSIONS, neighbors, type PlaceId } from "./map";
 import { buildActions } from "./options";
 import type { Actions, AttackTarget, Input, Item, State, Survivor } from "./types";
 import { standing, survivorOf, zombiesAt, type Ctx } from "./world";
@@ -97,10 +99,25 @@ function nearestStock(state: State, s: Survivor): PlaceId | undefined {
   );
 }
 
-/** Where this bot should be: at the gate in the end, with who is down, looking for a weapon, at a part or at the radio. */
+/** Mission "sample": the nearest zombie that still has a sample to give. */
+function nearestPrey(state: State, s: Survivor): PlaceId | undefined {
+  if (state.mission !== "sample") return undefined;
+  const wanted = SAMPLE_KINDS.filter((kind) => !state.progress.samples.includes(kind));
+  const away = costs(state.layout, s.place, () => 1);
+  return best(
+    state.zombies.filter((z) => wanted.some((kind) => kind === z.kind)),
+    (z) => -(away.get(z.place) ?? Infinity),
+  )?.place;
+}
+
+/**
+ * Where this bot should be: at the gate in the end, with who is down, looking for a weapon, at a mission
+ * item, or where the mission ends.
+ */
 export function goalOf(state: State, isBot: (id: string) => boolean, s: Survivor): PlaceId {
+  const { objective, total } = MISSIONS[state.mission];
   if (state.progress.escape && state.gate) return state.gate;
-  if (s.items.some((i) => isMissionItem(i.kind))) return RADIO_PLACE;
+  if (s.items.some((i) => isMissionItem(i.kind))) return objective;
   const bots = standing(state).filter((o) => isBot(o.playerId) && !o.items.some((i) => isMissionItem(i.kind)));
   const down = state.survivors.filter((o) => o.status === "down");
   for (const fallen of down) {
@@ -108,14 +125,20 @@ export function goalOf(state: State, isBot: (id: string) => boolean, s: Survivor
     const nearest = best(bots, (o) => -(away.get(o.place) ?? Infinity));
     if (nearest === s) return fallen.place;
   }
-  if (state.progress.broadcast) return RADIO_PLACE;
+  if (state.progress.installed >= total) return objective;
   const stock = unarmed(s) ? nearestStock(state, s) : undefined;
   if (stock) return stock;
   const parts = state.layout.places.flatMap((place) =>
     (state.floor[place] ?? []).filter((i) => isMissionItem(i.kind)).map(() => place),
   );
-  return parts[bots.indexOf(s) % Math.max(1, parts.length)] ?? RADIO_PLACE;
+  const part = parts[bots.indexOf(s) % Math.max(1, parts.length)];
+  if (part) return part;
+  // Nothing to hunt yet: better weapons meanwhile.
+  const idle = state.mission === "sample" && s.items.length < ENOUGH_ITEMS ? nearestStock(state, s) : undefined;
+  return nearestPrey(state, s) ?? idle ?? objective;
 }
+
+const choosePerk = (s: Survivor): PerkId => (s.health <= HURT ? "health" : "dice");
 
 /** Next place on the cheapest way, going around zombies when it is worth it. */
 function nextPlace(state: State, from: PlaceId, to: PlaceId): PlaceId | undefined {
@@ -144,14 +167,17 @@ function drinkInput(s: Survivor, actions: Actions): Input | null {
 
 /** Shuts everybody in during the transmission. */
 function closeInput(state: State, s: Survivor, actions: Actions): Input | null {
-  if (!state.progress.broadcast || state.progress.escape || s.place !== RADIO_PLACE) return null;
-  if (standing(state).some((o) => o.place !== RADIO_PLACE)) return null;
+  const { objective } = MISSIONS.radio;
+  if (!state.progress.broadcast || state.progress.escape || s.place !== objective) return null;
+  if (standing(state).some((o) => o.place !== objective)) return null;
   const door = actions.doors.find((d) => d.what === "close" && d.blocked === null);
   return door ? { type: "close", door: door.door } : null;
 }
 
 export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
   if (state.phase === "order") return state.order.waiting.includes(s.playerId) ? { type: "roll" } : null;
+  if (state.determination)
+    return state.determination.waiting.includes(s.playerId) ? { type: "perk", perk: choosePerk(s) } : null;
   const offer = state.offers.find((o) => o.toId === s.playerId);
   if (state.phase !== "survivors" || s.status !== "standing") return null;
   if (offer) return { type: "answer", offer: offer.id, accept: true };
@@ -178,6 +204,8 @@ export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
     healInput(state, s, actions) ??
     attackInput(s, actions) ??
     (part ? { type: part.what, item: part.item } : null) ??
+    (actions.research?.blocked === null ? { type: "research" } : null) ??
+    (actions.depart?.blocked === null ? { type: "depart" } : null) ??
     (search ? { type: "search" } : null) ??
     walkInput(state, s, actions, goalOf(state, ctx.isBot, s)) ??
     closeInput(state, s, actions) ??
@@ -187,7 +215,7 @@ export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
 
 /** A card just drawn is still being shown on the TV. */
 const showingCard = (state: State): boolean =>
-  state.log.slice(-2).some((e) => e.type === "zombie_card" || e.type === "searched");
+  state.log.slice(-3).some((e) => e.type === "zombie_card" || e.type === "event" || e.type === "searched");
 
 export function decideBot(state: State, ctx: Ctx, botId: string): BotPlan<Input> | null {
   const survivor = survivorOf(state, botId);

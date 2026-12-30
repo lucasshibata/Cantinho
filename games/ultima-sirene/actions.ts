@@ -9,35 +9,48 @@ import {
   ACTION_NOISE,
   ALARM,
   BANDAGE_HEAL,
+  BLACKOUT_SEARCH_COST,
   CLOSED_DOOR_HP,
   ENERGY_DRINK,
   ESCAPE_COST,
   FIST_ID,
+  FOG_RANGE,
   INVENTORY_SLOTS,
   isMissionItem,
   isWeapon,
   MEDKIT_HEAL,
   MOLOTOV,
   REINFORCED_DOOR_HP,
+  RESEARCHES,
   REVIVED_HEALTH,
+  WATCH_NOISE,
   WEAPONS,
   type WeaponKind,
 } from "./constants";
-import { costs, doorBetween, isPassable, isSearchable, MISSIONS, neighbors, RADIO_PLACE, walkDistances, type DoorId, type PlaceId } from "./map";
+import { costs, doorBetween, isPassable, isSearchable, MISSIONS, neighbors, walkDistances, type DoorId, type PlaceId } from "./map";
+import { choosePerk, startDetermination } from "./determination";
+import { answerTakeover } from "./takeover";
 import type { Input, Item, State, Survivor } from "./types";
 import {
   addNoise,
+  crewNeeded,
   dropItem,
   discardItem,
   drawItem,
+  finish,
+  hasEvent,
+  isHere,
   itemOf,
   keepFound,
   log,
   maxCharges,
+  muffled,
+  nextEvent,
   receiveItem,
   refuseOffer,
   removeItem,
   reveal,
+  standing,
   standingAt,
   survivorOf,
   zombiesAt,
@@ -68,11 +81,12 @@ const NO_ITEM = "Você não tem esse item";
 
 /* Common */
 
-/** Standing, in the phase of the survivors. */
+/** Standing, in the phase of the survivors, with nothing to wait for. */
 export function presenceError(state: State, s: Survivor): string | null {
   if (state.phase !== "survivors") return NOT_NOW;
   if (s.status === "down") return "Você está caído";
   if (s.status === "dead") return "Seu sobrevivente morreu";
+  if (state.determination) return "Esperem as escolhas da Determinação";
   return null;
 }
 
@@ -104,8 +118,8 @@ export function moveError(state: State, s: Survivor, to: PlaceId): string | null
 
 export type DoorAction = "open" | "close" | "reinforce";
 
-export const openNoise = (s: Survivor): number =>
-  s.items.some((i) => i.kind === "crowbar") ? 0 : ACTION_NOISE.open;
+export const openNoise = (state: State, s: Survivor): number =>
+  s.items.some((i) => i.kind === "crowbar") ? 0 : muffled(state, ACTION_NOISE.open);
 
 export function doorError(state: State, s: Survivor, id: DoorId, what: DoorAction): string | null {
   const error = actorError(state, s);
@@ -142,7 +156,7 @@ function doorAction(state: State, ctx: Ctx, s: Survivor, id: DoorId, what: DoorA
   if (!door) return;
   s.energy -= ACTION_COST[what];
   if (what === "open") {
-    const noise = openNoise(s);
+    const noise = openNoise(state, s);
     door.state = "open";
     door.hp = Math.min(door.hp, CLOSED_DOOR_HP);
     addNoise(state, s.place, noise, s);
@@ -152,7 +166,7 @@ function doorAction(state: State, ctx: Ctx, s: Survivor, id: DoorId, what: DoorA
     spendPlanks(state, s);
     door.state = "reinforced";
     door.hp = REINFORCED_DOOR_HP;
-    addNoise(state, s.place, ACTION_NOISE.reinforce, s);
+    addNoise(state, s.place, muffled(state, ACTION_NOISE.reinforce), s);
   }
   const done = { open: "opened", close: "closed", reinforce: "reinforced" } as const;
   log(state, { type: "door", playerId: s.playerId, door: id, what: done[what] });
@@ -162,7 +176,11 @@ function doorAction(state: State, ctx: Ctx, s: Survivor, id: DoorId, what: DoorA
 /* Search */
 
 /** Lúcia searches without a sound. */
-export const searchNoise = (s: Survivor): number => (s.character === "lucia" ? 0 : ACTION_NOISE.search);
+export const searchNoise = (state: State, s: Survivor): number =>
+  s.character === "lucia" ? 0 : muffled(state, ACTION_NOISE.search);
+
+export const searchCost = (state: State): number =>
+  hasEvent(state, "blackout") ? BLACKOUT_SEARCH_COST : ACTION_COST.search;
 
 export function searchError(state: State, s: Survivor): string | null {
   const error = actorError(state, s);
@@ -171,13 +189,13 @@ export function searchError(state: State, s: Survivor): string | null {
   if (s.searched.includes(s.place)) return "Você já vasculhou este lugar";
   if (hasZombies(state, s.place)) return "Há zumbis aqui";
   if (state.itemDeck.length + state.itemDiscard.length === 0) return "O monte de itens acabou";
-  return energyError(s, ACTION_COST.search);
+  return energyError(s, searchCost(state));
 }
 
 function search(state: State, ctx: Ctx, s: Survivor): void {
-  s.energy -= ACTION_COST.search;
+  s.energy -= searchCost(state);
   s.searched.push(s.place);
-  addNoise(state, s.place, searchNoise(s), s);
+  addNoise(state, s.place, searchNoise(state, s), s);
   const first = drawItem(state, ctx);
   if (!first) return;
   const second = s.items.some((i) => i.kind === "flashlight") ? drawItem(state, ctx) : undefined;
@@ -192,8 +210,9 @@ function search(state: State, ctx: Ctx, s: Survivor): void {
 /** Places within the range of the weapon that have zombies, in the order of the map. */
 export function attackPlaces(state: State, s: Survivor, weapon: Item): PlaceId[] {
   if (!isWeapon(weapon.kind)) return [];
-  const { minRange, range } = WEAPONS[weapon.kind];
-  const distances = walkDistances(state.layout, state.doors, s.place);
+  const { minRange } = WEAPONS[weapon.kind];
+  const range = hasEvent(state, "fog") ? Math.min(WEAPONS[weapon.kind].range, FOG_RANGE) : WEAPONS[weapon.kind].range;
+  const distances = walkDistances(state.layout, state.doors, s.place, range);
   return state.layout.places.filter((place) => {
     const distance = distances.get(place);
     return distance !== undefined && distance >= minRange && distance <= range && hasZombies(state, place);
@@ -228,7 +247,7 @@ export function reloadable(s: Survivor, kind: Item["kind"]): number[] {
 /** Where the molotov and the alarm clock can go. */
 export function throwPlaces(state: State, s: Survivor, kind: Item["kind"]): PlaceId[] {
   const range = kind === "molotov" ? MOLOTOV.range : kind === "alarm" ? ALARM.range : -1;
-  const distances = walkDistances(state.layout, state.doors, s.place);
+  const distances = walkDistances(state.layout, state.doors, s.place, range);
   return state.layout.places.filter((place) => (distances.get(place) ?? Infinity) <= range);
 }
 
@@ -270,7 +289,7 @@ function use(state: State, ctx: Ctx, s: Survivor, input: Extract<Input, { type: 
     if (item.kind === "molotov") molotov(state, s, item, place);
     else {
       discardItem(state, s, item.id);
-      addNoise(state, place, ALARM.noise);
+      addNoise(state, place, muffled(state, ALARM.noise));
       log(state, { type: "alarm", playerId: s.playerId, place });
     }
   } else {
@@ -300,7 +319,7 @@ export function giveError(state: State, s: Survivor): string | null {
 export function receiverError(state: State, ctx: Ctx, s: Survivor, toId: string): string | null {
   const to = survivorOf(state, toId);
   if (!to || to === s || to.status !== "standing" || to.place !== s.place) return "Essa pessoa não está aqui";
-  if (!ctx.isConnected(toId)) return "Está desconectado";
+  if (!isHere(state, ctx, toId)) return "Está desconectado";
   if (to.pending) return "Está escolhendo um item";
   if (to.items.length >= INVENTORY_SLOTS) return "Mochila cheia";
   return null;
@@ -363,26 +382,79 @@ export function takeError(state: State, s: Survivor, itemId: number): string | n
   return energyError(s, ACTION_COST.mission);
 }
 
+const DELIVER_WHERE = {
+  radio: "Instale no Estúdio da Rádio",
+  bus: "Entregue no ônibus, na Praça Central",
+  sample: "Entregue na Recepção do Hospital",
+} as const;
+
 export function installError(state: State, s: Survivor, itemId: number): string | null {
   const error = actorError(state, s);
   if (error) return error;
   const item = itemOf(s, itemId);
   if (!item || !isMissionItem(item.kind)) return NO_ITEM;
-  if (s.place !== RADIO_PLACE) return "Instale no Estúdio da Rádio";
+  if (s.place !== MISSIONS[state.mission].objective) return DELIVER_WHERE[state.mission];
   if (hasZombies(state, s.place)) return "Há zumbis aqui";
   return energyError(s, ACTION_COST.mission);
 }
 
-function install(state: State, s: Survivor, itemId: number): void {
+function install(state: State, ctx: Ctx, s: Survivor, itemId: number): void {
   const item = removeItem(s, itemId);
   if (!item) return;
+  const { total, deliverNoise } = MISSIONS[state.mission];
   s.energy -= ACTION_COST.mission;
   state.progress.installed++;
+  addNoise(state, s.place, muffled(state, deliverNoise), s);
   log(state, { type: "mission_item", playerId: s.playerId, what: "installed", item: item.kind, place: s.place });
-  if (state.progress.installed === MISSIONS[state.mission].items.length) {
+  if (state.mission === "radio" && state.progress.installed === total) {
     state.progress.broadcast = { from: state.round + 1, held: 0 };
     log(state, { type: "broadcast", what: "started" });
   }
+  if (state.progress.installed === 1) startDetermination(state, ctx);
+}
+
+/** Everything was delivered and the survivor is where the mission ends. */
+export const canConclude = (state: State, s: Survivor): boolean =>
+  s.place === MISSIONS[state.mission].objective && state.progress.installed >= MISSIONS[state.mission].total;
+
+export function researchError(state: State, s: Survivor): string | null {
+  const error = actorError(state, s);
+  if (error) return error;
+  if (state.mission !== "sample" || !canConclude(state, s) || state.progress.escape) return NOT_NOW;
+  if (hasZombies(state, s.place)) return "Há zumbis aqui";
+  if (s.researched) return "Você já pesquisou nesta rodada";
+  return energyError(s, ACTION_COST.research);
+}
+
+function research(state: State, s: Survivor): void {
+  s.energy -= ACTION_COST.research;
+  s.researched = true;
+  state.progress.research++;
+  addNoise(state, s.place, muffled(state, ACTION_NOISE.research), s);
+  log(state, { type: "research", playerId: s.playerId, done: state.progress.research });
+  if (state.progress.research >= RESEARCHES) state.progress.escape = true;
+}
+
+export function departError(state: State, s: Survivor): string | null {
+  const error = actorError(state, s);
+  if (error) return error;
+  if (state.mission !== "bus" || !canConclude(state, s)) return NOT_NOW;
+  if (hasZombies(state, s.place)) return "Há zumbis aqui";
+  const crew = standing(state);
+  if (crew.some((o) => o.place !== s.place)) return "Todos os que estão de pé precisam estar no ônibus";
+  const needed = crewNeeded(state);
+  if (crew.length < needed) return `Faltam pessoas de pé no ônibus: são precisas ${needed}`;
+  return energyError(s, ACTION_COST.mission);
+}
+
+/** Who is down somewhere else when the bus leaves. */
+export const leftBehind = (state: State, s: Survivor): string[] =>
+  state.survivors.filter((o) => o.status === "down" && o.place !== s.place).map((o) => o.playerId);
+
+/** Who died helps from afar, once per round, whoever has the turn. */
+export function watchError(state: State, s: Survivor): string | null {
+  if (s.status !== "dead" || state.phase !== "survivors" || state.determination) return NOT_NOW;
+  return s.watched ? "Você já ajudou nesta rodada" : null;
 }
 
 export function dropError(state: State, s: Survivor, itemId: number): string | null {
@@ -501,7 +573,7 @@ export function act(state: State, ctx: Ctx, s: Survivor, input: Input): string |
     }
     case "install": {
       const error = installError(state, s, input.item);
-      if (!error) install(state, s, input.item);
+      if (!error) install(state, ctx, s, input.item);
       return error;
     }
     case "drop": {
@@ -525,7 +597,7 @@ export function act(state: State, ctx: Ctx, s: Survivor, input: Input): string |
       const error = shoutError(state, s);
       if (error) return error;
       s.energy -= ACTION_COST.shout;
-      addNoise(state, s.place, ACTION_NOISE.shout, s);
+      addNoise(state, s.place, muffled(state, ACTION_NOISE.shout), s);
       log(state, { type: "shouted", playerId: s.playerId, place: s.place });
       return null;
     }
@@ -535,7 +607,7 @@ export function act(state: State, ctx: Ctx, s: Survivor, input: Input): string |
       if (!decoyPlaces(state, s).includes(input.place)) return "Longe demais";
       s.decoyed = true;
       // Not counted as noise of Caíque, so the zombies don't bite them first for it.
-      addNoise(state, input.place, ABILITY.decoy.noise);
+      addNoise(state, input.place, muffled(state, ABILITY.decoy.noise));
       log(state, { type: "decoy", playerId: s.playerId, place: input.place });
       return null;
     }
@@ -544,7 +616,43 @@ export function act(state: State, ctx: Ctx, s: Survivor, input: Input): string |
       if (!error) s.done = true;
       return error;
     }
+    case "research": {
+      const error = researchError(state, s);
+      if (!error) research(state, s);
+      return error;
+    }
+    case "depart": {
+      const error = departError(state, s);
+      if (error) return error;
+      s.energy -= ACTION_COST.mission;
+      log(state, { type: "departed", playerId: s.playerId });
+      finish(state, ctx, "won");
+      return null;
+    }
+    case "perk":
+      return choosePerk(state, s, input.perk);
+    case "watch": {
+      const error = watchError(state, s);
+      if (error) return error;
+      if (!state.layout.places.includes(input.place)) return "Esse local não existe neste mapa";
+      s.watched = true;
+      addNoise(state, input.place, WATCH_NOISE);
+      log(state, { type: "watched", playerId: s.playerId, place: input.place });
+      return null;
+    }
+    case "peek": {
+      const error = watchError(state, s);
+      if (error) return error;
+      s.watched = true;
+      s.peeked = nextEvent(state, ctx) ?? null;
+      log(state, { type: "peeked", playerId: s.playerId });
+      return null;
+    }
+    case "takeover":
+      return answerTakeover(state, ctx, s.playerId, input.targetId, input.accept);
     case "mission":
+    case "map":
+    case "difficulty":
     case "character":
     case "start":
     case "roll":

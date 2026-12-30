@@ -4,7 +4,7 @@ import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
 import { ZOMBIES, isMissionItem } from "./constants";
 import { boxStyle, carBox } from "./city-art";
-import { ItemGlyph, ZombieGlyph } from "./glyphs";
+import { ItemGlyph, ObjectiveGlyph, ZombieGlyph } from "./glyphs";
 import { Face, playerOf } from "./host-common";
 import {
   GATE_TILE,
@@ -19,9 +19,10 @@ import {
   isSearchable,
   isStreet,
   placeOf,
-  RADIO_PLACE,
+  MISSIONS,
   type Box,
   type Layout,
+  type MissionId,
   type Side,
 } from "./map";
 import { ZOMBIE_COLORS } from "./theme";
@@ -154,7 +155,9 @@ function Badges({
   dark,
   searched,
   layout,
+  mission,
 }: {
+  mission: MissionId;
   info: PlaceInfo;
   dark: boolean;
   searched: boolean;
@@ -169,9 +172,9 @@ function Badges({
           <Icon name="question" label="Ninguém entrou ainda" />
         </span>
       )}
-      {info.id === RADIO_PLACE && (
+      {info.id === MISSIONS[mission].objective && (
         <span className={cn(BADGE, "bg-pop-cyan text-[1.6rem] text-ink")}>
-          <Icon name="signal" label="Instalar as peças aqui" />
+          <ObjectiveGlyph mission={mission} />
         </span>
       )}
       {info.noise > 0 && (
@@ -229,6 +232,7 @@ function FloorItems({ info, size }: { info: PlaceInfo; size: PlaceSize }) {
 }
 
 interface PlaceProps {
+  mission: MissionId;
   info: PlaceInfo;
   layout: Layout;
   box: Box;
@@ -268,6 +272,7 @@ function besideBlock(layout: Layout, box: Box, side: Side) {
  * picture and the outline, streets by the crosswalks.
  */
 export function PlaceTile({
+  mission,
   info,
   layout,
   box,
@@ -324,7 +329,7 @@ export function PlaceTile({
         )}
         style={side ? besideBlock(layout, room, side) : boxStyle(layout, box)}
       >
-        <Badges info={info} dark={dark} searched={searched} layout={layout} />
+        <Badges info={info} dark={dark} searched={searched} layout={layout} mission={mission} />
         {here.map((s) => (
           <SurvivorChip
             key={s.playerId}

@@ -19,7 +19,7 @@ import {
   type AttackSheet,
   type Sheet,
 } from "./controller-logic";
-import { MISSIONS, type PlaceId } from "./map";
+import { layoutOf, type PlaceId } from "./map";
 import type { PanelProps } from "./controller-props";
 import { Action, Cost, SheetFrame } from "./controller-ui";
 import { ItemGlyph, ZombieGlyph } from "./glyphs";
@@ -60,7 +60,7 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
   const items = [...(mySurvivor(view, me.id)?.items ?? []), FIST];
   const attacks = view.actions?.attacks ?? [];
   const weapon = items.find((i) => i.id === sheet.item);
-  const { layout } = MISSIONS[view.mission];
+  const layout = layoutOf(view);
   const from = mySurvivor(view, me.id)?.place;
   const where = (place: PlaceId) => (from ? whereText(layout, from, place) : "");
   const attack = attacks.find((a) => a.item === sheet.item);

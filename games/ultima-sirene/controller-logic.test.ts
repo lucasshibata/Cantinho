@@ -17,7 +17,7 @@ import {
   type AttackEntry,
   type AttackSheet,
 } from "./controller-logic";
-import { MISSIONS, doorIds, type Door, type PlaceId, type Side } from "./map";
+import { MAPS, doorIds, type Door, type PlaceId, type Side } from "./map";
 import type {
   Actions,
   AttackTarget,
@@ -28,7 +28,7 @@ import type {
   Zombie,
 } from "./types";
 
-const layout = MISSIONS.radio.layout;
+const layout = MAPS.grid.layout;
 
 const zombie = (id: number, place: PlaceId, health = 1): Zombie => ({
   id,
@@ -52,6 +52,8 @@ const survivor = (playerId: string, extra: Partial<SurvivorInfo> = {}): Survivor
   nextLevelXp: 4,
   done: false,
   searched: [],
+  perk: null,
+  controlledBy: null,
   stats: { kills: 0, damageTaken: 0, revives: 0, noise: 0 },
   ...extra,
 });
@@ -79,6 +81,8 @@ function actions(targets: AttackTarget[], extra: Partial<Actions> = {}): Actions
     shout: option(),
     decoy: null,
     mission: [],
+    research: null,
+    depart: null,
     ...extra,
   };
 }
@@ -91,6 +95,8 @@ function view(extra: Partial<PlayerView> = {}): PlayerView {
   return {
     phase: "survivors",
     mission: "radio",
+    map: "grid",
+    difficulty: "normal",
     picks: [],
     survivors: [survivor("me"), survivor("ana")],
     round: 1,
@@ -103,7 +109,14 @@ function view(extra: Partial<PlayerView> = {}): PlayerView {
     entrances: ["s1-0"],
     doors,
     zombies: [],
-    progress: { id: "radio", installed: 0, broadcast: null, escape: false },
+    progress: { id: "radio", installed: 0, broadcast: null, samples: [], research: 0, escape: false },
+    event: null,
+    determination: null,
+    crewNeeded: 1,
+    actingAs: "a",
+    perkFor: null,
+    watch: null,
+    takeovers: [],
     hordeStep: null,
     result: null,
     stepSeq: 1,

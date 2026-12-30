@@ -1,9 +1,11 @@
 /** The door of the rules: reading inputs, applying them and the clock. */
 import { act, moveError, moveCost } from "./actions";
-import { ABSENT_SKIP_MS, CHARACTERS, type CharacterId } from "./constants";
+import { ABSENT_SKIP_MS, CHARACTERS, DIFFICULTIES, PERKS, type CharacterId, type Difficulty, type PerkId } from "./constants";
+import { settlePerks } from "./determination";
 import { nextHordeStep, startHorde } from "./horde";
-import { chooseMission, startMatch, startRounds } from "./match";
-import { doorIds, MISSIONS, isPlaceId, neighbors, type DoorId, type MissionId, type PlaceId } from "./map";
+import { chooseDifficulty, chooseMap, chooseMission, startMatch, startRounds } from "./match";
+import { doorIds, MAPS, MISSIONS, isPlaceId, neighbors, type DoorId, type MapId, type MissionId, type PlaceId } from "./map";
+import { actorOf, endControl } from "./takeover";
 import { nextTurn, rollFor, settleOrder } from "./turns";
 import type { Input, State } from "./types";
 import {
@@ -21,7 +23,7 @@ import {
 
 export type Outcome = { ok: true } | { ok: false; error: string };
 
-const DOOR_IDS = new Set<string>(Object.values(MISSIONS).flatMap((m) => doorIds(m.layout)));
+const DOOR_IDS = new Set<string>(Object.values(MAPS).flatMap((m) => doorIds(m.layout)));
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -30,6 +32,10 @@ const isName = (value: unknown): value is string => typeof value === "string" &&
 const isPlace = (value: unknown): value is PlaceId => typeof value === "string" && isPlaceId(value);
 const isDoor = (value: unknown): value is DoorId => typeof value === "string" && DOOR_IDS.has(value);
 const isMission = (value: unknown): value is MissionId => typeof value === "string" && Object.hasOwn(MISSIONS, value);
+const isMap = (value: unknown): value is MapId => typeof value === "string" && Object.hasOwn(MAPS, value);
+const isDifficulty = (value: unknown): value is Difficulty =>
+  typeof value === "string" && Object.hasOwn(DIFFICULTIES, value);
+const isPerk = (value: unknown): value is PerkId => typeof value === "string" && Object.hasOwn(PERKS, value);
 const isCharacter = (value: unknown): value is CharacterId =>
   typeof value === "string" && Object.hasOwn(CHARACTERS, value);
 
@@ -61,7 +67,20 @@ export function parseInput(raw: unknown): Input | null {
     case "shout":
     case "roll":
     case "end_turn":
+    case "research":
+    case "depart":
+    case "peek":
       return { type };
+    case "map":
+      return isMap(raw.map) ? { type, map: raw.map } : null;
+    case "difficulty":
+      return isDifficulty(raw.difficulty) ? { type, difficulty: raw.difficulty } : null;
+    case "perk":
+      return isPerk(raw.perk) ? { type, perk: raw.perk } : null;
+    case "takeover":
+      return isName(raw.targetId) && typeof raw.accept === "boolean"
+        ? { type, targetId: raw.targetId, accept: raw.accept }
+        : null;
     case "mission":
       return isMission(raw.mission) ? { type, mission: raw.mission } : null;
     case "character":
@@ -91,6 +110,7 @@ export function parseInput(raw: unknown): Input | null {
         ? { type, offer: raw.offer, accept: raw.accept }
         : null;
     case "decoy":
+    case "watch":
       return isPlace(raw.place) ? { type, place: raw.place } : null;
     case "revive":
       return isName(raw.targetId) ? { type, targetId: raw.targetId } : null;
@@ -99,10 +119,13 @@ export function parseInput(raw: unknown): Input | null {
   }
 }
 
-/** When the turn of a disconnected player ends, counted from the later of the drop and the turn; null for who is here. */
+/**
+ * When the turn of a disconnected player ends, counted from the later of the drop and the turn; null
+ * for who is here, or has somebody playing for them.
+ */
 const skipAt = (state: State, playerId: string): number | null => {
   const since = state.absent[playerId];
-  return since === undefined ? null : Math.max(since, state.turnStartedAt) + ABSENT_SKIP_MS;
+  return since === undefined || state.controls[playerId] !== undefined ? null : Math.max(since, state.turnStartedAt) + ABSENT_SKIP_MS;
 };
 
 /** With no person around, no turn is skipped (a table of bots, in tests, goes on). */
@@ -133,7 +156,7 @@ function endTurn(state: State, ctx: Ctx): void {
 
 /** Passes the turn when who has it is done, spent, no longer standing or gone for too long. */
 function checkTurn(state: State, ctx: Ctx): void {
-  if (state.phase !== "survivors") return;
+  if (state.phase !== "survivors" || state.determination) return;
   const s = survivorOf(state, state.turn ?? "");
   const at = s ? skipAt(state, s.playerId) : null;
   const gone = at !== null && at <= ctx.now && someoneIsHere(state, ctx);
@@ -143,8 +166,18 @@ function checkTurn(state: State, ctx: Ctx): void {
 /** After any change. */
 function settle(state: State, ctx: Ctx): void {
   if (state.phase !== "survivors") return;
+  settlePerks(state, ctx);
   sweepOffers(state);
   if (!checkDefeat(state, ctx) && !checkEscape(state, ctx)) checkTurn(state, ctx);
+}
+
+/** `setup`. False when the input chooses something else. */
+function configure(state: State, input: Input): boolean {
+  if (input.type === "mission") chooseMission(state, input.mission);
+  else if (input.type === "map") chooseMap(state, input.map);
+  else if (input.type === "difficulty") chooseDifficulty(state, input.difficulty);
+  else return false;
+  return true;
 }
 
 const refuse = (error: string): Outcome => ({ ok: false, error });
@@ -156,9 +189,9 @@ function applySetup(state: State, playerId: string, input: Input, ctx: Ctx): Out
     startMatch(state, ctx);
     return { ok: true };
   }
-  if (input.type === "mission") {
-    if (ctx.configurerId !== playerId) return refuse("Só o VIP escolhe a missão");
-    chooseMission(state, input.mission);
+  if (input.type === "mission" || input.type === "map" || input.type === "difficulty") {
+    if (ctx.configurerId !== playerId) return refuse("Só o VIP escolhe a partida");
+    configure(state, input);
     return { ok: true };
   }
   if (input.type !== "character") return refuse("A partida ainda não começou");
@@ -172,8 +205,8 @@ function applySetup(state: State, playerId: string, input: Input, ctx: Ctx): Out
 /** A refused input changes nothing. */
 export function applyInput(state: State, playerId: string, input: Input, ctx: Ctx): Outcome {
   if (state.phase === "setup") return applySetup(state, playerId, input, ctx);
-  const survivor = survivorOf(state, playerId);
-  if (!survivor) return refuse("Você não está nesta partida");
+  const survivor = survivorOf(state, actorOf(state, playerId, input));
+  if (!survivor || !survivorOf(state, playerId)) return refuse("Você não está nesta partida");
   if (state.phase === "order") {
     if (input.type !== "roll" || !state.order.waiting.includes(playerId)) return refuse("Espere os outros dados");
     rollFor(state, ctx, playerId);
@@ -185,12 +218,10 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
   return { ok: true };
 }
 
-/** The TV only chooses the mission. */
+/** The TV only chooses the mission, the map and the difficulty. */
 export function applyHostInput(state: State, input: Input): Outcome {
-  if (input.type !== "mission") return refuse("A TV só escolhe a missão");
   if (state.phase !== "setup") return refuse("A partida já começou");
-  chooseMission(state, input.mission);
-  return { ok: true };
+  return configure(state, input) ? { ok: true } : refuse("A TV só escolhe a partida");
 }
 
 /**
@@ -200,6 +231,7 @@ export function applyHostInput(state: State, input: Input): Outcome {
 export function deadline(state: State, now: number): number | null {
   if (state.phase === "setup") return null;
   if (state.phase !== "survivors") return state.endsAt;
+  if (state.determination) return state.determination.endsAt;
   const at = state.turn === null ? null : skipAt(state, state.turn);
   return at !== null && at > now ? at : null;
 }
@@ -216,30 +248,40 @@ export function onTimeout(state: State, ctx: Ctx): void {
     for (const id of [...state.order.waiting]) rollFor(state, ctx, id);
     return;
   }
-  checkTurn(state, ctx);
+  settle(state, ctx);
 }
 
 export function setConnected(state: State, playerId: string, connected: boolean, now: number): void {
   if (connected) {
+    if (state.absent[playerId] !== undefined) {
+      state.backAt[playerId] = now;
+      endControl(state, playerId);
+    }
     Reflect.deleteProperty(state.absent, playerId);
+    Reflect.deleteProperty(state.absentRound, playerId);
     // Somebody is back: a skip that came due with nobody here waits once more.
     const at = state.turn === null ? null : skipAt(state, state.turn);
     if (at !== null && at <= now) state.turnStartedAt = now;
     return;
   }
   state.absent[playerId] ??= now;
+  state.absentRound[playerId] ??= state.round;
+  endControl(state, playerId);
   for (const offer of state.offers.filter((o) => o.toId === playerId)) refuseOffer(state, offer.id);
 }
 
 /** Gone for good: the survivor leaves the city, everything carried stays on the floor. */
 export function removePlayer(state: State, playerId: string, ctx: Ctx): void {
   Reflect.deleteProperty(state.absent, playerId);
+  Reflect.deleteProperty(state.absentRound, playerId);
+  endControl(state, playerId);
   state.picks = state.picks.filter((p) => p.playerId !== playerId);
   const survivor = survivorOf(state, playerId);
   if (!survivor || state.phase === "final") return;
   returnFound(state, survivor);
   putOnFloor(state, survivor.place, ...survivor.items);
   state.survivors.splice(state.survivors.indexOf(survivor), 1);
+  state.crew--;
   state.turnOrder = state.turnOrder.filter((id) => id !== playerId);
   log(state, { type: "left", playerId });
   if (checkDefeat(state, ctx)) return;

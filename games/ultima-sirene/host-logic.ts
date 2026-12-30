@@ -5,28 +5,37 @@ import {
   CARD_SHOW_MS,
   DICE_SHOW_MS,
   energyAt,
+  EVENTS,
   ENERGY_DRINK,
+  isMissionItem,
   ITEMS,
   isWeapon,
   MEDKIT_HEAL,
   MOLOTOV,
+  PERKS,
+  RESEARCHES,
+  SAMPLE_KINDS,
   VEST_ABSORBS,
   WEAPONS,
   ZOMBIES,
+  type EventId,
   type Group,
   type ItemKind,
   type ZombieKind,
 } from "./constants";
 import {
+  borderSides,
   isStreet,
+  MISSIONS,
   placeOf,
   type Box,
   type DoorId,
   type Layout,
+  type MissionId,
   type PlaceId,
   type Side,
 } from "./map";
-import type { HostView, LogEntry, Result, SurvivorInfo, Zombie } from "./types";
+import type { HostView, LogEntry, Result, Zombie } from "./types";
 
 export type NameOf = (playerId: string) => string;
 
@@ -85,8 +94,9 @@ export function zombieCount(counts: Partial<Record<ZombieKind, number>>): string
 const DOOR_VERB = { opened: "abriu", closed: "fechou", reinforced: "reforçou" } as const;
 
 export const RESULT_TEXT: Readonly<Record<Result, { title: string; detail: string }>> = {
-  won: { title: "Sobreviveram!", detail: "Missão cumprida, e todos escaparam da cidade." },
+  won: { title: "Sobreviveram!", detail: "Missão cumprida: o grupo escapou da cidade." },
   all_down: { title: "A cidade venceu", detail: "Não sobrou ninguém de pé." },
+  too_few: { title: "O ônibus ficou", detail: "Sobrou menos da metade do grupo: não dá mais para partir." },
 };
 
 /** In the log, `hits` is what a die needs, not how many hit. */
@@ -96,6 +106,25 @@ export const hitCount = (attack: { dice: readonly number[]; hits: number }): num
 /** The horde comes in by "A", "B"...: the same letters as in the blocks of the map. */
 export const entranceLetter = (entrances: readonly PlaceId[], place: PlaceId): string =>
   String.fromCharCode(65 + Math.max(0, entrances.indexOf(place)));
+
+/** What the card of the round does, with what it drew. */
+export function roundEventText(event: EventId, place: PlaceId | null, entrances: readonly PlaceId[]): string {
+  if (!place) return EVENTS[event].text;
+  const entrance = entranceLetter(entrances, place);
+  switch (event) {
+    case "box":
+      return `Uma Bandagem e uma Munição apareceram ${atPlace(place)}.`;
+    case "roadblock":
+      return `A entrada ${entrance} está fechada: os grupos vêm pelas outras.`;
+    case "cry":
+      return `Um Gritador chega pela entrada ${entrance}, além dos grupos.`;
+    default:
+      return EVENTS[event].text;
+  }
+}
+
+/** "instalou" only for the parts of the radio. */
+const deliveredVerb = (item: ItemKind): string => (item === "antenna" ? "instalou" : "entregou");
 
 /** One sentence (pt-BR) for the feed and the notices; null for what needs none. */
 export function eventText(
@@ -149,7 +178,7 @@ export function eventText(
     case "decoy":
       return `${nameOf(e.playerId)} fez barulho ${atPlace(e.place)}`;
     case "mission_item":
-      return `${nameOf(e.playerId)} ${e.what === "took" ? "pegou" : "instalou"} ${ITEMS[e.item].name} ${atPlace(e.place)}`;
+      return `${nameOf(e.playerId)} ${e.what === "took" ? "pegou" : deliveredVerb(e.item)} ${ITEMS[e.item].name} ${atPlace(e.place)}`;
     case "broadcast":
       return e.what === "started"
         ? "A transmissão começou!"
@@ -158,6 +187,26 @@ export function eventText(
           : e.what === "done"
             ? "Transmissão completa! Fujam pela saída!"
             : "Ninguém na rádio: a transmissão recomeça";
+    case "sample":
+      return `O ${ZOMBIES[e.kind].name} deixou uma Amostra ${atPlace(e.place)}`;
+    case "research":
+      return e.done >= RESEARCHES
+        ? "Pesquisa completa! Fujam pela saída!"
+        : `${nameOf(e.playerId)} concluiu a pesquisa ${e.done} de ${RESEARCHES}`;
+    case "departed":
+      return `${nameOf(e.playerId)} deu a partida no ônibus!`;
+    case "event":
+      return `${EVENTS[e.event].name}: ${roundEventText(e.event, e.place, entrances)}`;
+    case "determination":
+      return "Determinação! Cada um escolhe um bônus no celular";
+    case "perk":
+      return `${nameOf(e.playerId)} escolheu ${PERKS[e.perk].name}`;
+    case "watched":
+      return `${nameOf(e.playerId)}, de vigia, fez barulho ${atPlace(e.place)}`;
+    case "peeked":
+      return `${nameOf(e.playerId)}, de vigia, espiou o próximo evento`;
+    case "takeover":
+      return `${nameOf(e.byId)} vai jogar por ${nameOf(e.playerId)}`;
     case "screamed":
       return `Um grito ecoa ${atPlace(e.place)}`;
     case "bitten":
@@ -201,11 +250,11 @@ export function houseOf(place: PlaceId): string {
   return `${article(house)} ${placeOf(house).name}`;
 }
 
-export type CardDraw = Extract<LogEntry, { type: "searched" | "zombie_card" }>;
+export type CardDraw = Extract<LogEntry, { type: "searched" | "zombie_card" | "event" }>;
 
-/** A card drawn by a survivor: it is shown whole, on the TV, in the queue of notices. */
+/** A card drawn by a survivor, or the event of the round: it is shown whole, on the TV, in the queue of notices. */
 export const isCardDraw = (e: LogEntry): e is CardDraw =>
-  e.type === "searched" || (e.type === "zombie_card" && e.reason === "house");
+  e.type === "searched" || e.type === "event" || (e.type === "zombie_card" && e.reason === "house");
 
 /** The cards of the groups that arrive: shown one at a time during the step of the arrival. */
 export const arrivalCards = (events: readonly LogEntry[]) =>
@@ -222,6 +271,8 @@ export function drawCaption(
       title: `${nameOf(e.playerId)} encontrou`,
       detail: e.items.length > 1 ? "Escolhe uma" : null,
     };
+  if (e.type === "event")
+    return { title: "Evento da rodada", detail: null };
   const who = zombieCount(e.zombies);
   return {
     title:
@@ -242,6 +293,10 @@ const NOTICES: ReadonlySet<LogEntry["type"]> = new Set<LogEntry["type"]>([
   "shouted",
   "decoy",
   "mission_item",
+  "sample",
+  "research",
+  "watched",
+  "takeover",
   "leveled",
   "broadcast",
   "fell",
@@ -303,35 +358,51 @@ export function placeSize(pieces: number, [left, top, right, bottom]: Box): Plac
   return fits(PIECE.medium) ? "medium" : "small";
 }
 
-export const holdsAntennas = (survivor: SurvivorInfo): number =>
-  survivor.items.filter((item) => item.kind === "antenna").length;
+const isPart = (item: { kind: ItemKind }): boolean => isMissionItem(item.kind);
 
-export const PARTS = 3;
+/** The words of each mission. */
+const DELIVERY: Readonly<Record<MissionId, { one: string; many: string; where: string; verb: string }>> = {
+  radio: { one: "a Peça de Antena", many: "Peças de Antena", where: "ao Estúdio da Rádio", verb: "instalem" },
+  bus: { one: "o item", many: "itens do ônibus", where: "ao ônibus, na Praça Central", verb: "entreguem" },
+  sample: { one: "a Amostra", many: "Amostras", where: "à Recepção do Hospital", verb: "entreguem" },
+};
+
+type Progress = Pick<HostView, "progress" | "places" | "survivors" | "round" | "gate" | "crewNeeded">;
+
+/** Everything was delivered: how the mission ends. */
+function lastStep({ progress, round, crewNeeded }: Progress): string {
+  if (progress.id === "bus")
+    return `Tudo entregue! Reúnam todos os que estão de pé no ônibus (ao menos ${crewNeeded}) e partam.`;
+  if (progress.id === "sample")
+    return `Pesquisem na Recepção do Hospital: uma vez por pessoa em cada rodada (${progress.research} de ${RESEARCHES}).`;
+  const { broadcast } = progress;
+  if (!broadcast || broadcast.from > round)
+    return "A transmissão começa na próxima rodada. Vão para o Estúdio da Rádio!";
+  return "Mantenham alguém de pé no Estúdio da Rádio até o fim da rodada.";
+}
 
 /** What the group has to do now, in one or two sentences. */
-export function nextStep(
-  view: Pick<HostView, "progress" | "places" | "survivors" | "round" | "gate">,
-): string {
-  const { installed, broadcast, escape } = view.progress;
+export function nextStep(view: Progress): string {
+  const { id, installed, escape, samples } = view.progress;
   if (escape && view.gate)
     return `Missão cumprida! Todos os que estão de pé precisam chegar à saída.`;
-  if (installed >= PARTS) {
-    if (!broadcast || broadcast.from > view.round)
-      return "A transmissão começa na próxima rodada. Vão para o Estúdio da Rádio!";
-    return "Mantenham alguém de pé no Estúdio da Rádio até o fim da rodada.";
-  }
-  const left = view.places.flatMap((p) => p.floor.filter((i) => i.kind === "antenna")).length;
-  const carried = view.survivors.reduce((sum, s) => sum + holdsAntennas(s), 0);
+  if (installed >= MISSIONS[id].total) return lastStep(view);
+  const { one, many, where, verb } = DELIVERY[id];
+  const left = view.places.flatMap((p) => p.floor.filter(isPart)).length;
+  const carried = view.survivors.reduce((sum, s) => sum + s.items.filter(isPart).length, 0);
   if (left > 0) {
-    const pick = left === 1 ? "a Peça de Antena que falta" : `as ${left} Peças de Antena`;
+    const pick = left === 1 ? `${one} que falta` : `${id === "bus" ? "os" : "as"} ${left} ${many}`;
     return carried + installed === 0
       ? `Peguem ${pick}: são os quadros amarelos do mapa.`
-      : `Peguem ${pick} e instalem no Estúdio da Rádio (o símbolo azul).`;
+      : `Peguem ${pick}. Depois levem ${where} (o símbolo azul).`;
   }
-  return carried === 1
-    ? "Levem a peça ao Estúdio da Rádio e instalem."
-    : "Levem as peças ao Estúdio da Rádio e instalem.";
+  if (carried > 0 || id !== "sample") return `Levem o que falta ${where} e ${verb}.`;
+  const missing = SAMPLE_KINDS.filter((kind) => !samples.includes(kind)).map((kind) => `um ${ZOMBIES[kind].name}`);
+  return `Eliminem ${joinNames(missing)}: o primeiro de cada tipo deixa uma Amostra.`;
 }
+
+const joinNames = (names: readonly string[]): string =>
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${names.at(-1)}` : (names[0] ?? "");
 
 export const broadcastText = (held: number): string => `${held} de ${BROADCAST.rounds}`;
 
@@ -347,6 +418,9 @@ const KIND_LABELS: Partial<Record<ItemKind, string>> = {
   vest: "Proteção",
   flashlight: "Equipamento",
   antenna: "Missão",
+  key: "Missão",
+  canister: "Missão",
+  sample: "Missão",
 };
 
 export const itemKindLabel = (kind: ItemKind): string => {
@@ -398,6 +472,11 @@ export function itemFacts(kind: ItemKind, charges?: number | null): string[] {
       return [`Absorve ${charges ?? VEST_ABSORBS}/${VEST_ABSORBS}`, "Usa sozinho"];
     case "flashlight":
       return ["Usa sozinha", "Sem limite"];
+    case "key":
+    case "canister":
+      return ["Leve ao ônibus"];
+    case "sample":
+      return ["Leve ao Hospital"];
     default:
       return ["Leve à rádio"];
   }
@@ -419,19 +498,19 @@ const GATE_AT = 0.14;
 const along = (from: number, to: number): number => Math.min(from + GATE_AT, (from + to) / 2);
 
 /** A corner street touches two borders: the one along its longer side wins. */
-export function gateMark(
-  { columns, rows }: Pick<Layout, "columns" | "rows">,
-  [left, top, right, bottom]: Box,
-): GateMark {
+export function gateMark(layout: Pick<Layout, "columns" | "rows" | "blocks">, box: Box): GateMark {
+  const [left, top, right, bottom] = box;
   const [across, down] = [right - left, bottom - top];
   const [x, y] = [along(left, right), along(top, bottom)];
-  const sides: (GateMark & { length: number; touches: boolean })[] = [
-    { side: "top", x, y: 0, length: across, touches: top <= 0 },
-    { side: "bottom", x, y: rows, length: across, touches: bottom >= rows },
-    { side: "left", x: 0, y, length: down, touches: left <= 0 },
-    { side: "right", x: columns, y, length: down, touches: right >= columns },
-  ];
-  const best = sides.filter((s) => s.touches).sort((a, b) => b.length - a.length)[0];
+  const marks: Record<Side, GateMark & { length: number }> = {
+    top: { side: "top", x, y: top, length: across },
+    bottom: { side: "bottom", x, y: bottom, length: across },
+    left: { side: "left", x: left, y, length: down },
+    right: { side: "right", x: right, y, length: down },
+  };
+  const best = borderSides(layout, box)
+    .map((side) => marks[side])
+    .sort((a, b) => b.length - a.length)[0];
   return best ? { side: best.side, x: best.x, y: best.y } : { side: "top", x, y };
 }
 

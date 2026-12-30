@@ -4,7 +4,7 @@ import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { ZombieGlyph } from "./glyphs";
 import { GATE_TILE, gateMark } from "./host-logic";
-import { BLOCKS, isStreet, sideOf, type Box, type Layout, type PlaceId } from "./map";
+import { BLOCKS, cornerPatches, isStreet, sideOf, type Box, type Layout, type PlaceId } from "./map";
 
 /** CSS position of a box (or a point) of the map, in percentages of the whole map. */
 export const boxStyle = (layout: Layout, [left, top, right, bottom]: Box) => ({
@@ -149,13 +149,16 @@ export function CityArt({ layout }: { layout: Layout }) {
   return (
     <div aria-hidden="true" className="absolute inset-0">
       <div
-        className="absolute inset-0 grid overflow-hidden rounded-xl bg-slate-600"
+        className="absolute inset-0 grid"
         style={{
           gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`,
         }}
       >
-        {layout.blocks.map((id) => (
+        {layout.blocks.map((id, i) =>
+          id === null ? (
+            <span key={i} />
+          ) : (
           <img
             key={id}
             src={`/ultima-sirene/blocos/${BLOCKS[id].art}.webp`}
@@ -163,8 +166,12 @@ export function CityArt({ layout }: { layout: Layout }) {
             draggable={false}
             className="size-full select-none"
           />
-        ))}
+          ),
+        )}
       </div>
+      {cornerPatches(layout).map((box) => (
+        <div key={box.join()} className="absolute bg-[#5a5a63]" style={boxStyle(layout, box)} />
+      ))}
       {crosswalks(layout).map(({ box, vertical }) => (
         <Crosswalk key={box.join()} layout={layout} box={box} vertical={vertical} />
       ))}
@@ -271,5 +278,32 @@ export function EntranceBlock({
       </span>
       <span className="text-[1.35em] leading-none">{groups > 0 ? `+${groups}` : "Zumbis"}</span>
     </BorderBlock>
+  );
+}
+
+/** The bus of the mission, parked at the top of the square. Goes over the art and under the pieces. */
+export function Bus({ layout }: { layout: Layout }) {
+  const box = layout.areas.plaza;
+  if (!box) return null;
+  const [left, top, right] = box;
+  const middle = (left + right) / 2;
+  return (
+    <svg
+      viewBox="0 0 80 32"
+      aria-label="Ônibus"
+      role="img"
+      preserveAspectRatio="none"
+      shapeRendering="crispEdges"
+      className="absolute"
+      style={boxStyle(layout, [middle - 0.27, top + 0.03, middle + 0.27, top + 0.24])}
+    >
+      <path d="M10 0h12v4H10zM56 0h12v4H56zM10 28h12v4H10zM56 28h12v4H56z" fill="#0b0618" />
+      <path d="M2 2h76v28H2z" fill="#0b0618" />
+      <path d="M4 4h72v24H4z" fill="#facc15" />
+      <path d="M68 6h6v20h-6z" fill="#1e293b" />
+      <path d="M8 6h56v3H8zM8 23h56v3H8z" fill="#1e293b" />
+      <path d="M12 12h14v8H12zM32 12h14v8H32zM52 12h10v8H52z" fill="#fef08a" />
+      <path d="M76 5h2v5h-2zM76 22h2v5h-2z" fill="#fef9c3" />
+    </svg>
   );
 }

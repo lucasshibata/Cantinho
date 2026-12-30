@@ -15,6 +15,7 @@ import lastOne from "@party-games/game-last-one/server";
 import mostLikely from "@party-games/game-most-likely/server";
 import rotaEstelar from "@party-games/game-rota-estelar/server";
 import trivia from "@party-games/game-trivia/server";
+import ultimaSirene from "@party-games/game-ultima-sirene/server";
 import ventania from "@party-games/game-ventania/server";
 import { tutorialLoaders } from "./tutorials";
 
@@ -30,6 +31,7 @@ const servers: readonly AnyGame[] = [
   dungeonBrawl,
   mostLikely,
   trivia,
+  ultimaSirene,
   ventania,
   lastOne,
   rotaEstelar,

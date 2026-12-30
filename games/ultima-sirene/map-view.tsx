@@ -1,13 +1,13 @@
 "use client";
 
 import type { PublicPlayer } from "@party-games/protocol";
-import { CityArt, EntranceBlock, GateBlock } from "./city-art";
+import { Bus, CityArt, EntranceBlock, GateBlock } from "./city-art";
 import { DoorMark } from "./host-doors";
 import { HordeOverlay } from "./host-horde";
 import { GATE_TILE, entranceLetter } from "./host-logic";
 import { PlaceTile, type Flash } from "./host-place";
 import {
-  MISSIONS,
+  layoutOf,
   doorBetween,
   isPassable,
   neighbors,
@@ -21,7 +21,7 @@ import type { HostView, LogEntry } from "./types";
 function flashes(events: readonly LogEntry[]): Partial<Record<PlaceId, Flash>> {
   const found: Partial<Record<PlaceId, Flash>> = {};
   for (const e of events) {
-    if (e.type === "screamed" || e.type === "alarm" || e.type === "shouted" || e.type === "decoy")
+    if (e.type === "screamed" || e.type === "alarm" || e.type === "shouted" || e.type === "decoy" || e.type === "watched")
       found[e.place] ??= "noise";
     if (e.type === "attacked" || e.type === "molotov" || e.type === "bitten")
       found[e.place] = "hit";
@@ -53,8 +53,12 @@ interface MapProps {
 /** Room around the board (rem, both sides) for the half of the gate block that sticks out. */
 const MARGIN = { x: GATE_TILE.width + 0.8, y: GATE_TILE.height + 0.8 };
 
+/** On a map of three rows the blocks are smaller: so is everything over them. */
+const TALL_SCALE = 0.8;
+export const isTall = (layout: Layout): boolean => layout.rows > 2;
+
 export function MapView({ view, players, horde, shown }: MapProps) {
-  const { layout } = MISSIONS[view.mission];
+  const layout = layoutOf(view);
   // The arrivals light up one at a time, with their cards.
   const lit = flashes([...horde.filter((e) => e.type !== "zombie_card"), ...shown]);
   const hits = new Map<string, number>();
@@ -64,17 +68,20 @@ export function MapView({ view, players, horde, shown }: MapProps) {
   const searched = new Set(view.survivors.find((s) => s.playerId === view.turn)?.searched);
   const unexplored = new Set<string>(view.unexplored);
   const ratio = layout.columns / layout.rows;
+  const scale = isTall(layout) ? TALL_SCALE : 1;
 
   return (
-    <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+    <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center [container-type:size]">
       <div
         className="relative shrink-0"
         style={{
           aspectRatio: `${layout.columns} / ${layout.rows}`,
-          width: `min(calc(100cqw - ${MARGIN.x}rem), calc((100cqh - ${MARGIN.y}rem) * ${ratio}))`,
+          width: `min(calc(100cqw / ${scale} - ${MARGIN.x}rem), calc((100cqh / ${scale} - ${MARGIN.y}rem) * ${ratio}))`,
+          transform: scale === 1 ? undefined : `scale(${scale})`,
         }}
       >
         <CityArt layout={layout} />
+        {view.mission === "bus" && <Bus layout={layout} />}
         {/* Under the places: they never hide who is there. */}
         {view.gate && <GateBlock layout={layout} place={view.gate} escape={view.progress.escape} />}
         {view.entrances.map((place) => (
@@ -93,6 +100,7 @@ export function MapView({ view, players, horde, shown }: MapProps) {
             <PlaceTile
               key={info.id}
               info={info}
+              mission={view.mission}
               layout={layout}
               box={box}
               blocked={view.gate === info.id || view.entrances.includes(info.id)}

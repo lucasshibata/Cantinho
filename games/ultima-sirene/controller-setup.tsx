@@ -1,50 +1,100 @@
 "use client";
 
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
-import { CHARACTERS, CHARACTER_IDS } from "./constants";
+import type { ReactNode } from "react";
+import { CHARACTERS, CHARACTER_IDS, DIFFICULTIES, DIFFICULTY_IDS } from "./constants";
 import type { PanelProps } from "./controller-props";
 import { Action } from "./controller-ui";
-import { COMING_MISSIONS, MISSION_IDS, MISSIONS } from "./map";
+import { MAP_IDS, MAPS, MISSION_IDS, MISSIONS } from "./map";
+import { MapShape } from "./map-shape";
 
-/** The VIP chooses (the TV can too); the others only see which one it is. */
-function MissionPicker({ view, send, locked }: Pick<PanelProps, "view" | "send" | "locked">) {
+const ARROW =
+  "flex w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl bg-violet-600 text-2xl ring-2 ring-violet-300 active:brightness-75 disabled:opacity-50";
+
+/** One choice at a time, with an arrow to each side. The whole list shows on the TV. */
+function Cycler<T extends string>({
+  label,
+  ids,
+  chosen,
+  onPick,
+  locked,
+  children,
+}: {
+  label: string;
+  ids: readonly T[];
+  chosen: T;
+  onPick(id: T): void;
+  locked: boolean;
+  children: ReactNode;
+}) {
+  const step = (by: number) => {
+    const next = ids[(ids.indexOf(chosen) + by + ids.length) % ids.length];
+    if (next !== undefined) onPick(next);
+  };
+  return (
+    <div role="group" aria-label={label} className="flex min-h-12 shrink-0 items-stretch gap-1">
+      <button type="button" aria-label={`${label}: anterior`} disabled={locked} onClick={() => step(-1)} className={ARROW}>
+        <Icon name="back" />
+      </button>
+      <p
+        aria-live="polite"
+        className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl bg-ink-2 px-1 text-center leading-none"
+      >
+        <span className="text-sm text-white/70">{label}</span>
+        <span className="flex items-center gap-1.5 text-lg leading-none text-pop-yellow">{children}</span>
+      </p>
+      <button type="button" aria-label={`${label}: próximo`} disabled={locked} onClick={() => step(1)} className={ARROW}>
+        <Icon name="back" className="rotate-180" />
+      </button>
+    </div>
+  );
+}
+
+const shape = "w-7 shrink-0 text-pop-cyan";
+
+/** The VIP chooses (the TV can too); the others only see what was chosen. */
+function MatchPicker({ view, send, locked }: Pick<PanelProps, "view" | "send" | "locked">) {
+  const mission = MISSIONS[view.mission].name;
+  const map = MAPS[view.map].name;
+  const difficulty = DIFFICULTIES[view.difficulty].name;
   if (!view.canConfigure)
     return (
       <p className="shrink-0 rounded-xl bg-ink-2 px-2 py-1 text-center text-lg leading-tight">
-        Missão: <span className="text-pop-yellow">{MISSIONS[view.mission].name}</span>
+        <span className="text-pop-yellow">{mission}</span>
+        <br />
+        {map} · {difficulty}
       </p>
     );
   return (
-    <section
-      aria-label="Missão"
-      className="grid shrink-0 grid-cols-3 gap-1.5 p-0.5 landscape:grid-cols-1"
-    >
-      {MISSION_IDS.map((id) => (
-        <button
-          key={id}
-          type="button"
-          disabled={locked}
-          aria-pressed={view.mission === id}
-          onClick={() => send({ type: "mission", mission: id })}
-          className={cn(
-            "min-h-16 min-w-0 landscape:min-h-11 landscape:shrink-0 touch-manipulation rounded-2xl px-1 text-lg leading-tight ring-2",
-            view.mission === id ? "bg-pop-yellow text-ink ring-white" : "bg-ink-2 ring-white/30",
-          )}
-        >
-          {MISSIONS[id].name}
-        </button>
-      ))}
-      {COMING_MISSIONS.map(({ name }) => (
-        <p
-          key={name}
-          className="flex min-h-16 min-w-0 flex-col items-center justify-center rounded-2xl bg-zinc-700 px-1 text-center text-lg leading-tight text-zinc-300 landscape:block landscape:min-h-0 landscape:shrink-0 landscape:truncate landscape:rounded-lg landscape:py-0.5 landscape:text-sm"
-        >
-          {name}
-          <span className="text-base leading-none landscape:text-sm">
-            <span className="hidden landscape:inline"> · </span>Em breve
-          </span>
-        </p>
-      ))}
+    <section aria-label="Partida" className="flex shrink-0 flex-col gap-1.5 p-0.5">
+      <Cycler
+        label="Missão"
+        ids={MISSION_IDS}
+        chosen={view.mission}
+        locked={locked}
+        onPick={(id) => send({ type: "mission", mission: id })}
+      >
+        {mission}
+      </Cycler>
+      <Cycler
+        label="Mapa"
+        ids={MAP_IDS}
+        chosen={view.map}
+        locked={locked}
+        onPick={(id) => send({ type: "map", map: id })}
+      >
+        <MapShape map={view.map} className={shape} />
+        {map}
+      </Cycler>
+      <Cycler
+        label="Dificuldade"
+        ids={DIFFICULTY_IDS}
+        chosen={view.difficulty}
+        locked={locked}
+        onPick={(id) => send({ type: "difficulty", difficulty: id })}
+      >
+        {difficulty}
+      </Cycler>
     </section>
   );
 }
@@ -55,9 +105,9 @@ export function Setup({ view, me, players, send, locked, explain }: PanelProps) 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 landscape:flex-row">
       {/* Lying down: mission on the left with "Começar" pinned under it; the characters on the right. */}
-      <div className="contents landscape:flex landscape:min-h-0 landscape:w-44 landscape:shrink-0 landscape:flex-col landscape:gap-1.5">
+      <div className="contents landscape:flex landscape:min-h-0 landscape:w-60 landscape:shrink-0 landscape:flex-col landscape:gap-1.5">
         <div className="contents landscape:flex landscape:min-h-0 landscape:flex-col landscape:gap-1.5 landscape:overflow-y-auto">
-          <MissionPicker view={view} send={send} locked={locked} />
+          <MatchPicker view={view} send={send} locked={locked} />
           <div className="shrink-0 rounded-xl bg-ink-2 px-2 py-1 text-center landscape:hidden">
             <h2 className="text-2xl leading-tight">Escolha seu sobrevivente</h2>
             <p className="text-base leading-tight text-white/80">

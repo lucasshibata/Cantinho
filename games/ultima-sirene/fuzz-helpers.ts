@@ -4,12 +4,15 @@ import { seededRandom } from "@party-games/game-sdk/testing";
 import { expect } from "vitest";
 import {
   CHARACTER_IDS,
+  DIFFICULTY_IDS,
   INVENTORY_SLOTS,
+  isMissionItem,
   MAX_ZOMBIES,
+  PERK_IDS,
   ZOMBIE_CARDS,
   type ItemKind,
 } from "./constants";
-import { MISSIONS } from "./map";
+import { MAP_IDS, MAPS, MISSION_IDS, MISSIONS } from "./map";
 import { applyInput, deadline, parseInput } from "./rules";
 import { IDS, Table } from "./test-helpers";
 import type { Actions, Input, Item, State } from "./types";
@@ -26,11 +29,9 @@ const allItems = (state: State): Item[] => [
 /** How many of each card exist, wherever they are: it never changes. */
 const census = (state: State): string =>
   [...allItems(state).map((i) => i.kind), ...state.itemDiscard]
-    .filter((kind: ItemKind) => kind !== "antenna")
+    .filter((kind: ItemKind) => !isMissionItem(kind))
     .sort()
     .join();
-
-const PLACE_IDS = MISSIONS.radio.layout.places;
 
 const ZOMBIE_PILE = Object.values(ZOMBIE_CARDS).reduce((sum, card) => sum + card.copies, 0);
 
@@ -43,8 +44,9 @@ function checkInvariants(state: State, known: string): void {
   const items = allItems(state);
   if (new Set(items.map((i) => i.id)).size !== items.length) fail("duplicated item");
   if (census(state) !== known) fail("item cards lost or made up");
-  const antennas = items.filter((i) => i.kind === "antenna").length;
-  if (antennas + state.progress.installed !== MISSIONS.radio.items.length) fail("antenna lost");
+  const parts = items.filter((i) => isMissionItem(i.kind)).length;
+  const made = state.mission === "sample" ? state.progress.samples.length : MISSIONS[state.mission].total;
+  if (parts + state.progress.installed !== made) fail("mission item lost");
   const cards = [...state.zombieDeck, ...state.zombieDiscard];
   if (cards.length !== ZOMBIE_PILE || cards.includes("colossus"))
     fail(`${cards.length} zombie cards`);
@@ -56,8 +58,10 @@ function checkInvariants(state: State, known: string): void {
     if (s.status === "dead" && (s.items.length > 0 || s.pending)) fail("dead with things");
     if (s.items.length > INVENTORY_SLOTS !== (s.pending?.type === "overflow"))
       fail(`${s.items.length} items`);
+    if (state.controls[s.playerId] !== undefined && state.absent[s.playerId] === undefined)
+      fail("somebody plays for who is here");
     if (s.pending && s.status !== "standing") fail("pending of who can't choose");
-    if (!PLACE_IDS.includes(s.place)) fail("nowhere");
+    if (!state.layout.places.includes(s.place)) fail("nowhere");
   }
   if (state.zombies.length > MAX_ZOMBIES + 1) fail(`${state.zombies.length} zombies`);
   if (state.zombies.some((z) => z.health <= 0)) fail("dead zombie walking");
@@ -68,6 +72,7 @@ function checkInvariants(state: State, known: string): void {
   if ((state.phase === "survivors") !== (state.turn !== null)) fail(`turn ${state.turn}`);
   if ((state.phase === "survivors" || state.phase === "setup") !== (state.endsAt === null))
     fail("clock");
+  if (state.determination?.waiting.length === 0) fail("waiting for nobody");
   if (state.phase === "final" && state.result === null) fail("no result");
 }
 
@@ -131,11 +136,13 @@ function buttons(actions: Actions): Button[] {
       input: { type: o.what, item: o.item } as Input,
       blocked: o.blocked,
     })),
+    ...(actions.research ? [{ input: { type: "research" } as Input, blocked: actions.research.blocked }] : []),
+    ...(actions.depart ? [{ input: { type: "depart" } as Input, blocked: actions.depart.blocked }] : []),
   ];
 }
 
 function checkButtons(t: Table, id: string, all: Button[]): void {
-  const items = t.survivor(id).items;
+  const items = t.survivor(t.view(id).actingAs).items;
   for (const { input, blocked } of all) {
     const real = input.type === "give" ? { ...input, item: items[0]?.id ?? -1 } : input;
     const copy = structuredClone(t.state);
@@ -150,7 +157,10 @@ export function playMatch(seed: number, verify = true): State {
   const random = seededRandom(seed * 77 + 3);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
   const count = 2 + (seed % 5);
-  const t = new Table(count, seed);
+  const map = pick(MAP_IDS);
+  const t = new Table(count, seed, MISSION_IDS[seed % 3], map);
+  const PLACE_IDS = MAPS[map].layout.places;
+  t.do("a", { type: "difficulty", difficulty: pick(DIFFICULTY_IDS) });
   t.state.picks.forEach((p, i) => (p.character = CHARACTER_IDS[i] ?? null));
   t.do("a", { type: "start" });
   while (t.state.phase === "order") t.timeout();
@@ -159,11 +169,12 @@ export function playMatch(seed: number, verify = true): State {
   // Nobody starts with items: some do here, so that every item is played with.
   if (seed % 2 === 1) t.kitted();
   // Some matches start with a part in hand, on the way to the transmission.
-  if (seed % 3 === 0) {
-    for (const [i, { place }] of MISSIONS.radio.items.entries()) {
+  if (seed % 4 === 0) {
+    const { items, objective } = MISSIONS[t.state.mission];
+    for (const [i, { place }] of items.entries()) {
       const s = t.state.survivors[i % t.state.survivors.length]!;
       s.items.push(...t.state.floor[place]!.splice(0));
-      s.place = "radio";
+      s.place = objective;
     }
   }
   const known = census(t.state);
@@ -188,6 +199,11 @@ export function playMatch(seed: number, verify = true): State {
       { type: "revive", targetId: playerId },
       { type: "character", character: "iris" },
       { type: "start" },
+      { type: "map", map: "cross" },
+      { type: pick(["research", "depart", "peek"]) },
+      { type: "watch", place: pick(PLACE_IDS) },
+      { type: "perk", perk: "dice" },
+      { type: "takeover", targetId: playerId, accept: random() < 0.7 },
     ]);
   };
 
@@ -199,10 +215,16 @@ export function playMatch(seed: number, verify = true): State {
     const survivor = random() < 0.8 && current ? current : pick(t.state.survivors);
     const id = survivor?.playerId;
     if (t.state.phase === "horde" || !id) t.timeout();
-    else if (roll < 0.02 && deadline(t.state, t.time) !== null) t.timeout();
+    else if (t.state.determination && roll > 0.02) {
+      const by = t.state.survivors.find((s) => t.view(s.playerId).perkFor !== null && !t.offline.has(s.playerId));
+      if (by) t.do(by.playerId, { type: "perk", perk: pick(PERK_IDS) });
+      else t.timeout();
+    } else if (roll < 0.02 && deadline(t.state, t.time) !== null) t.timeout();
     else if (roll < 0.03) {
       if (t.offline.has(id)) t.reconnect(id);
       else t.drop(id);
+    } else if (roll < 0.1 && t.view(id).takeovers.length > 0) {
+      t.act(id, { type: "takeover", targetId: pick(t.view(id).takeovers), accept: random() < 0.8 });
     } else if (roll < 0.0315 && t.state.survivors.length > 1) t.leave(id);
     else if (roll < 0.15) {
       const input = parseInput(junk());
@@ -239,8 +261,10 @@ export function playMatch(seed: number, verify = true): State {
       else {
         // Mission buttons first: otherwise random players almost never finish the mission.
         const { input } =
-          open.find((b) => b.input.type === "take" || b.input.type === "install") ?? pick(open);
-        t.do(id, input.type === "give" ? { ...input, item: pick(t.survivor(id).items).id } : input);
+          open.find((b) => ["take", "install", "research", "depart"].includes(b.input.type)) ?? pick(open);
+        // Maybe playing for somebody else: the turn is already of who acts.
+        const { items } = t.survivor(t.view(id).actingAs);
+        expect(t.act(id, input.type === "give" ? { ...input, item: pick(items).id } : input)).toEqual({ ok: true });
       }
     }
     checkInvariants(t.state, known);

@@ -35,19 +35,28 @@ export const DICE_SHOW_MS = 2_600;
 export const HORDE_STEP_MS = { shout: 2_500, attack: 4_000, move: 3_500 } as const;
 export const LOG_SIZE = 60;
 
+export type Difficulty = "easy" | "normal" | "hard";
+/** `groups`: added to the ones of the size of the table (never below 1). */
+export const DIFFICULTIES: Readonly<Record<Difficulty, { name: string; text: string; groups: number; colossusRound: number }>> = {
+  easy: { name: "Fácil", text: "Chega 1 grupo a menos por rodada, e o Colosso só vem na rodada 10.", groups: -1, colossusRound: 10 },
+  normal: { name: "Normal", text: "O Colosso vem na rodada 8.", groups: 0, colossusRound: COLOSSUS_ROUND },
+  hard: { name: "Difícil", text: "Chega 1 grupo a mais por rodada, e o Colosso já vem na rodada 7.", groups: 1, colossusRound: 7 },
+};
+export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
+
 /** Groups per round, by the number of players at the start. */
 export const GROUPS_BY_PLAYERS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 };
 
 export type ActionKind =
-  "move" | "open" | "close" | "reinforce" | "search" | "attack" | "use" | "give" | "pickup" | "revive" | "shout" | "mission" | "decoy";
+  "move" | "open" | "close" | "reinforce" | "search" | "attack" | "use" | "give" | "pickup" | "revive" | "shout" | "mission" | "research" | "decoy";
 
 export const ACTION_COST: Readonly<Record<ActionKind, number>> = {
-  move: 1, open: 1, close: 1, reinforce: 1, search: 1, attack: 1, use: 1, give: 1, pickup: 1, revive: 2, shout: 1, mission: 1, decoy: 0,
+  move: 1, open: 1, close: 1, reinforce: 1, search: 1, attack: 1, use: 1, give: 1, pickup: 1, revive: 2, shout: 1, mission: 1, research: 2, decoy: 0,
 };
 /** Extra energy to leave a place with an active zombie. */
 export const ESCAPE_COST = 1;
 /** Noise of the actions whose noise doesn't come from an item. */
-export const ACTION_NOISE = { open: 1, reinforce: 1, search: 1, shout: 3 } as const;
+export const ACTION_NOISE = { open: 1, reinforce: 1, search: 1, shout: 3, research: 2 } as const;
 
 export type ZombieKind = "walker" | "sniffer" | "screamer" | "armored" | "colossus";
 
@@ -86,7 +95,7 @@ export const LEVELS: readonly { xp: number; energy: number }[] = [
 export const levelOf = (xp: number): number => LEVELS.filter((l) => l.xp <= xp).length;
 export const energyAt = (level: number): number => ENERGY_PER_TURN + (LEVELS[level - 1]?.energy ?? 0);
 
-export type ZombieCardId = "silence" | "stray" | "pair" | "pack" | "scouts" | "scream" | "heavy" | "colossus";
+export type ZombieCardId = "silence" | "stray" | "pair" | "pack" | "scouts" | "scream" | "heavy" | "colossus" | "cry" | "target_sniffer" | "target_screamer" | "target_armored";
 
 /**
  * The pile of zombie cards: drawn by each group that arrives and by who opens a house for the first
@@ -102,6 +111,12 @@ export const ZOMBIE_CARDS: Readonly<Record<ZombieCardId, { name: string; copies:
   heavy: { name: "Tropa de Choque", copies: 3, groups: [{ walker: 1 }, { armored: 1 }, { armored: 1, walker: 2 }, { armored: 2, walker: 2 }] },
   /** Never shuffled in: it is put on the top of the pile for the arrival of round `COLOSSUS_ROUND`. */
   colossus: { name: "Colosso", copies: 0, groups: [{ colossus: 1 }, { colossus: 1 }, { colossus: 1 }, { colossus: 1 }] },
+  /** Event "cry": it comes besides the groups. */
+  cry: { name: "Grito Distante", copies: 0, groups: [{ screamer: 1 }, { screamer: 1 }, { screamer: 1 }, { screamer: 1 }] },
+  /** Mission "sample": the kinds nobody has seen yet come by themselves (`TARGET_ROUNDS`). */
+  target_sniffer: { name: "Cobaia", copies: 0, groups: [{ sniffer: 1 }, { sniffer: 1 }, { sniffer: 1 }, { sniffer: 1 }] },
+  target_screamer: { name: "Cobaia", copies: 0, groups: [{ screamer: 1 }, { screamer: 1 }, { screamer: 1 }, { screamer: 1 }] },
+  target_armored: { name: "Cobaia", copies: 0, groups: [{ armored: 1 }, { armored: 1 }, { armored: 1 }, { armored: 1 }] },
 };
 
 export type WeaponKind =
@@ -110,7 +125,7 @@ export type ItemKind =
   | WeaponKind
   | "bandage" | "medkit" | "energy" | "ammo" | "fuel" | "planks" | "molotov" | "alarm" | "vest" | "flashlight"
   /** Mission items. */
-  | "antenna";
+  | "antenna" | "key" | "canister" | "sample";
 
 export interface WeaponSpec {
   minRange: number;
@@ -172,6 +187,9 @@ export const ITEMS: Readonly<Record<ItemKind, { name: string; text: string }>> =
   vest: { name: "Colete", text: "Absorve os primeiros 3 pontos de dano e é destruído." },
   flashlight: { name: "Lanterna", text: "Ao vasculhar, veja 2 itens e escolha 1." },
   antenna: { name: "Peça de Antena", text: "Item de missão. Instale no Estúdio da Rádio." },
+  key: { name: "Chave", text: "Item de missão. Leve ao ônibus, na Praça Central." },
+  canister: { name: "Galão", text: "Item de missão. Leve ao ônibus, na Praça Central." },
+  sample: { name: "Amostra", text: "Item de missão. Leve à Recepção do Hospital." },
 };
 
 /** The pile of item cards: every search draws one. What is used up goes to the discard, which becomes the pile again. */
@@ -181,7 +199,8 @@ export const ITEM_DECK: Readonly<Partial<Record<ItemKind, number>>> = {
 };
 
 export const isWeapon = (kind: ItemKind): kind is WeaponKind => kind in WEAPONS;
-export const isMissionItem = (kind: ItemKind): boolean => kind === "antenna";
+export const isMissionItem = (kind: ItemKind): boolean =>
+  kind === "antenna" || kind === "key" || kind === "canister" || kind === "sample";
 
 export type CharacterId = "iris" | "tonho" | "dara" | "ramiro" | "lucia" | "caique";
 
@@ -205,3 +224,55 @@ export const CHARACTER_IDS = Object.keys(CHARACTERS) as CharacterId[];
 
 /** The transmission of mission "radio". */
 export const BROADCAST = { rounds: 2, noise: 5 } as const;
+
+/** Mission "sample": the first one eliminated of each kind leaves a sample. */
+export type SampleKind = "sniffer" | "screamer" | "armored";
+/** From this round on, a kind that gave no sample and is not on the map comes with the first group. */
+export const TARGET_ROUNDS: Readonly<Record<SampleKind, number>> = { sniffer: 3, screamer: 4, armored: 5 };
+export const SAMPLE_KINDS = Object.keys(TARGET_ROUNDS) as SampleKind[];
+/** Researches to be done at the hospital, one per survivor in each round. */
+export const RESEARCHES = 3;
+
+/** Events: one card per round, from this one on. Each lasts only its round. */
+export const FIRST_EVENT_ROUND = 2;
+export type EventId =
+  | "silence" | "car_alarm" | "fog" | "blackout" | "rain" | "box"
+  | "adrenaline" | "hinges" | "restless" | "roadblock" | "cry" | "breath";
+export const EVENTS: Readonly<Record<EventId, { name: string; text: string }>> = {
+  silence: { name: "Silêncio Estranho", text: "Nesta rodada chega 1 grupo a menos." },
+  car_alarm: { name: "Alarme de Carro", text: "Um carro dispara: 4 de barulho naquela rua." },
+  fog: { name: "Neblina", text: "Nenhuma arma alcança mais de 1 passo." },
+  blackout: { name: "Queda de Energia", text: "Vasculhar custa 2 de energia." },
+  rain: { name: "Chuva Forte", text: "Cada ação faz 1 de barulho a menos." },
+  box: { name: "Caixa Perdida", text: "Uma Bandagem e uma Munição aparecem no chão de um prédio." },
+  adrenaline: { name: "Adrenalina", text: "Quem está de pé ganha 1 de energia." },
+  hinges: { name: "Dobradiças Velhas", text: "Cada porta fechada perde 1 de resistência. As reforçadas, não." },
+  restless: { name: "Horda Inquieta", text: "Os Errantes andam 2 passos." },
+  roadblock: { name: "Rua Bloqueada", text: "Uma entrada da horda está fechada: os grupos vêm pelas outras." },
+  cry: { name: "Grito Distante", text: "Um Gritador chega além dos grupos." },
+  breath: { name: "Fôlego", text: "Quem está de pé recupera 1 de vida." },
+};
+export const EVENT_IDS = Object.keys(EVENTS) as EventId[];
+export const CAR_ALARM_NOISE = 4;
+export const FOG_RANGE = 1;
+export const BLACKOUT_SEARCH_COST = 2;
+export const RESTLESS_MOVES = 2;
+
+/** Determination: at the first delivery of the mission, everybody alive picks a bonus until the end. */
+export type PerkId = "energy" | "health" | "dice";
+export const PERKS: Readonly<Record<PerkId, { name: string; text: string }>> = {
+  energy: { name: "Pressa", text: "+1 de energia por rodada, a partir da próxima." },
+  health: { name: "Resistência", text: "+2 de vida máxima, e recupera 2 agora." },
+  dice: { name: "Mira", text: "+1 dado em todos os ataques." },
+};
+export const PERK_IDS = Object.keys(PERKS) as PerkId[];
+export const PERK_HEALTH = 2;
+/** Who doesn't choose in this time gets `DEFAULT_PERK`. */
+export const PERK_MS = 45_000;
+export const DEFAULT_PERK: PerkId = "energy";
+
+/** Who died keeps watching over the others: noise anywhere or a look at the next event, once per round. */
+export const WATCH_NOISE = 2;
+
+/** After this many whole rounds away, somebody else may play for who is disconnected. */
+export const TAKEOVER_ROUNDS = 2;

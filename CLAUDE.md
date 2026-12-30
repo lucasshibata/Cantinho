@@ -49,7 +49,7 @@ party-games/
 │   ├── table-tennis/     # Ping Pong (movimento; em standby)
 │   ├── tijolinhos/       # Tijolinhos (peças numeradas: grupos e sequências, reorganizar a mesa)
 │   ├── trivia/           # Noite de Trívia (quiz ao vivo montado de um arquivo .txt)
-│   ├── ultima-sirene/    # Última Sirene (cooperativo de zumbis; em construção, etapas 1 a 4 de 7)
+│   ├── ultima-sirene/    # Última Sirene (cooperativo de zumbis: 3 missões em 5 mapas)
 │   ├── ventania/         # Ventania (ilhas voadoras no estilo Catan: dados, bases nas nuvens, trocas e um dragão)
 │   └── <nome-do-jogo>/
 │       ├── CLAUDE.md     # Contexto do jogo
@@ -97,7 +97,7 @@ Regras de ouro:
 
 ## Tutoriais (antes da partida)
 
-Tela no estilo Mario Party entre o lobby e a partida: a TV mostra em loop 3 a 6 cenas animadas e os celulares mostram os controles e "Estou pronto!". Têm tutorial todos os jogos menos Ping Pong, Boliche e, por enquanto, o Magnatas e a Última Sirene. Sem rodada de treino e sem narração (decisões do usuário): legendas e sons.
+Tela no estilo Mario Party entre o lobby e a partida: a TV mostra em loop 3 a 6 cenas animadas e os celulares mostram os controles e "Estou pronto!". Têm tutorial todos os jogos menos Ping Pong, Boliche e, por enquanto, o Magnatas. Sem rodada de treino e sem narração (decisões do usuário): legendas e sons.
 
 - **Fase `tutorial`** (`RoomPhase`), só quando o jogo tem `hasTutorial: true` no `server.ts` **e** é iniciado pelo lobby; "Jogar de novo" no placar vai direto para `playing`. O jogo só é criado (`GameSession`) quando a partida abre: nada muda nas regras.
 - Servidor (`party-room.ts`, bloco "Tutorial"): `TutorialState` com os humanos sentados e os prontos; snapshot `tutorial: { gameId, playerIds, readyIds, startsInMs }`. Mensagens `TutorialReady {ready}` (dá para desfazer) e `SkipTutorial` (TV ou VIP; `StartGame` nesta fase é recusado, para um toque duplo em "Começar!" não pular o tutorial). Com todos os **conectados** prontos, a partida abre depois de `TUTORIAL_START_DELAY_MS` (2,5 s); desmarcar ou entrar alguém cancela. Quem entra na sala durante o tutorial joga (até `maxPlayers`); quem cai não é esperado, mas mantém o lugar (o jogo recebe `onPlayerLeave("disconnected")` logo após começar). Os bots só são criados quando a partida abre. Testes em `tutorial-room.test.ts`.
@@ -263,7 +263,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | [`games/last-one/CLAUDE.md`](games/last-one/CLAUDE.md) | Last One | 2 a 8 | Cartas: combine cor, número ou símbolo e avise "Last!" |
 | [`games/rota-estelar/CLAUDE.md`](games/rota-estelar/CLAUDE.md) | Rota Estelar | 2 a 4 | Tabuleiro no estilo ludo: 4 naves da órbita ao Portal |
 | [`games/magnatas/CLAUDE.md`](games/magnatas/CLAUDE.md) | Magnatas | 2 a 8 | Compra, aluguel e negociação de propriedades; sem tutorial ainda |
-| [`games/ultima-sirene/CLAUDE.md`](games/ultima-sirene/CLAUDE.md) | Última Sirene | 2 a 6 | Cooperativo de zumbis, com bots simples para testes; em construção (etapas 1 a 4 de 7) |
+| [`games/ultima-sirene/CLAUDE.md`](games/ultima-sirene/CLAUDE.md) | Última Sirene | 2 a 6 | Cooperativo de zumbis: 3 missões em 5 mapas, com bots simples para testes; falta a arte das cartas |
 
 ## Como adicionar ou remover um jogo
 

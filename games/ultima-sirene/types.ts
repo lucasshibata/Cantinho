@@ -1,5 +1,16 @@
-import type { ActionKind, CharacterId, Group, ItemKind, ZombieCardId, ZombieKind } from "./constants";
-import type { BuildingId, Door, DoorId, Layout, MissionId, PlaceId, Side } from "./map";
+import type {
+  ActionKind,
+  CharacterId,
+  Difficulty,
+  EventId,
+  Group,
+  ItemKind,
+  PerkId,
+  SampleKind,
+  ZombieCardId,
+  ZombieKind,
+} from "./constants";
+import type { BuildingId, Door, DoorId, Layout, MapId, MissionId, PlaceId, Side } from "./map";
 
 /** Shared contract of Última Sirene. Safe to import from host and controller. */
 
@@ -57,6 +68,14 @@ export interface Survivor {
   movedFree: boolean;
   /** Caíque: already used the ability in this round. */
   decoyed: boolean;
+  /** Mission "sample": already researched in this round. */
+  researched: boolean;
+  /** The bonus of the determination, until the end. */
+  perk: PerkId | null;
+  /** Dead: already used the watch of this round. */
+  watched: boolean;
+  /** Dead: the next event, when that is what the watch was used for. */
+  peeked: EventId | null;
   pending: Pending | null;
   stats: Stats;
 }
@@ -75,14 +94,27 @@ export interface Offer {
   itemId: number;
 }
 
-/** Mission "radio". `broadcast`: rounds of transmission already held; null before the last part is installed. */
 export interface MissionProgress {
   id: MissionId;
+  /** Mission items already delivered. */
   installed: number;
-  /** `from`: first round of the current attempt. */
+  /**
+   * "radio": rounds of transmission already held; null before the last part is installed.
+   * `from`: first round of the current attempt.
+   */
   broadcast: { from: number; held: number } | null;
-  /** The mission is accomplished: now everybody standing has to get to the gate. */
+  /** "sample": the kinds that already left theirs. */
+  samples: SampleKind[];
+  /** "sample": researches done. */
+  research: number;
+  /** The mission is accomplished: now everybody standing has to get to the gate ("bus" ends by leaving). */
   escape: boolean;
+}
+
+/** The card of the round. `place`: the street, the house or the entrance it drew. */
+export interface RoundEvent {
+  id: EventId;
+  place: PlaceId | null;
 }
 
 /** The dice for the order of the turns. Ties roll again, only between them. */
@@ -93,7 +125,8 @@ export interface OrderRoll {
   waiting: string[];
 }
 
-export type Result = "won" | "all_down";
+/** `too_few`: mission "bus", when not enough people are left alive to leave. */
+export type Result = "won" | "all_down" | "too_few";
 
 /** Things that happened, for the TV animations, the texts and the sounds. All of them public. */
 export type GameEvent =
@@ -131,6 +164,20 @@ export type GameEvent =
   /** The ability of Caíque: noise somewhere else. */
   | { type: "decoy"; playerId: string; place: PlaceId }
   | { type: "mission_item"; playerId: string; what: "took" | "installed"; item: ItemKind; place: PlaceId }
+  /** The first zombie of a kind left its sample. */
+  | { type: "sample"; kind: SampleKind; place: PlaceId }
+  /** `done`: how many so far. */
+  | { type: "research"; playerId: string; done: number }
+  | { type: "departed"; playerId: string }
+  | { type: "event"; event: EventId; place: PlaceId | null }
+  /** The match stops until everybody alive picks a bonus. */
+  | { type: "determination" }
+  | { type: "perk"; playerId: string; perk: PerkId }
+  /** Who died: noise somewhere, or a look at the next event (only they know which). */
+  | { type: "watched"; playerId: string; place: PlaceId }
+  | { type: "peeked"; playerId: string }
+  /** `byId` plays for `playerId`, who is disconnected. */
+  | { type: "takeover"; playerId: string; byId: string }
   | { type: "broadcast"; what: "started" | "held" | "restarted" | "done" }
   /** Horde. */
   | { type: "screamed"; from: PlaceId; place: PlaceId }
@@ -152,12 +199,16 @@ export type LogEntry = GameEvent & { seq: number };
 export interface State {
   phase: Phase;
   mission: MissionId;
+  map: MapId;
+  difficulty: Difficulty;
   /** `setup`: what each player picked, in the order they joined the room. */
   picks: { playerId: string; character: CharacterId | null }[];
   /** In the order they joined the room. Empty in `setup`. Who left the room is not here. */
   survivors: Survivor[];
   /** Players at the start, for the size of the groups. */
   initialPlayers: number;
+  /** The same, less who left the room: mission "bus" needs half of them. */
+  crew: number;
   round: number;
   order: OrderRoll;
   /** Who plays first, second... Settled by the dice, the same for the whole match. */
@@ -184,7 +235,14 @@ export interface State {
   floor: Partial<Record<PlaceId, Item[]>>;
   /** Entrance of each group that comes at the end of this round. */
   groups: PlaceId[];
+  /** The card of this round; null in the first one. */
+  event: RoundEvent | null;
+  /** The top first. */
+  eventDeck: EventId[];
+  eventDiscard: EventId[];
   progress: MissionProgress;
+  /** The match waits for these to pick a bonus. `endsAt`: room time. */
+  determination: { waiting: string[]; endsAt: number } | null;
   offers: Offer[];
   /** Null too while the horde waits for the dice of the last attack. */
   hordeStep: HordeStep | null;
@@ -199,6 +257,14 @@ export interface State {
   stepSeq: number;
   /** Since when each player is disconnected. */
   absent: Record<string, number>;
+  /** The round in which each one of them dropped. */
+  absentRound: Record<string, number>;
+  /** When each player came back, for who has been here the longest; who never dropped is not here. */
+  backAt: Record<string, number>;
+  /** Who plays for each disconnected player. */
+  controls: Record<string, string>;
+  /** Who said no to playing for each disconnected player. */
+  declined: Record<string, string[]>;
   nextId: number;
   log: LogEntry[];
   logSeq: number;
@@ -213,6 +279,8 @@ export type Input =
   | { type: "character"; character: CharacterId | null }
   /** `setup`, VIP or TV. */
   | { type: "mission"; mission: MissionId }
+  | { type: "map"; map: MapId }
+  | { type: "difficulty"; difficulty: Difficulty }
   /** `setup`, VIP. Who didn't pick gets a free character by draw. */
   | { type: "start" }
   /** `order`: rolls the die. */
@@ -242,6 +310,17 @@ export type Input =
   | { type: "decoy"; place: PlaceId }
   /** Mission actions. `item`: the mission item on the floor, or in the inventory. */
   | { type: "take" | "install"; item: number }
+  /** Mission "sample". */
+  | { type: "research" }
+  /** Mission "bus": everybody leaves, and who is down somewhere else stays behind. */
+  | { type: "depart" }
+  /** While the match waits for the determination. */
+  | { type: "perk"; perk: PerkId }
+  /** Who died, once per round. */
+  | { type: "watch"; place: PlaceId }
+  | { type: "peek" }
+  /** Answers the offer to play for somebody disconnected. */
+  | { type: "takeover"; targetId: string; accept: boolean }
   | { type: "end_turn" };
 
 /** Only for the phone that sent a refused input. Nothing was spent. */
@@ -276,6 +355,9 @@ export interface SurvivorInfo {
   done: boolean;
   /** Where this one can no longer search. */
   searched: PlaceId[];
+  perk: PerkId | null;
+  /** Who plays for this one, disconnected for too long. */
+  controlledBy: string | null;
   stats: Stats;
 }
 
@@ -290,6 +372,8 @@ export interface PlaceInfo {
 export interface HostView {
   phase: Phase;
   mission: MissionId;
+  map: MapId;
+  difficulty: Difficulty;
   picks: State["picks"];
   survivors: SurvivorInfo[];
   round: number;
@@ -307,7 +391,12 @@ export interface HostView {
   unexplored: BuildingId[];
   doors: Door[];
   zombies: Zombie[];
+  event: RoundEvent | null;
   progress: MissionProgress;
+  /** Who still has to pick a bonus; null when the match is not waiting for that. */
+  determination: { waiting: string[]; remainingMs: number } | null;
+  /** Mission "bus": how many have to be standing at the bus. */
+  crewNeeded: number;
   hordeStep: HordeStep | null;
   result: Result | null;
   stepSeq: number;
@@ -364,13 +453,25 @@ export interface Actions {
   decoy: (Option & { places: PlaceId[] }) | null;
   /** Mission items that may be taken or installed here. */
   mission: (Option & { what: "take" | "install"; item: number })[];
+  /** Null where it makes no sense. */
+  research: Option | null;
+  /** `left`: who is down somewhere else and stays behind. */
+  depart: (Option & { left: string[] }) | null;
 }
 
 export interface PlayerView extends HostView {
   canConfigure: boolean;
   /** Not in the match: arrived late. */
   spectator: boolean;
-  /** Null unless it is the turn of this player. */
+  /** Who this phone is playing with now: the player, or somebody disconnected whose turn it is. */
+  actingAs: string;
+  /** Has to pick the bonus of this survivor now. */
+  perkFor: string | null;
+  /** Dead: what the watch can still do; null for the living. */
+  watch: { blocked: string | null; peeked: EventId | null } | null;
+  /** Asked to play for these disconnected players. */
+  takeovers: string[];
+  /** Null unless it is the turn of `actingAs`. */
   actions: Actions | null;
   pending: Pending | null;
   /** Waiting for this player's answer. */

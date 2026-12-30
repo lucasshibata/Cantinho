@@ -2,13 +2,16 @@
 import {
   attackError,
   attackPlaces,
+  canConclude,
   decoyError,
   decoyPlaces,
+  departError,
   doorError,
   giveError,
   healTargets,
   installError,
   isUsable,
+  leftBehind,
   moveCost,
   moveError,
   openNoise,
@@ -16,8 +19,10 @@ import {
   presenceError,
   receiverError,
   reloadable,
+  researchError,
   reviveCost,
   reviveError,
+  searchCost,
   searchError,
   searchNoise,
   shoutError,
@@ -40,9 +45,9 @@ import {
   WEAPONS,
   type ActionKind,
 } from "./constants";
-import { neighbors, RADIO_PLACE, sideOf } from "./map";
+import { MISSIONS, neighbors, sideOf } from "./map";
 import type { Actions, Option, State, Survivor } from "./types";
-import { standingAt, zombiesAt, type Ctx } from "./world";
+import { muffled, standingAt, zombiesAt, type Ctx } from "./world";
 
 const option = (action: ActionKind, noise: number, blocked: string | null, energy = ACTION_COST[action]): Option => ({
   action,
@@ -64,7 +69,7 @@ function doorOptions(state: State, s: Survivor): Actions["doors"] {
               ? ["close"]
               : [];
       return moves.map((what) => {
-        const noise = what === "open" ? openNoise(s) : what === "reinforce" ? ACTION_NOISE.reinforce : 0;
+        const noise = what === "open" ? openNoise(state, s) : what === "reinforce" ? muffled(state, ACTION_NOISE.reinforce) : 0;
         return {
           ...option(what, noise, doorError(state, s, door.id, what)),
           door: door.id,
@@ -86,7 +91,7 @@ function attackOptions(state: State, s: Survivor): Actions["attacks"] {
     }));
     return [
       {
-        ...option("attack", spec.noise, attackError(state, s, item.id)),
+        ...option("attack", muffled(state, spec.noise), attackError(state, s, item.id)),
         item: item.id,
         dice: diceOf(s, item.kind),
         hits: spec.hits,
@@ -103,7 +108,7 @@ function useOptions(state: State, s: Survivor): Actions["uses"] {
     .map((item) => {
       const noise = item.kind === "molotov" ? MOLOTOV.noise : item.kind === "alarm" ? ALARM.noise : 0;
       return {
-        ...option("use", noise, useError(state, s, item.id), useCost(item.kind)),
+        ...option("use", muffled(state, noise), useError(state, s, item.id), useCost(item.kind)),
         item: item.id,
         healTargets: item.kind === "bandage" || item.kind === "medkit" ? healTargets(state, s) : [],
         weapons: reloadable(s, item.kind),
@@ -119,6 +124,7 @@ function useOptions(state: State, s: Survivor): Actions["uses"] {
 export function buildActions(state: State, ctx: Ctx, s: Survivor): Actions | null {
   if (presenceError(state, s) || state.turn !== s.playerId) return null;
   const floor = state.floor[s.place] ?? [];
+  const mission = MISSIONS[state.mission];
   return {
     moves: neighbors(state.layout, s.place).map((to) => ({
       ...option("move", 0, moveError(state, s, to), moveCost(state, s)),
@@ -126,7 +132,7 @@ export function buildActions(state: State, ctx: Ctx, s: Survivor): Actions | nul
       side: sideOf(state.layout, s.place, to),
     })),
     doors: doorOptions(state, s),
-    search: option("search", searchNoise(s), searchError(state, s)),
+    search: option("search", searchNoise(state, s), searchError(state, s), searchCost(state)),
     attacks: attackOptions(state, s),
     uses: useOptions(state, s),
     give: {
@@ -144,18 +150,26 @@ export function buildActions(state: State, ctx: Ctx, s: Survivor): Actions | nul
         ...option("revive", 0, reviveError(state, s, o.playerId), reviveCost(s)),
         targetId: o.playerId,
       })),
-    shout: option("shout", ACTION_NOISE.shout, shoutError(state, s)),
+    shout: option("shout", muffled(state, ACTION_NOISE.shout), shoutError(state, s)),
     decoy:
       s.character === "caique"
-        ? { ...option("decoy", ABILITY.decoy.noise, decoyError(state, s)), places: decoyPlaces(state, s) }
+        ? { ...option("decoy", muffled(state, ABILITY.decoy.noise), decoyError(state, s)), places: decoyPlaces(state, s) }
         : null,
     mission: [
       ...floor
         .filter((i) => isMissionItem(i.kind))
         .map((i) => ({ ...option("mission", 0, takeError(state, s, i.id)), what: "take" as const, item: i.id })),
       ...s.items
-        .filter((i) => isMissionItem(i.kind) && s.place === RADIO_PLACE)
-        .map((i) => ({ ...option("mission", 0, installError(state, s, i.id)), what: "install" as const, item: i.id })),
+        .filter((i) => isMissionItem(i.kind) && s.place === mission.objective)
+        .map((i) => ({ ...option("mission", muffled(state, mission.deliverNoise), installError(state, s, i.id)), what: "install" as const, item: i.id })),
     ],
+    research:
+      state.mission === "sample" && canConclude(state, s) && !state.progress.escape
+        ? option("research", muffled(state, ACTION_NOISE.research), researchError(state, s))
+        : null,
+    depart:
+      state.mission === "bus" && canConclude(state, s)
+        ? { ...option("mission", 0, departError(state, s)), left: leftBehind(state, s) }
+        : null,
   };
 }

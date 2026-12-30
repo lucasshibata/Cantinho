@@ -1,8 +1,9 @@
 "use client";
 
-import { cn } from "@party-games/ui";
+import { Icon, cn, type IconName } from "@party-games/ui";
 import type { ReactNode } from "react";
-import { ITEMS, ZOMBIES, type ItemKind, type ZombieKind } from "./constants";
+import { ITEMS, ZOMBIES, type EventId, type ItemKind, type PerkId, type ZombieKind } from "./constants";
+import type { MissionId } from "./map";
 
 /*
  * Flat hand-written silhouettes (viewBox 24). The body follows `currentColor`; details use fixed
@@ -196,6 +197,26 @@ const ITEM_SHAPES: Record<ItemKind, ReactNode> = {
       />
     </>
   ),
+  key: (
+    <>
+      <circle cx="7" cy="8" r="4.500" strokeWidth="3" {...line} />
+      <path d="M10 11l10 10M16 17l3-3M19 20l3-3" strokeWidth="3" {...line} />
+    </>
+  ),
+  canister: (
+    <>
+      <path d="M4 8l4-4h8l4 4v14H4z" fill="currentColor" />
+      <path d="M9 4V1h6v3" strokeWidth="2" {...line} />
+      <path d="M12 10q5 6 0 8-5-2 0-8z" fill="#eab308" />
+    </>
+  ),
+  sample: (
+    <>
+      <path d="M8 2h8v3h-1v13a3 3 0 0 1-6 0V5H8z" fill={WHITE} />
+      <path d="M10 11h4v7a2 2 0 0 1-4 0z" fill="#22c55e" />
+      <path d="M8 2h8v3h-1v13a3 3 0 0 1-6 0V5H8z" strokeWidth="1.500" {...line} />
+    </>
+  ),
 };
 
 function Glyph({
@@ -238,3 +259,44 @@ export function ItemGlyph({ kind, className }: { kind: ItemKind; className?: str
     </Glyph>
   );
 }
+
+/** A bus seen from the side. */
+export function BusGlyph({ className }: { className?: string }) {
+  return (
+    <Glyph label="Ônibus" className={className}>
+      <path d="M1 5h20l2 6v8H1z" fill="currentColor" />
+      <path d="M3 7h4v4H3zM8.500 7h4v4h-4zM14 7h4v4h-4z" fill={DARK} />
+      <circle cx="6" cy="19" r="2.500" fill={DARK} />
+      <circle cx="17.500" cy="19" r="2.500" fill={DARK} />
+    </Glyph>
+  );
+}
+
+const OBJECTIVE: Readonly<Record<Exclude<MissionId, "bus">, { icon: IconName; label: string }>> = {
+  radio: { icon: "signal", label: "Instalar as peças aqui" },
+  sample: { icon: "flask", label: "Entregar as amostras aqui" },
+};
+
+/** Marks where the mission items are taken to. */
+export function ObjectiveGlyph({ mission, className }: { mission: MissionId; className?: string }) {
+  if (mission === "bus") return <BusGlyph className={className} />;
+  const { icon, label } = OBJECTIVE[mission];
+  return <Icon name={icon} label={label} className={className} />;
+}
+
+export const PERK_ICON: Readonly<Record<PerkId, IconName>> = { energy: "zap", health: "heart", dice: "dice" };
+
+export const EVENT_ICON: Readonly<Record<EventId, IconName>> = {
+  silence: "mute",
+  car_alarm: "bell",
+  fog: "eyeOff",
+  blackout: "plug",
+  rain: "water",
+  box: "chest",
+  adrenaline: "zap",
+  hinges: "door",
+  restless: "run",
+  roadblock: "cross",
+  cry: "sound",
+  breath: "heart",
+};

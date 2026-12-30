@@ -41,6 +41,8 @@ describe("ultima-sirene in a real room", () => {
     host.send(ClientMessage.SelectGame, { gameId: "ultima-sirene" });
     await host.untilState((s) => s.selectedGameId === "ultima-sirene");
     host.send(ClientMessage.StartGame, {});
+    await host.untilState((s) => s.phase === "tutorial");
+    host.send(ClientMessage.SkipTutorial, {});
     const vip = players[0]!;
     await until(vip, (v) => v.phase === "setup");
     host.send(ClientMessage.HostGameInput, { input: { type: "mission", mission: "radio" } });

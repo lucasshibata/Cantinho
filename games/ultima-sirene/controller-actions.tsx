@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   doorText,
   findItem,
+  deliverText,
   itemName,
   mySurvivor,
   newAttack,
@@ -12,8 +13,8 @@ import {
 } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
 import { Action, Cost, type Tone } from "./controller-ui";
-import { ItemGlyph } from "./glyphs";
-import { isSearchable, isStreet, MISSIONS, sideOf } from "./map";
+import { BusGlyph, ItemGlyph } from "./glyphs";
+import { isSearchable, isStreet, layoutOf, sideOf } from "./map";
 import type { Input, Option } from "./types";
 
 export interface ActionsPanelProps extends PanelProps {
@@ -64,7 +65,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
   if (!actions) return null;
   const mine = mySurvivor(view, me.id);
   const common = { explain, locked };
-  const { layout } = MISSIONS[view.mission];
+  const layout = layoutOf(view);
   // A street without a car has nothing to search.
   const canSearch = mine !== undefined && isSearchable(layout, mine.place);
   const act = (input: Input) => () => void send(input);
@@ -128,12 +129,38 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
         m,
         act({ type: m.what, item: m.item }),
         <>
-          <Icon name="target" /> {m.what === "take" ? "Pegar" : "Instalar"}{" "}
+          <Icon name="target" /> {m.what === "take" ? "Pegar" : deliverText(findItem(view, me.id, m.item))}{" "}
           {itemName(findItem(view, me.id, m.item))}
         </>,
         "main",
       ),
     ),
+    ...(actions.research
+      ? [
+          entry(
+            "research",
+            actions.research,
+            act({ type: "research" }),
+            <>
+              <Icon name="flask" /> Pesquisar
+            </>,
+            "main",
+          ),
+        ]
+      : []),
+    ...(actions.depart
+      ? [
+          entry(
+            "depart",
+            actions.depart,
+            () => open({ kind: "depart" }),
+            <>
+              <BusGlyph className="mr-1 size-6" /> Partir
+            </>,
+            "good",
+          ),
+        ]
+      : []),
     ...(canSearch
       ? [
           entry(

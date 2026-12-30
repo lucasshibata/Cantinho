@@ -23,7 +23,7 @@ import {
 } from "./host-logic";
 import { DICE_THROW_MS } from "@party-games/dice";
 import { CARD_SHOW_MS, DICE_SHOW_MS } from "./constants";
-import { MISSIONS, gatePlaces } from "./map";
+import { MAPS, borderSides, gatePlaces } from "./map";
 import type { HostView, LogEntry, Zombie } from "./types";
 
 const zombie = (id: number, kind: Zombie["kind"], extra: Partial<Zombie> = {}): Zombie => ({
@@ -163,8 +163,9 @@ describe("nextStep", () => {
     escape = false,
   ) => ({
     gate: "s5-0" as const,
-    progress: { id: "radio" as const, installed, broadcast, escape },
+    progress: { id: "radio" as const, installed, broadcast, escape, samples: [], research: 0 },
     round: 3,
+    crewNeeded: 2,
     survivors: [],
     places: floor
       ? [
@@ -179,7 +180,7 @@ describe("nextStep", () => {
   });
   it("follows the mission", () => {
     expect(nextStep(view(0, null))).toContain("a Peça de Antena que falta");
-    expect(nextStep(view(2, null, false))).toContain("Levem as peças");
+    expect(nextStep(view(2, null, false))).toContain("Levem o que falta ao Estúdio");
     expect(nextStep(view(3, { from: 4, held: 0 }))).toContain("próxima rodada");
     expect(nextStep(view(3, { from: 3, held: 0 }))).toContain("de pé");
     expect(nextStep(view(3, { from: 3, held: 2 }, false, true))).toContain("à saída");
@@ -217,7 +218,7 @@ describe("beforeCards", () => {
   });
 });
 
-const { entrances } = MISSIONS.radio;
+const { entrances } = MAPS.grid;
 
 describe("streets in the texts", () => {
   it("are never named: the map shows them", () => {
@@ -313,18 +314,17 @@ describe("cards", () => {
 });
 
 describe("gate block", () => {
-  const { layout } = MISSIONS.radio;
+  const { layout } = MAPS.grid;
   it("lies on the border of the longer side of the street", () => {
     expect(gateMark(layout, [0, 0, 2, 0.17])).toEqual({ side: "top", x: 0.14, y: 0 });
     expect(gateMark(layout, [3.83, 0.17, 4, 1.83])).toMatchObject({ side: "right", x: 4 });
     expect(gateMark(layout, [2, 1.83, 4, 2])).toEqual({ side: "bottom", x: 2.14, y: 2 });
   });
-  it("is on the border for every possible gate", () => {
-    for (const place of [...gatePlaces(MISSIONS.radio), ...MISSIONS.radio.entrances]) {
-      const box = layout.areas[place];
+  it.each(Object.entries(MAPS))("is on the border for every possible gate of %s", (_, map) => {
+    for (const place of [...gatePlaces(map), ...map.entrances]) {
+      const box = map.layout.areas[place];
       if (!box) throw new Error(place);
-      const { x, y } = gateMark(layout, box);
-      expect(x === 0 || y === 0 || x === layout.columns || y === layout.rows).toBe(true);
+      expect(borderSides(map.layout, box)).toContain(gateMark(map.layout, box).side);
     }
   });
   it("leaves most of the street for the pieces", () => {

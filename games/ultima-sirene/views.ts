@@ -2,7 +2,9 @@ import { FINAL_MS, levelOf, LEVELS, ORDER_ROLL_MS, ORDER_SHOW_MS } from "./const
 import { stepMs } from "./horde";
 import { buildActions } from "./options";
 import type { HostView, PlayerView, State, Survivor, SurvivorInfo } from "./types";
-import { hordeLevel, itemOf, survivorOf, type Ctx } from "./world";
+import { actingAs, controls, perkFor, takeoversFor } from "./takeover";
+import { watchError } from "./actions";
+import { crewNeeded, hordeLevel, itemOf, survivorOf, type Ctx } from "./world";
 
 function survivorInfo(state: State, s: Survivor): SurvivorInfo {
   return {
@@ -20,6 +22,8 @@ function survivorInfo(state: State, s: Survivor): SurvivorInfo {
     nextLevelXp: LEVELS[levelOf(s.xp)]?.xp ?? null,
     done: s.done,
     searched: s.searched,
+    perk: s.perk,
+    controlledBy: state.controls[s.playerId] ?? null,
     stats: s.stats,
   };
 }
@@ -34,6 +38,8 @@ export function buildHostView(state: State, now: number): HostView {
   return {
     phase: state.phase,
     mission: state.mission,
+    map: state.map,
+    difficulty: state.difficulty,
     picks: state.picks,
     survivors: state.survivors.map((s) => survivorInfo(state, s)),
     round: state.round,
@@ -46,14 +52,20 @@ export function buildHostView(state: State, now: number): HostView {
       id,
       noise: state.noise[id] ?? 0,
       floor: state.floor[id] ?? [],
-      groups: state.groups.filter((g) => g === id).length,
+      groups: state.groups.filter((g) => g === id).length + (state.event?.id === "cry" && state.event.place === id ? 1 : 0),
     })),
     entrances: state.entrances,
     decks: { items: state.itemDeck.length, zombies: state.zombieDeck.length },
     unexplored: state.unexplored,
     doors: state.doors,
     zombies: state.zombies,
+    event: state.event,
     progress: state.progress,
+    determination: state.determination && {
+      waiting: state.determination.waiting,
+      remainingMs: Math.max(0, state.determination.endsAt - now),
+    },
+    crewNeeded: crewNeeded(state),
     hordeStep: state.hordeStep,
     result: state.result,
     stepSeq: state.stepSeq,
@@ -65,19 +77,25 @@ export function buildHostView(state: State, now: number): HostView {
 
 export function buildPlayerView(state: State, playerId: string, ctx: Ctx): PlayerView {
   const me = survivorOf(state, playerId);
+  const actingId = actingAs(state, playerId);
+  const actor = survivorOf(state, actingId);
   const inSetup = state.phase === "setup";
   const offersToMe = state.offers.flatMap((offer) => {
     const giver = survivorOf(state, offer.fromId);
     const item = giver && itemOf(giver, offer.itemId);
-    return offer.toId === playerId && item ? [{ ...offer, item }] : [];
+    return controls(state, playerId, offer.toId) && item ? [{ ...offer, item }] : [];
   });
-  const mine = state.offers.find((o) => o.fromId === playerId);
+  const mine = state.offers.find((o) => o.fromId === actingId);
   return {
     ...buildHostView(state, ctx.now),
     canConfigure: inSetup && ctx.configurerId === playerId,
     spectator: inSetup ? !state.picks.some((p) => p.playerId === playerId) : !me,
-    actions: me ? buildActions(state, ctx, me) : null,
-    pending: me?.pending ?? null,
+    actingAs: actingId,
+    perkFor: me ? perkFor(state, playerId) : null,
+    watch: me?.status === "dead" ? { blocked: watchError(state, me), peeked: me.peeked } : null,
+    takeovers: me ? takeoversFor(state, ctx, playerId) : [],
+    actions: actor ? buildActions(state, ctx, actor) : null,
+    pending: actor?.pending ?? null,
     offersToMe,
     myOffer: mine ?? null,
   };
