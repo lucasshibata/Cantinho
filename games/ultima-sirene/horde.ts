@@ -10,7 +10,7 @@ import {
   TARGET_ROUNDS,
   ZOMBIES,
   type SampleKind,
-  type ZombieKind,
+
 } from "./constants";
 import { doorBetween, isPassable, zombieDistances, zombieNextStep, type PlaceId } from "./map";
 import { endRound } from "./match";
@@ -126,7 +126,7 @@ function attackStep(state: State): boolean {
 }
 
 /** Equal moves of the same step are told together. */
-function logMove(state: State, kind: ZombieKind, from: PlaceId, to: PlaceId): void {
+function logMove(state: State, { id, kind }: Zombie, from: PlaceId, to: PlaceId): void {
   for (const entry of state.log) {
     if (
       entry.seq > state.stepLogStart &&
@@ -136,10 +136,11 @@ function logMove(state: State, kind: ZombieKind, from: PlaceId, to: PlaceId): vo
       entry.to === to
     ) {
       entry.count++;
+      entry.ids.push(id);
       return;
     }
   }
-  log(state, { type: "zombies_moved", kind, count: 1, from, to });
+  log(state, { type: "zombies_moved", kind, count: 1, ids: [id], from, to });
 }
 
 function moveZombie(state: State, zombie: Zombie, to: PlaceId): boolean {
@@ -157,7 +158,7 @@ function moveZombie(state: State, zombie: Zombie, to: PlaceId): boolean {
       log(state, { type: "door_hit", door: door.id, damage: spec.doorDamage, destroyed });
       return true;
     }
-    logMove(state, zombie.kind, zombie.place, next);
+    logMove(state, zombie, zombie.place, next);
     zombie.place = next;
     moves--;
     happened = true;

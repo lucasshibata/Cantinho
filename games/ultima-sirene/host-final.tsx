@@ -3,6 +3,7 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { cn } from "@party-games/ui";
 import { CHARACTERS } from "./constants";
+import { SurvivorFace } from "./glyphs";
 import { Face, playerOf } from "./host-common";
 import { RESULT_TEXT } from "./host-logic";
 import type { HostView } from "./types";
@@ -64,6 +65,7 @@ export function Final({ view, players }: { view: HostView; players: readonly Pub
               <tr key={s.playerId} className="bg-ink/85">
                 <td className="px-[0.8rem] py-[0.2rem] text-left">
                   <span className="flex items-center gap-[0.6rem]">
+                    <SurvivorFace id={s.character} className="size-[3rem]" />
                     <Face player={player} />
                     {player?.name ?? "Jogador"}
                     <span className="text-[1.4rem] text-white/65">

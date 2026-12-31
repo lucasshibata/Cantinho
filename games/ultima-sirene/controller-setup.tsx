@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { CHARACTERS, CHARACTER_IDS, DIFFICULTIES, DIFFICULTY_IDS } from "./constants";
 import type { PanelProps } from "./controller-props";
 import { Action } from "./controller-ui";
+import { SurvivorArt } from "./glyphs";
 import { MAP_IDS, MAPS, MISSION_IDS, MISSIONS } from "./map";
 import { MapShape } from "./map-shape";
 
@@ -129,7 +130,7 @@ export function Setup({ view, me, players, send, locked, explain }: PanelProps) 
           )}
         </div>
       </div>
-      <ul className="grid min-h-0 flex-1 auto-rows-max gap-2 overflow-y-auto p-0.5 landscape:grid-cols-2">
+      <ul className="grid min-h-0 flex-1 auto-rows-max gap-2 overflow-y-auto p-0.5 min-[640px]:landscape:grid-cols-2">
         {CHARACTER_IDS.map((id) => {
           const character = CHARACTERS[id];
           const owner = view.picks.find((p) => p.character === id)?.playerId;
@@ -158,21 +159,22 @@ export function Setup({ view, me, players, send, locked, explain }: PanelProps) 
                       : "bg-ink-2 ring-white/30",
                 )}
               >
+                <SurvivorArt id={id} className={cn("h-24 w-12 self-center", taken && "grayscale")} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-2xl leading-tight landscape:text-xl">
-                    {character.name}
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-2xl leading-tight landscape:text-xl">{character.name}</span>
+                    {player && (
+                      <span className="flex min-w-0 items-center gap-1 text-base leading-none">
+                        <InlineAvatar player={player} className="text-xl" />
+                        <span className="truncate">{owner === me.id ? "Você" : player.name}</span>
+                      </span>
+                    )}
                   </span>
                   <span className="block text-base leading-tight">{character.job}</span>
                   <span className="block text-base leading-tight opacity-80">
                     {character.ability}
                   </span>
                 </span>
-                {player && (
-                  <span className="flex max-w-[40%] items-center gap-1 text-base landscape:max-w-[45%]">
-                    <InlineAvatar player={player} className="text-2xl" />
-                    <span className="truncate">{owner === me.id ? "Você" : player.name}</span>
-                  </span>
-                )}
               </button>
             </li>
           );

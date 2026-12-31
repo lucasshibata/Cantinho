@@ -2,6 +2,7 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Bus, CityArt, EntranceBlock, GateBlock } from "./city-art";
+import { WALK_MS } from "./constants";
 import { DoorMark } from "./host-doors";
 import { HordeOverlay } from "./host-horde";
 import { GATE_TILE, entranceLetter } from "./host-logic";
@@ -15,7 +16,9 @@ import {
   type Layout,
   type PlaceId,
 } from "./map";
+import { useWalking, WalkLayer } from "./host-walk";
 import type { HostView, LogEntry } from "./types";
+import { playerWalks, zombieWalks } from "./walks";
 
 /** Which places light up for what is being shown. Arrivals win over bites, bites over noise. */
 function flashes(events: readonly LogEntry[]): Partial<Record<PlaceId, Flash>> {
@@ -65,6 +68,14 @@ export function MapView({ view, players, horde, shown }: MapProps) {
   for (const e of horde)
     if (e.type === "door_hit") hits.set(e.door, (hits.get(e.door) ?? 0) + e.damage);
   const open = reachable(view, layout);
+  const horded = useWalking(view.log, "zombies_moved", WALK_MS.zombies);
+  const stepped = useWalking(view.log, "moved", WALK_MS.player);
+  const zombiesOut = zombieWalks(horded.events);
+  const playersOut = playerWalks(stepped.events);
+  // Who is walking has no standing piece until they get there.
+  const away = new Set(zombiesOut.flatMap((w) => w.ids));
+  const standing = view.zombies.filter((z) => !away.has(z.id));
+  const walking = new Set(playersOut.map((w) => w.playerId));
   const searched = new Set(view.survivors.find((s) => s.playerId === view.turn)?.searched);
   const unexplored = new Set<string>(view.unexplored);
   const ratio = layout.columns / layout.rows;
@@ -109,7 +120,8 @@ export function MapView({ view, players, horde, shown }: MapProps) {
               searched={searched.has(info.id)}
               turn={view.turn}
               survivors={view.survivors}
-              zombies={view.zombies}
+              walking={walking}
+              zombies={standing}
               players={players}
               flash={lit[info.id] ?? null}
             />
@@ -127,6 +139,14 @@ export function MapView({ view, players, horde, shown }: MapProps) {
             />
           ) : null;
         })}
+        <WalkLayer
+          zombieSeq={horded.seq}
+          playerSeq={stepped.seq}
+          zombies={zombiesOut}
+          survivors={playersOut}
+          layout={layout}
+          players={players}
+        />
         <HordeOverlay key={view.stepSeq} events={horde} layout={layout} players={players} />
       </div>
     </div>

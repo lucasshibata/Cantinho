@@ -17,9 +17,8 @@ import {
   type ZombieKind,
 } from "./constants";
 import { DICE_SKIN } from "./dice-skin";
-import { ItemGlyph, ZombieGlyph } from "./glyphs";
+import { ItemArt, ItemGlyph, ObjectiveGlyph, ZombieArt } from "./glyphs";
 import { MAPS, type PlaceId } from "./map";
-import { ZOMBIE_COLORS } from "./theme";
 
 /* Tutorial shown before the match (see packages/ui/src/tutorial/README.md). */
 
@@ -67,18 +66,11 @@ function City({ camera, children }: { camera: Camera; children?: ReactNode }) {
   );
 }
 
-function Zombie({ kind = "walker", size }: { kind?: ZombieKind; size: number }) {
+/** `size`: height, and the most it takes to the sides. */
+function Zombie({ kind = "walker", look, size }: { kind?: ZombieKind; look?: number; size: number }) {
   return (
-    <div
-      className="grid place-items-center rounded-[1cqw] bg-ink"
-      style={{
-        width: `${size}cqw`,
-        height: `${size}cqw`,
-        color: ZOMBIE_COLORS[kind],
-        fontSize: `${size * 0.8}cqw`,
-      }}
-    >
-      <ZombieGlyph kind={kind} />
+    <div style={{ width: `${size}cqw`, height: `${size}cqw` }}>
+      <ZombieArt kind={kind} look={look} className="size-full" />
     </div>
   );
 }
@@ -193,13 +185,11 @@ function AttackStage({ beat }: StageProps) {
         <CastFace who="ana" size={14} />
       </Actor>
       <Actor x={43} y={76} rotate={beat >= 3 ? 35 : 0} ms={250}>
-        <span className="grid size-[9cqw] place-items-center rounded-full bg-ink text-[7cqw]">
-          <ItemGlyph kind="bat" />
-        </span>
+        <ItemArt kind="bat" className="size-[13cqw]" />
       </Actor>
       {[0, 1].map((i) => (
         <Actor key={i} x={58 + i * 14} y={66} show={beat < 3 || i >= hits} delay={i * 250}>
-          <Zombie size={13} />
+          <Zombie size={20} look={i} />
         </Actor>
       ))}
       <Actor x={50} y={22} show={beat >= 1}>
@@ -265,11 +255,11 @@ function HordeStage({ beat }: StageProps) {
           ms={1100}
           delay={i * 200}
         >
-          <Zombie size={6.5} />
+          <Zombie size={11} look={i} />
         </Actor>
       ))}
       <Actor {...spot(CORNER, entrance, 1.5, 7)} show={beat >= 3} ease="pop">
-        <Zombie size={6.5} kind="sniffer" />
+        <Zombie size={10} kind="sniffer" />
       </Actor>
       <Actor x={74} y={13} className="text-[1.9em]">
         <Tag tone={beat >= 2 ? "bad" : "dark"}>{beat >= 2 ? "Vez da horda" : "Vez do grupo"}</Tag>
@@ -292,7 +282,7 @@ function ReviveStage({ beat }: StageProps) {
         <CastFace who="beto" size={15} />
       </Actor>
       <Actor x={beat === 0 ? 74 : beat === 1 ? 67 : 115} y={56} ms={beat === 1 ? 250 : 900}>
-        <Zombie size={13} />
+        <Zombie size={22} look={2} />
       </Actor>
       <Actor x={56} y={24}>
         <div className="flex gap-[0.8cqw] rounded-[1.5cqw] bg-ink px-[1.5cqw] py-[1cqw]">
@@ -337,8 +327,8 @@ function MissionStage({ beat }: StageProps) {
         </div>
       </City>
       <Actor {...spot(WHOLE, RADIO)} show={!leaving} ease="pop">
-        <span className="grid size-[6cqw] place-items-center rounded-[1cqw] bg-pop-cyan text-[4cqw] text-ink">
-          <Icon name="signal" />
+        <span className="grid size-[6cqw] place-items-center rounded-[1cqw] bg-pop-cyan text-[5.4cqw]">
+          <ObjectiveGlyph mission="radio" />
         </span>
       </Actor>
       {CARRIERS.map(({ who, from }, i) => {
@@ -361,9 +351,10 @@ function MissionStage({ beat }: StageProps) {
               show={!leaving}
               z={2}
             >
-              <span className="grid size-[5cqw] place-items-center rounded-[1cqw] border-[0.4cqw] border-ink bg-pop-yellow text-[3.4cqw] text-ink">
-                <ItemGlyph kind="antenna" />
-              </span>
+              <ItemGlyph
+                kind="antenna"
+                className="size-[5.6cqw] rounded-[1cqw] border-[0.4cqw] border-ink bg-pop-yellow"
+              />
             </Actor>
           </div>
         );

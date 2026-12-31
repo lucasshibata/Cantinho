@@ -47,8 +47,8 @@ function Draw({
           </DrawnCard>
         ) : (
           draw.items.map((kind, i) => (
-            <DrawnCard key={i} pile="items" width="17rem" delayMs={i * 250}>
-              <ItemCard kind={kind} width="17rem" />
+            <DrawnCard key={i} pile="items" width="20rem" delayMs={i * 250}>
+              <ItemCard kind={kind} width="20rem" />
             </DrawnCard>
           ))
         )}

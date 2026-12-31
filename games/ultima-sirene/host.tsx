@@ -4,6 +4,7 @@ import { DICE_THROW_MS } from "@party-games/dice";
 import type { HostViewProps } from "@party-games/game-sdk";
 import { cn } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
+import { usePreloadArt } from "./art";
 import { CardBack } from "./cards";
 import { CARD_SHOW_MS } from "./constants";
 import { CardDraws } from "./host-draw";
@@ -152,6 +153,7 @@ export default function UltimaSireneHost({
   players,
   sendInput,
 }: HostViewProps<HostView, Input>) {
+  usePreloadArt("tv");
   const { notice, horde, arrival, arrivalCount, waiting } = useAnimations(view);
 
   const rolling = useRollingAttack(view);

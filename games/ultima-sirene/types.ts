@@ -182,7 +182,7 @@ export type GameEvent =
   /** Horde. */
   | { type: "screamed"; from: PlaceId; place: PlaceId }
   | { type: "bitten"; playerId: string; by: ZombieKind; place: PlaceId; damage: number; absorbed: number }
-  | { type: "zombies_moved"; kind: ZombieKind; count: number; from: PlaceId; to: PlaceId }
+  | { type: "zombies_moved"; kind: ZombieKind; count: number; ids: number[]; from: PlaceId; to: PlaceId }
   | { type: "door_hit"; door: DoorId; damage: number; destroyed: boolean }
   /**
    * A card drawn from the pile of zombies. `house`: somebody opened (or entered) a house nobody had

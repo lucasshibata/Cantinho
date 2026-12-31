@@ -4,13 +4,12 @@ Contexto deste jogo (`games/ultima-sirene`). O funcionamento geral (salas, contr
 
 **Resumo:** tabuleiro **cooperativo** de sobrevivência zumbi, 2 a 6 jogadores, com bots (sozinho: mesa de 4). Cada um joga um turno (3 de energia, sem limite de tempo), na ordem dos dados, e depois a horda age. Todos vencem ou perdem juntos. Nome provisório. Nomes, textos e valores são os do documento: nada de jogos comerciais.
 
-## Estado: regras completas (etapas 1 a 7), falta a arte
+## Estado: regras completas (etapas 1 a 7) e arte no jogo
 
 O jogo nasceu de um documento do usuário, com 7 etapas, todas feitas. O arquivo foi apagado a pedido dele (2026-12-30) e continua no histórico do git (`prompt-jogo-ultima-sirene.md`); "o documento", abaixo, é ele. **As regras valem como estão aqui e no código**, que mudaram em vários pontos ("Decisões do usuário").
 
 **Falta:**
 
-- arte das cartas (itens, zumbis e eventos; hoje provisória, em `cards.tsx`), dos carros e do ônibus, e ícone do lobby (`hub-art.ts`): esperam imagens do usuário;
 - sons gravados (hoje sintetizados, em `use-game-sounds.ts`): gastam créditos da ElevenLabs, combine antes;
 - jogar com gente e o que está em "Testes".
 
@@ -54,7 +53,7 @@ O jogo nasceu de um documento do usuário, com 7 etapas, todas feitas. O arquivo
 
 Três escolhas **independentes**: qualquer missão em qualquer mapa (decisão do Claude; o documento prendia uma arrumação a cada missão).
 
-- `MAPS`: Quarteirão (4 x 2), Esquina (L), Cruz (+), Ferradura (U) e Zigue-zague (Z). Todos têm os mesmos 8 blocos, então toda missão funciona em todos. Quadrado vazio = `null` em `blocks`; ao lado dele há só meia rua (`streetsOf`), e a esquina interna é remendada com asfalto (`cornerPatches`).
+- `MAPS`: Quarteirão (4 x 2), Esquina (L), Cruz (+), Ferradura (U) e Zigue-zague (Z). Todos têm os mesmos 8 blocos, então toda missão funciona em todos. Quadrado vazio = `null` em `blocks`; ao lado dele há só meia rua (`streetsOf`), e na esquina interna um quarto do cruzamento fica fora do tabuleiro (`emptyCorner`: sem desenho, sem faixa e sem destaque).
 - `MISSIONS`:
   - **Sinal de Rádio:** 3 Peças de Antena no Estúdio, 2 rodadas de transmissão, fuga pela saída.
   - **Último Ônibus:** Chave e 2 Galões no ônibus (Praça Central); "Partir" com todos os de pé ali já é a fuga. Menos da metade do grupo viva = derrota (`too_few`; quem saiu da sala não conta).
@@ -73,6 +72,13 @@ Três escolhas **independentes**: qualquer missão em qualquer mapa (decisão do
 - 36 blocos em `apps/web/public/ultima-sirene/blocos/<folha>-<posição>.webp`, recortados de 6 folhas do usuário (Gemini). As folhas originais foram apagadas, a pedido. `node games/ultima-sirene/tools/cut-sheets.mjs [folha]`, na raiz, recorta uma folha nova. **Gerou uma folha de novo? Salve como `folha-gerada-<n>.jpeg` na pasta `ultima-sirene`, rode o script com o número dela e apague a folha.** Se cômodos ou portas mudarem de lugar, ajuste `BLOCKS`.
 - O piso claro das folhas 4 a 6 saiu azulado; o script o deixa bege.
 - Folhas: 1 e 2 prédios inteiros com rua em volta, 3 praças e galpões, 4 shopping, 5 hospital e escritório, 6 fábrica. **Em uso: 8 blocos** (`BLOCKS`); os outros esperam as próximas missões.
+
+## Arte das cartas, personagens e veículos
+
+- 6 folhas do usuário (2026-12-30), recortadas em 84 desenhos e 16 rostos: `molduras/` (cartas vazias), `itens/`, `sobreviventes/`, `zumbis/`, `rostos/` (a cabeça de cada um, para tamanhos pequenos), `eventos/`, `simbolos/` (bônus, versos dos montes e objetivos), `veiculos/` e `hub-icon.webp`. Os prompts estão em `art-prompts.md`. As folhas originais foram apagadas, a pedido.
+- `art.ts` dá o endereço de cada desenho e carrega tudo ao abrir o jogo (`usePreloadArt`; o celular não baixa os veículos). `art.test.ts` confere que nenhum arquivo falta nem sobra. `glyphs.tsx` tem os componentes: `ItemArt` (fundo claro), `ItemGlyph` (com plaquinha clara, para qualquer fundo), `ZombieArt` (corpo; `look` alterna as versões), `ZombieGlyph` (rosto), `SurvivorArt`, `SurvivorFace`, `EventArt`, `PerkArt`.
+- **Folha gerada de novo:** salve como `arte-<n>.png` (ou `.jpeg`) na pasta `ultima-sirene`, rode `node games/ultima-sirene/tools/cut-art.mjs <n>` na raiz e apague a folha. O script tira o magenta também de onde ele só tinge (neblina, chuva, brilho, vidro). As posições foram medidas nas folhas atuais. O tênis (`perk-energy`) foi retocado à mão para apagar um "N" de marca: recortar a folha 4 desfaz isso.
+- No mapa, os jogadores continuam com o avatar deles; o sobrevivente escolhido aparece na preparação, no painel, no placar final e no celular.
 
 ## Interpretações do Claude (confirmar se incomodar)
 
@@ -102,21 +108,22 @@ Três escolhas **independentes**: qualquer missão em qualquer mapa (decisão do
 - `constants.ts` (**todos os números ajustáveis**), `map.ts` (blocos, locais, missões, distâncias), `types.ts` (contrato entre servidor e telas).
 - `world.ts` (consultas e mudanças comuns: barulho, dano, queda, ofertas), `actions.ts` (ações), `combat.ts`, `horde.ts` (gritos, ataques, movimento, chegada), `match.ts` (missão, início, rodadas, transmissão), `turns.ts` (dado da ordem e vez de cada um), `rules.ts` (`parseInput`, `applyInput`, prazos), `options.ts`, `views.ts`, `events.ts`, `determination.ts`, `takeover.ts`, `bot.ts`, `server.ts` (um relógio só).
 - **Cada ação tem uma função `...Error`** em `actions.ts`, usada para recusar o input e para o motivo do botão bloqueado (`options.ts`). O celular nunca calcula regra.
-- A horda roda em etapas (`hordeStep`): o servidor muda o estado no começo de cada uma e o `log` conta o que houve; a TV só anima. Etapa sem acontecimento é pulada (`HORDE_STEP_MS`). A chegada dura `CARD_SHOW_MS` (3 s) por carta.
+- A horda roda em etapas (`hordeStep`): o servidor muda o estado no começo de cada uma e o `log` conta o que houve; a TV só anima. Etapa sem acontecimento é pulada (`HORDE_STEP_MS`; a de andar dura 2 s). A chegada dura `CARD_SHOW_MS` (3 s) por carta.
 - **Dados do ataque:** `state.diceUntil` (`DICE_SHOW_MS`, 2,6 s: o lançamento e um tempo para ler) segura os bots e o começo da horda, que fica com `hordeStep` nulo até lá.
 - As cartas que a TV ainda não virou não aparecem antes no mapa nem no log (`beforeCards`).
 - No `log`, `attacked.hits` é o valor que o dado precisa, não quantos acertaram (`hitCount`).
 
 ## Telas
 
-- Mapa com a arte dos blocos (`city-art.tsx`, usada na TV e na preparação), que também desenha faixas, barreiras, carros (SVG provisório) e os blocos da borda. Na TV: prédio que ninguém abriu fica escuro com um "?"; o olho verde marca onde dá para vasculhar (apagado onde quem está na vez já vasculhou); o tracejado verde, para onde quem está na vez pode ir; o símbolo azul, o Estúdio da Rádio. O resto é provisório: silhuetas em SVG em `glyphs.tsx` (zumbis diferentes pela forma), usadas na TV e no celular. Sons sintetizados.
-- **Cartas** (`cards.tsx`): `ItemCard`, `ZombieCard`, `CardBack` e `DrawnCard` (sai do monte e vira), na TV e no celular. Crescem com a largura (`cqw`). Sem arte ainda: a área do meio espera as imagens do usuário.
+- Mapa com a arte dos blocos (`city-art.tsx`, usada na TV e na preparação), que também desenha faixas, barreiras, carros (10 desenhos; cada formato de mapa começa por um diferente) e os blocos da borda. Na TV: prédio que ninguém abriu fica escuro com um "?"; o olho verde marca onde dá para vasculhar (apagado onde quem está na vez já vasculhou); o tracejado verde, para onde quem está na vez pode ir; o símbolo azul, o Estúdio da Rádio. Sons sintetizados.
+- **Cartas** (`cards.tsx`): `ItemCard`, `ZombieCard`, `CardBack` e `DrawnCard` (sai do monte e vira), na TV e no celular. Crescem com a largura (`cqw`). A moldura é a imagem; os textos e desenhos ficam sobre os painéis dela (`PANEL`, medidas em % da arte).
 - **Dados** (`dice.tsx`, `dice-skin.ts`): `useAttackDice` (anel verde = acerto, vermelho = fogo amigo), `useOrderDice` (TV) e `MyOrderDice` (celular). Um lançamento novo substitui o que está no ar (a cena é uma só). Enquanto os dados de um ataque voam, a TV mantém o mapa e o painel de antes (`useHeldView`) e adia os sons; o ataque entra na tela na hora, no lugar do aviso ou da carta que estava lá (`enqueue`).
+- **Quem anda** (`host-walk.tsx`, caminhos em `walks.ts`, tempos em `WALK_MS`): zumbis deslizam em 1,1 s e jogadores em 0,6 s, com pulinhos. A peça parada de quem está andando some e só aparece na chegada. `zombies_moved.ids` diz quais zumbis andaram; o caminho de dois passos (Farejador) é um só. Com movimento reduzido no aparelho, a peça aparece direto no destino.
 - **Mapas de 3 linhas** (`isTall`): os montes vão para o lado do mapa e as peças encolhem para 80% (`TALL_SCALE`).
 - **Tutorial** (`tutorial.tsx`): 6 cenas sobre o mapa Quarteirão de verdade (`Camera` diz que ponto aparece no meio). Não fala de eventos nem da Determinação, que a tela explica na hora.
 - `DrawnCard`: a opacidade anima no elemento de fora; no que gira, ela achata o 3D e mostra a frente espelhada.
 - TV: `host.tsx`, `map-view.tsx`, `host-*.tsx`. As peças de cada local têm 3 tamanhos, conforme a lotação e o espaço (`placeSize`). Os montes ficam embaixo do mapa, e o log, embaixo dos jogadores, no painel da direita. Cartas tiradas aparecem grandes no centro (`host-draw.tsx`), em fila com os avisos de ataque (`use-log-feed.ts`), sem bloquear ninguém.
-- Celular deitado (obrigatório): `controller-*.tsx`. Setas à esquerda (`controller-move.tsx`; o lado vem do servidor, `sideOf`), ações no meio, mão de cartas embaixo (`controller-hand.tsx`) e a carta aberta em tamanho grande com o que dá para fazer com ela. **Sem mapa no celular** (decisão do usuário). Um caminho por seta; seta com porta fechada abre a porta. A escolha aberta só fecha se deixar de ser possível (`controller-logic.ts`). Resultado do ataque e cartas tiradas por mim entram numa fila (`controller-news.tsx`).
+- Celular deitado (obrigatório): `controller-*.tsx`. Setas à esquerda (`controller-move.tsx`; o lado vem do servidor, `sideOf`), ações no meio, mão de cartas embaixo (`controller-hand.tsx`: sempre os 5 espaços, os vazios tracejados, e a contagem "Mochila 2/5") e a carta aberta em tamanho grande com o que dá para fazer com ela. **Sem mapa no celular** (decisão do usuário). Tocar em "Nível N" no cabeçalho mostra o que cada nível dá (`levelGain`, tirado de `LEVELS`; hoje o 3 e o 4 não dão nada novo). Um caminho por seta; seta com porta fechada abre a porta. A escolha aberta só fecha se deixar de ser possível (`controller-logic.ts`). Resultado do ataque e cartas tiradas por mim entram numa fila (`controller-news.tsx`).
 
 ## Testes
 
@@ -125,6 +132,8 @@ Três escolhas **independentes**: qualquer missão em qualquer mapa (decisão do
 Conferido no Chrome em 2026-12-29, com sala real e 5 bots: preparação, dados, turnos, cartas de casa, de itens e de chegada na TV (1920x1080 e 1280x720); celular deitado (780x360, 844x390 e 568x270).
 
 Conferido no Chrome em 2026-12-30, com situações montadas (sem sala): preparação, mapas em Cruz, Ferradura e Zigue-zague, carta de evento, Determinação e tutorial na TV (1280x720); preparação, Determinação, vigia, ausente e pesquisa no celular (de 568x270 a 844x390).
+
+Conferido no Chrome em 2026-12-30, com a arte nova e situações montadas: todas as cartas, mapa, preparação, Determinação, ataque e final na TV (1920x1080 e 1280x720); preparação, carta aberta, alvo, bônus, vigia e final no celular (780x360 e 568x270); todas as cenas do tutorial.
 
 **Pendente:** jogar com gente, na TV e em celulares reais; ver no navegador a vitória, o Colosso, o fogo amigo e o Molotov (só testados nas regras); um local lotado (6 pessoas e vários tipos de zumbi num cômodo pequeno); ouvir os sons.
 

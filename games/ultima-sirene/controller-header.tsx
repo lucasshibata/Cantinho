@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { characterName, mySurvivor } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
 import { EVENTS } from "./constants";
+import { SurvivorFace } from "./glyphs";
 import { atPlace } from "./host-logic";
 import { LEVEL_CLASS } from "./theme";
 
@@ -13,9 +14,11 @@ export function Header({
   view,
   me,
   onAbility,
+  onLevels,
   end,
 }: PanelProps & {
   onAbility(): void;
+  onLevels(): void;
   /** "Encerrar turno", on the player's turn. */
   end?: ReactNode;
 }) {
@@ -30,12 +33,17 @@ export function Header({
           <span aria-label={`Energia ${mine.energy}`} className="text-pop-cyan">
             <Icon name="zap" /> {mine.energy}
           </span>
-          <span
-            className={cn("shrink-0 rounded-lg px-2 py-1 text-base", LEVEL_CLASS[mine.level - 1])}
+          <button
+            type="button"
+            aria-label={`Nível ${mine.level}: ver o que cada nível dá`}
+            onClick={onLevels}
+            className="flex min-h-11 shrink-0 touch-manipulation items-center"
           >
-            Nível {mine.level}
-            {mine.nextLevelXp !== null && ` · ${mine.xp}/${mine.nextLevelXp}`}
-          </span>
+            <span className={cn("rounded-lg px-2 py-1 text-base", LEVEL_CLASS[mine.level - 1])}>
+              Nível {mine.level}
+              {mine.nextLevelXp !== null && ` · ${mine.xp}/${mine.nextLevelXp}`}
+            </span>
+          </button>
         </>
       )}
       <span className="min-w-0 flex-1 truncate text-base">
@@ -47,9 +55,9 @@ export function Header({
           type="button"
           aria-label="Sua habilidade"
           onClick={onAbility}
-          className="flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-xl bg-ink-3 text-2xl ring-2 ring-white/30"
+          className="flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-xl overflow-hidden bg-ink-3 ring-2 ring-white/60"
         >
-          <Icon name="star" />
+          <SurvivorFace id={mine.character} className="size-full rounded-xl" />
         </button>
       )}
       {end && <div className="shrink-0">{end}</div>}

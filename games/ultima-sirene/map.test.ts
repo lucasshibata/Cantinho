@@ -9,7 +9,8 @@ import {
   isSearchable,
   isStreet,
   borderSides,
-  cornerPatches,
+  crosswalks,
+  emptyCorner,
   MAPS,
   MISSIONS,
   onBlock,
@@ -42,16 +43,30 @@ describe.each(Object.entries(MAPS))("map %s", (_, map) => {
   });
 
   it("covers every block with places that never overlap, and nothing else but the inner corners", () => {
-    const patches = cornerPatches(map.layout);
     const boxes = places.map((p) => areas[p] ?? [0, 0, 0, 0]);
     const covering = (x: number, y: number) =>
       boxes.filter(([l, t, r, b]) => x > l && x < r && y > t && y < b).length;
     for (let x = 0.05; x < map.layout.columns; x += 0.1)
       for (let y = 0.05; y < map.layout.rows; y += 0.1)
         {
-          const corner = patches.some(([l, t, r, b]) => x > l && x < r && y > t && y < b);
+          const corner = places.some((p) => {
+            const empty = emptyCorner(map.layout, p);
+            const [l, t, r, b] = areas[p] ?? [0, 0, 0, 0];
+            const inside = x > l && x < r && y > t && y < b;
+            return inside && empty?.right === x > (l + r) / 2 && empty.bottom === y > (t + b) / 2;
+          });
           expect([x, y, covering(x, y)]).toEqual([x, y, onBlock(map.layout, x, y) || corner ? 1 : 0]);
         }
+  });
+
+  it("paints the crosswalks only on the street, one at each end of a stretch", () => {
+    const strips = crosswalks(map.layout);
+    const streetLinks = links.filter(({ a, b }) => isStreet(a) && isStreet(b));
+    expect(strips).toHaveLength(streetLinks.length);
+    expect(streetLinks.every(({ a, b }) => isCrossing(a) !== isCrossing(b))).toBe(true);
+    for (const { box: [l, t, r, b] } of strips)
+      for (const x of [l + 0.01, r - 0.01])
+        for (const y of [t + 0.01, b - 0.01]) expect(onBlock(map.layout, x, y)).toBe(true);
   });
 
   it("has at most one way out on each side of every place", () => {

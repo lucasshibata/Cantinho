@@ -1,8 +1,9 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
+import { Icon, cn } from "@party-games/ui";
 import { characterName, mySurvivor } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
+import { SurvivorArt } from "./glyphs";
 import type { Result } from "./types";
 
 const RESULTS: Readonly<Record<Result, { title: string; text: string }>> = {
@@ -17,7 +18,13 @@ export function Final({ view, me }: PanelProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1 text-center landscape:flex-row landscape:items-start">
       <div className="flex flex-col gap-2 rounded-2xl bg-ink-2 p-2 landscape:w-2/5 landscape:shrink-0">
-        <p className="text-6xl text-pop-yellow">
+        <p className="flex items-center justify-center gap-3 text-6xl text-pop-yellow">
+          {mine && (
+            <SurvivorArt
+              id={mine.character}
+              className={cn("h-20 w-12", mine.status === "dead" && "grayscale")}
+            />
+          )}
           <Icon name={view.result === "won" ? "trophy" : "skull"} />
         </p>
         <h2 className="text-3xl leading-tight text-pop-yellow">

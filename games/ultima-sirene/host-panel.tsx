@@ -2,8 +2,8 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
-import { CHARACTERS, DIFFICULTIES, EVENTS, isMissionItem, PERKS, RESEARCHES, SAMPLE_KINDS } from "./constants";
-import { EVENT_ICON, ItemGlyph, PERK_ICON, ZombieGlyph } from "./glyphs";
+import { CHARACTERS, DIFFICULTIES, EVENTS, isMissionItem, RESEARCHES, SAMPLE_KINDS } from "./constants";
+import { EventArt, ItemGlyph, PerkArt, SurvivorFace, ZombieGlyph } from "./glyphs";
 import { Face, nameIn, playerOf } from "./host-common";
 import { broadcastText, eventText, nextStep, roundEventText } from "./host-logic";
 import { MISSIONS } from "./map";
@@ -56,7 +56,7 @@ function EventBox({ view }: { view: HostView }) {
   const { id, place } = view.event;
   return (
     <div className={cn(BOX, "flex shrink-0 items-center gap-[0.6rem] bg-indigo-700")}>
-      <Icon name={EVENT_ICON[id]} className="shrink-0 text-[2rem]" />
+      <EventArt id={id} className="size-[3.2rem] rounded-lg bg-[#c5c8e6] p-[0.2rem]" />
       <div className="min-w-0">
         <p className="text-[1.4rem] leading-tight text-pop-yellow">{EVENTS[id].name}</p>
         <p className="text-[1.15rem] leading-tight">{roundEventText(id, place, view.entrances)}</p>
@@ -65,7 +65,8 @@ function EventBox({ view }: { view: HostView }) {
   );
 }
 
-const doneColor = (done: boolean) => (done ? "text-pop-lime" : "text-white/30");
+/** Still missing: faded. */
+const doneLook = (done: boolean) => (done ? "ring-2 ring-pop-lime" : "opacity-45 grayscale");
 
 /** What was delivered, and the counter of each mission. */
 function MissionProgress({ view }: { view: HostView }) {
@@ -77,13 +78,13 @@ function MissionProgress({ view }: { view: HostView }) {
       {id === "sample" && installed < total && (
         <span className="flex items-center gap-[0.2rem]">
           {SAMPLE_KINDS.map((kind) => (
-            <ZombieGlyph key={kind} kind={kind} className={cn("size-[1.8rem]", doneColor(samples.includes(kind)))} />
+            <ZombieGlyph key={kind} kind={kind} className={cn("size-[1.8rem]", doneLook(samples.includes(kind)))} />
           ))}
         </span>
       )}
       <span className="flex items-center gap-[0.2rem]">
         {kinds.map((kind, i) => (
-          <ItemGlyph key={i} kind={kind} className={cn("size-[1.8rem]", doneColor(i < installed))} />
+          <ItemGlyph key={i} kind={kind} className={cn("size-[1.8rem]", doneLook(i < installed))} />
         ))}
         {installed}/{total}
       </span>
@@ -147,6 +148,10 @@ function SurvivorRow({
       )}
     >
       <Face player={player} className={cn("text-[1.9rem]", status !== "standing" && "grayscale")} />
+      <SurvivorFace
+        id={survivor.character}
+        className={cn("size-[2.8rem]", status !== "standing" && "grayscale")}
+      />
       <div className="min-w-0 flex-1 text-[1.2rem] leading-tight">
         <p className="flex gap-[0.4rem]">
           <span className="min-w-0 truncate">{player?.name ?? "Jogador"}</span>
@@ -180,12 +185,12 @@ function SurvivorRow({
           )}
           {status === "dead" && <span>Morto, de vigia</span>}
           {survivor.perk && status !== "dead" && (
-            <Icon name={PERK_ICON[survivor.perk]} label={PERKS[survivor.perk].name} className="text-pop-cyan" />
+            <PerkArt id={survivor.perk} className="size-[1.5rem]" />
           )}
           {survivor.items
             .filter((item) => isMissionItem(item.kind))
             .map((item) => (
-              <ItemGlyph key={item.id} kind={item.kind} className="size-[1.4rem] text-pop-yellow" />
+              <ItemGlyph key={item.id} kind={item.kind} className="size-[1.6rem]" />
             ))}
         </p>
       </div>

@@ -32,7 +32,9 @@ export const CARD_SHOW_MS = 3_000;
 /** The 3D dice of an attack (`DICE_THROW_MS`, 1.4 s) and a moment to read them: the horde and the bots wait for it. */
 export const DICE_SHOW_MS = 2_600;
 /** Length of each step of the horde on the TV; steps where nothing happens are skipped. `arrive` takes `CARD_SHOW_MS` per card. */
-export const HORDE_STEP_MS = { shout: 2_500, attack: 4_000, move: 3_500 } as const;
+export const HORDE_STEP_MS = { shout: 2_500, attack: 4_000, move: 2_000 } as const;
+/** How long the pieces walk on the map of the TV. The one of the zombies fits in `HORDE_STEP_MS.move`. */
+export const WALK_MS = { zombies: 1_100, player: 600 } as const;
 export const LOG_SIZE = 60;
 
 export type Difficulty = "easy" | "normal" | "hard";

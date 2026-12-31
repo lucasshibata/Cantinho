@@ -257,6 +257,7 @@ describe("agreement", () => {
       type: "zombies_moved",
       kind: "walker",
       count: 1,
+      ids: [1],
       from: "s8-3",
       to: "school",
     };

@@ -1,4 +1,4 @@
-import { CHARACTERS, ITEMS, ZOMBIES, type Group, type ZombieKind } from "./constants";
+import { CHARACTERS, energyAt, ITEMS, ZOMBIES, type Group, type ZombieKind } from "./constants";
 import {
   isCrossing,
   isStreet,
@@ -150,6 +150,7 @@ export type Sheet =
     }
   | { kind: "item"; item: number }
   | { kind: "ability" }
+  | { kind: "levels" }
   | { kind: "decoy" }
   /** Of who died: noise anywhere. */
   | { kind: "watch" }
@@ -214,7 +215,7 @@ function reconcileAttack(sheet: AttackSheet, actions: Actions): Reconciled {
 export function reconcile(sheet: Sheet, view: PlayerView, meId: string): Reconciled {
   const items = mySurvivor(view, meId)?.items ?? [];
   const actions = view.actions;
-  if (sheet.kind === "ability") return { sheet, notice: null };
+  if (sheet.kind === "ability" || sheet.kind === "levels") return { sheet, notice: null };
   if (sheet.kind === "item") {
     return items.some((i) => i.id === sheet.item)
       ? { sheet, notice: null }
@@ -395,6 +396,14 @@ export const itemName = (item: Item | undefined): string => (item ? ITEMS[item.k
 
 /** "Instalar" only for the parts of the radio. */
 export const deliverText = (item: Item | undefined): string => (item?.kind === "antenna" ? "Instalar" : "Entregar");
+
+/** What a level gives to who gets there. Only the horde grows in the ones that give nothing. */
+export function levelGain(level: number): string {
+  if (level === 1) return `${energyAt(1)} ações por turno`;
+  const extra = energyAt(level) - energyAt(level - 1);
+  if (extra <= 0) return "Sem bônus novo";
+  return `+${plural(extra, "ação", "ações")} por turno (${energyAt(level)} no total)`;
+}
 
 export const characterName = (survivor: Pick<SurvivorInfo, "character">): string =>
   CHARACTERS[survivor.character].name;

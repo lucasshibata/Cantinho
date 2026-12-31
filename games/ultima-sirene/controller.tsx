@@ -3,6 +3,7 @@
 import type { ControllerViewProps } from "@party-games/game-sdk";
 import { Toast } from "@party-games/ui";
 import { useCallback, useEffect, useState } from "react";
+import { usePreloadArt } from "./art";
 import { ActionsPanel } from "./controller-actions";
 import { Final } from "./controller-final";
 import { Hand } from "./controller-hand";
@@ -38,6 +39,7 @@ export default function UltimaSireneController({
   sendInput,
   lastEvent,
 }: Props) {
+  usePreloadArt("phone");
   // In the turn of a disconnected player this phone plays for, everything here is about them.
   const me = view.actingAs === owner.id ? owner : { ...owner, id: view.actingAs };
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -93,6 +95,7 @@ export default function UltimaSireneController({
         <Header
           {...props}
           onAbility={() => setSheet({ kind: "ability" })}
+          onLevels={() => setSheet({ kind: "levels" })}
           end={
             panel === "act" &&
             mine &&

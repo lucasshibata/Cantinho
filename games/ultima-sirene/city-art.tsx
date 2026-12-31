@@ -2,9 +2,10 @@
 
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
+import { BARRIER_ART, BUS_ART, carArt } from "./art";
 import { ZombieGlyph } from "./glyphs";
 import { GATE_TILE, gateMark } from "./host-logic";
-import { BLOCKS, cornerPatches, isStreet, sideOf, type Box, type Layout, type PlaceId } from "./map";
+import { BLOCKS, CROSSWALK, crosswalks, type Box, type Layout, type PlaceId } from "./map";
 
 /** CSS position of a box (or a point) of the map, in percentages of the whole map. */
 export const boxStyle = (layout: Layout, [left, top, right, bottom]: Box) => ({
@@ -18,38 +19,6 @@ export const pointStyle = (layout: Layout, x: number, y: number) => ({
   left: `${(x / layout.columns) * 100}%`,
   top: `${(y / layout.rows) * 100}%`,
 });
-
-/** How much of the street a crosswalk takes, in blocks, and how far apart its stripes are. */
-const CROSSWALK = { deep: 0.07, stripe: 0.045 } as const;
-
-/** The crosswalks: one where each stretch of street meets a crossing, on the side of the stretch. */
-function crosswalks(layout: Layout): { box: Box; vertical: boolean }[] {
-  return layout.links.flatMap(({ a, b }): { box: Box; vertical: boolean }[] => {
-    const box = layout.areas[a];
-    if (!box || !isStreet(a) || !isStreet(b)) return [];
-    const [left, top, right, bottom] = box;
-    const { deep } = CROSSWALK;
-    // The stretch is the longer one of the two; the crosswalk lies inside it.
-    const other = layout.areas[b] ?? box;
-    const size = ([l, t, r, d]: Box) => Math.max(r - l, d - t);
-    const mine = size(box) > size(other);
-    const strip = (at: number, inwards: number): readonly [number, number] =>
-      inwards > 0 ? [at, at + deep] : [at - deep, at];
-    switch (sideOf(layout, a, b)) {
-      case "left":
-      case "right": {
-        const toRight = sideOf(layout, a, b) === "right";
-        const [from, to] = strip(toRight ? right : left, toRight === mine ? -1 : 1);
-        return [{ box: [from, top, to, bottom] as const, vertical: true }];
-      }
-      default: {
-        const down = sideOf(layout, a, b) === "bottom";
-        const [from, to] = strip(down ? bottom : top, down === mine ? -1 : 1);
-        return [{ box: [left, from, right, to] as const, vertical: false }];
-      }
-    }
-  });
-}
 
 function Crosswalk({ layout, box, vertical }: { layout: Layout; box: Box; vertical: boolean }) {
   const length = vertical ? box[3] - box[1] : box[2] - box[0];
@@ -89,19 +58,36 @@ function Barrier({ layout, place, side }: { layout: Layout; place: PlaceId; side
           ? [left, top, left + thick, bottom]
           : [right - thick, top, right, bottom];
   const flat = side === "top" || side === "bottom";
+  const [long, wide] = flat ? [right - left, thick] : [bottom - top, thick];
+  // One picture after the other, none of them cut.
+  const pieces = Math.max(1, Math.round(long / wide / BARRIER_RATIO));
   return (
-    <div
-      className={cn("absolute flex border border-ink", !flat && "flex-col")}
+    <svg
+      viewBox={flat ? `0 0 ${long} ${wide}` : `0 0 ${wide} ${long}`}
+      className="absolute"
       style={boxStyle(layout, along)}
     >
-      {Array.from({ length: 8 }, (_, i) => (
-        <span key={i} className={cn("flex-1", i % 2 === 0 ? "bg-orange-500" : "bg-white")} />
-      ))}
-    </div>
+      <g transform={flat ? undefined : `translate(${wide} 0) rotate(90)`}>
+        {Array.from({ length: pieces }, (_, i) => (
+          <image
+            key={i}
+            href={BARRIER_ART}
+            x={(i * long) / pieces}
+            width={long / pieces}
+            height={wide}
+            preserveAspectRatio="none"
+          />
+        ))}
+      </g>
+    </svg>
   );
 }
 
-const CAR_COLORS = ["#dc2626", "#2563eb", "#eab308", "#16a34a", "#9333ea", "#e2e8f0"];
+/** Width of the picture of the barrier, in heights. */
+const BARRIER_RATIO = 9;
+
+/** The canvas of the pictures of the cars (`tools/cut-art.mjs`): open doors go past the lane. */
+const CAR_CANVAS = { width: 60, height: (60 * 232) / 360 } as const;
 const CAR = { long: 0.3, wide: 0.14 } as const;
 
 /** Where the car of a stretch of street is parked: at its end, on the lane of the bottom (or of the right). */
@@ -114,29 +100,23 @@ export function carBox(area: Box): Box {
     : [right - wide - 0.01, bottom - gap - long, right - 0.01, bottom - gap];
 }
 
-/** A car seen from above. Provisional, until there is art. */
-function Car({ layout, place, color }: { layout: Layout; place: PlaceId; color: string }) {
+/** A car seen from above. `look`: which one of the pictures. */
+function Car({ layout, place, look }: { layout: Layout; place: PlaceId; look: number }) {
   const area = layout.areas[place];
   if (!area) return null;
   const across = area[2] - area[0] > area[3] - area[1];
   return (
     <svg
       viewBox={across ? "0 0 60 28" : "0 0 28 60"}
-      preserveAspectRatio="none"
-      shapeRendering="crispEdges"
-      className="absolute"
+      className="absolute overflow-visible"
       style={boxStyle(layout, carBox(area))}
     >
-      <g transform={across ? undefined : "translate(28 0) rotate(90)"}>
-        <path d="M8 0h10v3H8zM42 0h10v3H42zM8 25h10v3H8zM42 25h10v3H42z" fill="#0b0618" />
-        <path d="M4 2h52v2h3v20h-3v2H4v-2H1V4h3z" fill="#0b0618" />
-        <path d="M5 4h50v2h2v16h-2v2H5v-2H3V6h2z" fill={color} />
-        <path d="M17 6h5v16h-5zM40 6h6v16h-6z" fill="#1e293b" />
-        <path d="M24 5h14v2H24zM24 21h14v2H24z" fill="#1e293b" />
-        <path d="M24 9h14v10H24z" fill="#ffffff" fillOpacity="0.25" />
-        <path d="M55 6h2v4h-2zM55 18h2v4h-2z" fill="#fef9c3" />
-        <path d="M3 6h2v4H3zM3 18h2v4H3z" fill="#fca5a5" />
-      </g>
+      <image
+        href={carArt(look)}
+        {...CAR_CANVAS}
+        y={(28 - CAR_CANVAS.height) / 2}
+        transform={across ? undefined : "translate(28 0) rotate(90)"}
+      />
     </svg>
   );
 }
@@ -169,9 +149,6 @@ export function CityArt({ layout }: { layout: Layout }) {
           ),
         )}
       </div>
-      {cornerPatches(layout).map((box) => (
-        <div key={box.join()} className="absolute bg-[#5a5a63]" style={boxStyle(layout, box)} />
-      ))}
       {crosswalks(layout).map(({ box, vertical }) => (
         <Crosswalk key={box.join()} layout={layout} box={box} vertical={vertical} />
       ))}
@@ -183,7 +160,8 @@ export function CityArt({ layout }: { layout: Layout }) {
           key={place}
           layout={layout}
           place={place}
-          color={CAR_COLORS[i % CAR_COLORS.length] ?? "#dc2626"}
+          // Each shape of map starts at another car, so all of them show up in some match.
+          look={i + layout.columns + layout.rows * 3}
         />
       ))}
     </div>
@@ -288,22 +266,12 @@ export function Bus({ layout }: { layout: Layout }) {
   const [left, top, right] = box;
   const middle = (left + right) / 2;
   return (
-    <svg
-      viewBox="0 0 80 32"
-      aria-label="Ônibus"
-      role="img"
-      preserveAspectRatio="none"
-      shapeRendering="crispEdges"
-      className="absolute"
+    <img
+      src={BUS_ART}
+      alt="Ônibus"
+      draggable={false}
+      className="absolute select-none object-contain"
       style={boxStyle(layout, [middle - 0.27, top + 0.03, middle + 0.27, top + 0.24])}
-    >
-      <path d="M10 0h12v4H10zM56 0h12v4H56zM10 28h12v4H10zM56 28h12v4H56z" fill="#0b0618" />
-      <path d="M2 2h76v28H2z" fill="#0b0618" />
-      <path d="M4 4h72v24H4z" fill="#facc15" />
-      <path d="M68 6h6v20h-6z" fill="#1e293b" />
-      <path d="M8 6h56v3H8zM8 23h56v3H8z" fill="#1e293b" />
-      <path d="M12 12h14v8H12zM32 12h14v8H32zM52 12h10v8H52z" fill="#fef08a" />
-      <path d="M76 5h2v5h-2zM76 22h2v5h-2z" fill="#fef9c3" />
-    </svg>
+    />
   );
 }

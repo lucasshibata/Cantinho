@@ -5,7 +5,7 @@ import { cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { boxStyle, Bus, CityArt, EntranceBlock } from "./city-art";
 import { CHARACTERS, CHARACTER_IDS, DIFFICULTIES, DIFFICULTY_IDS } from "./constants";
-import { ItemGlyph, ObjectiveGlyph } from "./glyphs";
+import { ItemGlyph, ObjectiveGlyph, SurvivorArt } from "./glyphs";
 import { entranceLetter } from "./host-logic";
 import { Face, playerOf } from "./host-common";
 import { MAP_IDS, MAPS, MISSION_IDS, MISSIONS } from "./map";
@@ -52,7 +52,7 @@ function Preview({ view }: { view: HostView }) {
           >
             {id === objective && (
               <span className={cn(MARK, "text-pop-cyan")}>
-                <ObjectiveGlyph mission={view.mission} />
+                <ObjectiveGlyph mission={view.mission} className="size-[1.7rem]" />
               </span>
             )}
             {item && (
@@ -154,7 +154,7 @@ function Choices({ view, sendInput }: Pick<SetupProps, "view" | "sendInput">) {
 
 export function Setup({ view, players, sendInput }: SetupProps) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-[1rem] text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-[0.7rem] text-center">
       <h2 className="title-pop text-[2.2rem]">Escolham a missão e o mapa</h2>
       <Choices view={view} sendInput={sendInput} />
       <ul className="grid w-full max-w-[100rem] grid-cols-6 gap-[0.8rem]">
@@ -166,13 +166,18 @@ export function Setup({ view, players, sendInput }: SetupProps) {
             <li
               key={id}
               className={cn(
-                "flex min-w-0 flex-col items-center gap-[0.3rem] rounded-2xl bg-ink/85 p-[0.7rem] ring-4",
+                "flex min-w-0 flex-col items-center gap-[0.2rem] rounded-2xl bg-ink/85 p-[0.6rem] ring-4",
                 pick ? "ring-pop-yellow" : "ring-white/15",
               )}
             >
-              <span className="text-[2.2rem] leading-none text-pop-yellow">{character.name}</span>
-              <span className="text-[1.3rem] leading-tight text-pop-cyan">{character.job}</span>
-              <span className="flex-1 text-[1.3rem] leading-[1.1]">{character.ability}</span>
+              <span className="flex w-full flex-1 items-center gap-[0.6rem]">
+                <SurvivorArt id={id} className="h-[9rem] w-[4.6rem]" />
+                <span className="flex min-w-0 flex-1 flex-col gap-[0.2rem]">
+                  <span className="text-[2.2rem] leading-none text-pop-yellow">{character.name}</span>
+                  <span className="text-[1.3rem] leading-none text-pop-cyan">{character.job}</span>
+                  <span className="text-[1.2rem] leading-none">{character.ability}</span>
+                </span>
+              </span>
               <span className="flex h-[2.4rem] max-w-full items-center gap-[0.4rem] text-[1.6rem]">
                 {pick ? (
                   <>

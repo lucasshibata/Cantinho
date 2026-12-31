@@ -3,7 +3,7 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
 import { PERKS, PERK_IDS } from "./constants";
-import { PERK_ICON } from "./glyphs";
+import { PerkArt } from "./glyphs";
 import { Face, playerOf } from "./host-common";
 import type { HostView } from "./types";
 
@@ -20,7 +20,7 @@ export function Determination({ view, players }: { view: HostView; players: read
         <ul className="grid grid-cols-3 gap-[1rem]">
           {PERK_IDS.map((id) => (
             <li key={id} className="flex flex-col items-center gap-[0.3rem] rounded-2xl bg-ink-2 p-[1rem]">
-              <Icon name={PERK_ICON[id]} className="text-[3rem] text-pop-cyan" />
+              <PerkArt id={id} className="size-[7rem]" />
               <span className="text-[2rem] leading-none text-pop-yellow">{PERKS[id].name}</span>
               <span className="text-[1.4rem] leading-tight">{PERKS[id].text}</span>
             </li>

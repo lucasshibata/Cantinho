@@ -3,6 +3,7 @@ import {
   chanceText,
   doorText,
   nearestFirst,
+  levelGain,
   newAttack,
   panelFor,
   queueNews,
@@ -353,5 +354,16 @@ describe("arrows", () => {
     });
     expect(ways.left).toMatchObject({ blocked: "Falta energia", door: false });
     expect(ways.bottom).toBeNull();
+  });
+});
+
+describe("levels", () => {
+  it("tells what each one gives", () => {
+    expect([1, 2, 3, 4].map(levelGain)).toEqual([
+      "3 ações por turno",
+      "+1 ação por turno (4 no total)",
+      "Sem bônus novo",
+      "Sem bônus novo",
+    ]);
   });
 });

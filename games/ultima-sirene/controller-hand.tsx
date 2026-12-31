@@ -2,6 +2,7 @@
 
 import { cn } from "@party-games/ui";
 import { ItemCard } from "./cards";
+import { INVENTORY_SLOTS } from "./constants";
 import { itemName } from "./controller-logic";
 import type { Item } from "./types";
 
@@ -33,21 +34,36 @@ export function CardButton({
   );
 }
 
-/** The inventory as cards in the hand. */
+/** The inventory as cards in the hand, always with every slot: the empty ones are outlines. */
 export function Hand({ items, onOpen }: { items: readonly Item[]; onOpen(id: number): void }) {
-  if (items.length === 0)
-    return (
-      <p className="shrink-0 self-center rounded-lg bg-ink/85 px-2 text-base leading-snug">
-        Sem itens: vasculhe prédios e carros
-      </p>
-    );
+  const empty = Math.max(0, INVENTORY_SLOTS - items.length);
   return (
-    <ul aria-label="Suas cartas" className={cn("flex shrink-0 justify-center gap-1", HAND_CARD)}>
-      {items.map((item) => (
-        <li key={item.id}>
-          <CardButton item={item} width="var(--hand-card)" onClick={() => onOpen(item.id)} />
-        </li>
-      ))}
-    </ul>
+    <div
+      className={cn(
+        "flex shrink-0 flex-col items-center justify-center gap-1 landscape:flex-row landscape:gap-2",
+        HAND_CARD,
+      )}
+    >
+      <p className="shrink-0 rounded-lg bg-ink/85 px-2 text-center text-base leading-tight">
+        Mochila{" "}
+        <span className={cn("tabular-nums landscape:block", empty === 0 && "text-pop-yellow")}>
+          {items.length}/{INVENTORY_SLOTS}
+        </span>
+      </p>
+      <ul aria-label="Suas cartas" className="flex justify-center gap-1">
+        {items.map((item) => (
+          <li key={item.id}>
+            <CardButton item={item} width="var(--hand-card)" onClick={() => onOpen(item.id)} />
+          </li>
+        ))}
+        {Array.from({ length: empty }, (_, i) => (
+          <li
+            key={`empty-${i}`}
+            aria-label="Espaço vazio"
+            className="aspect-[5/7] w-[var(--hand-card)] rounded-lg border-2 border-dashed border-white/40 bg-ink/50"
+          />
+        ))}
+      </ul>
+    </div>
   );
 }

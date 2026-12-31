@@ -1,25 +1,24 @@
 "use client";
 
-import { Icon, cn } from "@party-games/ui";
-import type { ReactNode } from "react";
+import { cn } from "@party-games/ui";
+import type { CSSProperties, ReactNode } from "react";
+import { PILE_ART, frameArt, itemFrame, type FrameId } from "./art";
 import {
   EVENTS,
   ITEMS,
   ZOMBIES,
   ZOMBIE_CARDS,
-  isMissionItem,
-  isWeapon,
   type EventId,
   type ItemKind,
   type ZombieCardId,
 } from "./constants";
-import { EVENT_ICON, ItemGlyph, ZombieGlyph } from "./glyphs";
+import { EventArt, ItemArt, ZombieArt, ZombieGlyph } from "./glyphs";
 import { groupEntries, itemFacts, itemKindLabel } from "./host-logic";
 import { ZOMBIE_COLORS } from "./theme";
 
 /*
- * Faces and backs of the two piles, for the TV and the phone. Provisional look, without image assets.
- * A card is 5:7 and everything inside scales with its width (cqw).
+ * Faces and backs of the piles, for the TV and the phone: an empty frame of the art with the drawing
+ * and the texts over its panels. A card is 5:7 and everything inside scales with its width (cqw).
  */
 
 export interface CardFaceProps {
@@ -28,26 +27,54 @@ export interface CardFaceProps {
   className?: string;
 }
 
-function Frame({ width, className, children }: CardFaceProps & { children: ReactNode }) {
+function Frame({ frame, width, className, children }: CardFaceProps & { frame: FrameId; children: ReactNode }) {
   return (
     <div
-      className={cn("aspect-[5/7] shrink-0 text-left [container-type:inline-size]", className)}
+      className={cn("aspect-[5/7] shrink-0 text-left text-ink [container-type:inline-size]", className)}
       style={{ width }}
     >
+      <div
+        className="relative size-full bg-[length:100%_100%]"
+        style={{ backgroundImage: `url(${frameArt(frame)})` }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A panel of the frames, from top to bottom (% of the card, measured in the art). */
+const PANEL = {
+  header: { top: "6%", bottom: "84%" },
+  itemArt: { top: "20%", bottom: "43.5%" },
+  itemText: { top: "61.5%", bottom: "7%" },
+  eventArt: { top: "20%", bottom: "41%" },
+  eventText: { top: "65%", bottom: "7%" },
+  zombieLevels: { top: "19.5%", bottom: "46.5%" },
+  zombieComing: { top: "58%", bottom: "7%" },
+} as const satisfies Record<string, CSSProperties>;
+
+function Panel({ at, className, children }: { at: keyof typeof PANEL; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("absolute inset-x-[9.5%] flex flex-col justify-center", className)} style={PANEL[at]}>
       {children}
     </div>
   );
 }
 
-const FACE =
-  "flex size-full flex-col overflow-hidden rounded-[6cqw] border-[2.5cqw] border-ink bg-[#fdf6e3] text-ink";
-
-/** Color of the header of each kind of item. */
-function itemColor(kind: ItemKind): string {
-  if (isWeapon(kind)) return itemKindLabel(kind) === "Disparo" ? "#1e3a8a" : "#9a3412";
-  if (kind === "bandage" || kind === "medkit") return "#047857";
-  if (isMissionItem(kind)) return "#a16207";
-  return "#6d28d9";
+/** The name in one line, smaller when it is long. */
+function Header({ children }: { children: string }) {
+  const size = children.length > 15 ? 9.5 : children.length > 12 ? 10.5 : 12;
+  return (
+    <Panel at="header" className="text-center text-white">
+      <p
+        className="whitespace-nowrap leading-none [text-shadow:0_0.6cqw_0_#0b0618]"
+        style={{ fontSize: `${size}cqw` }}
+      >
+        {children}
+      </p>
+    </Panel>
+  );
 }
 
 /** `charges`: what this copy still has; undefined on a card just drawn (full). */
@@ -58,41 +85,47 @@ export function ItemCard({
   width,
   className,
 }: CardFaceProps & { kind: ItemKind; charges?: number | null; dimmed?: boolean }) {
+  const facts = itemFacts(kind, charges);
   return (
-    <Frame width={width} className={cn(dimmed && "opacity-60 grayscale", className)}>
-      <div className={FACE}>
-        <div
-          className="px-[3cqw] py-[2cqw] text-center text-white"
-          style={{ backgroundColor: itemColor(kind) }}
+    <Frame frame={itemFrame(kind)} width={width} className={cn(dimmed && "opacity-60 grayscale", className)}>
+      <Header>{ITEMS[kind].name}</Header>
+      <Panel at="itemArt">
+        <ItemArt kind={kind} className="absolute inset-0 size-full" />
+        <span className="absolute left-0 top-0 rounded-[1.5cqw] bg-ink px-[1.5cqw] py-[0.6cqw] text-[5.5cqw] leading-none text-white">
+          {itemKindLabel(kind)}
+        </span>
+      </Panel>
+      <Panel at="itemText" className="gap-[1.6cqw]">
+        {/* Weapons have three rows of numbers: less room for the text. */}
+        <p
+          className={cn(
+            "px-[1cqw] text-center leading-none",
+            facts.length > 2 ? "text-[6cqw]" : "text-[7cqw]",
+          )}
         >
-          <p className="text-[12cqw] leading-none">{ITEMS[kind].name}</p>
-          <p className="text-[7cqw] leading-tight text-white/85">{itemKindLabel(kind)}</p>
-        </div>
-        {/* The art goes here. */}
-        <div className="relative min-h-0 flex-1 bg-[#22123f] text-white">
-          <ItemGlyph kind={kind} className="absolute inset-[8%] size-[84%]" />
-        </div>
-        <p className="px-[3cqw] pt-[2cqw] text-center text-[7.5cqw] leading-[1.05]">
           {ITEMS[kind].text}
         </p>
-        <ul className="grid grid-cols-2 gap-[1.5cqw] p-[3cqw]">
-          {itemFacts(kind, charges).map((fact, i, all) => (
+        <ul className="grid grid-cols-2 gap-[1cqw]">
+          {facts.map((fact, i) => (
             <li
               key={fact}
               className={cn(
-                "flex items-center justify-center rounded-[2cqw] bg-ink px-[1cqw] py-[1cqw] text-center text-[7cqw] leading-none text-white",
+                "flex items-center justify-center whitespace-nowrap rounded-[1.5cqw] bg-ink py-[1cqw] text-center text-[5.5cqw] leading-none text-white",
                 // A lone last one takes the whole line.
-                i === all.length - 1 && i % 2 === 0 && "col-span-2",
+                i === facts.length - 1 && i % 2 === 0 && "col-span-2",
               )}
             >
               {fact}
             </li>
           ))}
         </ul>
-      </div>
+      </Panel>
     </Frame>
   );
 }
+
+/** More than this of a kind overlap too much: the number is in the row of the level. */
+const MAX_FIGURES = 3;
 
 /** `level`: the row that counts now is highlighted. */
 export function ZombieCard({
@@ -103,55 +136,74 @@ export function ZombieCard({
 }: CardFaceProps & { card: ZombieCardId; level: number }) {
   const { name, groups } = ZOMBIE_CARDS[card];
   const coming = groupEntries(groups[level - 1] ?? {});
+  const alone = coming.length === 1;
   return (
-    <Frame width={width} className={className}>
-      <div className={FACE}>
-        <p className="bg-[#9f1239] py-[2cqw] text-center text-[11cqw] leading-none text-white">
-          {name}
-        </p>
-        <ul className="flex flex-col gap-[1cqw] p-[2cqw]">
+    <Frame frame="zombie" width={width} className={className}>
+      <Header>{name}</Header>
+      <Panel at="zombieLevels">
+        <ul className="flex flex-col gap-[0.8cqw]">
           {groups.map((group, i) => (
             <li
               key={i}
               className={cn(
-                "flex h-[10cqw] items-center gap-[2cqw] rounded-[2cqw] px-[2cqw] text-[7cqw] leading-none",
+                "flex h-[10.4cqw] items-center gap-[2cqw] rounded-[2cqw] px-[2cqw] text-[7cqw] leading-none",
                 i === level - 1 ? "bg-pop-yellow ring-[0.8cqw] ring-ink" : "bg-ink/10 text-ink/70",
               )}
             >
-              <span className="w-[24cqw] shrink-0">Nível {i + 1}</span>
+              <span className="w-[21cqw] shrink-0">Nível {i + 1}</span>
               {groupEntries(group).map(([kind, count]) => (
                 <span key={kind} className="flex items-center gap-[0.5cqw]">
-                  <ZombieGlyph kind={kind} className="size-[8.5cqw] text-ink" />×{count}
+                  <ZombieGlyph kind={kind} className="size-[9.5cqw]" />×{count}
                 </span>
               ))}
               {groupEntries(group).length === 0 && <span>ninguém</span>}
             </li>
           ))}
         </ul>
-        <div className="flex min-h-0 flex-1 flex-col justify-center gap-[1.5cqw] bg-ink px-[3cqw] py-[2cqw] text-white">
-          {coming.length === 0 && (
-            <p className="text-center text-[11cqw] leading-none">Ninguém aparece</p>
-          )}
-          {coming.map(([kind]) => {
-            const z = ZOMBIES[kind];
-            return (
-              <div key={kind}>
-                <p
-                  className="flex items-center gap-[1.5cqw] text-[8cqw] leading-none"
-                  style={{ color: ZOMBIE_COLORS[kind] }}
-                >
-                  <ZombieGlyph kind={kind} className="size-[9cqw]" />
+      </Panel>
+      <Panel at="zombieComing" className="gap-[1cqw] text-white">
+        {coming.length === 0 && (
+          <>
+            <p className="text-center text-[10cqw] leading-none">Ninguém aparece</p>
+            <EventArt id="silence" className="mx-auto h-[36cqw] w-auto rounded-[2cqw] bg-[#5b7a99] px-[8cqw]" />
+          </>
+        )}
+        {coming.map(([kind, count]) => {
+          const z = ZOMBIES[kind];
+          const figures = Math.min(count, MAX_FIGURES);
+          return (
+            <div key={kind} className={cn("flex items-center gap-[2cqw]", alone ? "h-[46cqw]" : "h-[23cqw]")}>
+              <div className={cn("relative h-full shrink-0", alone ? "w-[37cqw]" : "w-[27cqw]")}>
+                {Array.from({ length: figures }, (_, i) => (
+                  // One takes the room; more of them share it, the first in front.
+                  <div
+                    key={i}
+                    className="absolute inset-y-0"
+                    style={{
+                      width: figures === 1 ? "100%" : "62%",
+                      left: figures === 1 ? 0 : `${(i * 38) / (figures - 1)}%`,
+                      zIndex: figures - i,
+                    }}
+                  >
+                    <ZombieArt kind={kind} look={i} className="size-full" />
+                  </div>
+                ))}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[8cqw] leading-none" style={{ color: ZOMBIE_COLORS[kind] }}>
                   {z.name}
                 </p>
-                <p className="text-[6.2cqw] leading-tight">
-                  Vida {z.health} · Anda {z.moves} · Dano {z.damage} · Porta {z.doorDamage}
+                <p className="text-[5.8cqw] leading-none">
+                  Vida {z.health} · Anda {z.moves}
+                  <br />
+                  Dano {z.damage} · Porta {z.doorDamage}
                 </p>
-                <p className="text-[6.2cqw] leading-[1.05] text-white/75">{z.text}</p>
+                {alone && <p className="mt-[0.8cqw] text-[5.2cqw] leading-none text-white/80">{z.text}</p>}
               </div>
-            );
-          })}
-        </div>
-      </div>
+            </div>
+          );
+        })}
+      </Panel>
     </Frame>
   );
 }
@@ -159,51 +211,31 @@ export function ZombieCard({
 /** The card of the round. `text`: what it does, with what it drew. */
 export function EventCard({ event, text, width, className }: CardFaceProps & { event: EventId; text: string }) {
   return (
-    <Frame width={width} className={className}>
-      <div className={FACE}>
-        <p className="bg-[#4338ca] px-[2cqw] py-[3cqw] text-center text-[12cqw] leading-none text-white">
-          {EVENTS[event].name}
-        </p>
-        <div className="flex min-h-0 flex-1 items-center justify-center bg-[#22123f] text-white">
-          <Icon name={EVENT_ICON[event]} className="text-[45cqw]" />
-        </div>
-        <p className="flex min-h-[38cqw] items-center justify-center px-[4cqw] py-[3cqw] text-center text-[9.5cqw] leading-[1.05]">
-          {text}
-        </p>
-      </div>
+    <Frame frame="event" width={width} className={className}>
+      <Header>{EVENTS[event].name}</Header>
+      <Panel at="eventArt">
+        <EventArt id={event} className="absolute inset-0 size-full" />
+      </Panel>
+      <Panel at="eventText">
+        <p className="px-[2cqw] text-center text-[8.5cqw] leading-none">{text}</p>
+      </Panel>
     </Frame>
   );
 }
 
-const BACKS = {
-  items: { color: "#0e7490", title: "Itens" },
-  zombies: { color: "#9f1239", title: "Zumbis" },
-  events: { color: "#4338ca", title: "Eventos" },
-} as const;
+export type Pile = keyof typeof PILE_ART;
 
-export function CardBack({
-  pile,
-  width,
-  className,
-}: CardFaceProps & { pile: keyof typeof BACKS }) {
-  const { color, title } = BACKS[pile];
+const PILE_LABEL: Readonly<Record<Pile, string>> = { items: "Itens", zombies: "Zumbis", events: "Eventos" };
+
+export function CardBack({ pile, width, className }: CardFaceProps & { pile: Pile }) {
   return (
-    <Frame width={width} className={className}>
-      <div
-        className="size-full rounded-[6cqw] border-[2.5cqw] border-ink p-[5cqw] text-white"
-        style={{ backgroundColor: color }}
-      >
-        <div className="flex size-full flex-col items-center justify-center gap-[4cqw] rounded-[4cqw] border-[2cqw] border-white/70">
-          {pile === "items" ? (
-            <Icon name="backpack" className="text-[44cqw]" />
-          ) : pile === "events" ? (
-            <Icon name="warning" className="text-[44cqw]" />
-          ) : (
-            <ZombieGlyph kind="walker" className="size-[48cqw]" />
-          )}
-          <p className="text-[18cqw] leading-none">{title}</p>
-        </div>
-      </div>
+    <Frame frame={`back-${pile}`} width={width} className={className}>
+      <img
+        src={PILE_ART[pile]}
+        alt={PILE_LABEL[pile]}
+        draggable={false}
+        className="absolute left-1/2 top-1/2 size-[46cqw] -translate-x-1/2 -translate-y-1/2 object-contain"
+      />
     </Frame>
   );
 }
@@ -225,7 +257,7 @@ export function DrawnCard({
   delayMs = 0,
   children,
 }: {
-  pile: keyof typeof BACKS;
+  pile: Pile;
   width: string;
   delayMs?: number;
   children: ReactNode;

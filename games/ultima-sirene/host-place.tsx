@@ -16,6 +16,7 @@ import {
   type ZombieStack,
 } from "./host-logic";
 import {
+  emptyCorner,
   isSearchable,
   isStreet,
   placeOf,
@@ -23,6 +24,7 @@ import {
   type Box,
   type Layout,
   type MissionId,
+  type PlaceId,
   type Side,
 } from "./map";
 import { ZOMBIE_COLORS } from "./theme";
@@ -86,9 +88,12 @@ function SurvivorChip({
   survivor,
   player,
   playing,
+  walking,
 }: {
   /** Has the turn. */
   playing: boolean;
+  /** Still on the way (`host-walk.tsx`): only the room for it. */
+  walking: boolean;
   survivor: SurvivorInfo;
   player: PublicPlayer | undefined;
 }) {
@@ -98,6 +103,7 @@ function SurvivorChip({
       className={cn(
         "relative inline-flex rounded-full leading-none",
         playing && "outline outline-[0.3rem] outline-pop-yellow",
+        walking && "invisible",
       )}
     >
       <Face player={player} className={cn(down && "rotate-90 grayscale")} />
@@ -219,10 +225,10 @@ function FloorItems({ info, size }: { info: PlaceInfo; size: PlaceSize }) {
                     sizes.mission,
                     "bg-pop-yellow text-ink ring-2 ring-white motion-safe:animate-pulse",
                   ].join(" ")
-                : [sizes.item, "bg-ink/80"].join(" "),
+                : sizes.item,
             )}
           >
-            <ItemGlyph kind={item.kind} className="size-[78%]" />
+            <ItemGlyph kind={item.kind} className={mission ? "size-[88%]" : "size-full"} />
           </span>
         );
       })}
@@ -247,6 +253,8 @@ interface PlaceProps {
   /** Who has the turn already searched here. */
   searched: boolean;
   survivors: readonly SurvivorInfo[];
+  /** Who is on the way to where they are. */
+  walking: ReadonlySet<string>;
   zombies: readonly Zombie[];
   players: readonly PublicPlayer[];
   flash: Flash | null;
@@ -267,6 +275,15 @@ function besideBlock(layout: Layout, box: Box, side: Side) {
   return { ...style, top: `calc(${style.top} + ${cut})`, height: `calc(${style.height} - ${cut})` };
 }
 
+/** At an inner corner a quarter of the crossing is outside of the board: no light there. */
+function onlyStreet(layout: Layout, place: PlaceId): string | undefined {
+  const empty = emptyCorner(layout, place);
+  if (!empty) return undefined;
+  const [x, y] = [empty.right ? "100%" : "0", empty.bottom ? "100%" : "0"];
+  const [otherX, otherY] = [empty.right ? "0" : "100%", empty.bottom ? "0" : "100%"];
+  return `polygon(${otherX} ${otherY}, ${x} ${otherY}, ${x} 50%, 50% 50%, 50% ${y}, ${otherX} ${y})`;
+}
+
 /**
  * A place, over the picture: its outline and what is in it. No names: rooms are told apart by the
  * picture and the outline, streets by the crosswalks.
@@ -282,6 +299,7 @@ export function PlaceTile({
   searched,
   turn,
   survivors,
+  walking,
   zombies,
   players,
   flash,
@@ -303,7 +321,7 @@ export function PlaceTile({
           flash &&
             `outline-solid outline-[0.35rem] -outline-offset-[0.35rem] ${FLASH_CLASS[flash]}`,
         )}
-        style={boxStyle(layout, box)}
+        style={{ ...boxStyle(layout, box), clipPath: onlyStreet(layout, info.id) }}
       />
       {/* On the car itself: it is the car that is searched. */}
       {layout.cars.some((car) => car === info.id) && (
@@ -336,6 +354,7 @@ export function PlaceTile({
             survivor={s}
             player={playerOf(players, s.playerId)}
             playing={turn === s.playerId}
+            walking={walking.has(s.playerId)}
           />
         ))}
         {stacks.map((stack) => (

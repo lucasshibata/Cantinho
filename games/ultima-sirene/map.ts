@@ -272,15 +272,49 @@ export function borderSides(layout: Squares, [left, top, right, bottom]: Box): S
   return beyond.flatMap(([side, px, py]) => (onBlock(layout, px, py) ? [] : [side]));
 }
 
-/** Where a crossing at an inner corner goes over an empty square: there is no picture there, only asphalt. */
-export function cornerPatches(layout: Layout): Box[] {
-  return layout.places.flatMap((place): Box[] => {
-    const box = layout.areas[place];
-    if (!box || !isCrossing(place)) return [];
+/** The quarter of a crossing at an inner corner that is over an empty square, where there is no picture. */
+export function emptyCorner(layout: Layout, place: PlaceId): { right: boolean; bottom: boolean } | null {
+  const box = layout.areas[place];
+  if (!box || !isCrossing(place)) return null;
+  const [left, top, right, bottom] = box;
+  const corners = [false, true].flatMap((toRight) => [false, true].map((down) => ({ right: toRight, bottom: down })));
+  return (
+    corners.find(
+      (c) =>
+        !onBlock(
+          layout,
+          c.right ? right - JUST_OUTSIDE : left + JUST_OUTSIDE,
+          c.bottom ? bottom - JUST_OUTSIDE : top + JUST_OUTSIDE,
+        ),
+    ) ?? null
+  );
+}
+
+/** How much of the street a crosswalk takes, in blocks, and how far apart its stripes are. */
+export const CROSSWALK = { deep: 0.07, stripe: 0.045 } as const;
+
+/**
+ * The crosswalks: one where each stretch of street meets a crossing, inside the stretch and as wide as
+ * it (beside an empty square the stretch is half a street, and the crossing may be a whole one).
+ */
+export function crosswalks(layout: Layout): { box: Box; vertical: boolean }[] {
+  return layout.links.flatMap(({ a, b }): { box: Box; vertical: boolean }[] => {
+    if (!isStreet(a) || !isStreet(b)) return [];
+    const [stretch, crossing] = isCrossing(a) ? [b, a] : [a, b];
+    const box = layout.areas[stretch];
+    if (!box) return [];
     const [left, top, right, bottom] = box;
-    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-    const corners: Box[] = [[left, top, x, y], [x, top, right, y], [left, y, x, bottom], [x, y, right, bottom]];
-    return corners.filter(([l, t, r, b]) => !onBlock(layout, (l + r) / 2, (t + b) / 2));
+    const { deep } = CROSSWALK;
+    switch (sideOf(layout, stretch, crossing)) {
+      case "left":
+        return [{ box: [left, top, left + deep, bottom], vertical: true }];
+      case "right":
+        return [{ box: [right - deep, top, right, bottom], vertical: true }];
+      case "top":
+        return [{ box: [left, top, right, top + deep], vertical: false }];
+      default:
+        return [{ box: [left, bottom - deep, right, bottom], vertical: false }];
+    }
   });
 }
 

@@ -33,7 +33,7 @@ function AttackCard({ attack, players }: { attack: Attack; players: readonly Pub
       >
         {hits} {hits === 1 ? "acerto" : "acertos"}
         {attack.kills.map((kind, i) => (
-          <ZombieGlyph key={i} kind={kind} className="size-[2rem] text-rose-400" />
+          <ZombieGlyph key={i} kind={kind} className="size-[2.4rem]" />
         ))}
         {attack.kills.length > 0 && (attack.kills.length === 1 ? "eliminado" : "eliminados")}
       </p>
