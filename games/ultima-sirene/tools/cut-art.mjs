@@ -209,10 +209,18 @@ const SHEETS = {
     for (const [i, cell] of grid(even(4, 350), even(2, 350)).entries())
       await save(part(art, bounds(art, art.px(cell))).resize(256, 256, { fit: "inside", withoutEnlargement: true }), ...TRAPS[i]);
   },
+  // Six faces of the die in a row, and the table under them. One pixel less on each side: no pink edge.
+  async 11(art) {
+    const trim = ([left, top, right, bottom]) => [left + 1, top + 1, right - 1, bottom - 1];
+    for (const [i, cell] of grid([0, 272, 486, 700, 914, 1128, 1400], [0, 446]).entries())
+      await save(part(art, trim(bounds(art, art.px(cell)))).resize(256, 256, { fit: "fill" }), "dados", String(i + 1));
+    // The size `tablePlate` slices.
+    await save(part(art, trim(bounds(art, art.px([0, 446, 1400, 1400])))).resize(920, 516, { fit: "fill" }), ".", "mesa");
+  },
 };
 
 const asked = process.argv.slice(2).map(Number);
-for (const sheet of asked.length ? asked : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+for (const sheet of asked.length ? asked : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
   const art = await load(sheet);
   if (!art) console.log(`sheet ${sheet}: not found`);
   else {

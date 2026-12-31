@@ -17,6 +17,7 @@ import { Order } from "./host-order";
 import { Setup } from "./host-setup";
 import { layoutOf } from "./map";
 import { isTall, MapView } from "./map-view";
+import { tablePlate } from "./plates";
 import type { HostView, Input, LogEntry } from "./types";
 import { cueFor, useGameSounds } from "./use-game-sounds";
 import { useLogFeed } from "./use-log-feed";
@@ -168,7 +169,10 @@ export default function UltimaSireneHost({
   return (
     <div className="flex h-[calc(100dvh-9.25rem)] min-h-0 items-stretch gap-[1rem] text-white">
       <div className="relative flex min-w-0 flex-1 flex-col gap-[0.4rem]">
-        <div className={cn("flex min-h-0 flex-1 gap-[0.4rem]", tall ? "flex-row-reverse" : "flex-col")}>
+        <div
+          className={cn("flex min-h-0 flex-1 gap-[0.4rem]", tall ? "flex-row-reverse" : "flex-col")}
+          style={tablePlate()}
+        >
           <MapView
             view={seen}
             players={players}

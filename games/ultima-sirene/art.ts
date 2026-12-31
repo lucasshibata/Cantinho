@@ -63,6 +63,11 @@ export const OBJECTIVE_ART = { bus: url("simbolos/bus"), radio: url("simbolos/ra
 export const trapArt = (kind: TrapKind) => url(`armadilhas/${kind}`);
 export const BURST_ART = url("armadilhas/burst");
 
+/** Faces of the die, 1 to 6. */
+export const dieArt = (value: number) => url(`dados/${value}`);
+/** The table under the map, stretched by `tablePlate`. */
+export const TABLE_ART = url("mesa");
+
 /** Empty buttons and panels, stretched by `plates.ts`. */
 const PLATES = [
   "main", "good", "bad", "open", "quiet", "on", "off", "menu", "menu-open",
@@ -103,13 +108,15 @@ export const ALL_ART: readonly string[] = [
   ...ACTION_ICONS.map(actionArt),
   ...Array.from({ length: CARS }, (_, i) => carArt(i)),
   ...TRAP_KINDS.map(trapArt),
+  ...Array.from({ length: 6 }, (_, i) => dieArt(i + 1)),
+  TABLE_ART,
   BURST_ART,
   BUS_ART,
   BARRIER_ART,
 ];
 
 /** Not on the phone, that has no map. */
-const TV_ONLY = /veiculos|armadilhas/;
+const TV_ONLY = /veiculos|armadilhas|mesa/;
 
 /** Kept alive for the whole visit: the browser reuses them without asking the network again. */
 const kept = new Map<string, HTMLImageElement>();

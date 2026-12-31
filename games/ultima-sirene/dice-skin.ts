@@ -1,4 +1,5 @@
-import { pipSkin } from "@party-games/dice";
+import { numberSkin } from "@party-games/dice";
+import { dieArt } from "./art";
 
-/** Bone dice with dark red pips (drawn by code; `numberSkin` takes one image per value). */
-export const DICE_SKIN = pipSkin({ fill: "#f3ead2", ink: "#7f1d1d" });
+/** Worn metal with bullet holes, a skull on the 1 and sirens on the 6. The edge is the border of the art. */
+export const DICE_SKIN = numberSkin(dieArt, "#1b2438");
