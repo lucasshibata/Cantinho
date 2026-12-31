@@ -39,6 +39,12 @@ const SQUARE = [["square-good", 0.8], ["square-open", 0.85], ["square-off", 0.7]
 const ACTIONS =
   "energy noise health attack search shout give pickup revive door-open door-closed reinforce install research depart arrow menu check cancel end-turn".split(" ");
 
+/** Items for the cards, then the same traps seen from above for the map. */
+const TRAPS = [
+  ["itens", "bear_trap"], ["itens", "wire"], ["itens", "mine"], ["simbolos", "bus"],
+  ["armadilhas", "bear_trap"], ["armadilhas", "wire"], ["armadilhas", "mine"], ["armadilhas", "burst"],
+];
+
 /** The square around each face: left, top, side. */
 const FACES = [
   [123, 20, 118], [476, 22, 118], [824, 30, 118], [1170, 20, 120], [119, 374, 120], [477, 374, 118],
@@ -199,10 +205,14 @@ const SHEETS = {
       await save(image.resize(128, 128, { fit: "inside" }), "acoes", name);
     }
   },
+  async 10(art) {
+    for (const [i, cell] of grid(even(4, 350), even(2, 350)).entries())
+      await save(part(art, bounds(art, art.px(cell))).resize(256, 256, { fit: "inside", withoutEnlargement: true }), ...TRAPS[i]);
+  },
 };
 
 const asked = process.argv.slice(2).map(Number);
-for (const sheet of asked.length ? asked : [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+for (const sheet of asked.length ? asked : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
   const art = await load(sheet);
   if (!art) console.log(`sheet ${sheet}: not found`);
   else {

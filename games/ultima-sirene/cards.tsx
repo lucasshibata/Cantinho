@@ -4,6 +4,7 @@ import { cn } from "@party-games/ui";
 import type { CSSProperties, ReactNode } from "react";
 import { PILE_ART, frameArt, itemFrame, type FrameId } from "./art";
 import {
+  DANGERS,
   EVENTS,
   ITEMS,
   ZOMBIES,
@@ -14,7 +15,7 @@ import {
 } from "./constants";
 import { EventArt, ItemArt, ZombieArt, ZombieGlyph } from "./glyphs";
 import { groupEntries, itemFacts, itemKindLabel } from "./host-logic";
-import { ZOMBIE_COLORS } from "./theme";
+import { DANGER_CLASS, ZOMBIE_COLORS } from "./theme";
 
 /*
  * Faces and backs of the piles, for the TV and the phone: an empty frame of the art with the drawing
@@ -124,18 +125,18 @@ export function ItemCard({
   );
 }
 
-/** More than this of a kind overlap too much: the number is in the row of the level. */
+/** More than this of a kind overlap too much: the number is in the row of the danger. */
 const MAX_FIGURES = 3;
 
-/** `level`: the row that counts now is highlighted. */
+/** `danger`: the row that counts now is highlighted. */
 export function ZombieCard({
   card,
-  level,
+  danger,
   width,
   className,
-}: CardFaceProps & { card: ZombieCardId; level: number }) {
+}: CardFaceProps & { card: ZombieCardId; danger: number }) {
   const { name, groups } = ZOMBIE_CARDS[card];
-  const coming = groupEntries(groups[level - 1] ?? {});
+  const coming = groupEntries(groups[danger - 1] ?? {});
   const alone = coming.length === 1;
   return (
     <Frame frame="zombie" width={width} className={className}>
@@ -147,10 +148,12 @@ export function ZombieCard({
               key={i}
               className={cn(
                 "flex h-[10.4cqw] items-center gap-[2cqw] rounded-[2cqw] px-[2cqw] text-[7cqw] leading-none",
-                i === level - 1 ? "bg-pop-yellow ring-[0.8cqw] ring-ink" : "bg-ink/10 text-ink/70",
+                i === danger - 1 ? "bg-pop-yellow ring-[0.8cqw] ring-ink" : "bg-ink/10 text-ink/70",
               )}
             >
-              <span className="w-[21cqw] shrink-0">Nível {i + 1}</span>
+              <span className={cn("w-[21cqw] shrink-0 rounded-[1.5cqw] py-[0.8cqw] text-center text-[6cqw]", DANGER_CLASS[i], i !== 1 && "text-white")}>
+                Nv {DANGERS[i]?.from}+
+              </span>
               {groupEntries(group).map(([kind, count]) => (
                 <span key={kind} className="flex items-center gap-[0.5cqw]">
                   <ZombieGlyph kind={kind} className="size-[9.5cqw]" />×{count}

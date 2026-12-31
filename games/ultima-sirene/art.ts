@@ -4,6 +4,7 @@ import {
   EVENT_IDS,
   ITEMS,
   PERK_IDS,
+  TRAP_KINDS,
   ZOMBIES,
   isMissionItem,
   isWeapon,
@@ -12,6 +13,7 @@ import {
   type EventId,
   type ItemKind,
   type PerkId,
+  type TrapKind,
   type ZombieKind,
 } from "./constants";
 
@@ -55,7 +57,11 @@ export const PILE_ART = {
   zombies: url("simbolos/back-zombies"),
   events: url("simbolos/back-events"),
 } as const;
-export const OBJECTIVE_ART = { radio: url("simbolos/radio"), sample: url("simbolos/sample") } as const;
+export const OBJECTIVE_ART = { bus: url("simbolos/bus"), radio: url("simbolos/radio"), sample: url("simbolos/sample") } as const;
+
+/** Set on the floor of the map, from above. `BURST_ART`: when it goes off. */
+export const trapArt = (kind: TrapKind) => url(`armadilhas/${kind}`);
+export const BURST_ART = url("armadilhas/burst");
 
 /** Empty buttons and panels, stretched by `plates.ts`. */
 const PLATES = [
@@ -96,12 +102,14 @@ export const ALL_ART: readonly string[] = [
   ...PLATES.map(plateArt),
   ...ACTION_ICONS.map(actionArt),
   ...Array.from({ length: CARS }, (_, i) => carArt(i)),
+  ...TRAP_KINDS.map(trapArt),
+  BURST_ART,
   BUS_ART,
   BARRIER_ART,
 ];
 
 /** Not on the phone, that has no map. */
-const TV_ONLY = /veiculos/;
+const TV_ONLY = /veiculos|armadilhas/;
 
 /** Kept alive for the whole visit: the browser reuses them without asking the network again. */
 const kept = new Map<string, HTMLImageElement>();

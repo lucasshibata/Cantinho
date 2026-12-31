@@ -1,11 +1,11 @@
 "use client";
 
 import { Icon, cn } from "@party-games/ui";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { BARRIER_ART, BUS_ART, carArt } from "./art";
-import { ZombieGlyph } from "./glyphs";
-import { GATE_TILE, gateMark } from "./host-logic";
-import { BLOCKS, CROSSWALK, crosswalks, type Box, type Layout, type PlaceId } from "./map";
+import { ObjectiveGlyph, ZombieGlyph } from "./glyphs";
+import { GATE_TILE, gateMark, PIECE, signRoom } from "./host-logic";
+import { BLOCKS, CROSSWALK, crosswalks, MISSIONS, type Box, type Layout, type MissionId, type PlaceId, type Side } from "./map";
 
 /** CSS position of a box (or a point) of the map, in percentages of the whole map. */
 export const boxStyle = (layout: Layout, [left, top, right, bottom]: Box) => ({
@@ -19,6 +19,30 @@ export const pointStyle = (layout: Layout, x: number, y: number) => ({
   left: `${(x / layout.columns) * 100}%`,
   top: `${(y / layout.rows) * 100}%`,
 });
+
+/**
+ * The board as large as it fits in a `[container-type:size]` parent, leaving room for the signs of these
+ * streets. `em`: text size of the signs, in rem. `scale`: everything over the board shrinks too.
+ * `--u`: half a piece, a share of the block, so that the pieces keep up with the board on any screen.
+ */
+export function boardStyle(
+  layout: Layout,
+  signs: readonly PlaceId[],
+  { em = 1, scale = 1, max }: { em?: number; scale?: number; max?: number } = {},
+): CSSProperties {
+  const { left, top, right, bottom } = signRoom(layout, signs);
+  const ratio = layout.columns / layout.rows;
+  const across = `100cqw / ${scale} - ${(left + right) * em}rem`;
+  const down = `100cqh / ${scale} - ${(top + bottom) * em}rem`;
+  const limit = max === undefined ? "" : `, ${max * ratio}rem`;
+  return {
+    containerType: "inline-size",
+    "--u": `calc(${(100 * PIECE) / 2 / layout.columns} * 1cqw)`,
+    aspectRatio: `${layout.columns} / ${layout.rows}`,
+    width: `min(${across}, (${down}) * ${ratio}${limit})`,
+    transform: `scale(${scale}) translate(${((left - right) / 2) * em}rem, ${((top - bottom) / 2) * em}rem)`,
+  } as CSSProperties;
+}
 
 function Crosswalk({ layout, box, vertical }: { layout: Layout; box: Box; vertical: boolean }) {
   const length = vertical ? box[3] - box[1] : box[2] - box[0];
@@ -168,9 +192,17 @@ export function CityArt({ layout }: { layout: Layout }) {
   );
 }
 
+/** From the point on the border to outside of the board. */
+const OUTWARD: Readonly<Record<Side, string>> = {
+  top: `translate(-50%, calc(-100% - ${GATE_TILE.gap}em))`,
+  bottom: `translate(-50%, ${GATE_TILE.gap}em)`,
+  left: `translate(calc(-100% - ${GATE_TILE.gap}em), -50%)`,
+  right: `translate(${GATE_TILE.gap}em, -50%)`,
+};
+
 /**
- * A block on the border of the board, half over the street and half off it: green for the start and
- * exit, red with a letter for each entrance of the horde. Sized in `em`, by the text of the parent.
+ * A sign outside of the board, beside the middle of its street: green for the start and exit, red with a
+ * letter for each entrance of the horde. Sized in `em`, by the text of the parent.
  */
 function BorderBlock({
   layout,
@@ -185,12 +217,13 @@ function BorderBlock({
 }) {
   const box = layout.areas[place];
   if (!box) return null;
-  const { x, y } = gateMark(layout, box);
+  const { side, x, y } = gateMark(layout, box);
   return (
     <div
-      className="absolute -translate-x-1/2 -translate-y-1/2"
+      className="absolute"
       style={{
         ...pointStyle(layout, x, y),
+        transform: OUTWARD[side],
         width: `${GATE_TILE.width}em`,
         height: `${GATE_TILE.height}em`,
       }}
@@ -256,6 +289,25 @@ export function EntranceBlock({
       </span>
       <span className="text-[1.35em] leading-none">{groups > 0 ? `+${groups}` : "Zumbis"}</span>
     </BorderBlock>
+  );
+}
+
+/**
+ * Where the mission ends: the outline of the whole place, and a big round sign on its corner, half over
+ * the wall, so nobody takes it for an item on the floor. Sized in `em`.
+ */
+export function ObjectiveMark({ layout, mission }: { layout: Layout; mission: MissionId }) {
+  const box = layout.areas[MISSIONS[mission].objective];
+  if (!box) return null;
+  return (
+    <div
+      className="pointer-events-none absolute z-10 border-[0.35em] border-pop-cyan"
+      style={boxStyle(layout, box)}
+    >
+      <span className="absolute left-0 top-0 flex size-[4.2em] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[0.35em] border-pop-cyan bg-[#fdf6e3] shadow-[0_0_0_0.2em_#0b0618]">
+        <ObjectiveGlyph mission={mission} className="size-[2.8em]" />
+      </span>
+    </div>
   );
 }
 

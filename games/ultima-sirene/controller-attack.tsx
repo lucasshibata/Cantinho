@@ -10,6 +10,7 @@ import {
   listNames,
   mySurvivor,
   nearestFirst,
+  newAttack,
   plural,
   resultLines,
   whereText,
@@ -56,7 +57,7 @@ function Picked({
 
 const FIST: Item = { id: FIST_ID, kind: "fist", charges: null };
 
-/** Weapon, place, first target, confirm. Single choices are filled in by `reconcile`. */
+/** Weapon, place, first target, confirm. A single place or target is filled in by `reconcile`; the weapon never is. */
 export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, setSheet }: Props) {
   const close = () => setSheet(null);
   const items = [...(mySurvivor(view, me.id)?.items ?? []), FIST];
@@ -77,7 +78,7 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
               key={a.item}
               reason={a.blocked}
               explain={explain}
-              onClick={() => setSheet({ ...sheet, item: a.item })}
+              onClick={() => setSheet(newAttack(a.item))}
             >
               <span>
                 {item && <ItemGlyph kind={item.kind} className="mr-1 size-7" />}
@@ -101,7 +102,7 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
             <Action
               key={t.place}
               tone="main"
-              onClick={() => setSheet({ ...sheet, place: t.place })}
+              onClick={() => setSheet({ ...sheet, place: t.place, reopened: null })}
             >
               <span>{where(t.place)}</span>
               <span className="text-base leading-tight">
@@ -124,7 +125,7 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
           Os acertos que sobrarem passam para os outros.
         </p>
         {groups.map((g) => (
-          <Action key={g.key} tone="bad" onClick={() => setSheet({ ...sheet, target: g.key })}>
+          <Action key={g.key} tone="bad" onClick={() => setSheet({ ...sheet, target: g.key, reopened: null })}>
             <span className="flex items-center gap-2">
               <ZombieGlyph kind={g.kind} className="size-8" />
               {zombieText(g)}
@@ -166,14 +167,14 @@ export function AttackFlow({ view, me, nameOf, send, locked, explain, sheet, set
     <SheetFrame title={range > 0 ? "Confirmar disparo" : "Confirmar ataque"} onClose={close}>
       <Picked
         label="Arma"
-        onClick={() => setSheet({ ...sheet, item: null, place: null, target: null })}
+        onClick={() => setSheet(newAttack())}
       >
         {ITEMS[weapon.kind].name}
       </Picked>
-      <Picked label="Local" onClick={() => setSheet({ ...sheet, place: null, target: null })}>
+      <Picked label="Local" onClick={() => setSheet({ ...sheet, place: null, target: null, reopened: "place" })}>
         {where(target.place)}
       </Picked>
-      <Picked label="Alvo" onClick={() => setSheet({ ...sheet, target: null })}>
+      <Picked label="Alvo" onClick={() => setSheet({ ...sheet, target: null, reopened: "target" })}>
         {zombieText(group)}
       </Picked>
       <Action

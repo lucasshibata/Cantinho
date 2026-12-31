@@ -2,19 +2,21 @@
 
 import { Icon, cn } from "@party-games/ui";
 import { ItemCard } from "./cards";
-import { CHARACTERS, EVENTS, ITEMS, isWeapon, LEVELS, PERKS, WATCH_NOISE, ZOMBIES } from "./constants";
+import { CHARACTERS, EVENTS, ITEMS, DANGERS, isWeapon, PERKS, WATCH_NOISE, ZOMBIES } from "./constants";
 import { AttackFlow } from "./controller-attack";
 import { CardButton } from "./controller-hand";
 import { SurvivorArt } from "./glyphs";
 import {
+  dangerGain,
   deliverText,
+  isDirectUse,
   itemName,
-  levelGain,
   listNames,
   mySurvivor,
   nearestFirst,
   newAttack,
   plural,
+  useVerb,
   whereText,
   type Sheet,
 } from "./controller-logic";
@@ -22,7 +24,7 @@ import { layoutOf } from "./map";
 import type { PanelProps } from "./controller-props";
 import { Action, BIG_CARD, CardOverlay, Cost, SheetFrame } from "./controller-ui";
 import { roundEventText } from "./host-logic";
-import { LEVEL_CLASS } from "./theme";
+import { DANGER_CLASS } from "./theme";
 import type { Input } from "./types";
 
 interface Props<S extends Sheet = Sheet> extends PanelProps {
@@ -80,12 +82,12 @@ function ItemSheet(props: Of<"item">) {
           reason={use.blocked}
           explain={explain}
           onClick={() =>
-            item.kind === "energy"
+            isDirectUse(item.kind)
               ? run({ type: "use", item: item.id })
               : setSheet({ kind: "use", item: item.id, place: null })
           }
         >
-          <span>Usar</span>
+          <span>{useVerb(item.kind)}</span>
           <Cost energy={use.energy} noise={use.noise} />
         </Action>
       )}
@@ -178,50 +180,50 @@ function WatchSheet(props: Props) {
   );
 }
 
-/** The own ability, the bonus and the event of the round, to read again. */
-/** Every level: the experience it takes and what it gives. */
+/** The four dangers: where each one begins and what it gives. */
 function LevelsSheet({ view, me, setSheet }: Props) {
   const mine = mySurvivor(view, me.id);
   if (!mine) return null;
-  const { level, xp } = mine;
+  const { danger } = mine;
   return (
-    <SheetFrame title="O que cada nível dá" onClose={() => setSheet(null)}>
+    <SheetFrame title={`Você está no nível ${mine.level}`} onClose={() => setSheet(null)}>
       <p className="text-lg leading-tight">
-        Você tem {xp} de experiência. Cada zumbi eliminado dá 1; o Colosso, {ZOMBIES.colossus.xp}.
+        Cada zumbi eliminado dá 1 nível; o Colosso, {ZOMBIES.colossus.levels}. As armadilhas também contam.
       </p>
       <ul className="grid gap-1.5 p-0.5 landscape:grid-cols-2">
-        {LEVELS.map((l, i) => (
+        {DANGERS.map((d, i) => (
           <li
-            key={l.xp}
-            aria-current={level === i + 1 ? "step" : undefined}
+            key={d.name}
+            aria-current={danger === i + 1 ? "step" : undefined}
             className={cn(
               "rounded-xl bg-ink-3 px-2 py-1.5 text-lg leading-tight",
-              level === i + 1 && "ring-2 ring-white",
+              danger === i + 1 && "ring-2 ring-white",
             )}
           >
             <span className="flex items-center justify-between gap-2 text-base">
-              <span className={cn("rounded-md px-2 py-0.5", LEVEL_CLASS[i])}>Nível {i + 1}</span>
-              <span className={cn("tabular-nums", level === i + 1 && "text-pop-yellow")}>
-                {level === i + 1 ? (
+              <span className={cn("rounded-md px-2 py-0.5", DANGER_CLASS[i])}>{d.name}</span>
+              <span className={cn("tabular-nums", danger === i + 1 && "text-pop-yellow")}>
+                {danger === i + 1 ? (
                   "Você está aqui"
-                ) : level > i ? (
+                ) : danger > i ? (
                   <Icon name="check" label="Alcançado" />
                 ) : (
-                  `${l.xp} de experiência`
+                  `Nível ${d.from}`
                 )}
               </span>
             </span>
-            <span className="mt-1 block">{levelGain(i + 1)}</span>
+            <span className="mt-1 block">{dangerGain(i + 1)}</span>
           </li>
         ))}
       </ul>
       <p className="text-base leading-tight">
-        O maior nível do grupo também deixa a horda mais forte.
+        A cor mais alta do grupo também deixa a horda mais forte.
       </p>
     </SheetFrame>
   );
 }
 
+/** The own ability, the bonus and the event of the round, to read again. */
 function AbilitySheet({ view, me, setSheet }: Props) {
   const mine = mySurvivor(view, me.id);
   if (!mine) return null;

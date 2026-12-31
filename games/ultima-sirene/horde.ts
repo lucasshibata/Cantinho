@@ -12,6 +12,7 @@ import {
   type SampleKind,
 
 } from "./constants";
+import { clearTraps, springTrap } from "./combat";
 import { doorBetween, isPassable, zombieDistances, zombieNextStep, type PlaceId } from "./map";
 import { endRound } from "./match";
 import type { HordeStep, State, Survivor, Zombie } from "./types";
@@ -162,6 +163,8 @@ function moveZombie(state: State, zombie: Zombie, to: PlaceId): boolean {
     zombie.place = next;
     moves--;
     happened = true;
+    springTrap(state, zombie);
+    if (zombie.health <= 0) break;
     if (standingAt(state, next).length > 0) {
       // Who arrives waits for the next round; a sniffer with movement left bites now.
       if (zombie.kind === "sniffer" && moves > 0) bite(state, zombie);
@@ -180,6 +183,7 @@ function moveStep(state: State): boolean {
   movers.sort((a, b) => a.distance - b.distance || a.zombie.id - b.zombie.id);
   let happened = false;
   for (const { zombie, to } of movers) if (moveZombie(state, zombie, to)) happened = true;
+  clearTraps(state);
   return happened;
 }
 

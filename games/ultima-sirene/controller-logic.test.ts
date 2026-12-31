@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   chanceText,
+  dangerGain,
   doorText,
   nearestFirst,
-  levelGain,
   newAttack,
   panelFor,
   queueNews,
@@ -48,9 +48,9 @@ const survivor = (playerId: string, extra: Partial<SurvivorInfo> = {}): Survivor
   status: "standing",
   roundsToLive: null,
   items: [{ id: 1, kind: "pistol", charges: 6 }],
-  xp: 0,
-  level: 1,
-  nextLevelXp: 4,
+  level: 0,
+  danger: 1,
+  nextDanger: 6,
   done: false,
   searched: [],
   perk: null,
@@ -106,8 +106,8 @@ function view(extra: Partial<PlayerView> = {}): PlayerView {
     turnOrder: ["me", "ana"],
     turn: "me",
     gate: "s0-3",
-    hordeLevel: 1,
-    places: layout.places.map((id) => ({ id, noise: 0, floor: [], groups: 0 })),
+    hordeDanger: 1,
+    places: layout.places.map((id) => ({ id, noise: 0, floor: [], groups: 0, trap: null })),
     entrances: ["s1-0"],
     doors,
     zombies: [],
@@ -159,6 +159,7 @@ describe("texts", () => {
     expect(resultLines(entry, () => "Ana")).toEqual([
       "1 acerto.",
       "Eliminou 1 Errante.",
+      "+1 nível.",
       "Fogo amigo: Ana (1 de dano).",
     ]);
   });
@@ -219,7 +220,7 @@ describe("news", () => {
     playerId: "me",
     place: "school",
     card: "pair",
-    level: 1,
+    danger: 1,
     zombies: { walker: 2 },
   };
 
@@ -260,10 +261,20 @@ describe("open sheet", () => {
 
   it("fills in the steps with a single choice", () => {
     const v = view({ actions: actions([target("s2-1", zombie(1, "s2-1"), zombie(2, "s2-1"))]) });
-    const { sheet, notice } = reconcile(newAttack(), v, "me");
+    const { sheet, notice } = reconcile(newAttack(1), v, "me");
     expect(sheet).toMatchObject({ item: 1, place: "s2-1", target: "walker:1" });
     expect(notice).toBeNull();
     expect(reconcile(sheet as AttackSheet, v, "me").sheet).toBe(sheet);
+  });
+
+  it("stays open on the weapon, and on a step opened again, even with a single choice", () => {
+    const v = view({ actions: actions([target("s2-1", zombie(1, "s2-1"))]) });
+    const weapon = newAttack();
+    expect(reconcile(weapon, v, "me")).toEqual({ sheet: weapon, notice: null });
+    const place: AttackSheet = { ...newAttack(1), reopened: "place" };
+    expect(reconcile(place, v, "me").sheet).toBe(place);
+    const first: AttackSheet = { ...newAttack(1), place: "s2-1", reopened: "target" };
+    expect(reconcile(first, v, "me").sheet).toBe(first);
   });
 
   it("keeps the choice when another zombie changes, and warns when the place is gone", () => {
@@ -358,9 +369,9 @@ describe("arrows", () => {
   });
 });
 
-describe("levels", () => {
+describe("dangers", () => {
   it("tells what each one gives", () => {
-    expect([1, 2, 3, 4].map(levelGain)).toEqual([
+    expect([1, 2, 3, 4].map(dangerGain)).toEqual([
       "3 ações por turno",
       "+1 ação por turno (4 no total)",
       "Sem bônus novo",

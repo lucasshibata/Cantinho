@@ -3,6 +3,8 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon } from "@party-games/ui";
 import { pointStyle } from "./city-art";
+import { WALK_MS } from "./constants";
+import { Burst, ZombieGlyph } from "./glyphs";
 import { Face, playerOf } from "./host-common";
 import type { Box, Layout, PlaceId } from "./map";
 import type { LogEntry } from "./types";
@@ -22,7 +24,13 @@ interface OverlayProps {
   players: readonly PublicPlayer[];
 }
 
-/** Drawn over the map during the horde: the bites. */
+/** The middle of a place. */
+function middle(layout: Layout, place: PlaceId) {
+  const [left, top, right, bottom] = layout.areas[place] ?? NOWHERE;
+  return pointStyle(layout, (left + right) / 2, (top + bottom) / 2);
+}
+
+/** Drawn over the map during the horde: the bites, and the traps that go off when the zombies get there. */
 export function HordeOverlay({ events, layout, players }: OverlayProps) {
   const bites = new Map<string, { playerId: string; place: PlaceId; damage: number }>();
   for (const e of events) {
@@ -33,6 +41,28 @@ export function HordeOverlay({ events, layout, players }: OverlayProps) {
   const bitePlaces = [...new Set([...bites.values()].map((b) => b.place))];
   return (
     <div className="pointer-events-none absolute inset-0">
+      {events.map((e) =>
+        e.type === "trapped" ? (
+          <div
+            key={e.seq}
+            className="absolute z-20 -translate-x-1/2 -translate-y-1/2"
+            style={middle(layout, e.place)}
+          >
+            <div
+              className="flex animate-pop-in flex-col items-center"
+              style={{ animationDelay: `${WALK_MS.zombies}ms`, animationFillMode: "both" }}
+            >
+              <Burst className="size-[5rem]" />
+              <span className="-mt-[1.6rem] flex items-center gap-[0.3rem] whitespace-nowrap rounded-full bg-orange-700 px-[0.6rem] text-[1.4rem] leading-tight">
+                {e.kills.length === 0
+                  ? "Feriu"
+                  : [...new Set(e.kills)].map((kind) => <ZombieGlyph key={kind} kind={kind} className="size-[1.7rem]" />)}
+                {e.kills.length > 0 && `${e.kills.length} ${e.kills.length === 1 ? "eliminado" : "eliminados"}`}
+              </span>
+            </div>
+          </div>
+        ) : null,
+      )}
       {bitePlaces.map((place) => (
         <div
           key={`bite-${place}`}

@@ -1,5 +1,6 @@
 /** Queries and changes of the state that every rule shares. Pure: the only time and luck come from `Ctx`. */
 import {
+  dangerOf,
   DEADLY_FALL,
   FINAL_MS,
   energyAt,
@@ -8,7 +9,6 @@ import {
   isMissionItem,
   isWeapon,
   ITEM_DECK,
-  levelOf,
   LOG_SIZE,
   MAX_ZOMBIES,
   VEST_ABSORBS,
@@ -22,7 +22,7 @@ import {
   type ZombieKind,
 } from "./constants";
 import { placeOf, type BuildingId, type PlaceId } from "./map";
-import type { GameEvent, Item, Result, State, Survivor, Zombie } from "./types";
+import type { GameEvent, Item, Result, State, Survivor, Trap, Zombie } from "./types";
 
 export interface Ctx {
   now: number;
@@ -71,6 +71,8 @@ export const standingAt = (state: State, place: PlaceId): Survivor[] =>
 
 export const zombiesAt = (state: State, place: PlaceId): Zombie[] => state.zombies.filter((z) => z.place === place);
 
+export const trapAt = (state: State, place: PlaceId): Trap | undefined => state.traps.find((t) => t.place === place);
+
 /** Null outdoors. */
 export const buildingOf = (place: PlaceId): BuildingId | null => placeOf(place).building;
 
@@ -80,8 +82,8 @@ export const hasEvent = (state: State, id: EventId): boolean => state.event?.id 
 export const muffled = (state: State, amount: number): number =>
   hasEvent(state, "rain") ? Math.max(0, amount - 1) : amount;
 
-/** Actions of a whole turn: the level and the determination. */
-export const roundEnergy = (s: Survivor): number => energyAt(levelOf(s.xp)) + (s.perk === "energy" ? 1 : 0);
+/** Actions of a whole turn: the danger and the determination. */
+export const roundEnergy = (s: Survivor): number => energyAt(dangerOf(s.level)) + (s.perk === "energy" ? 1 : 0);
 
 /** `by`: the survivor the noise counts for. */
 export function addNoise(state: State, place: PlaceId, amount: number, by?: Survivor): void {
@@ -181,7 +183,7 @@ function enter(state: State, place: PlaceId, group: Group): Group {
   return entered;
 }
 
-/** A drawn card: its zombies for the level of the horde come in, and everybody is told. */
+/** A drawn card: its zombies for the danger of the horde come in, and everybody is told. */
 export function playCard(
   state: State,
   card: ZombieCardId,
@@ -189,9 +191,9 @@ export function playCard(
   playerId: string | null,
   place: PlaceId,
 ): void {
-  const level = hordeLevel(state);
-  const zombies = enter(state, place, ZOMBIE_CARDS[card].groups[level - 1] ?? {});
-  log(state, { type: "zombie_card", reason, playerId, place, card, level, zombies });
+  const danger = hordeDanger(state);
+  const zombies = enter(state, place, ZOMBIE_CARDS[card].groups[danger - 1] ?? {});
+  log(state, { type: "zombie_card", reason, playerId, place, card, danger, zombies });
 }
 
 /** The first time somebody opens or enters a house, a card says who is inside. Nothing outdoors. */
@@ -339,19 +341,19 @@ export function checkEscape(state: State, ctx: Ctx): boolean {
   return true;
 }
 
-/** A new level gives its extra actions at once. */
-export function gainXp(state: State, survivor: Survivor, amount: number): void {
-  const before = levelOf(survivor.xp);
-  survivor.xp += amount;
-  const level = levelOf(survivor.xp);
-  if (level === before) return;
-  survivor.energy += energyAt(level) - energyAt(before);
-  log(state, { type: "leveled", playerId: survivor.playerId, level });
+/** A new danger gives its extra actions at once. */
+export function gainLevels(state: State, survivor: Survivor, amount: number): void {
+  const before = dangerOf(survivor.level);
+  survivor.level += amount;
+  const danger = dangerOf(survivor.level);
+  if (danger === before) return;
+  survivor.energy += energyAt(danger) - energyAt(before);
+  log(state, { type: "leveled", playerId: survivor.playerId, level: survivor.level, danger });
 }
 
-/** The highest level among who is alive. */
-export const hordeLevel = (state: State): number =>
-  Math.max(1, ...state.survivors.filter((s) => s.status !== "dead").map((s) => levelOf(s.xp)));
+/** The highest danger among who is alive. */
+export const hordeDanger = (state: State): number =>
+  Math.max(1, ...state.survivors.filter((s) => s.status !== "dead").map((s) => dangerOf(s.level)));
 
 /** Mission "bus": half of the group, rounded up. */
 export const crewNeeded = (state: State): number => Math.ceil(state.crew / 2);

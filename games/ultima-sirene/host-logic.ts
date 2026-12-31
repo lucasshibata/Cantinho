@@ -3,11 +3,13 @@ import {
   BANDAGE_HEAL,
   BROADCAST,
   CARD_SHOW_MS,
+  DANGERS,
   DICE_SHOW_MS,
   energyAt,
   EVENTS,
   ENERGY_DRINK,
   isMissionItem,
+  isTrap,
   ITEMS,
   isWeapon,
   MEDKIT_HEAL,
@@ -15,6 +17,7 @@ import {
   PERKS,
   RESEARCHES,
   SAMPLE_KINDS,
+  TRAPS,
   VEST_ABSORBS,
   WEAPONS,
   ZOMBIES,
@@ -140,9 +143,9 @@ export function eventText(
     case "turn":
       return `Vez de ${nameOf(e.playerId)}`;
     case "leveled": {
-      const extra = energyAt(e.level) - energyAt(e.level - 1);
+      const extra = energyAt(e.danger) - energyAt(e.danger - 1);
       const gain = extra > 0 ? ` e ganhou +${extra} ação por turno` : "";
-      return `${nameOf(e.playerId)} chegou ao nível ${e.level}${gain}!`;
+      return `${nameOf(e.playerId)} chegou ao nível ${e.level}, no ${DANGERS[e.danger - 1]?.name.toLowerCase()}${gain}!`;
     }
     case "moved":
       if (isStreet(e.to)) return null;
@@ -157,6 +160,12 @@ export function eventText(
       return `${nameOf(e.playerId)} jogou um Molotov ${atPlace(e.place)}`;
     case "alarm":
       return `${nameOf(e.playerId)} armou um Despertador ${atPlace(e.place)}`;
+    case "trap_set":
+      return `${nameOf(e.playerId)} armou ${ITEMS[e.trap].name} ${atPlace(e.place)}`;
+    case "trapped":
+      return `${ITEMS[e.trap].name} ${atPlace(e.place)}: ${
+        e.kills.length > 0 ? `eliminou ${zombieCount(countKinds(e.kills))}` : `feriu ${e.hurt} ${e.hurt === 1 ? "zumbi" : "zumbis"}`
+      }`;
     case "healed":
       return e.playerId === e.targetId
         ? `${nameOf(e.playerId)} recuperou ${e.amount} de vida`
@@ -288,6 +297,7 @@ const NOTICES: ReadonlySet<LogEntry["type"]> = new Set<LogEntry["type"]>([
   "attacked",
   "molotov",
   "alarm",
+  "trap_set",
   "healed",
   "revived",
   "shouted",
@@ -345,17 +355,38 @@ export function soundSlot(now: number, freeAt: number): number | null {
   return at - now > SOUND_MAX_WAIT_MS ? null : at;
 }
 
-export type PlaceSize = "big" | "medium" | "small";
+/** The room each piece takes over the map, in blocks: the same everywhere, so nobody grows when alone. */
+export const PIECE = 0.11;
 
-/** Side of a piece of each size, in blocks. */
-const PIECE = { big: 0.15, medium: 0.12 } as const;
+const fit = (side: number): number => Math.max(1, Math.floor(side / PIECE + 0.01));
+const fits = (pieces: number, [left, top, right, bottom]: Box): boolean =>
+  pieces <= fit(right - left) * fit(bottom - top);
 
-/** How big the pieces of a place are drawn, by how many share its box. The badges take the room of one. */
-export function placeSize(pieces: number, [left, top, right, bottom]: Box): PlaceSize {
-  const fits = (side: number) =>
-    Math.floor((right - left) / side) * Math.floor((bottom - top) / side) >= pieces + 1;
-  if (fits(PIECE.big)) return "big";
-  return fits(PIECE.medium) ? "medium" : "small";
+/**
+ * The box the pieces of a place spread over. A crossing at the border has only half of the street: a crowd
+ * there also takes the same room outside of the board. The border is where the blocks end.
+ */
+export function pieceRoom(pieces: number, box: Box): Box {
+  const [left, top, right, bottom] = box;
+  if (fits(pieces, box) || Math.max(right - left, bottom - top) > 0.4) return box;
+  const border = (at: number) => Math.abs(at - Math.round(at)) < 0.001;
+  const [wide, tall] = [right - left, bottom - top];
+  return [
+    border(left) ? left - wide : left,
+    border(top) ? top - tall : top,
+    border(right) ? right + wide : right,
+    border(bottom) ? bottom + tall : bottom,
+  ];
+}
+
+/** How much of a piece goes under the next one, from 0 to 1, for all of them to fit in the box. */
+export function pieceOverlap(pieces: number, box: Box): number {
+  const [left, top, right, bottom] = box;
+  const [width, rows] = [right - left, fit(bottom - top)];
+  if (fits(pieces, box)) return 0;
+  const perRow = Math.ceil(pieces / rows);
+  const step = Math.max(0, width - PIECE) / Math.max(1, perRow - 1);
+  return Math.min(0.75, Math.max(0, 1 - step / PIECE));
 }
 
 const isPart = (item: { kind: ItemKind }): boolean => isMissionItem(item.kind);
@@ -394,7 +425,7 @@ export function nextStep(view: Progress): string {
     const pick = left === 1 ? `${one} que falta` : `${id === "bus" ? "os" : "as"} ${left} ${many}`;
     return carried + installed === 0
       ? `Peguem ${pick}: são os quadros amarelos do mapa.`
-      : `Peguem ${pick}. Depois levem ${where} (o símbolo azul).`;
+      : `Peguem ${pick}. Depois levem ${where} (o lugar de contorno azul).`;
   }
   if (carried > 0 || id !== "sample") return `Levem o que falta ${where} e ${verb}.`;
   const missing = SAMPLE_KINDS.filter((kind) => !samples.includes(kind)).map((kind) => `um ${ZOMBIES[kind].name}`);
@@ -417,6 +448,9 @@ const KIND_LABELS: Partial<Record<ItemKind, string>> = {
   alarm: "Distração",
   vest: "Proteção",
   flashlight: "Equipamento",
+  bear_trap: "Armadilha",
+  wire: "Armadilha",
+  mine: "Armadilha",
   antenna: "Missão",
   key: "Missão",
   canister: "Missão",
@@ -446,6 +480,10 @@ export function itemFacts(kind: ItemKind, charges?: number | null): string[] {
       reach,
       w.charges === null ? "Usos sem limite" : `Cargas ${charges ?? w.charges}/${w.charges}`,
     ];
+  }
+  if (isTrap(kind)) {
+    const { damage, zombies } = TRAPS[kind];
+    return [`Dano ${damage}`, zombies === null ? "Todos da rodada" : zombies === 1 ? "1 zumbi" : `${zombies} zumbis`];
   }
   switch (kind) {
     case "bandage":
@@ -482,26 +520,22 @@ export function itemFacts(kind: ItemKind, charges?: number | null): string[] {
   }
 }
 
-/** Size of the block that marks the gate, in rem: half of it sticks out of the board. */
-export const GATE_TILE = { width: 5, height: 3.6 } as const;
+/** Size of the signs of the exit and of the entrances, in em, and how far they are from the board. */
+export const GATE_TILE = { width: 5, height: 3.6, gap: 0.3 } as const;
 
 export interface GateMark {
-  /** The border of the map the block lies on. */
+  /** The border of the map the sign is beside. */
   side: Side;
-  /** Centre of the block, in blocks: exactly on that border. */
+  /** The middle of the street on that border, in blocks. */
   x: number;
   y: number;
 }
-
-/** The block lies at the start of the stretch, to leave the rest of it for the pieces: how far its centre is, in blocks. */
-const GATE_AT = 0.14;
-const along = (from: number, to: number): number => Math.min(from + GATE_AT, (from + to) / 2);
 
 /** A corner street touches two borders: the one along its longer side wins. */
 export function gateMark(layout: Pick<Layout, "columns" | "rows" | "blocks">, box: Box): GateMark {
   const [left, top, right, bottom] = box;
   const [across, down] = [right - left, bottom - top];
-  const [x, y] = [along(left, right), along(top, bottom)];
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
   const marks: Record<Side, GateMark & { length: number }> = {
     top: { side: "top", x, y: top, length: across },
     bottom: { side: "bottom", x, y: bottom, length: across },
@@ -514,11 +548,19 @@ export function gateMark(layout: Pick<Layout, "columns" | "rows" | "blocks">, bo
   return best ? { side: best.side, x: best.x, y: best.y } : { side: "top", x, y };
 }
 
-/** What is left of the gate street for the pieces: after the centre of the block. */
-export function gatePieces([left, top, right, bottom]: Box, side: Side): Box {
-  return side === "top" || side === "bottom"
-    ? [along(left, right), top, right, bottom]
-    : [left, along(top, bottom), right, bottom];
+/** The room (em) the signs of these streets need around the board. The ones over an empty square need none. */
+export function signRoom(layout: Layout, places: readonly PlaceId[]): Record<Side, number> {
+  const room: Record<Side, number> = { left: 0, top: 0, right: 0, bottom: 0 };
+  const { width, height, gap } = GATE_TILE;
+  for (const place of places) {
+    const box = layout.areas[place];
+    if (!box) continue;
+    const { side, x, y } = gateMark(layout, box);
+    const outer = { left: x <= 0, top: y <= 0, right: x >= layout.columns, bottom: y >= layout.rows }[side];
+    // The gap once more, for the ring of a sign that is lit.
+    if (outer) room[side] = (side === "left" || side === "right" ? width : height) + 2 * gap;
+  }
+  return room;
 }
 
 /**

@@ -4,7 +4,7 @@ import { StillDie, useDiceThrow } from "@party-games/dice";
 import { Actor, CastFace, Icon, Tag, cn, type CastId, type GameTutorial } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { ItemCard } from "./cards";
-import { CityArt, EntranceBlock, GateBlock } from "./city-art";
+import { CityArt, EntranceBlock, GateBlock, ObjectiveMark } from "./city-art";
 import {
   ACTION_COST,
   ACTION_NOISE,
@@ -17,7 +17,7 @@ import {
   type ZombieKind,
 } from "./constants";
 import { DICE_SKIN } from "./dice-skin";
-import { ActionIcon, ItemArt, ItemGlyph, ObjectiveGlyph, ZombieArt } from "./glyphs";
+import { ActionIcon, ItemArt, ItemGlyph, ZombieArt } from "./glyphs";
 import { MAPS, type PlaceId } from "./map";
 
 /* Tutorial shown before the match (see packages/ui/src/tutorial/README.md). */
@@ -218,7 +218,7 @@ function AttackStage({ beat }: StageProps) {
         </Tag>
       </Actor>
       <Actor x={65} y={66} show={beat >= 3} delay={500} ease="pop" className="text-[2em]">
-        <Tag>+{hits} de experiência</Tag>
+        <Tag>+{hits} níveis</Tag>
       </Actor>
     </>
   );
@@ -324,13 +324,9 @@ function MissionStage({ beat }: StageProps) {
       <City camera={WHOLE}>
         <div className="absolute inset-0 text-[1.1cqw]">
           <GateBlock layout={layout} place={GATE} escape={leaving} />
+          {!leaving && <ObjectiveMark layout={layout} mission="radio" />}
         </div>
       </City>
-      <Actor {...spot(WHOLE, RADIO)} show={!leaving} ease="pop">
-        <span className="grid size-[6cqw] place-items-center rounded-[1cqw] bg-pop-cyan text-[5.4cqw]">
-          <ObjectiveGlyph mission="radio" />
-        </span>
-      </Actor>
       {CARRIERS.map(({ who, from }, i) => {
         const at = leaving
           ? spot(WHOLE, GATE, (i - 1) * 6, -2.2)
@@ -401,7 +397,7 @@ const tutorial: GameTutorial = {
       id: "attack",
       title: "Ataque com os dados",
       caption:
-        "A carta da arma diz quantos dados e que número acerta. Zumbis eliminados fazem subir de nível.",
+        "A carta da arma diz quantos dados e que número acerta. Cada zumbi eliminado dá 1 nível.",
       beats: [0, 1000, 2800, 4800],
       durationMs: 8000,
       Stage: AttackStage,

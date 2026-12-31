@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- o teste falha se faltar */
 import { describe, expect, it } from "vitest";
-import { CARD_SHOW_MS, COLOSSUS_ROUND, HORDE_STEP_MS, LEVELS, MAX_ZOMBIES } from "./constants";
+import { CARD_SHOW_MS, COLOSSUS_ROUND, HORDE_STEP_MS, DANGERS, MAX_ZOMBIES } from "./constants";
 import { chooseDestinations } from "./horde";
 import { neighbors } from "./map";
 import { BANDSTAND, CENTER, CLOCK, HARBOR, MILL, POST, STATION, WEST, Table } from "./test-helpers";
@@ -304,24 +304,24 @@ describe("horde and arrival", () => {
     expect(t.state.zombieDiscard).not.toContain("colossus");
   });
 
-  it("draws one card per group, by the highest level of who is alive", () => {
+  it("draws one card per group, by the highest danger of who is alive", () => {
     const t = table();
-    t.survivor("a").xp = LEVELS[3]!.xp;
+    t.survivor("a").level = DANGERS[3]!.from;
     t.state.groups = ["s8-3", "s0-1"];
     t.cards("heavy", "stray").ready();
     expect(t.events("zombie_card")).toMatchObject([
-      { place: "s8-3", card: "heavy", level: 4, zombies: { armored: 2, walker: 2 } },
-      { place: "s0-1", card: "stray", level: 4, zombies: { walker: 3 } },
+      { place: "s8-3", card: "heavy", danger: 4, zombies: { armored: 2, walker: 2 } },
+      { place: "s0-1", card: "stray", danger: 4, zombies: { walker: 3 } },
     ]);
     expect(t.state.hordeStep).toBe("arrive");
     expect(t.view("a").limitMs).toBe(2 * CARD_SHOW_MS);
     const dead = table();
-    dead.survivor("a").xp = LEVELS[3]!.xp;
+    dead.survivor("a").level = DANGERS[3]!.from;
     dead.survivor("a").status = "dead";
     dead.turn("b");
     dead.state.groups = ["s8-3"];
     dead.cards("silence").ready();
-    expect(dead.events("zombie_card")).toMatchObject([{ level: 1, zombies: {} }]);
+    expect(dead.events("zombie_card")).toMatchObject([{ danger: 1, zombies: {} }]);
     expect(dead.state.hordeStep).toBe("arrive");
   });
 });

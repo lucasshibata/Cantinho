@@ -1,7 +1,7 @@
 import type { ZombieKind } from "./constants";
 
-/** Badge of each level, from 1 to 4. */
-export const LEVEL_CLASS = ["bg-sky-700", "bg-amber-500 text-ink", "bg-orange-700", "bg-rose-700"] as const;
+/** Badge of each danger, from 1 to 4 (`DANGERS`). */
+export const DANGER_CLASS = ["bg-sky-700", "bg-amber-500 text-ink", "bg-orange-700", "bg-rose-700"] as const;
 
 /** A help for telling kinds apart; the silhouettes already differ. */
 export const ZOMBIE_COLORS: Readonly<Record<ZombieKind, string>> = {

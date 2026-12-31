@@ -17,12 +17,14 @@ import {
   FOG_RANGE,
   INVENTORY_SLOTS,
   isMissionItem,
+  isTrap,
   isWeapon,
   MEDKIT_HEAL,
   MOLOTOV,
   REINFORCED_DOOR_HP,
   RESEARCHES,
   REVIVED_HEALTH,
+  TRAPS,
   WATCH_NOISE,
   WEAPONS,
   type WeaponKind,
@@ -53,6 +55,7 @@ import {
   standing,
   standingAt,
   survivorOf,
+  trapAt,
   zombiesAt,
   type Ctx,
 } from "./world";
@@ -252,7 +255,7 @@ export function throwPlaces(state: State, s: Survivor, kind: Item["kind"]): Plac
 }
 
 export const isUsable = (kind: Item["kind"]): boolean =>
-  ["bandage", "medkit", "energy", "ammo", "fuel", "molotov", "alarm"].includes(kind);
+  isTrap(kind) || ["bandage", "medkit", "energy", "ammo", "fuel", "molotov", "alarm"].includes(kind);
 
 export const useCost = (kind: Item["kind"]): number => (kind === "energy" ? 0 : ACTION_COST.use);
 
@@ -265,6 +268,7 @@ export function useError(state: State, s: Survivor, itemId: number): string | nu
   if (HEALING[item.kind] !== undefined && healTargets(state, s).length === 0) return "Ninguém ferido aqui";
   if ((item.kind === "ammo" || item.kind === "fuel") && reloadable(s, item.kind).length === 0)
     return "Nada para recarregar";
+  if (isTrap(item.kind) && trapAt(state, s.place)) return "Já há uma armadilha aqui";
   return energyError(s, useCost(item.kind));
 }
 
@@ -292,6 +296,12 @@ function use(state: State, ctx: Ctx, s: Survivor, input: Extract<Input, { type: 
       addNoise(state, place, muffled(state, ALARM.noise));
       log(state, { type: "alarm", playerId: s.playerId, place });
     }
+  } else if (isTrap(item.kind)) {
+    s.energy -= useCost(item.kind);
+    // The card stays on the map until the trap is used up.
+    removeItem(s, item.id);
+    state.traps.push({ place: s.place, kind: item.kind, left: TRAPS[item.kind].zombies, sprung: false, playerId: s.playerId });
+    log(state, { type: "trap_set", playerId: s.playerId, trap: item.kind, place: s.place });
   } else {
     if (item.kind !== "energy") {
       const weapon = itemOf(s, input.weapon ?? -1);

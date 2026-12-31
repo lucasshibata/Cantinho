@@ -39,7 +39,7 @@ function Drawn({ entry, onClose }: { entry: FoundEntry | HouseEntry; onClose(): 
           {entry.type === "searched" ? (
             kind && <ItemCard kind={kind} width={BIG_CARD} />
           ) : (
-            <ZombieCard card={entry.card} level={entry.level} width={BIG_CARD} />
+            <ZombieCard card={entry.card} danger={entry.danger} width={BIG_CARD} />
           )}
         </DrawnCard>
       }

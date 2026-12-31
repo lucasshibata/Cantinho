@@ -4,6 +4,7 @@ import {
   DICE_SHOW_MS,
   MOLOTOV,
   SAMPLE_KINDS,
+  TRAPS,
   WEAPONS,
   ZOMBIES,
   type WeaponKind,
@@ -15,7 +16,7 @@ import {
   addNoise,
   discardItem,
   fallIfEmpty,
-  gainXp,
+  gainLevels,
   hurt,
   log,
   muffled,
@@ -25,6 +26,8 @@ import {
   refuseOffer,
   rollDie,
   standingAt,
+  survivorOf,
+  trapAt,
   zombiesAt,
   type Ctx,
 } from "./world";
@@ -39,12 +42,12 @@ export const diceOf = (s: Survivor, kind: WeaponKind): number =>
   (s.character === "ramiro" && WEAPONS[kind].range === 0 ? ABILITY.extraMeleeDice : 0) +
   (s.perk === "dice" ? 1 : 0);
 
-function damageZombie(state: State, by: Survivor, zombie: Zombie, damage: number, kills: ZombieKind[]): void {
+function damageZombie(state: State, by: Survivor | undefined, zombie: Zombie, damage: number, kills: ZombieKind[]): void {
   zombie.health -= damage;
   if (zombie.health > 0) return;
   state.zombies.splice(state.zombies.indexOf(zombie), 1);
   kills.push(zombie.kind);
-  by.stats.kills++;
+  if (by) by.stats.kills++;
 }
 
 /** Mission "sample": the first one of each kind leaves its sample where it fell. */
@@ -59,9 +62,9 @@ function dropSamples(state: State, kills: readonly ZombieKind[], place: PlaceId)
 }
 
 /** After the attack is told in the log. */
-function rewardKills(state: State, by: Survivor, kills: readonly ZombieKind[], place: PlaceId): void {
+function rewardKills(state: State, by: Survivor | undefined, kills: readonly ZombieKind[], place: PlaceId): void {
   dropSamples(state, kills, place);
-  gainXp(state, by, kills.reduce((sum, kind) => sum + ZOMBIES[kind].xp, 0));
+  if (by) gainLevels(state, by, kills.reduce((sum, kind) => sum + ZOMBIES[kind].levels, 0));
 }
 
 export function attack(
@@ -136,4 +139,35 @@ export function molotov(state: State, survivor: Survivor, item: Item, place: Pla
   });
   rewardKills(state, survivor, kills, place);
   for (const victim of victims) fallIfEmpty(state, victim);
+}
+
+/** A zombie walked into a place: the trap there, if any, hurts it. The levels go to who set it, wherever they are. */
+export function springTrap(state: State, zombie: Zombie): void {
+  const { place } = zombie;
+  const trap = trapAt(state, place);
+  if (!trap || trap.left === 0) return;
+  trap.sprung = true;
+  if (trap.left !== null) trap.left--;
+  // All that this trap does in the same step is told together.
+  let entry = state.log.find((e) => e.seq > state.stepLogStart && e.type === "trapped" && e.place === place);
+  if (entry?.type !== "trapped") {
+    log(state, { type: "trapped", trap: trap.kind, place, hurt: 0, kills: [] });
+    entry = state.log.at(-1);
+  }
+  if (entry?.type !== "trapped") return;
+  entry.hurt++;
+  const owner = survivorOf(state, trap.playerId);
+  const by = owner?.status === "dead" ? undefined : owner;
+  const kills: ZombieKind[] = [];
+  damageZombie(state, by, zombie, TRAPS[trap.kind].damage, kills);
+  entry.kills.push(...kills);
+  rewardKills(state, by, kills, place);
+}
+
+/** End of the walk of the horde: what was used up leaves the map. */
+export function clearTraps(state: State): void {
+  const used = state.traps.filter((t) => t.left === 0 || (t.left === null && t.sprung));
+  state.itemDiscard.push(...used.map((t) => t.kind));
+  state.traps = state.traps.filter((t) => !used.includes(t));
+  for (const trap of state.traps) trap.sprung = false;
 }

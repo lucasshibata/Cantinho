@@ -5,8 +5,8 @@ import {
   DICE_SHOW_MS,
   FIST_ID,
   GROUPS_BY_PLAYERS,
+  DANGERS,
   ITEM_DECK,
-  LEVELS,
   ZOMBIE_CARDS,
 } from "./constants";
 import { gatePlaces, MAPS } from "./map";
@@ -466,9 +466,9 @@ describe("fists and levels", () => {
     t.refuse("b", { type: "attack", item: FIST_ID, place: CENTER, target: other.id });
   });
 
-  it("gives one more action at once, and in every turn, from level 2 on", () => {
+  it("gives one more action at once, and in every turn, from level 6 on", () => {
     const t = inSquare();
-    t.survivor("a").xp = LEVELS[1]!.xp - 1;
+    t.survivor("a").level = DANGERS[1]!.from - 1;
     const zombie = t.zombie("walker", CENTER);
     t.dice(6, 6).do("a", {
       type: "attack",
@@ -477,8 +477,8 @@ describe("fists and levels", () => {
       target: zombie.id,
     });
     expect(t.survivor("a").energy).toBe(3);
-    expect(t.host()).toMatchObject({ hordeLevel: 2 });
-    expect(t.events("leveled")).toMatchObject([{ playerId: "a", level: 2 }]);
+    expect(t.host()).toMatchObject({ hordeDanger: 2 });
+    expect(t.events("leveled")).toMatchObject([{ playerId: "a", level: 6, danger: 2 }]);
     t.endRound();
     expect([t.survivor("a").energy, t.survivor("b").energy]).toEqual([4, 3]);
   });

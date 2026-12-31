@@ -7,6 +7,7 @@ import {
   CARD_SHOW_MS,
   INVENTORY_SLOTS,
   isMissionItem,
+  isTrap,
   isWeapon,
   WEAPONS,
   ZOMBIES,
@@ -28,12 +29,15 @@ const ENOUGH_ITEMS = 4;
 /** Extra cost, in the choice of the way, of a closed door and of each zombie. */
 const DOOR_COST = 1;
 const ZOMBIE_COST = 1;
+/** Bots set a trap with a zombie at this many steps. */
+const TRAP_RANGE = 3;
 
 /** Without a weapon better than this, bots look for one before anything else. */
 const ARMED = 1;
 
 const KEEP: Partial<Record<ItemKind, number>> = {
   medkit: 8, bandage: 7, vest: 7, energy: 4, ammo: 3, molotov: 1, alarm: 1, planks: 1, flashlight: 2, fuel: 1,
+  bear_trap: 2, wire: 2, mine: 2,
 };
 
 /** Expected damage of one attack. */
@@ -203,6 +207,7 @@ export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
   return (
     healInput(state, s, actions) ??
     attackInput(s, actions) ??
+    trapInput(state, s, actions) ??
     (part ? { type: part.what, item: part.item } : null) ??
     (actions.research?.blocked === null ? { type: "research" } : null) ??
     (actions.depart?.blocked === null ? { type: "depart" } : null) ??
@@ -211,6 +216,14 @@ export function chooseInput(state: State, ctx: Ctx, s: Survivor): Input | null {
     closeInput(state, s, actions) ??
     drinkInput(s, actions) ?? { type: "end_turn" }
   );
+}
+
+/** Leaves a trap behind when zombies are near enough to walk into it. */
+function trapInput(state: State, s: Survivor, actions: Actions): Input | null {
+  const trap = actions.uses.find((u) => u.blocked === null && s.items.some((i) => i.id === u.item && isTrap(i.kind)));
+  if (!trap) return null;
+  const away = costs(state.layout, s.place, () => 1);
+  return state.zombies.some((z) => (away.get(z.place) ?? Infinity) <= TRAP_RANGE) ? { type: "use", item: trap.item } : null;
 }
 
 /** A card just drawn is still being shown on the TV. */

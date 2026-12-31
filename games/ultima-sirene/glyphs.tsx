@@ -3,12 +3,14 @@
 import { cn } from "@party-games/ui";
 import {
   actionArt,
+  BURST_ART,
   OBJECTIVE_ART,
   eventArt,
   itemArt,
   perkArt,
   survivorArt,
   survivorFace,
+  trapArt,
   zombieArt,
   zombieFace,
   type ActionIconId,
@@ -23,6 +25,7 @@ import {
   type EventId,
   type ItemKind,
   type PerkId,
+  type TrapKind,
   type ZombieKind,
 } from "./constants";
 import type { MissionId } from "./map";
@@ -94,29 +97,18 @@ export function PerkArt({ id, className }: { id: PerkId; className?: string }) {
   return <Art src={perkArt(id)} label={PERKS[id].name} className={className} />;
 }
 
-/** A bus seen from the side: on the map there is a real one, from above (`Bus`). */
-export function BusGlyph({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="1em"
-      height="1em"
-      role="img"
-      aria-label="Ônibus"
-      className={cn("inline-block shrink-0", className)}
-    >
-      <path d="M1 5h20l2 6v8H1z" fill="currentColor" />
-      <path d="M3 7h4v4H3zM8.500 7h4v4h-4zM14 7h4v4h-4z" fill="#0b0618" />
-      <circle cx="6" cy="19" r="2.500" fill="#0b0618" />
-      <circle cx="17.500" cy="19" r="2.500" fill="#0b0618" />
-    </svg>
-  );
+const OBJECTIVE_LABEL = { bus: "Entregar os itens aqui", radio: "Instalar as peças aqui", sample: "Entregar as amostras aqui" } as const;
+
+/** On the floor of the map, ready to go off. */
+export function TrapArt({ kind, className }: { kind: TrapKind; className?: string }) {
+  return <Art src={trapArt(kind)} label={`${ITEMS[kind].name} (armada)`} className={className} />;
 }
 
-const OBJECTIVE_LABEL = { radio: "Instalar as peças aqui", sample: "Entregar as amostras aqui" } as const;
+export function Burst({ className }: { className?: string }) {
+  return <Art src={BURST_ART} label="" className={className} />;
+}
 
 /** Marks where the mission items are taken to. */
 export function ObjectiveGlyph({ mission, className }: { mission: MissionId; className?: string }) {
-  if (mission === "bus") return <BusGlyph className={className} />;
   return <Art src={OBJECTIVE_ART[mission]} label={OBJECTIVE_LABEL[mission]} className={cn("[:where(&)]:rounded-[18%] bg-[#fdf6e3]", className)} />;
 }

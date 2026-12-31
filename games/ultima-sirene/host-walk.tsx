@@ -98,15 +98,15 @@ export function WalkLayer({ zombieSeq, playerSeq, zombies, survivors, layout, pl
     <div className="pointer-events-none absolute inset-0 text-white">
       {zombies.map(({ kind, ids, path }) => (
         <Walker key={`${zombieSeq}-${kind}-${path.join()}`} layout={layout} path={path} ms={WALK_MS.zombies}>
-          <span className="flex items-center gap-[0.3rem] rounded-full bg-ink px-[0.7rem] py-[0.3rem] text-[1.8rem] leading-none ring-4 ring-rose-500">
-            <ZombieGlyph kind={kind} className="size-[2.4rem]" />
+          <span className="flex items-center gap-[calc(0.3*var(--u))] rounded-full bg-ink px-[calc(0.6*var(--u))] py-[calc(0.25*var(--u))] text-[length:calc(1.25*var(--u))] leading-none ring-4 ring-rose-500">
+            <ZombieGlyph kind={kind} className="size-[calc(1.75*var(--u))]" />
             <span style={{ color: ZOMBIE_COLORS[kind] }}>{ids.length}</span>
           </span>
         </Walker>
       ))}
       {survivors.map(({ playerId, path }) => (
         <Walker key={`${playerSeq}-${playerId}`} layout={layout} path={path} ms={WALK_MS.player}>
-          <span className="inline-flex rounded-full text-[2rem] leading-none outline outline-[0.3rem] outline-pop-yellow">
+          <span className="inline-flex rounded-full text-[length:calc(1.43*var(--u))] leading-none outline outline-[0.3rem] outline-pop-yellow">
             <Face player={playerOf(players, playerId)} />
           </span>
         </Walker>

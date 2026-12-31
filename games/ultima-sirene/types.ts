@@ -7,6 +7,7 @@ import type {
   ItemKind,
   PerkId,
   SampleKind,
+  TrapKind,
   ZombieCardId,
   ZombieKind,
 } from "./constants";
@@ -56,8 +57,8 @@ export interface Survivor {
   /** Round of the last fall; dies at the end of the next one. */
   downRound: number | null;
   items: Item[];
-  /** Eliminating zombies; the level comes from it (`levelOf`). */
-  xp: number;
+  /** One per zombie eliminated; the danger comes from it (`dangerOf`). */
+  level: number;
   /** Already had the turn of this round. */
   done: boolean;
   /** This round. */
@@ -85,6 +86,18 @@ export interface Zombie {
   kind: ZombieKind;
   place: PlaceId;
   health: number;
+}
+
+/** Set on the floor of a place, for the next zombies that walk into it. */
+export interface Trap {
+  place: PlaceId;
+  kind: TrapKind;
+  /** Zombies it can still catch; null = no limit, until the turn of the horde ends. */
+  left: number | null;
+  /** Went off in this turn of the horde. */
+  sprung: boolean;
+  /** Who gets the levels. */
+  playerId: string;
 }
 
 export interface Offer {
@@ -133,7 +146,8 @@ export type GameEvent =
   | { type: "round"; round: number }
   | { type: "rolled"; playerId: string; die: number }
   | { type: "turn"; playerId: string }
-  | { type: "leveled"; playerId: string; level: number }
+  /** Got to another danger. */
+  | { type: "leveled"; playerId: string; level: number; danger: number }
   | { type: "moved"; playerId: string; from: PlaceId; to: PlaceId }
   | { type: "door"; playerId: string; door: DoorId; what: "opened" | "closed" | "reinforced" }
   /** The cards drawn from the pile of items, face up for everybody: two with the flashlight. */
@@ -153,6 +167,7 @@ export type GameEvent =
     }
   | { type: "molotov"; playerId: string; from: PlaceId; place: PlaceId; kills: ZombieKind[]; friendly: string[] }
   | { type: "alarm"; playerId: string; place: PlaceId }
+  | { type: "trap_set"; playerId: string; trap: TrapKind; place: PlaceId }
   | { type: "healed"; playerId: string; targetId: string; amount: number }
   | { type: "used"; playerId: string; item: ItemKind }
   | { type: "gave"; playerId: string; toId: string; item: ItemKind }
@@ -183,12 +198,14 @@ export type GameEvent =
   | { type: "screamed"; from: PlaceId; place: PlaceId }
   | { type: "bitten"; playerId: string; by: ZombieKind; place: PlaceId; damage: number; absorbed: number }
   | { type: "zombies_moved"; kind: ZombieKind; count: number; ids: number[]; from: PlaceId; to: PlaceId }
+  /** Zombies that walked into a trap in the same step. `hurt`: how many, with the eliminated ones. */
+  | { type: "trapped"; trap: TrapKind; place: PlaceId; hurt: number; kills: ZombieKind[] }
   | { type: "door_hit"; door: DoorId; damage: number; destroyed: boolean }
   /**
    * A card drawn from the pile of zombies. `house`: somebody opened (or entered) a house nobody had
    * been to; `arrival`: a group of the horde, with no `playerId`. `zombies`: what really came in ({} = nobody).
    */
-  | { type: "zombie_card"; reason: "house" | "arrival"; playerId: string | null; place: PlaceId; card: ZombieCardId; level: number; zombies: Group }
+  | { type: "zombie_card"; reason: "house" | "arrival"; playerId: string | null; place: PlaceId; card: ZombieCardId; danger: number; zombies: Group }
   | { type: "fell"; playerId: string }
   | { type: "died"; playerId: string }
   | { type: "left"; playerId: string }
@@ -235,6 +252,7 @@ export interface State {
   layout: Layout;
   doors: Door[];
   zombies: Zombie[];
+  traps: Trap[];
   noise: Partial<Record<PlaceId, number>>;
   /** Piles: the top first. What is used up waits in the discard until the pile ends. */
   itemDeck: Item[];
@@ -308,7 +326,7 @@ export type Input =
   | { type: "attack"; item: number; place: PlaceId; target: number }
   /**
    * `bandage`, `medkit`: `targetId`. `ammo`, `fuel`: `weapon` (item id). `molotov`, `alarm`: `place`.
-   * `energy`: nothing. Planks are spent by "reinforce".
+   * `energy` and traps: nothing. Planks are spent by "reinforce".
    */
   | { type: "use"; item: number; targetId?: string; weapon?: number; place?: PlaceId }
   | { type: "give"; item: number; toId: string }
@@ -360,11 +378,11 @@ export interface SurvivorInfo {
   /** Down: rounds left to be revived, counting this one (1 or 2). */
   roundsToLive: number | null;
   items: Item[];
-  xp: number;
-  /** 1 to 4. */
   level: number;
-  /** Experience of the next level; null at the last one. */
-  nextLevelXp: number | null;
+  /** 1 (blue) to 4 (red). */
+  danger: number;
+  /** Level where the next danger begins; null at the last one. */
+  nextDanger: number | null;
   /** Already had the turn of this round. */
   done: boolean;
   /** Where this one can no longer search. */
@@ -381,6 +399,7 @@ export interface PlaceInfo {
   floor: Item[];
   /** Groups that come in here at the end of the round. */
   groups: number;
+  trap: Pick<Trap, "kind" | "left"> | null;
 }
 
 export interface HostView {
@@ -396,8 +415,8 @@ export interface HostView {
   turnOrder: string[];
   turn: string | null;
   gate: PlaceId | null;
-  /** The highest level in the group: how big the horde groups are. */
-  hordeLevel: number;
+  /** The highest danger in the group: how big the horde groups are. */
+  hordeDanger: number;
   /** In the order of the layout. */
   places: PlaceInfo[];
   entrances: PlaceId[];

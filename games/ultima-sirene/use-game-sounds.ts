@@ -12,9 +12,12 @@ export function cueFor(e: LogEntry): SoundCue | null {
     case "attacked":
       return hitCount(e) > 0 ? "hit" : null;
     case "molotov":
+    case "trapped":
       return "pins";
     case "bitten":
       return "wrong";
+    case "trap_set":
+      return "bounce";
     case "door_hit":
       return e.destroyed ? "strike" : "bounce";
     case "searched":

@@ -1,4 +1,4 @@
-import { CHARACTERS, energyAt, ITEMS, ZOMBIES, type Group, type ZombieKind } from "./constants";
+import { CHARACTERS, energyAt, isTrap, ITEMS, ZOMBIES, type Group, type ItemKind, type ZombieKind } from "./constants";
 import {
   isCrossing,
   isStreet,
@@ -147,6 +147,8 @@ export type Sheet =
       place: PlaceId | null;
       target: string | null;
       warned: string | null;
+      /** A step opened again from the summary: it stays open even with a single choice. */
+      reopened: "place" | "target" | null;
     }
   | { kind: "item"; item: number }
   | { kind: "ability" }
@@ -166,6 +168,7 @@ export const newAttack = (item: number | null = null): AttackSheet => ({
   place: null,
   target: null,
   warned: null,
+  reopened: null,
 });
 
 export interface Reconciled {
@@ -179,10 +182,11 @@ const only = <T>(list: readonly T[]): T | null => (list.length === 1 ? (list[0] 
 const closed = (notice: string): Reconciled => ({ sheet: null, notice });
 
 function reconcileAttack(sheet: AttackSheet, actions: Actions): Reconciled {
-  let { item, place, target, warned } = sheet;
+  const { item, reopened } = sheet;
+  let { place, target, warned } = sheet;
   let notice: string | null = null;
   const usable = actions.attacks.filter((a) => a.blocked === null);
-  item ??= only(usable)?.item ?? null;
+  // The weapon is always chosen by hand, even when there is only one.
   if (item === null) {
     return usable.length === 0
       ? closed(actions.attacks[0]?.blocked ?? "Não há mais o que atacar.")
@@ -195,20 +199,16 @@ function reconcileAttack(sheet: AttackSheet, actions: Actions): Reconciled {
     notice = "Não há mais alvo naquele local: escolha outro.";
     place = target = warned = null;
   }
-  place ??= only(attack.targets)?.place ?? null;
+  if (reopened !== "place") place ??= only(attack.targets)?.place ?? null;
   const zombies = attack.targets.find((t) => t.place === place)?.zombies ?? [];
   const groups = zombieGroups(zombies);
   if (target !== null && !groups.some((g) => g.key === target)) {
     notice = "Aquele alvo mudou: escolha outro.";
     target = warned = null;
   }
-  target ??= only(groups)?.key ?? null;
-  const same =
-    item === sheet.item &&
-    place === sheet.place &&
-    target === sheet.target &&
-    warned === sheet.warned;
-  return { sheet: same ? sheet : { kind: "attack", item, place, target, warned }, notice };
+  if (reopened !== "target") target ??= only(groups)?.key ?? null;
+  const same = place === sheet.place && target === sheet.target && warned === sheet.warned;
+  return { sheet: same ? sheet : { ...sheet, place, target, warned }, notice };
 }
 
 /** Keeps the open sheet while its choices are still possible. Returns the same object when nothing changed. */
@@ -352,6 +352,8 @@ export function resultLines(entry: AttackEntry, nameOf: (id: string) => string):
   const kills: Group = {};
   for (const kind of entry.kills) kills[kind] = (kills[kind] ?? 0) + 1;
   lines.push(entry.kills.length ? `Eliminou ${zombieCount(kills)}.` : "Nenhum zumbi eliminado.");
+  const levels = entry.kills.reduce((sum, kind) => sum + ZOMBIES[kind].levels, 0);
+  if (levels > 0) lines.push(`+${plural(levels, "nível", "níveis")}.`);
   const hit = [...new Set(entry.friendly)].map(
     (id) => `${nameOf(id)} (${entry.friendly.filter((f) => f === id).length} de dano)`,
   );
@@ -398,13 +400,17 @@ export const itemName = (item: Item | undefined): string => (item ? ITEMS[item.k
 /** "Instalar" only for the parts of the radio. */
 export const deliverText = (item: Item | undefined): string => (item?.kind === "antenna" ? "Instalar" : "Entregar");
 
-/** What a level gives to who gets there. Only the horde grows in the ones that give nothing. */
-export function levelGain(level: number): string {
-  if (level === 1) return `${energyAt(1)} ações por turno`;
-  const extra = energyAt(level) - energyAt(level - 1);
+/** What each danger gives to who gets there. Only the horde grows in the ones that give nothing. */
+export function dangerGain(danger: number): string {
+  if (danger === 1) return `${energyAt(1)} ações por turno`;
+  const extra = energyAt(danger) - energyAt(danger - 1);
   if (extra <= 0) return "Sem bônus novo";
-  return `+${plural(extra, "ação", "ações")} por turno (${energyAt(level)} no total)`;
+  return `+${plural(extra, "ação", "ações")} por turno (${energyAt(danger)} no total)`;
 }
+
+/** Used with one tap: nothing to choose. */
+export const isDirectUse = (kind: ItemKind): boolean => kind === "energy" || isTrap(kind);
+export const useVerb = (kind: ItemKind): string => (isTrap(kind) ? "Armar" : "Usar");
 
 export const characterName = (survivor: Pick<SurvivorInfo, "character">): string =>
   CHARACTERS[survivor.character].name;

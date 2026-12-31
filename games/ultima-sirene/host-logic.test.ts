@@ -8,14 +8,15 @@ import {
   eventText,
   beforeCards,
   gateMark,
-  gatePieces,
   isCardDraw,
   isNotice,
   itemFacts,
   noticeDuration,
   nextStep,
   noticeMs,
-  placeSize,
+  pieceOverlap,
+  pieceRoom,
+  signRoom,
   soundSlot,
   stackZombies,
   toPlace,
@@ -172,7 +173,7 @@ describe("nextStep", () => {
           {
             id: "police" as const,
             noise: 0,
-            groups: 0,
+            groups: 0, trap: null,
             floor: [{ id: 1, kind: "antenna" as const, charges: null }],
           },
         ]
@@ -198,7 +199,7 @@ const zombieCard = (
   playerId: reason === "house" ? "p" : null,
   place,
   card: "pair",
-  level: 1,
+  danger: 1,
   zombies,
 });
 
@@ -314,32 +315,47 @@ describe("cards", () => {
   });
 });
 
-describe("gate block", () => {
+describe("signs beside the board", () => {
   const { layout } = MAPS.grid;
-  it("lies on the border of the longer side of the street", () => {
-    expect(gateMark(layout, [0, 0, 2, 0.17])).toEqual({ side: "top", x: 0.14, y: 0 });
+  it("are at the middle of the longer side of the street", () => {
+    expect(gateMark(layout, [0, 0, 2, 0.17])).toEqual({ side: "top", x: 1, y: 0 });
     expect(gateMark(layout, [3.83, 0.17, 4, 1.83])).toMatchObject({ side: "right", x: 4 });
-    expect(gateMark(layout, [2, 1.83, 4, 2])).toEqual({ side: "bottom", x: 2.14, y: 2 });
+    expect(gateMark(layout, [2, 1.83, 4, 2])).toEqual({ side: "bottom", x: 3, y: 2 });
   });
-  it.each(Object.entries(MAPS))("is on the border for every possible gate of %s", (_, map) => {
+  it.each(Object.entries(MAPS))("are on the border for every possible gate of %s", (_, map) => {
     for (const place of [...gatePlaces(map), ...map.entrances]) {
       const box = map.layout.areas[place];
       if (!box) throw new Error(place);
       expect(borderSides(map.layout, box)).toContain(gateMark(map.layout, box).side);
     }
   });
-  it("leaves most of the street for the pieces", () => {
-    expect(gatePieces([0, 0, 2, 0.17], "top")).toEqual([0.14, 0, 2, 0.17]);
-    expect(gatePieces([0, 0.17, 0.17, 1.83], "left")[1]).toBeCloseTo(0.31);
+  it("ask for room only on the sides where they are", () => {
+    const room = signRoom(layout, ["s1-0", "s8-3"]);
+    expect([room.left, room.bottom]).toEqual([0, 0]);
+    expect(room.top).toBeGreaterThan(3.6);
+    expect(room.right).toBeGreaterThan(5);
   });
 });
 
-describe("placeSize", () => {
-  it("shrinks as the place gets crowded", () => {
-    const room = [0.17, 0.17, 0.55, 0.83] as const;
-    expect(placeSize(6, room)).toBe("big");
-    expect(placeSize(10, room)).toBe("medium");
-    expect(placeSize(18, room)).toBe("small");
-    expect(placeSize(2, [0, 0.17, 0.17, 1.83])).toBe("big");
+describe("pieceOverlap", () => {
+  const room = [0.17, 0.17, 0.55, 0.83] as const;
+  it("only starts when the pieces no longer fit side by side", () => {
+    expect(pieceOverlap(1, room)).toBe(0);
+    expect(pieceOverlap(18, room)).toBe(0);
+    expect(pieceOverlap(24, room)).toBeGreaterThan(0);
+    expect(pieceOverlap(3, [0, 0, 0.17, 0.17])).toBeGreaterThan(0);
+    expect(pieceOverlap(30, [0, 0, 0.17, 0.17])).toBeLessThan(1);
+  });
+});
+
+describe("pieceRoom", () => {
+  it("lets a crowd out of the board only at the crossings of the border", () => {
+    const edge = [0.83, 1.83, 1, 2.17] as const;
+    expect(pieceRoom(3, edge)).toBe(edge);
+    expect(pieceRoom(9, edge)).toEqual([0.83, 1.83, expect.closeTo(1.17), 2.17]);
+    const middle = [0.83, 0.83, 1.17, 1.17] as const;
+    expect(pieceRoom(20, middle)).toEqual(middle);
+    const street = [0.17, 0, 0.83, 0.17] as const;
+    expect(pieceRoom(20, street)).toBe(street);
   });
 });

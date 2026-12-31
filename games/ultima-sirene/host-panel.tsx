@@ -2,12 +2,12 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
-import { CHARACTERS, DIFFICULTIES, EVENTS, isMissionItem, RESEARCHES, SAMPLE_KINDS } from "./constants";
+import { CHARACTERS, DANGERS, DIFFICULTIES, EVENTS, isMissionItem, RESEARCHES, SAMPLE_KINDS } from "./constants";
 import { ActionIcon, EventArt, ItemGlyph, PerkArt, SurvivorFace, ZombieGlyph } from "./glyphs";
 import { Face, nameIn, playerOf } from "./host-common";
 import { broadcastText, eventText, nextStep, roundEventText } from "./host-logic";
 import { MISSIONS } from "./map";
-import { LEVEL_CLASS } from "./theme";
+import { DANGER_CLASS } from "./theme";
 import type { HordeStep, HostView, SurvivorInfo } from "./types";
 
 const STEP_TEXT: Record<HordeStep, { title: string; detail: string }> = {
@@ -28,10 +28,10 @@ function RoundBox({ view, players }: { view: HostView; players: readonly PublicP
         <span
           className={cn(
             "ml-[0.5rem] rounded-md px-[0.4rem] text-[1.3rem]",
-            LEVEL_CLASS[view.hordeLevel - 1],
+            DANGER_CLASS[view.hordeDanger - 1],
           )}
         >
-          Horda nível {view.hordeLevel}
+          Perigo {DANGERS[view.hordeDanger - 1]?.name.toLowerCase()}
         </span>
       </p>
       {view.turn && (
@@ -170,7 +170,7 @@ function SurvivorRow({
                 <ActionIcon id="energy" label="Energia" />
                 {survivor.energy}
               </span>
-              <span className={cn("rounded-md px-[0.3rem]", LEVEL_CLASS[survivor.level - 1])}>
+              <span className={cn("rounded-md px-[0.3rem]", DANGER_CLASS[survivor.danger - 1])}>
                 Nível {survivor.level}
               </span>
             </>

@@ -39,7 +39,7 @@ function Draw({
       <div className="flex gap-[1rem]">
         {draw.type === "zombie_card" ? (
           <DrawnCard pile="zombies" width="20rem">
-            <ZombieCard card={draw.card} level={draw.level} width="20rem" />
+            <ZombieCard card={draw.card} danger={draw.danger} width="20rem" />
           </DrawnCard>
         ) : draw.type === "event" ? (
           <DrawnCard pile="events" width="20rem">

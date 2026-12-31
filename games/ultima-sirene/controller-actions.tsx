@@ -5,9 +5,11 @@ import {
   doorText,
   findItem,
   deliverText,
+  isDirectUse,
   itemName,
   mySurvivor,
   newAttack,
+  useVerb,
   type Sheet,
 } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
@@ -21,8 +23,6 @@ export interface ActionsPanelProps extends PanelProps {
 }
 
 const DOOR_VERB = { open: "Abrir", close: "Fechar", reinforce: "Reforçar" } as const;
-
-const DIRECT_USE = new Set(["energy"]);
 
 function Choice({
   option,
@@ -196,7 +196,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
     ),
     ...actions.uses.map((use) => {
       const item = mine?.items.find((i) => i.id === use.item);
-      const direct = item !== undefined && DIRECT_USE.has(item.kind);
+      const direct = item !== undefined && isDirectUse(item.kind);
       return entry(
         `use-${use.item}`,
         use,
@@ -205,7 +205,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
           : () => open({ kind: "use", item: use.item, place: null }),
         <>
           {item && <ItemGlyph kind={item.kind} className="mr-1 size-6" />}
-          Usar {itemName(item)}
+          {item && useVerb(item.kind)} {itemName(item)}
         </>,
       );
     }),

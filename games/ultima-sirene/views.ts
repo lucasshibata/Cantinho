@@ -1,10 +1,11 @@
-import { FINAL_MS, levelOf, LEVELS, ORDER_ROLL_MS, ORDER_SHOW_MS } from "./constants";
+import { dangerOf, DANGERS, FINAL_MS, ORDER_ROLL_MS, ORDER_SHOW_MS } from "./constants";
 import { stepMs } from "./horde";
 import { buildActions } from "./options";
-import type { HostView, PlayerView, State, Survivor, SurvivorInfo } from "./types";
+import type { PlaceId } from "./map";
+import type { HostView, PlaceInfo, PlayerView, State, Survivor, SurvivorInfo } from "./types";
 import { actingAs, controls, perkFor, takeoversFor } from "./takeover";
 import { watchError } from "./actions";
-import { crewNeeded, hordeLevel, itemOf, survivorOf, type Ctx } from "./world";
+import { crewNeeded, hordeDanger, itemOf, survivorOf, trapAt, type Ctx } from "./world";
 
 function survivorInfo(state: State, s: Survivor): SurvivorInfo {
   return {
@@ -17,15 +18,20 @@ function survivorInfo(state: State, s: Survivor): SurvivorInfo {
     status: s.status,
     roundsToLive: s.status === "down" && s.downRound !== null ? Math.max(1, s.downRound + 2 - state.round) : null,
     items: s.items,
-    xp: s.xp,
-    level: levelOf(s.xp),
-    nextLevelXp: LEVELS[levelOf(s.xp)]?.xp ?? null,
+    level: s.level,
+    danger: dangerOf(s.level),
+    nextDanger: DANGERS[dangerOf(s.level)]?.from ?? null,
     done: s.done,
     searched: s.searched,
     perk: s.perk,
     controlledBy: state.controls[s.playerId] ?? null,
     stats: s.stats,
   };
+}
+
+function trapInfo(state: State, place: PlaceId): PlaceInfo["trap"] {
+  const trap = trapAt(state, place);
+  return trap ? { kind: trap.kind, left: trap.left } : null;
 }
 
 function limitMs(state: State): number {
@@ -48,8 +54,9 @@ export function buildHostView(state: State, now: number): HostView {
     turnOrder: state.turnOrder,
     turn: state.turn,
     gate: state.gate,
-    hordeLevel: hordeLevel(state),
+    hordeDanger: hordeDanger(state),
     places: state.layout.places.map((id) => ({
+      trap: trapInfo(state, id),
       id,
       noise: state.noise[id] ?? 0,
       floor: state.floor[id] ?? [],

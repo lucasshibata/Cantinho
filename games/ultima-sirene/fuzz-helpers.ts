@@ -28,7 +28,7 @@ const allItems = (state: State): Item[] => [
 
 /** How many of each card exist, wherever they are: it never changes. */
 const census = (state: State): string =>
-  [...allItems(state).map((i) => i.kind), ...state.itemDiscard]
+  [...allItems(state).map((i) => i.kind), ...state.itemDiscard, ...state.traps.map((t) => t.kind)]
     .filter((kind: ItemKind) => !isMissionItem(kind))
     .sort()
     .join();
@@ -64,6 +64,8 @@ function checkInvariants(state: State, known: string): void {
     if (!state.layout.places.includes(s.place)) fail("nowhere");
   }
   if (state.zombies.length > MAX_ZOMBIES + 1) fail(`${state.zombies.length} zombies`);
+  if (new Set(state.traps.map((t) => t.place)).size !== state.traps.length) fail("two traps in a place");
+  if (state.traps.some((t) => t.left === 0 || t.sprung)) fail("used trap on the map");
   if (state.zombies.some((z) => z.health <= 0)) fail("dead zombie walking");
   if (state.doors.some((d) => d.hp < 0 || (d.state === "destroyed") !== (d.hp === 0))) fail("door");
   if (new Set(state.offers.map((o) => o.fromId)).size !== state.offers.length) fail("two offers");

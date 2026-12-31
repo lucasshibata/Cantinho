@@ -4,10 +4,10 @@ import { cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { characterName, mySurvivor } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
-import { EVENTS } from "./constants";
+import { DANGERS, EVENTS } from "./constants";
 import { ActionIcon, SurvivorFace } from "./glyphs";
 import { atPlace } from "./host-logic";
-import { LEVEL_CLASS } from "./theme";
+import { DANGER_CLASS } from "./theme";
 
 /** The status line: health, energy, level, who and where. Always on screen during the match. */
 export function Header({
@@ -35,13 +35,17 @@ export function Header({
           </span>
           <button
             type="button"
-            aria-label={`Nível ${mine.level}: ver o que cada nível dá`}
+            aria-label={`Nível ${mine.level}: ver o que os níveis dão`}
             onClick={onLevels}
             className="flex min-h-11 shrink-0 touch-manipulation items-center"
           >
-            <span className={cn("rounded-lg px-2 py-1 text-base", LEVEL_CLASS[mine.level - 1])}>
+            <span className={cn("rounded-lg px-2 py-1 text-base", DANGER_CLASS[mine.danger - 1])}>
               Nível {mine.level}
-              {mine.nextLevelXp !== null && ` · ${mine.xp}/${mine.nextLevelXp}`}
+              {mine.nextDanger !== null && (
+                <span className="hidden min-[700px]:inline">
+                  {` · ${DANGERS[mine.danger]?.name.toLowerCase()} no ${mine.nextDanger}`}
+                </span>
+              )}
             </span>
           </button>
         </>

@@ -1,7 +1,7 @@
 /** Every number of Última Sirene that may need balancing. Texts shown to players are in pt-BR. */
 
 export const MAX_HEALTH = 6;
-/** Actions of a turn, before the bonus of the level (`LEVELS`). */
+/** Actions of a turn, before the bonus of the danger (`DANGERS`). */
 export const ENERGY_PER_TURN = 3;
 export const INVENTORY_SLOTS = 5;
 export const REVIVED_HEALTH = 2;
@@ -71,37 +71,41 @@ export interface ZombieSpec {
   doorDamage: number;
   /** One line for the rules on the phone. */
   text: string;
-  /** Experience for who eliminates it. */
-  xp: number;
+  /** Levels for who eliminates it. */
+  levels: number;
 }
 
 export const ZOMBIES: Readonly<Record<ZombieKind, ZombieSpec>> = {
-  walker: { name: "Errante", plural: "Errantes", health: 1, moves: 1, damage: 1, doorDamage: 1, text: "Segue o alerta.", xp: 1 },
-  sniffer: { name: "Farejador", plural: "Farejadores", health: 1, moves: 2, damage: 1, doorDamage: 1, text: "Ignora o barulho e persegue o sobrevivente de pé com menos vida.", xp: 1 },
-  screamer: { name: "Gritador", plural: "Gritadores", health: 2, moves: 1, damage: 0, doorDamage: 1, text: "Perto de alguém, grita e atrai os outros.", xp: 1 },
-  armored: { name: "Blindado", plural: "Blindados", health: 3, moves: 1, damage: 2, doorDamage: 3, text: "Segue o alerta.", xp: 1 },
-  colossus: { name: "Colosso", plural: "Colossos", health: 10, moves: 1, damage: 3, doorDamage: 6, text: "Segue o alerta. Só aparece uma vez.", xp: 5 },
+  walker: { name: "Errante", plural: "Errantes", health: 1, moves: 1, damage: 1, doorDamage: 1, text: "Segue o alerta.", levels: 1 },
+  sniffer: { name: "Farejador", plural: "Farejadores", health: 1, moves: 2, damage: 1, doorDamage: 1, text: "Ignora o barulho e persegue o sobrevivente de pé com menos vida.", levels: 1 },
+  screamer: { name: "Gritador", plural: "Gritadores", health: 2, moves: 1, damage: 0, doorDamage: 1, text: "Perto de alguém, grita e atrai os outros.", levels: 1 },
+  armored: { name: "Blindado", plural: "Blindados", health: 3, moves: 1, damage: 2, doorDamage: 3, text: "Segue o alerta.", levels: 1 },
+  colossus: { name: "Colosso", plural: "Colossos", health: 10, moves: 1, damage: 3, doorDamage: 6, text: "Segue o alerta. Só aparece uma vez.", levels: 5 },
 };
 
 export type Group = Partial<Record<ZombieKind, number>>;
 
-/** Survivors level up by eliminating zombies. `energy`: extra actions per turn at that level. */
-export const LEVELS: readonly { xp: number; energy: number }[] = [
-  { xp: 0, energy: 0 },
-  { xp: 6, energy: 1 },
-  { xp: 15, energy: 1 },
-  { xp: 28, energy: 1 },
+/**
+ * One level per zombie eliminated, without a limit. The levels cross four dangers, told by their colors:
+ * the one of the survivor gives actions, and the highest one of the group says what the horde brings.
+ * `from`: the first level of it. `energy`: extra actions per turn.
+ */
+export const DANGERS: readonly { name: string; from: number; energy: number }[] = [
+  { name: "Azul", from: 0, energy: 0 },
+  { name: "Amarelo", from: 6, energy: 1 },
+  { name: "Laranja", from: 15, energy: 1 },
+  { name: "Vermelho", from: 28, energy: 1 },
 ];
 
-/** From 1 to 4. */
-export const levelOf = (xp: number): number => LEVELS.filter((l) => l.xp <= xp).length;
-export const energyAt = (level: number): number => ENERGY_PER_TURN + (LEVELS[level - 1]?.energy ?? 0);
+/** From 1 (blue) to 4 (red). */
+export const dangerOf = (level: number): number => DANGERS.filter((d) => d.from <= level).length;
+export const energyAt = (danger: number): number => ENERGY_PER_TURN + (DANGERS[danger - 1]?.energy ?? 0);
 
 export type ZombieCardId = "silence" | "stray" | "pair" | "pack" | "scouts" | "scream" | "heavy" | "colossus" | "cry" | "target_sniffer" | "target_screamer" | "target_armored";
 
 /**
  * The pile of zombie cards: drawn by each group that arrives and by who opens a house for the first
- * time. `groups[level - 1]`: what comes, by the highest level in the group. `copies`: how many in the pile.
+ * time. `groups[danger - 1]`: what comes, by the highest danger in the group. `copies`: how many in the pile.
  */
 export const ZOMBIE_CARDS: Readonly<Record<ZombieCardId, { name: string; copies: number; groups: readonly [Group, Group, Group, Group] }>> = {
   silence: { name: "Silêncio", copies: 5, groups: [{}, {}, { walker: 1 }, { walker: 2 }] },
@@ -123,8 +127,10 @@ export const ZOMBIE_CARDS: Readonly<Record<ZombieCardId, { name: string; copies:
 
 export type WeaponKind =
   "fist" | "pipe" | "knife" | "crowbar" | "bat" | "axe" | "chainsaw" | "pistol" | "shotgun" | "crossbow" | "rifle";
+export type TrapKind = "bear_trap" | "wire" | "mine";
 export type ItemKind =
   | WeaponKind
+  | TrapKind
   | "bandage" | "medkit" | "energy" | "ammo" | "fuel" | "planks" | "molotov" | "alarm" | "vest" | "flashlight"
   /** Mission items. */
   | "antenna" | "key" | "canister" | "sample";
@@ -166,6 +172,19 @@ export const MOLOTOV = { range: 1, damage: 3, noise: 3 } as const;
 export const ALARM = { range: 1, noise: 4 } as const;
 export const VEST_ABSORBS = 3;
 
+/**
+ * Set where the survivor is, one per place. Only zombies that walk into the place set it off: not the ones
+ * already there, nor the ones that a card puts there. `zombies`: how many it catches; null = all that come
+ * in the same turn of the horde.
+ */
+export const TRAPS: Readonly<Record<TrapKind, { damage: number; zombies: number | null }>> = {
+  bear_trap: { damage: 3, zombies: 1 },
+  wire: { damage: 1, zombies: 4 },
+  mine: { damage: 2, zombies: null },
+};
+export const TRAP_KINDS = Object.keys(TRAPS) as TrapKind[];
+export const isTrap = (kind: ItemKind): kind is TrapKind => kind in TRAPS;
+
 export const ITEMS: Readonly<Record<ItemKind, { name: string; text: string }>> = {
   fist: { name: "Soco", text: "Para quem está sem arma. Fraco, mas sempre à mão." },
   pipe: { name: "Cano de Ferro", text: "Corpo a corpo." },
@@ -188,6 +207,9 @@ export const ITEMS: Readonly<Record<ItemKind, { name: string; text: string }>> =
   alarm: { name: "Despertador", text: "Faz 4 de barulho no próprio local ou em um a 1 de distância." },
   vest: { name: "Colete", text: "Absorve os primeiros 3 pontos de dano e é destruído." },
   flashlight: { name: "Lanterna", text: "Ao vasculhar, veja 2 itens e escolha 1." },
+  bear_trap: { name: "Armadilha de Urso", text: "Arme onde você está. Fere só o primeiro zumbi que entrar ali." },
+  wire: { name: "Arame Farpado", text: "Arme onde você está. Fere os próximos 4 zumbis que entrarem ali." },
+  mine: { name: "Mina Caseira", text: "Arme onde você está. Fere todos os zumbis que entrarem ali na mesma rodada." },
   antenna: { name: "Peça de Antena", text: "Item de missão. Instale no Estúdio da Rádio." },
   key: { name: "Chave", text: "Item de missão. Leve ao ônibus, na Praça Central." },
   canister: { name: "Galão", text: "Item de missão. Leve ao ônibus, na Praça Central." },
@@ -198,6 +220,7 @@ export const ITEMS: Readonly<Record<ItemKind, { name: string; text: string }>> =
 export const ITEM_DECK: Readonly<Partial<Record<ItemKind, number>>> = {
   pipe: 2, knife: 2, crowbar: 1, bat: 2, axe: 1, chainsaw: 1, pistol: 2, shotgun: 1, crossbow: 1, rifle: 1,
   bandage: 6, medkit: 2, energy: 3, ammo: 4, fuel: 2, planks: 3, molotov: 3, alarm: 3, vest: 2, flashlight: 2,
+  bear_trap: 2, wire: 2, mine: 2,
 };
 
 export const isWeapon = (kind: ItemKind): kind is WeaponKind => kind in WEAPONS;

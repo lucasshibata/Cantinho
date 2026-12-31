@@ -2,7 +2,7 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { cn } from "@party-games/ui";
-import { boxStyle, Bus, CityArt, EntranceBlock } from "./city-art";
+import { boardStyle, boxStyle, Bus, CityArt, EntranceBlock, ObjectiveMark } from "./city-art";
 import { CHARACTERS, CHARACTER_IDS, DIFFICULTIES } from "./constants";
 import { ActionIcon, ItemGlyph, ObjectiveGlyph, SurvivorArt } from "./glyphs";
 import { entranceLetter } from "./host-logic";
@@ -17,22 +17,24 @@ const MARK = "flex items-center gap-[0.3rem] rounded-md bg-ink px-[0.4rem] text-
 
 /** The chosen map at its largest (rem); it shrinks to the room that is left, so that the page never scrolls. */
 const PREVIEW_HEIGHT = 30;
+/** Text size of the signs around it (rem). */
+const SIGN_EM = 0.8;
 /** All that the header of the room leaves. */
 const SCREEN = "flex h-[calc(100dvh-9.25rem)] min-h-0 flex-col items-center gap-[1.2rem] text-center text-white";
 
 /** The chosen map, small: where the horde comes in, where the mission items are and where they go. */
 function Preview({ view }: { view: HostView }) {
   const { layout, entrances } = MAPS[view.map];
-  const { items, objective } = MISSIONS[view.mission];
-  const ratio = layout.columns / layout.rows;
+  const { items } = MISSIONS[view.mission];
   return (
     <div
       className="relative shrink-0"
-      style={{ aspectRatio: ratio, height: `min(${PREVIEW_HEIGHT}rem, 100cqh - 2.6rem, ${100 / ratio}cqw)` }}
+      style={boardStyle(layout, entrances, { em: SIGN_EM, max: PREVIEW_HEIGHT })}
     >
       <CityArt layout={layout} />
       {view.mission === "bus" && <Bus layout={layout} />}
-      <div className="absolute inset-0 text-[0.8rem]">
+      <div className="absolute inset-0" style={{ fontSize: `${SIGN_EM}rem` }}>
+        <ObjectiveMark layout={layout} mission={view.mission} />
         {entrances.map((place) => (
           <EntranceBlock
             key={place}
@@ -46,23 +48,16 @@ function Preview({ view }: { view: HostView }) {
       {layout.places.map((id) => {
         const box = layout.areas[id];
         const item = items.find((i) => i.place === id);
-        if (!box || !(item || id === objective)) return null;
+        if (!box || !item) return null;
         return (
           <div
             key={id}
             className="absolute flex items-center justify-center"
             style={boxStyle(layout, box)}
           >
-            {id === objective && (
-              <span className={cn(MARK, "text-pop-cyan")}>
-                <ObjectiveGlyph mission={view.mission} className="size-[2.4rem]" />
-              </span>
-            )}
-            {item && (
-              <span className={cn(MARK, "text-pop-yellow")}>
-                <ItemGlyph kind={item.kind} className="size-[2.4rem]" />
-              </span>
-            )}
+            <span className={cn(MARK, "text-pop-yellow")}>
+              <ItemGlyph kind={item.kind} className="size-[2.4rem]" />
+            </span>
           </div>
         );
       })}
