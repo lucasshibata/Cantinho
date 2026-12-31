@@ -13,8 +13,10 @@ import reiDasLendas from "@party-games/game-rei-das-lendas/server";
 import dungeonBrawl from "@party-games/game-dungeon-brawl/server";
 import lastOne from "@party-games/game-last-one/server";
 import mostLikely from "@party-games/game-most-likely/server";
+import poker from "@party-games/game-poker/server";
 import rotaEstelar from "@party-games/game-rota-estelar/server";
 import trivia from "@party-games/game-trivia/server";
+import truco from "@party-games/game-truco/server";
 import ultimaSirene from "@party-games/game-ultima-sirene/server";
 import ventania from "@party-games/game-ventania/server";
 import { tutorialLoaders } from "./tutorials";
@@ -34,6 +36,8 @@ const servers: readonly AnyGame[] = [
   ultimaSirene,
   ventania,
   lastOne,
+  poker,
+  truco,
   rotaEstelar,
 ];
 

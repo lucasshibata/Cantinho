@@ -42,7 +42,7 @@ interface ScheduledTask {
 export interface TestRoom<S> extends Room<S> {
   /** Moves the fake clock forward, running due scheduled callbacks in order. */
   advance(ms: number): void;
-  /** Last `announceEnd` value (ms from when it was called), or null if never called. */
+  /** Last `announceEnd` value (ms from when it was called), or null if never called (or called off). */
   readonly announcedEndMs: number | null;
   /** Scores passed to endGame, or null while the game is running. */
   readonly endedWith: GameScores | null;
@@ -103,7 +103,7 @@ export function createTestRoom<S, I, HV, PV>(
       tasks = [];
     },
     announceEnd(ms) {
-      announcedEndMs = Math.max(0, ms);
+      announcedEndMs = ms === null ? null : Math.max(0, ms);
     },
     get announcedEndMs() {
       return announcedEndMs;

@@ -58,9 +58,9 @@ export interface Room<S> {
   /**
    * Tells the room that `endGame` will be called in about `ms` (the final screen's timer), so
    * the TV and the phones show a countdown to the room scoreboard. Call it when scheduling that
-   * timer (calling again replaces the deadline). Purely informative: it does not end the game.
+   * timer (calling again replaces the deadline; null calls it off, e.g. for a rematch). Purely informative: it does not end the game.
    */
-  announceEnd(ms: number): void;
+  announceEnd(ms: number | null): void;
 }
 
 /**
@@ -143,6 +143,11 @@ export interface Game<S, I, HV, PV> {
    * feel alive without forcing bots on groups. Defaults to `minPlayers`.
    */
   soloPlayers?: number;
+  /**
+   * Valid table sizes, when not every number between `minPlayers` and `maxPlayers` is one (e.g.
+   * even teams): the room adds bots up to the next size. Needs `decideBot`.
+   */
+  tableSizes?: readonly number[];
   /** How often bots look at the game, in ms. Default 250; real-time games use a smaller value. */
   botTickMs?: number;
 

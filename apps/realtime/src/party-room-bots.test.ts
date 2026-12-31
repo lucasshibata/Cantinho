@@ -1,12 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defineGame } from "@party-games/game-sdk";
 import { ClientMessage, ErrorCode, MAX_BOTS_PER_ROOM } from "@party-games/protocol";
 import { botGame, fakeGame } from "./fake-game";
 import { startHarness, type Harness } from "./test-harness";
 
+/** Even tables only; "press" announces the end and "finish" calls it off. */
+const evenGame = defineGame<object, { type: "press" } | { type: "finish" }, unknown, unknown>({
+  ...botGame,
+  id: "even",
+  maxPlayers: 6,
+  soloPlayers: 0,
+  tableSizes: [2, 4, 6],
+  createState: () => ({}),
+  decideBot: () => null,
+  onInput(room, _player, input) {
+    room.announceEnd(input.type === "press" ? 5000 : null);
+  },
+  getHostView: () => ({}),
+});
+
 let h: Harness;
 
 beforeEach(async () => {
-  h = await startHarness([fakeGame, botGame]);
+  h = await startHarness([fakeGame, botGame, evenGame]);
 });
 
 afterEach(async () => {
@@ -67,7 +83,7 @@ describe("bots in the lobby", () => {
     const host = await h.host();
     await host.untilState(() => true);
     const byId = Object.fromEntries(host.state.availableGames.map((g) => [g.id, g.supportsBots]));
-    expect(byId).toEqual({ fake: false, botty: true });
+    expect(byId).toEqual({ fake: false, botty: true, even: true });
   });
 });
 
@@ -139,5 +155,25 @@ describe("playing with bots", () => {
     host.send(ClientMessage.StartGame, {});
     await host.untilState((s) => s.phase === "scoreboard");
     expect(host.state.lastResults).toHaveLength(3); // 1 human + 2 bots (maxPlayers 3)
+  });
+});
+
+describe("table sizes and the end announcement", () => {
+  it("fills the table up to the next size, and announceEnd(null) calls the countdown off", async () => {
+    const host = await h.host();
+    const ana = await h.player("Ana");
+    await h.player("Bia");
+    await h.player("Caio");
+    host.send(ClientMessage.SelectGame, { gameId: "even" });
+    await host.untilState((s) => s.selectedGameId === "even" && s.players.length === 3);
+    host.send(ClientMessage.StartGame, {});
+    await host.untilState((s) => s.phase === "playing");
+    expect(host.state.players).toHaveLength(4);
+    expect(host.state.players.filter((p) => p.isBot)).toHaveLength(1);
+    ana.input({ type: "press" });
+    await host.untilState((s) => s.scoreboardInMs !== null);
+    ana.input({ type: "finish" });
+    await host.untilState((s) => s.scoreboardInMs === null);
+    expect(host.state.phase).toBe("playing");
   });
 });

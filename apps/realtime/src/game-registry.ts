@@ -8,10 +8,12 @@ import elementalCards from "@party-games/game-elemental-cards/server";
 import lastOne from "@party-games/game-last-one/server";
 import magnatas from "@party-games/game-magnatas/server";
 import mostLikely from "@party-games/game-most-likely/server";
+import poker from "@party-games/game-poker/server";
 import reiDasLendas from "@party-games/game-rei-das-lendas/server";
 import rotaEstelar from "@party-games/game-rota-estelar/server";
 import symbolMatch from "@party-games/game-symbol-match/server";
 import trivia from "@party-games/game-trivia/server";
+import truco from "@party-games/game-truco/server";
 import ultimaSirene from "@party-games/game-ultima-sirene/server";
 import ventania from "@party-games/game-ventania/server";
 
@@ -22,4 +24,4 @@ import ventania from "@party-games/game-ventania/server";
  */
 
 /** Every game available in lobbies. Add new games here. */
-export const games: AnyGame[] = [elementalCards, mostLikely, symbolMatch, dungeonBrawl, dobradinha, caleidoscopio, reiDasLendas, bingo, tijolinhos, trivia, ventania, lastOne, rotaEstelar, magnatas, ultimaSirene];
+export const games: AnyGame[] = [elementalCards, mostLikely, symbolMatch, dungeonBrawl, dobradinha, caleidoscopio, reiDasLendas, bingo, tijolinhos, trivia, ventania, lastOne, rotaEstelar, magnatas, ultimaSirene, truco, poker];

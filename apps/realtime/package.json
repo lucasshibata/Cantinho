@@ -19,6 +19,8 @@
     "@party-games/game-caleidoscopio": "workspace:*",
     "@party-games/game-dobradinha": "workspace:*",
     "@party-games/game-last-one": "workspace:*",
+    "@party-games/game-poker": "workspace:*",
+    "@party-games/game-truco": "workspace:*",
     "@party-games/game-rota-estelar": "workspace:*",
     "@party-games/game-magnatas": "workspace:*",
     "@party-games/game-dungeon-brawl": "workspace:*",

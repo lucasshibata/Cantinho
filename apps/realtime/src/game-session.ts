@@ -7,6 +7,7 @@ import type {
   LeaveReason,
   Room,
 } from "@party-games/game-sdk";
+import { secureRandom } from "./secure-random";
 import type { Timers } from "./timers";
 
 /** What a running game needs from the room that hosts it. */
@@ -17,7 +18,7 @@ export interface SessionHost {
   requestSync(): void;
   emit(event: unknown): void;
   /** The game announced that `endGame` comes in `ms`. */
-  announceEnd(ms: number): void;
+  announceEnd(ms: number | null): void;
   /** The game called `endGame`. */
   finish(scores: GameScores): void;
   /** A game callback threw. The room must abort the game. */
@@ -43,7 +44,7 @@ export class GameSession implements Room<unknown> {
     participants: readonly GamePlayer[],
     private readonly host: SessionHost,
     private readonly timers: Timers,
-    readonly random: () => number = Math.random,
+    readonly random: () => number = secureRandom,
   ) {
     this.participantIds = participants.map((p) => p.id);
     this.state = game.createState(participants, random);
@@ -93,9 +94,9 @@ export class GameSession implements Room<unknown> {
     if (!this.stopped) this.host.emit(event);
   }
 
-  announceEnd(ms: number): void {
+  announceEnd(ms: number | null): void {
     if (this.stopped || this.ended) return;
-    this.host.announceEnd(Math.max(0, ms));
+    this.host.announceEnd(ms === null ? null : Math.max(0, ms));
     this.host.requestSync();
   }
 

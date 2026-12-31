@@ -390,10 +390,12 @@ export class PartyRoom extends Room {
     const bots = this.players.filter((p) => p.isBot);
     const room = Math.max(0, game.maxPlayers - humans.length);
     const chosen = bots.slice(0, room);
-    const wanted =
+    const minimum =
       humans.length === 1
         ? Math.min(game.maxPlayers, Math.max(game.minPlayers, game.soloPlayers ?? 0))
         : game.minPlayers;
+    const seated = Math.max(minimum, humans.length + chosen.length);
+    const wanted = game.tableSizes?.find((size) => size >= seated) ?? seated;
     while (humans.length + chosen.length < wanted) {
       const extra = this.addBot();
       if (!extra) break;
@@ -728,7 +730,7 @@ export class PartyRoom extends Room {
       if (gameId) this.broadcast(ServerMessage.GameEvent, { gameId, event });
     },
     announceEnd: (ms) => {
-      this.scoreboardAt = this.timers.now() + ms;
+      this.scoreboardAt = ms === null ? null : this.timers.now() + ms;
     },
     finish: (scores) => this.finishGame(scores),
     fault: (error, where) => this.abortGame(error, where),
