@@ -2,6 +2,12 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-31, Última Sirene: preparação sem barra de rolagem na TV.** O objetivo da missão saiu de baixo do mapa para um quadro menor à direita, e o mapa e os sobreviventes encolhem em janela baixa. Pedido do usuário.
+
+- **2026-12-31, Última Sirene: botões com arte.** 3 folhas do usuário viraram 16 placas de metal e 20 ícones, nos botões, listas e painéis da TV e do celular (e nos ícones do tutorial). O roxo dos botões principais virou azul. As folhas e o `art-prompts.md` foram apagados, a pedido. Regras não mudaram. **Falta ver na TV e em celulares reais.**
+
+- **2026-12-31, Última Sirene: preparação em duas telas.** A tela que juntava missão, mapa, dificuldade e personagens estava poluída. Agora a primeira tela tem três listas suspensas: a que o VIP abre no celular aparece grande na TV, para o grupo escolher junto. Os sobreviventes ficaram numa segunda tela. Pedido do usuário. **Falta jogar com gente.**
+
 - **2026-12-30, Última Sirene: movimento no mapa, mochila e níveis.** Os zumbis andam mais rápido (a etapa caiu de 3,5 s para 2 s) e as peças paradas deles somem até a animação acabar. Os jogadores também andam pelo mapa. As esquinas internas perderam o remendo de asfalto e a faixa que saía da rua. O celular mostra sempre os 5 espaços da mochila e, ao tocar no nível, o que cada um dá. Regras não mudaram. Pedido do usuário. **Falta ver na TV e em celulares reais.**
 
 - **2026-12-30, Última Sirene: arte do usuário no jogo.** 6 folhas geradas pelo usuário (prompts em `games/ultima-sirene/art-prompts.md`) viraram as cartas de itens, zumbis e eventos, os versos dos montes, os 6 sobreviventes, os zumbis, os carros, o ônibus, as barreiras e o ícone do lobby, na TV, no celular e no tutorial. As silhuetas provisórias saíram. As folhas originais foram apagadas, a pedido. Regras não mudaram. **Falta ver na TV e em celulares reais.**

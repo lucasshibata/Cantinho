@@ -3,13 +3,15 @@
 import { Icon, cn } from "@party-games/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { plural } from "./controller-logic";
+import { ActionIcon } from "./glyphs";
+import { plate } from "./plates";
 
 const TONES = {
-  main: "bg-violet-600 ring-violet-300",
-  good: "bg-emerald-700 ring-emerald-300",
-  bad: "bg-rose-700 ring-rose-300",
-  quiet: "bg-ink-3 ring-white/30",
-  on: "bg-pop-yellow text-ink ring-white",
+  main: "",
+  good: "",
+  bad: "",
+  quiet: "",
+  on: "text-ink",
 } as const;
 
 export type Tone = keyof typeof TONES;
@@ -45,14 +47,15 @@ export function Action({
       disabled={locked}
       aria-disabled={reason !== null}
       onClick={() => (reason === null ? onClick() : explain?.(reason))}
+      style={plate(reason === null ? tone : "off")}
       className={cn(
-        "flex w-full min-w-0 shrink-0 touch-manipulation select-none items-center justify-center text-center leading-tight ring-2 disabled:opacity-50",
+        "flex w-full min-w-0 shrink-0 touch-manipulation select-none items-center justify-center text-center leading-tight disabled:opacity-50",
         compact
-          ? "min-h-11 flex-row flex-wrap gap-x-1.5 rounded-xl px-1 py-0.5 text-base [@media(max-height:300px)]:min-h-10"
-          : "min-h-14 flex-col gap-1 rounded-2xl px-2 py-2 text-xl",
+          ? "min-h-11 flex-row flex-wrap gap-x-1.5 px-2 pb-1.5 pt-0.5 text-base [@media(max-height:300px)]:gap-x-1 [@media(max-height:300px)]:px-1 [@media(max-height:300px)]:pb-1 [@media(max-height:300px)]:[&_img]:size-[1.1em] [@media(max-height:300px)]:min-h-10"
+          : "min-h-14 flex-col gap-1 px-3 pb-3 pt-2 text-xl",
         reason === null
           ? `${TONES[tone]} active:brightness-75`
-          : "bg-zinc-700 text-zinc-200 ring-zinc-500",
+          : "text-zinc-200",
         className,
       )}
     >
@@ -82,13 +85,13 @@ export function Cost({
         <span>De graça</span>
       ) : (
         <span>
-          <Icon name="zap" label={short ? "Energia" : undefined} /> {energy}
+          <ActionIcon id="energy" label={short ? "Energia" : undefined} /> {energy}
           {!short && " de energia"}
         </span>
       )}
       {noise !== undefined && !(short && noise === 0) && (
         <span>
-          <Icon name="sound" label={short ? "Barulho" : undefined} />{" "}
+          <ActionIcon id="noise" label={short ? "Barulho" : undefined} />{" "}
           {short ? noise : noise === 0 ? "sem barulho" : `${noise} de barulho`}
         </span>
       )}
@@ -199,9 +202,10 @@ export function SheetFrame({
               type="button"
               aria-label="Fechar"
               onClick={onClose}
-              className="flex size-12 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-ink-3 text-2xl ring-2 ring-white/30"
+              style={plate("square-quiet")}
+              className="flex size-12 shrink-0 touch-manipulation items-center justify-center text-2xl active:brightness-75"
             >
-              <Icon name="close" />
+              <ActionIcon id="cancel" className="size-6" />
             </button>
           )}
         </div>

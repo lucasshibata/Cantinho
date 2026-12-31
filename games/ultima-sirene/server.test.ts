@@ -15,6 +15,7 @@ const room = () => {
 describe("server", () => {
   it("runs a whole match until it ends the game", () => {
     const r = room();
+    game.onInput(r, r.players[0]!, { type: "setup_step", step: "characters" });
     game.onInput(r, r.players[0]!, { type: "start" });
     for (let i = 0; i < 2_000 && r.state.phase !== "final"; i++) {
       const current = r.players.find((p) => p.id === r.state.turn);
@@ -30,6 +31,7 @@ describe("server", () => {
 
   it("waits for who has the turn, but skips who disconnected", () => {
     const r = room();
+    game.onInput(r, r.players[0]!, { type: "setup_step", step: "characters" });
     game.onInput(r, r.players[0]!, { type: "start" });
     for (let i = 0; i < 20 && r.state.phase !== "survivors"; i++)
       r.advance(ORDER_ROLL_MS + ORDER_SHOW_MS);
@@ -55,6 +57,7 @@ describe("server", () => {
   it("gives each player a different character, the first one wins", () => {
     const r = room();
     const [a, b] = [r.players[0]!, r.players[1]!];
+    game.onInput(r, a, { type: "setup_step", step: "characters" });
     game.onInput(r, a, { type: "character", character: "dara" });
     game.onInput(r, b, { type: "character", character: "dara" });
     expect(r.state.picks.map((p) => p.character)).toEqual(["dara", null]);
@@ -100,6 +103,9 @@ describe("server", () => {
       { type: "attack", item: 1, place: CENTER },
       { type: "use", item: 1, place: "moon" },
       { type: "mission", mission: "constructor" },
+      { type: "menu", menu: "start" },
+      { type: "menu" },
+      { type: "setup_step", step: "order" },
       { type: "give", item: 1, toId: "" },
     ])
       expect(parseInput(bad)).toBeNull();

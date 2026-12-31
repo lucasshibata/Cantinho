@@ -4,6 +4,7 @@ import { Icon } from "@party-games/ui";
 import { useState } from "react";
 import type { PanelProps } from "./controller-props";
 import { Action, Clock } from "./controller-ui";
+import { ActionIcon } from "./glyphs";
 import { MyOrderDice, useOrderRolling } from "./dice";
 
 /** The die that says who plays first. */
@@ -65,7 +66,7 @@ export function EndTurn({
         <span>Encerrar? Sobram {energy}</span>
       ) : (
         <span>
-          <Icon name="check" /> Encerrar turno
+          <ActionIcon id="end-turn" /> Encerrar turno
         </span>
       )}
     </Action>

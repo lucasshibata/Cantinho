@@ -3,7 +3,7 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, cn } from "@party-games/ui";
 import { CHARACTERS, DIFFICULTIES, EVENTS, isMissionItem, RESEARCHES, SAMPLE_KINDS } from "./constants";
-import { EventArt, ItemGlyph, PerkArt, SurvivorFace, ZombieGlyph } from "./glyphs";
+import { ActionIcon, EventArt, ItemGlyph, PerkArt, SurvivorFace, ZombieGlyph } from "./glyphs";
 import { Face, nameIn, playerOf } from "./host-common";
 import { broadcastText, eventText, nextStep, roundEventText } from "./host-logic";
 import { MISSIONS } from "./map";
@@ -163,11 +163,11 @@ function SurvivorRow({
           {status === "standing" && (
             <>
               <span className="flex items-center gap-[0.15rem] text-rose-400">
-                <Icon name="heart" label="Vida" />
+                <ActionIcon id="health" label="Vida" />
                 {survivor.health}/{survivor.maxHealth}
               </span>
               <span className="flex items-center gap-[0.15rem] text-pop-yellow">
-                <Icon name="zap" label="Energia" />
+                <ActionIcon id="energy" label="Energia" />
                 {survivor.energy}
               </span>
               <span className={cn("rounded-md px-[0.3rem]", LEVEL_CLASS[survivor.level - 1])}>

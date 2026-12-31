@@ -16,6 +16,7 @@ afterEach(async () => {
 
 interface View {
   phase: string;
+  setup: { menu: string | null };
   survivors: { playerId: string; place: string; energy: number; character: string }[];
   remainingMs: number | null;
   turn: string | null;
@@ -46,6 +47,9 @@ describe("ultima-sirene in a real room", () => {
     const vip = players[0]!;
     await until(vip, (v) => v.phase === "setup");
     host.send(ClientMessage.HostGameInput, { input: { type: "mission", mission: "radio" } });
+    vip.input({ type: "menu", menu: "map" });
+    await until(host, (v) => v.setup.menu === "map");
+    vip.input({ type: "setup_step", step: "characters" });
     vip.input({ type: "character", character: "iris" });
     vip.input({ type: "start" });
     // Ties roll again, as many times as needed.

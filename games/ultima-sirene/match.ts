@@ -35,6 +35,7 @@ import {
 export function createInitialState(playerIds: readonly string[], mission: MissionId = "radio", map: MapId = "grid"): State {
   return {
     phase: "setup",
+    setup: { step: "match", menu: null },
     mission,
     map,
     difficulty: "normal",

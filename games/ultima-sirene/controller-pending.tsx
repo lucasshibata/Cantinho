@@ -6,6 +6,7 @@ import { itemName, mySurvivor } from "./controller-logic";
 import { CardButton } from "./controller-hand";
 import type { PanelProps } from "./controller-props";
 import { Action, BIG_CARD, CardOverlay } from "./controller-ui";
+import { ActionIcon } from "./glyphs";
 import type { PlayerView } from "./types";
 
 /** The two cards of the flashlight, side by side and face up. */
@@ -87,14 +88,18 @@ export function OfferSheet({ offer, nameOf, send, locked }: PanelProps & { offer
         locked={locked}
         onClick={() => send({ type: "answer", offer: offer.id, accept: true })}
       >
-        Aceitar
+        <span>
+          <ActionIcon id="check" /> Aceitar
+        </span>
       </Action>
       <Action
         tone="bad"
         locked={locked}
         onClick={() => send({ type: "answer", offer: offer.id, accept: false })}
       >
-        Recusar
+        <span>
+          <ActionIcon id="cancel" /> Recusar
+        </span>
       </Action>
     </CardOverlay>
   );

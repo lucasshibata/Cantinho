@@ -37,6 +37,7 @@ function limitMs(state: State): number {
 export function buildHostView(state: State, now: number): HostView {
   return {
     phase: state.phase,
+    setup: state.setup,
     mission: state.mission,
     map: state.map,
     difficulty: state.difficulty,

@@ -2,6 +2,7 @@
 
 import { cn } from "@party-games/ui";
 import {
+  actionArt,
   OBJECTIVE_ART,
   eventArt,
   itemArt,
@@ -10,6 +11,7 @@ import {
   survivorFace,
   zombieArt,
   zombieFace,
+  type ActionIconId,
 } from "./art";
 import {
   CHARACTERS,
@@ -37,6 +39,21 @@ function Art({ src, label, className }: { src: string; label: string; className?
       alt={label}
       draggable={false}
       className={cn("inline-block [:where(&)]:size-[1em] shrink-0 select-none object-contain", className)}
+    />
+  );
+}
+
+/** The sticker of an action, a bit taller than the text beside it. `label`: only where no word says the same. */
+export function ActionIcon({ id, label = "", className }: { id: ActionIconId; label?: string; className?: string }) {
+  return (
+    <img
+      src={actionArt(id)}
+      alt={label}
+      draggable={false}
+      className={cn(
+        "inline-block [:where(&)]:size-[1.3em] shrink-0 select-none object-contain align-[-0.25em]",
+        className,
+      )}
     />
   );
 }

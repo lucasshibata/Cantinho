@@ -23,6 +23,7 @@ import { layoutOf, type PlaceId } from "./map";
 import type { PanelProps } from "./controller-props";
 import { Action, Cost, SheetFrame } from "./controller-ui";
 import { ItemGlyph, ZombieGlyph } from "./glyphs";
+import { plate } from "./plates";
 import type { Item } from "./types";
 
 interface Props extends PanelProps {
@@ -44,7 +45,8 @@ function Picked({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-12 w-full touch-manipulation items-center gap-2 rounded-xl bg-ink px-3 py-1 text-left text-lg leading-tight"
+      style={plate("quiet")}
+      className="flex min-h-12 w-full touch-manipulation items-center gap-2 px-4 pb-2 pt-1 text-left text-lg leading-tight active:brightness-75"
     >
       <span className="shrink-0 text-white/60">{label}</span>
       <span className="min-w-0 flex-1 text-right">{children}</span>

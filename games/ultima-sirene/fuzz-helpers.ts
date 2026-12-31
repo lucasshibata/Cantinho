@@ -162,7 +162,7 @@ export function playMatch(seed: number, verify = true): State {
   const PLACE_IDS = MAPS[map].layout.places;
   t.do("a", { type: "difficulty", difficulty: pick(DIFFICULTY_IDS) });
   t.state.picks.forEach((p, i) => (p.character = CHARACTER_IDS[i] ?? null));
-  t.do("a", { type: "start" });
+  t.do("a", { type: "setup_step", step: "characters" }).do("a", { type: "start" });
   while (t.state.phase === "order") t.timeout();
   // Longer lives for some seeds, so that late rounds and the colossus happen.
   if (seed % 2 === 0) for (const s of t.state.survivors) s.health = s.maxHealth = 40;
@@ -200,6 +200,8 @@ export function playMatch(seed: number, verify = true): State {
       { type: "character", character: "iris" },
       { type: "start" },
       { type: "map", map: "cross" },
+      { type: "menu", menu: "map" },
+      { type: "setup_step", step: "match" },
       { type: pick(["research", "depart", "peek"]) },
       { type: "watch", place: pick(PLACE_IDS) },
       { type: "perk", perk: "dice" },

@@ -57,7 +57,7 @@ export class Table {
   /** a is Íris, b is Tonho, c is Dara... Stops at the dice for the order. */
   toOrder(): this {
     this.state.picks.forEach((p, i) => (p.character = CHARACTER_IDS[i] ?? null));
-    return this.do("a", { type: "start" });
+    return this.do("a", { type: "setup_step", step: "characters" }).do("a", { type: "start" });
   }
 
   /** The first round, with the turns in the order a, b, c... No events, but the ones a test puts on the pile. */

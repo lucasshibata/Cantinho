@@ -500,6 +500,33 @@ describe("mission", () => {
   });
 });
 
+describe("steps of the setup", () => {
+  it("opens one list at a time for everybody, and choosing closes it", () => {
+    const t = new Table();
+    t.do("a", { type: "menu", menu: "mission" });
+    expect(t.host().setup).toEqual({ step: "match", menu: "mission" });
+    expect(t.refuse("b", { type: "menu", menu: "map" })).toBe("Só o VIP escolhe a partida");
+    expect(applyHostInput(t.state, { type: "menu", menu: "map" }).ok).toBe(true);
+    t.do("a", { type: "map", map: "cross" });
+    expect(t.host()).toMatchObject({ map: "cross", setup: { step: "match", menu: null } });
+    t.do("a", { type: "menu", menu: "difficulty" }).do("a", { type: "menu", menu: null });
+    expect(t.host().setup.menu).toBeNull();
+  });
+
+  it("goes to the characters only after the match, and back without losing the picks", () => {
+    const t = new Table();
+    expect(t.refuse("a", { type: "character", character: "dara" })).toBe("Primeiro a missão e o mapa");
+    expect(t.refuse("a", { type: "start" })).toBe("Primeiro escolham os sobreviventes");
+    expect(t.refuse("b", { type: "setup_step", step: "characters" })).toBe("Só o VIP escolhe a partida");
+    t.do("a", { type: "menu", menu: "map" }).do("a", { type: "setup_step", step: "characters" });
+    expect(t.host().setup).toEqual({ step: "characters", menu: null });
+    t.do("b", { type: "character", character: "dara" });
+    t.refuse("a", { type: "map", map: "cross" });
+    t.do("a", { type: "setup_step", step: "match" }).do("a", { type: "map", map: "cross" });
+    expect(t.state.picks[1]?.character).toBe("dara");
+  });
+});
+
 describe("views", () => {
   it("never show the pile and give actions only to who can act", () => {
     const t = new Table().start();

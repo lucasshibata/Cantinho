@@ -44,6 +44,7 @@ describe("bots", () => {
     const person = makePlayer("a", { isVip: true });
     const room = createTestRoom(game, [person, makeBot("b")]);
     game.onStart(room);
+    game.onInput(room, person, { type: "setup_step", step: "characters" });
     game.onInput(room, person, { type: "start" });
     room.setPlayers([makeBot("b")]);
     game.onPlayerLeave(room, person, "left");

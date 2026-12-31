@@ -7,7 +7,8 @@ import { chooseDifficulty, chooseMap, chooseMission, startMatch, startRounds } f
 import { doorIds, MAPS, MISSIONS, isPlaceId, neighbors, type DoorId, type MapId, type MissionId, type PlaceId } from "./map";
 import { actorOf, endControl } from "./takeover";
 import { nextTurn, rollFor, settleOrder } from "./turns";
-import type { Input, State } from "./types";
+import type { Input, SetupMenu, State } from "./types";
+import { SETUP_MENUS } from "./types";
 import {
   checkDefeat,
   checkEscape,
@@ -35,6 +36,7 @@ const isMission = (value: unknown): value is MissionId => typeof value === "stri
 const isMap = (value: unknown): value is MapId => typeof value === "string" && Object.hasOwn(MAPS, value);
 const isDifficulty = (value: unknown): value is Difficulty =>
   typeof value === "string" && Object.hasOwn(DIFFICULTIES, value);
+const isMenu = (value: unknown): value is SetupMenu => SETUP_MENUS.some((menu) => menu === value);
 const isPerk = (value: unknown): value is PerkId => typeof value === "string" && Object.hasOwn(PERKS, value);
 const isCharacter = (value: unknown): value is CharacterId =>
   typeof value === "string" && Object.hasOwn(CHARACTERS, value);
@@ -71,6 +73,10 @@ export function parseInput(raw: unknown): Input | null {
     case "depart":
     case "peek":
       return { type };
+    case "menu":
+      return raw.menu === null || isMenu(raw.menu) ? { type, menu: raw.menu } : null;
+    case "setup_step":
+      return raw.step === "match" || raw.step === "characters" ? { type, step: raw.step } : null;
     case "map":
       return isMap(raw.map) ? { type, map: raw.map } : null;
     case "difficulty":
@@ -171,30 +177,47 @@ function settle(state: State, ctx: Ctx): void {
   if (!checkDefeat(state, ctx) && !checkEscape(state, ctx)) checkTurn(state, ctx);
 }
 
-/** `setup`. False when the input chooses something else. */
-function configure(state: State, input: Input): boolean {
+const refuse = (error: string): Outcome => ({ ok: false, error });
+
+/** `setup`, VIP or TV: the lists of the match and the two steps. Null when the input is about something else. */
+function configure(state: State, input: Input): Outcome | null {
+  const { setup } = state;
+  switch (input.type) {
+    case "setup_step":
+      state.setup = { step: input.step, menu: null };
+      return { ok: true };
+    case "menu":
+    case "mission":
+    case "map":
+    case "difficulty":
+      break;
+    default:
+      return null;
+  }
+  if (setup.step !== "match") return refuse("Volte para trocar a missão, o mapa ou a dificuldade");
   if (input.type === "mission") chooseMission(state, input.mission);
   else if (input.type === "map") chooseMap(state, input.map);
   else if (input.type === "difficulty") chooseDifficulty(state, input.difficulty);
-  else return false;
-  return true;
+  // Choosing closes the list, like any drop-down.
+  setup.menu = input.type === "menu" ? input.menu : null;
+  return { ok: true };
 }
 
-const refuse = (error: string): Outcome => ({ ok: false, error });
+const CONFIGURES = new Set<Input["type"]>(["menu", "setup_step", "mission", "map", "difficulty"]);
 
 function applySetup(state: State, playerId: string, input: Input, ctx: Ctx): Outcome {
   const pick = state.picks.find((p) => p.playerId === playerId);
   if (input.type === "start") {
     if (ctx.configurerId !== playerId) return refuse("Só o VIP começa a partida");
+    if (state.setup.step !== "characters") return refuse("Primeiro escolham os sobreviventes");
     startMatch(state, ctx);
     return { ok: true };
   }
-  if (input.type === "mission" || input.type === "map" || input.type === "difficulty") {
-    if (ctx.configurerId !== playerId) return refuse("Só o VIP escolhe a partida");
-    configure(state, input);
-    return { ok: true };
+  if (input.type !== "character") {
+    if (ctx.configurerId !== playerId && CONFIGURES.has(input.type)) return refuse("Só o VIP escolhe a partida");
+    return configure(state, input) ?? refuse("A partida ainda não começou");
   }
-  if (input.type !== "character") return refuse("A partida ainda não começou");
+  if (state.setup.step !== "characters") return refuse("Primeiro a missão e o mapa");
   if (!pick) return refuse("Você não está nesta partida");
   if (input.character !== null && state.picks.some((p) => p !== pick && p.character === input.character))
     return refuse("Esse sobrevivente já foi escolhido");
@@ -218,10 +241,10 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
   return { ok: true };
 }
 
-/** The TV only chooses the mission, the map and the difficulty. */
+/** The TV only chooses the mission, the map and the difficulty, and goes from one step to the other. */
 export function applyHostInput(state: State, input: Input): Outcome {
   if (state.phase !== "setup") return refuse("A partida já começou");
-  return configure(state, input) ? { ok: true } : refuse("A TV só escolhe a partida");
+  return configure(state, input) ?? refuse("A TV só escolhe a partida");
 }
 
 /**

@@ -1,11 +1,11 @@
 "use client";
 
-import { Icon, cn } from "@party-games/ui";
+import { cn } from "@party-games/ui";
 import type { ReactNode } from "react";
 import { characterName, mySurvivor } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
 import { EVENTS } from "./constants";
-import { SurvivorFace } from "./glyphs";
+import { ActionIcon, SurvivorFace } from "./glyphs";
 import { atPlace } from "./host-logic";
 import { LEVEL_CLASS } from "./theme";
 
@@ -28,10 +28,10 @@ export function Header({
       {mine && (
         <>
           <span aria-label={`Vida ${mine.health} de ${mine.maxHealth}`} className="text-rose-400">
-            <Icon name="heart" /> {mine.health}/{mine.maxHealth}
+            <ActionIcon id="health" /> {mine.health}/{mine.maxHealth}
           </span>
           <span aria-label={`Energia ${mine.energy}`} className="text-pop-cyan">
-            <Icon name="zap" /> {mine.energy}
+            <ActionIcon id="energy" /> {mine.energy}
           </span>
           <button
             type="button"

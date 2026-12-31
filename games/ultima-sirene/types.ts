@@ -196,8 +196,19 @@ export type GameEvent =
 
 export type LogEntry = GameEvent & { seq: number };
 
+export const SETUP_MENUS = ["mission", "map", "difficulty"] as const;
+/** The lists of the first screen of `setup`. */
+export type SetupMenu = (typeof SETUP_MENUS)[number];
+
+/** Where `setup` is: first the match, then the characters. `menu`: the list open now, on the TV and on the phone of the VIP. */
+export interface SetupInfo {
+  step: "match" | "characters";
+  menu: SetupMenu | null;
+}
+
 export interface State {
   phase: Phase;
+  setup: SetupInfo;
   mission: MissionId;
   map: MapId;
   difficulty: Difficulty;
@@ -275,13 +286,16 @@ export interface State {
 }
 
 export type Input =
-  /** `setup`. Null = gives it back. */
+  /** `setup`, VIP or TV: opens a list for everybody to see (null closes it), and goes on to the characters or back. */
+  | { type: "menu"; menu: SetupMenu | null }
+  | { type: "setup_step"; step: SetupInfo["step"] }
+  /** `setup`, step "characters". Null = gives it back. */
   | { type: "character"; character: CharacterId | null }
-  /** `setup`, VIP or TV. */
+  /** `setup`, step "match", VIP or TV. Choosing closes the list. */
   | { type: "mission"; mission: MissionId }
   | { type: "map"; map: MapId }
   | { type: "difficulty"; difficulty: Difficulty }
-  /** `setup`, VIP. Who didn't pick gets a free character by draw. */
+  /** `setup`, step "characters", VIP. Who didn't pick gets a free character by draw. */
   | { type: "start" }
   /** `order`: rolls the die. */
   | { type: "roll" }
@@ -371,6 +385,7 @@ export interface PlaceInfo {
 
 export interface HostView {
   phase: Phase;
+  setup: SetupInfo;
   mission: MissionId;
   map: MapId;
   difficulty: Difficulty;

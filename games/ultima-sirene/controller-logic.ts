@@ -366,6 +366,7 @@ export function lockSignature(view: PlayerView, meId: string): string {
   const mine = mySurvivor(view, meId);
   return JSON.stringify([
     view.phase,
+    view.setup,
     view.stepSeq,
     view.mission,
     view.map,

@@ -17,7 +17,7 @@ import {
   type ZombieKind,
 } from "./constants";
 import { DICE_SKIN } from "./dice-skin";
-import { ItemArt, ItemGlyph, ObjectiveGlyph, ZombieArt } from "./glyphs";
+import { ActionIcon, ItemArt, ItemGlyph, ObjectiveGlyph, ZombieArt } from "./glyphs";
 import { MAPS, type PlaceId } from "./map";
 
 /* Tutorial shown before the match (see packages/ui/src/tutorial/README.md). */
@@ -81,10 +81,10 @@ function Energy({ who, left }: { who: CastId; left: number }) {
     <div className="flex items-center gap-[1cqw] rounded-[1.5cqw] bg-ink px-[1.5cqw] py-[1cqw]">
       <CastFace who={who} size={6} />
       {Array.from({ length: ENERGY_PER_TURN }, (_, i) => (
-        <Icon
+        <ActionIcon
           key={i}
-          name="zap"
-          className={cn("text-[2.6em]", i < left ? "text-pop-cyan" : "text-white/20")}
+          id="energy"
+          className={cn("size-[2.6em]", i >= left && "opacity-20 grayscale")}
         />
       ))}
     </div>
@@ -241,7 +241,7 @@ function HordeStage({ beat }: StageProps) {
       </Actor>
       <Actor {...spot(CORNER, "s1-2", -4, -7)} show={beat >= 1} ease="pop" className="text-[1.8em]">
         <Tag tone="dark">
-          <Icon name="sound" /> {ACTION_NOISE.shout} de barulho
+          <ActionIcon id="noise" /> {ACTION_NOISE.shout} de barulho
         </Tag>
       </Actor>
       {[0, 1].map((i) => (
@@ -297,7 +297,7 @@ function ReviveStage({ beat }: StageProps) {
       </Actor>
       <Actor x={34} y={84} show={beat >= 3} ease="pop" className="text-[1.7em]">
         <Tag tone="good">
-          <Icon name="zap" /> {ACTION_COST.revive} para levantar
+          <ActionIcon id="energy" /> {ACTION_COST.revive} para levantar
         </Tag>
       </Actor>
       <Actor x={74} y={84} show={beat >= 4} ease="pop" className="text-[1.7em]">
@@ -451,12 +451,12 @@ const tutorial: GameTutorial = {
   ],
   controls: [
     {
-      icon: <Icon name="walk" />,
+      icon: <ActionIcon id="arrow" />,
       label: "Toque numa seta",
       detail: "Você anda para aquele lado ou abre a porta que estiver no caminho.",
     },
     {
-      icon: <Icon name="eye" />,
+      icon: <ActionIcon id="search" />,
       label: "Toque numa ação",
       detail: "Cada botão mostra quanta energia gasta e quanto barulho faz.",
     },
@@ -466,7 +466,7 @@ const tutorial: GameTutorial = {
       detail: "Leia o que ela faz e use, ofereça ou largue.",
     },
     {
-      icon: <Icon name="check" />,
+      icon: <ActionIcon id="end-turn" />,
       label: "Encerrar turno",
       detail: "Quando não quiser fazer mais nada, passe a vez.",
     },

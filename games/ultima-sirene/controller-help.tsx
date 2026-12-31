@@ -1,10 +1,9 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
 import { EVENTS, PERKS, PERK_IDS, WATCH_NOISE } from "./constants";
 import type { PanelProps } from "./controller-props";
 import { Action, Clock, SheetFrame } from "./controller-ui";
-import { EventArt, PerkArt } from "./glyphs";
+import { ActionIcon, EventArt, PerkArt } from "./glyphs";
 
 /** The bonus of the determination: the whole table waits for it. */
 export function PerkSheet({ view, me, nameOf, send, locked, target }: PanelProps & { target: string }) {
@@ -66,12 +65,12 @@ export function WatchPanel({ view, send, locked, explain, onNoise }: PanelProps 
       <div className="grid grid-cols-2 gap-1.5">
         <Action {...common} tone="main" onClick={onNoise}>
           <span>
-            <Icon name="sound" /> Fazer {WATCH_NOISE} de barulho
+            <ActionIcon id="noise" /> Fazer {WATCH_NOISE} de barulho
           </span>
         </Action>
         <Action {...common} tone="main" onClick={() => send({ type: "peek" })}>
           <span>
-            <Icon name="eye" /> Espiar o próximo evento
+            <ActionIcon id="search" /> Espiar o próximo evento
           </span>
         </Action>
       </div>

@@ -1,7 +1,7 @@
 /**
- * Cuts the art sheets of the user (`art-prompts.md`, on magenta) into transparent `.webp` files.
+ * Cuts the art sheets of the user (on magenta) into transparent `.webp` files.
  * From the root of the repository: `node games/ultima-sirene/tools/cut-art.mjs [sheet...]`
- * Reads `apps/web/public/ultima-sirene/arte-<sheet>.(png|jpeg|jpg)`. The bounds below were measured on
+ * Reads `apps/web/public/ultima-sirene/(arte|folha-gerada)-<sheet>.(png|jpeg|jpg)`. The bounds below were measured on
  * the sheets in use: a sheet drawn again may need new ones.
  */
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
@@ -31,6 +31,13 @@ const PEOPLE =
 const EMBLEMS =
   "silence car_alarm fog blackout rain box adrenaline hinges restless roadblock cry breath perk-energy perk-health perk-dice back-items back-zombies back-events radio sample".split(" ");
 const VEHICLES = [...Array.from({ length: 10 }, (_, i) => `car-${i + 1}`), "bus", "barrier"];
+
+/** Buttons and panels. `shade`: how much of its light it keeps, for white text to read over it. */
+const LONG = [["main", 0.85], ["good", 0.82], ["bad", 1], ["open", 0.88], ["quiet", 1], ["on", 1], ["off", 0.68], ["menu", 1], ["menu-open", 1]];
+/** The fifth one, blue, has no use in the game. */
+const SQUARE = [["square-good", 0.8], ["square-open", 0.85], ["square-off", 0.7], ["square-quiet", 1], null, ["square-bad", 1], ["panel", 1], ["panel-on", 1]];
+const ACTIONS =
+  "energy noise health attack search shout give pickup revive door-open door-closed reinforce install research depart arrow menu check cancel end-turn".split(" ");
 
 /** The square around each face: left, top, side. */
 const FACES = [
@@ -71,7 +78,9 @@ function bounds({ data, width }, [left, top, right, bottom]) {
 }
 
 async function load(sheet) {
-  const file = ["png", "jpeg", "jpg"].map((ext) => path.join(DIR, `arte-${sheet}.${ext}`)).find(existsSync);
+  const file = ["arte", "folha-gerada"]
+    .flatMap((name) => ["png", "jpeg", "jpg"].map((ext) => path.join(DIR, `${name}-${sheet}.${ext}`)))
+    .find(existsSync);
   if (!file) return null;
   const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width, height } = info;
@@ -165,10 +174,35 @@ const SHEETS = {
   async 6(art) {
     await save(part(art, bounds(art, [0, 0, art.width, art.height])).resize(256, 256, { fit: "fill" }), ".", "hub-icon");
   },
+  // The sizes of 7 and 8 are the ones `plates.ts` slices.
+  async 7(art) {
+    for (const [i, cell] of grid([0, 481, 919, 1400], [0, 267, 520, 787]).entries()) {
+      const [name, shade] = LONG[i];
+      const image = part(art, bounds(art, art.px(cell))).resize(450, 150, { fit: "fill" });
+      await save(image.linear([shade, shade, shade, 1], [0, 0, 0, 0]), "botoes", name);
+    }
+  },
+  async 8(art) {
+    for (const [i, cell] of grid([0, 376, 700, 1023, 1400], [0, 394, 787]).entries()) {
+      if (!SQUARE[i]) continue;
+      const [name, shade] = SQUARE[i];
+      const image = part(art, bounds(art, art.px(cell))).resize(300, 300, { fit: "fill" });
+      await save(image.linear([shade, shade, shade, 1], [0, 0, 0, 0]), "botoes", name);
+    }
+  },
+  async 9(art) {
+    // Squares of magenta on white, as in 4.
+    for (const [i, name] of ACTIONS.entries()) {
+      const left = 26 + (i % 5) * 277.6;
+      const top = 26 + Math.floor(i / 5) * 276.8;
+      const image = part(art, bounds(art, art.px([left, top, left + 237, top + 237])));
+      await save(image.resize(128, 128, { fit: "inside" }), "acoes", name);
+    }
+  },
 };
 
 const asked = process.argv.slice(2).map(Number);
-for (const sheet of asked.length ? asked : [1, 2, 3, 4, 5, 6]) {
+for (const sheet of asked.length ? asked : [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
   const art = await load(sheet);
   if (!art) console.log(`sheet ${sheet}: not found`);
   else {

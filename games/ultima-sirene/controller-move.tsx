@@ -1,9 +1,12 @@
 "use client";
 
-import { Icon, cn } from "@party-games/ui";
+import { cn } from "@party-games/ui";
 import { shortName, waysBySide, type Way } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
+import type { PlateId } from "./art";
+import { ActionIcon } from "./glyphs";
 import { placeOf, type BuildingId, type PlaceId, type Side } from "./map";
+import { plate } from "./plates";
 import type { Actions } from "./types";
 
 const ARROWS: Readonly<Record<Side, { label: string; cell: string; turn: string }>> = {
@@ -15,14 +18,12 @@ const ARROWS: Readonly<Record<Side, { label: string; cell: string; turn: string 
 const SIDES = Object.keys(ARROWS) as Side[];
 
 const BUTTON =
-  "flex min-h-11 min-w-0 touch-manipulation select-none flex-col items-center justify-center overflow-hidden rounded-2xl px-0.5 text-center text-sm leading-none [@media(max-width:640px)]:text-xs ring-2 disabled:opacity-50";
+  "flex min-h-11 min-w-0 touch-manipulation select-none flex-col items-center justify-center overflow-hidden px-1.5 pb-2 pt-1 [@media(max-height:300px)]:px-1 [@media(max-height:300px)]:pb-1.5 [@media(max-height:300px)]:pt-0 text-center text-sm leading-none [@media(max-width:640px)]:text-xs disabled:opacity-50";
 
-/** Green to walk, amber to open the door in the way, gray when it can't be done. */
-const toneOf = (way: Way): string => {
-  if (way.blocked !== null) return "bg-zinc-700 text-zinc-300 ring-zinc-500";
-  return way.input.type === "open"
-    ? "bg-amber-700 ring-amber-300 active:brightness-75"
-    : "bg-emerald-700 ring-emerald-300 active:brightness-75";
+/** Green to walk, orange to open the door in the way, gray when it can't be done. */
+const plateOf = (way: Way): PlateId => {
+  if (way.blocked !== null) return "square-off";
+  return way.input.type === "open" ? "square-open" : "square-good";
 };
 
 type MovePadProps = Pick<PanelProps, "send" | "locked" | "explain"> & {
@@ -54,7 +55,7 @@ export function MovePad({ actions, place, unexplored, send, locked, explain }: M
             "De graça"
           ) : (
             <>
-              <Icon name="zap" label="Energia para andar" /> {energy}
+              <ActionIcon id="energy" label="Energia para andar" /> {energy}
             </>
           )}
         </span>
@@ -69,10 +70,10 @@ export function MovePad({ actions, place, unexplored, send, locked, explain }: M
               aria-hidden="true"
               className={cn(
                 cell,
-                "flex items-center justify-center rounded-2xl bg-ink/40 text-3xl text-white/20",
+                "flex items-center justify-center rounded-2xl bg-ink/40 text-3xl",
               )}
             >
-              <Icon name="back" className={turn} />
+              <ActionIcon id="arrow" className={cn("size-[1em] opacity-20", turn)} />
             </span>
           );
         const building = placeOf(way.to).building;
@@ -86,13 +87,14 @@ export function MovePad({ actions, place, unexplored, send, locked, explain }: M
             aria-disabled={way.blocked !== null}
             aria-label={`${label}: ${way.door ? "abrir porta, " : ""}${shortName(way.to)}${unknown ? ", não explorado" : ""}`}
             onClick={() => take(way)}
-            className={cn(BUTTON, cell, toneOf(way))}
+            style={plate(plateOf(way))}
+            className={cn(BUTTON, cell, way.blocked === null ? "active:brightness-75" : "text-zinc-200")}
           >
-            <span className="flex shrink-0 items-center gap-1 text-3xl leading-none [@media(max-height:300px)]:text-2xl">
-              <Icon name="back" className={turn} />
-              {way.door && <Icon name="door" />}
+            <span className="flex shrink-0 items-center gap-1 text-3xl leading-none [@media(max-height:300px)]:text-xl">
+              <ActionIcon id="arrow" className={cn("size-[1em]", turn, way.blocked !== null && "grayscale opacity-60")} />
+              {way.door && <ActionIcon id="door-open" className="size-[1em]" />}
             </span>
-            <span className={cn("line-clamp-2", unknown && "text-pop-yellow")}>{word}</span>
+            <span className="line-clamp-2">{word}</span>
           </button>
         );
       })}

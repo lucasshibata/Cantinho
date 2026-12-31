@@ -95,6 +95,7 @@ function view(extra: Partial<PlayerView> = {}): PlayerView {
   });
   return {
     phase: "survivors",
+    setup: { step: "characters", menu: null },
     mission: "radio",
     map: "grid",
     difficulty: "normal",

@@ -17,7 +17,7 @@ import {
 
 /*
  * Art of Última Sirene (`apps/web/public/ultima-sirene/`), cut out from the sheets the user generated
- * (`art-prompts.md`, `tools/cut-art.mjs`). The blocks of the map are apart, in `city-art.tsx`.
+ * (`tools/cut-art.mjs`). The blocks of the map are apart, in `city-art.tsx`.
  * Words and numbers never come from the art.
  */
 
@@ -57,6 +57,22 @@ export const PILE_ART = {
 } as const;
 export const OBJECTIVE_ART = { radio: url("simbolos/radio"), sample: url("simbolos/sample") } as const;
 
+/** Empty buttons and panels, stretched by `plates.ts`. */
+const PLATES = [
+  "main", "good", "bad", "open", "quiet", "on", "off", "menu", "menu-open",
+  "square-good", "square-open", "square-off", "square-quiet", "square-bad", "panel", "panel-on",
+] as const;
+export type PlateId = (typeof PLATES)[number];
+export const plateArt = (id: PlateId) => url(`botoes/${id}`);
+
+/** The stickers of the buttons. */
+const ACTION_ICONS = [
+  "energy", "noise", "health", "attack", "search", "shout", "give", "pickup", "revive", "door-open",
+  "door-closed", "reinforce", "install", "research", "depart", "arrow", "menu", "check", "cancel", "end-turn",
+] as const;
+export type ActionIconId = (typeof ACTION_ICONS)[number];
+export const actionArt = (id: ActionIconId) => url(`acoes/${id}`);
+
 /** All the cars are in the middle of the same canvas, facing right. */
 export const CARS = 10;
 export const carArt = (index: number) => url(`veiculos/car-${(index % CARS) + 1}`);
@@ -77,6 +93,8 @@ export const ALL_ART: readonly string[] = [
   ...PERK_IDS.map(perkArt),
   ...Object.values(PILE_ART),
   ...Object.values(OBJECTIVE_ART),
+  ...PLATES.map(plateArt),
+  ...ACTION_ICONS.map(actionArt),
   ...Array.from({ length: CARS }, (_, i) => carArt(i)),
   BUS_ART,
   BARRIER_ART,

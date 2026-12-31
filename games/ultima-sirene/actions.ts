@@ -650,6 +650,8 @@ export function act(state: State, ctx: Ctx, s: Survivor, input: Input): string |
     }
     case "takeover":
       return answerTakeover(state, ctx, s.playerId, input.targetId, input.accept);
+    case "menu":
+    case "setup_step":
     case "mission":
     case "map":
     case "difficulty":

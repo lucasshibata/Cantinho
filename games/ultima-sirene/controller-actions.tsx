@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon } from "@party-games/ui";
 import type { ReactNode } from "react";
 import {
   doorText,
@@ -13,7 +12,7 @@ import {
 } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
 import { Action, Cost, type Tone } from "./controller-ui";
-import { BusGlyph, ItemGlyph } from "./glyphs";
+import { ActionIcon, ItemGlyph } from "./glyphs";
 import { isSearchable, isStreet, layoutOf, sideOf } from "./map";
 import type { Input, Option } from "./types";
 
@@ -107,7 +106,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
           onClick={() => open(newAttack())}
         >
           <span>
-            <Icon name="swords" /> Atacar
+            <ActionIcon id="attack" /> Atacar
           </span>
         </Action>
       ),
@@ -118,7 +117,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
         revive,
         act({ type: "revive", targetId: revive.targetId }),
         <>
-          <Icon name="heart" /> Reanimar {nameOf(revive.targetId)}
+          <ActionIcon id="revive" /> Reanimar {nameOf(revive.targetId)}
         </>,
         "good",
       ),
@@ -129,7 +128,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
         m,
         act({ type: m.what, item: m.item }),
         <>
-          <Icon name="target" /> {m.what === "take" ? "Pegar" : deliverText(findItem(view, me.id, m.item))}{" "}
+          <ActionIcon id={m.what === "take" ? "pickup" : "install"} /> {m.what === "take" ? "Pegar" : deliverText(findItem(view, me.id, m.item))}{" "}
           {itemName(findItem(view, me.id, m.item))}
         </>,
         "main",
@@ -142,7 +141,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
             actions.research,
             act({ type: "research" }),
             <>
-              <Icon name="flask" /> Pesquisar
+              <ActionIcon id="research" /> Pesquisar
             </>,
             "main",
           ),
@@ -155,7 +154,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
             actions.depart,
             () => open({ kind: "depart" }),
             <>
-              <BusGlyph className="mr-1 size-6" /> Partir
+              <ActionIcon id="depart" /> Partir
             </>,
             "good",
           ),
@@ -168,7 +167,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
             actions.search,
             act({ type: "search" }),
             <>
-              <Icon name="eye" /> Vasculhar{isStreet(mine.place) && " carro"}
+              <ActionIcon id="search" /> Vasculhar{isStreet(mine.place) && " carro"}
             </>,
             "main",
           ),
@@ -180,7 +179,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
         door,
         act({ type: door.what, door: door.door }),
         <>
-          <Icon name="door" /> {DOOR_VERB[door.what]}{" "}
+          <ActionIcon id={door.what === "reinforce" ? "reinforce" : "door-closed"} /> {DOOR_VERB[door.what]}{" "}
           {mine ? doorText(sideOf(layout, mine.place, door.to)) : "porta"}
         </>,
       ),
@@ -191,7 +190,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
         pickup,
         act({ type: "pickup", item: pickup.item }),
         <>
-          <Icon name="hand" /> Pegar {itemName(findItem(view, me.id, pickup.item))}
+          <ActionIcon id="pickup" /> Pegar {itemName(findItem(view, me.id, pickup.item))}
         </>,
       ),
     ),
@@ -215,7 +214,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
       actions.give,
       () => open({ kind: "give", item: null, toId: null }),
       <>
-        <Icon name="handshake" /> Dar item
+        <ActionIcon id="give" /> Dar item
       </>,
     ),
     ...(actions.decoy
@@ -225,7 +224,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
             actions.decoy,
             () => open({ kind: "decoy" }),
             <>
-              <Icon name="signal" /> Rádio
+              <ActionIcon id="noise" /> Rádio
             </>,
             "main",
           ),
@@ -236,7 +235,7 @@ export function ActionsPanel({ view, me, nameOf, send, locked, explain, open }: 
       actions.shout,
       act({ type: "shout" }),
       <>
-        <Icon name="bell" /> Gritar
+        <ActionIcon id="shout" /> Gritar
       </>,
     ),
   ];
