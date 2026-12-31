@@ -83,7 +83,7 @@ O front e o servidor realtime são hospedados separadamente.
 | `games/ventania`        | Ventania (ilhas voadoras: dados, bases nas nuvens, trocas e um dragão; 3 a 6 jogadores) |
 | `games/elemental-cards` | Duelo Elemental (cartas de fogo, água e gelo; duelo ou torneio)     |
 | `games/last-one`        | Last One (cartas: combine cor, número ou símbolo e avise "Last!"; 2 a 8 jogadores) |
-| `games/truco`           | Truco (Paulista e Mineiro; 1x1, 2x2 ou 3x3; 2 a 6 jogadores)        |
+| `games/truco`           | Truco (Paulista e Mineiro; 2x2 ou 3x3; 4 ou 6 lugares, com bots)    |
 | `games/poker`           | Poker (Texas Hold'em sem limite, fichas virtuais; Cash ou Torneio; 2 a 9 jogadores) |
 | `games/rota-estelar`    | Rota Estelar (tabuleiro no estilo ludo, com naves e dado 3D; 2 a 4 jogadores) |
 | `games/magnatas`        | Magnatas (compra, aluguel e negociação de propriedades; 2 a 8 jogadores) |

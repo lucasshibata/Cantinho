@@ -20,14 +20,22 @@ export interface Card {
 export const VARIANTS = ["paulista", "mineiro"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
+/** `full`: 40 cards. `short` ("baralho vazio"): no 4, 5, 6 and 7, except the fixed manilhas of Mineiro. */
+export const DECKS = ["full", "short"] as const;
+export type DeckKind = (typeof DECKS)[number];
+
 /** 0 = seats 0, 2, 4 ("Nós" of seat 0); 1 = seats 1, 3, 5. */
 export type Team = 0 | 1;
 
 export interface MatchOptions {
   variant: Variant;
+  deck: DeckKind;
   /** One of `TURN_CHOICES_MS`; null = no limit. */
   turnMs: number | null;
 }
+
+/** The options that change which cards there are and what they are worth. */
+export type CardRules = Pick<MatchOptions, "variant" | "deck">;
 
 /**
  * - `decision`: "mão de 11/10", the team that is one step from winning decides to play or run.

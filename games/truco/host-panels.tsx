@@ -1,6 +1,6 @@
 import { cn } from "@party-games/ui";
 import { CardView, SuitIcon } from "./card-view";
-import { FIXED_MANILHAS, MANILHA_SUITS, TARGET, VARIANT_RULES } from "./constants";
+import { DECK_LABEL, FIXED_MANILHAS, MANILHA_SUITS, TARGET, VARIANT_RULES } from "./constants";
 import { TEAM_THEME } from "./host-theme";
 import { describeEvent, teamName, turnLimitText } from "./text";
 import { RANKS, SUITS, type Card, type HostView, type Team } from "./types";
@@ -59,6 +59,7 @@ export function ScorePanel({ view }: { view: HostView }) {
         <div className="text-[1.3em]">
           Mão {view.hand} · vai até {TARGET}
         </div>
+        <div className="text-[1.3em]">{DECK_LABEL[view.options.deck]}</div>
         <div className="text-[1.15em] text-white/80">{turnLimitText(view.options.turnMs)}</div>
       </div>
     </aside>

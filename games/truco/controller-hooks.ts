@@ -14,26 +14,6 @@ export function useCountdown(ms: number | null, resetKey: unknown): number | nul
   return left;
 }
 
-/**
- * "Hold to peek": true only while a finger (or key) is down. Also drops it when the page loses the
- * focus, so the cards never stay up on a phone left on the table.
- */
-export function usePeek() {
-  const [peeking, setPeeking] = useState(false);
-  useEffect(() => {
-    const hide = () => setPeeking(false);
-    window.addEventListener("blur", hide);
-    window.addEventListener("pagehide", hide);
-    document.addEventListener("visibilitychange", hide);
-    return () => {
-      window.removeEventListener("blur", hide);
-      window.removeEventListener("pagehide", hide);
-      document.removeEventListener("visibilitychange", hide);
-    };
-  }, []);
-  return [peeking, setPeeking] as const;
-}
-
 /** Ignores a second send until the server moves on (`key` changes) or a second goes by. */
 export function useSendOnce(sendInput: (input: Input) => void, key: string) {
   const last = useRef<{ key: string; at: number } | null>(null);

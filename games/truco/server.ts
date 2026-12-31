@@ -283,7 +283,7 @@ export default defineGame<State, Input, HostView, PlayerView>({
   id: "truco",
   name: "Truco",
   description: "Paulista ou Mineiro, em duplas ou trios: grite truco, blefe e provoque a mesa.",
-  minPlayers: 2,
+  minPlayers: 4,
   maxPlayers: 6,
   tableSizes: TABLE_SIZES,
   hasTutorial: true,

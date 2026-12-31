@@ -1,8 +1,8 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
-import { VARIANT_RULES } from "./constants";
+import { DECK_LABEL, VARIANT_RULES } from "./constants";
 import { TEAM_THEME } from "./host-theme";
-import { teamName, turnLimitText, variantSummary } from "./text";
+import { deckText, teamName, turnLimitText, variantSummary } from "./text";
 import { VARIANTS, type HostView, type Team, type Variant } from "./types";
 
 function VariantCard({ variant, chosen }: { variant: Variant; chosen: boolean }) {
@@ -83,7 +83,10 @@ export function Setup({ view, byId }: { view: HostView; byId: ReadonlyMap<string
           <VariantCard key={v} variant={v} chosen={v === view.options.variant} />
         ))}
       </div>
-      <div className="rounded-full bg-ink-2/90 px-[1.2em] py-[0.2em]">
+      <div className="flex gap-[2em] rounded-full bg-ink-2/90 px-[1.2em] py-[0.2em]">
+        <span className="text-[1.6em]">
+          <span className="text-pop-yellow">{DECK_LABEL[view.options.deck]}:</span> {deckText(view.options)}
+        </span>
         <span className="text-[1.6em]">
           <Icon name="timer" /> {turnLimitText(view.options.turnMs)}
         </span>

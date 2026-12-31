@@ -1,6 +1,6 @@
 import { cardName } from "./card-view";
 import { RAISE_LABEL, TAUNTS, VARIANT_RULES } from "./constants";
-import type { GameEvent, HandResult, Team, Variant } from "./types";
+import type { CardRules, GameEvent, HandResult, Team, Variant } from "./types";
 
 export function teamName(team: Team): string {
   return team === 0 ? "Time A" : "Time B";
@@ -18,6 +18,12 @@ export function tentos(n: number): string {
 
 export function turnLimitText(turnMs: number | null): string {
   return turnMs === null ? "Sem limite por jogada" : `${turnMs / 1000} segundos por jogada`;
+}
+
+/** Which cards are in play. */
+export function deckText({ variant, deck }: CardRules): string {
+  if (deck === "full") return "Do 4 ao 3, 40 cartas";
+  return variant === "mineiro" ? "Da Q ao 3 e as manilhas, 27 cartas" : "Da Q ao 3, 24 cartas";
 }
 
 export function tauntText(tauntId: string): string | null {

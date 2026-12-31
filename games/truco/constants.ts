@@ -1,10 +1,10 @@
-import type { Card, RaiseName, Suit, Variant } from "./types";
+import type { Card, DeckKind, RaiseName, Suit, Variant } from "./types";
 
 /** Points that win the match. */
 export const TARGET = 12;
 export const CARDS_PER_HAND = 3;
-/** Tables of 1x1, 2x2 and 3x3 (the room fills an odd table with a bot). */
-export const TABLE_SIZES = [2, 4, 6] as const;
+/** Tables of 2x2 and 3x3 (the room fills the empty seats with bots). */
+export const TABLE_SIZES = [4, 6] as const;
 
 export const TURN_CHOICES_MS = [15_000, 30_000, 60_000, null] as const;
 export const DEFAULT_TURN_MS = 30_000;
@@ -54,6 +54,8 @@ export const VARIANT_RULES: Record<Variant, VariantRules> = {
     specialLabel: "Mão de 10",
   },
 };
+
+export const DECK_LABEL: Record<DeckKind, string> = { full: "Baralho cheio", short: "Baralho vazio" };
 
 /** Paulista: suits of the manilhas, from the weakest to the zap. */
 export const MANILHA_SUITS: readonly Suit[] = ["diamonds", "spades", "hearts", "clubs"];

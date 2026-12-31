@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RAISE_LABEL, VARIANT_RULES } from "./constants";
 import { Actions } from "./controller-actions";
 import { Hand, PartnerHands } from "./controller-hand";
-import { useCountdown, usePeek, useSendOnce } from "./controller-hooks";
+import { useCountdown, useSendOnce } from "./controller-hooks";
 import { Header, StatusBar, Table } from "./controller-info";
 import { actionPanel, handResultText, inputKey, teamLabel } from "./controller-logic";
 import type { Input, PlayerView } from "./types";
@@ -44,7 +44,6 @@ export function Playing({
 }) {
   const key = inputKey(view);
   const send = useSendOnce(sendInput, key);
-  const [peeking, setPeeking] = usePeek();
   const [picked, setPicked] = useState<{ key: string; slot: number } | null>(null);
   const [faceDownOn, setFaceDownOn] = useState(false);
   const [sent, setSent] = useState<{ key: string; slot: number } | null>(null);
@@ -92,7 +91,7 @@ export function Playing({
         </p>
       )}
       {view.phase === "decision" && view.partnerHands?.length ? (
-        <PartnerHands view={view} peeking={peeking} onPeek={setPeeking} />
+        <PartnerHands view={view} />
       ) : (
         <Table view={view} />
       )}
@@ -109,8 +108,6 @@ export function Playing({
             slots={view.handSlots}
             canPlay={view.canPlay && !view.paused}
             faceDown={faceDown}
-            peeking={peeking}
-            onPeek={setPeeking}
             selected={selected}
             onSelect={select}
             onPlay={play}

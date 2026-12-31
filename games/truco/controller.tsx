@@ -43,7 +43,7 @@ export default function TrucoController({ view, me, sendInput, lastEvent }: Cont
       ) : (
         <Playing view={view} sendInput={sendInput} onHelp={help} onTaunt={() => setSheet("taunts")} />
       )}
-      {sheet === "rules" && <RulesSheet variant={view.options.variant} onClose={close} />}
+      {sheet === "rules" && <RulesSheet options={view.options} onClose={close} />}
       {sheet === "taunts" && view.tauntWaitMs !== null && <TauntSheet view={view} sendInput={sendInput} onClose={close} />}
       <Toast toastKey={toastKey} message={rejected && event.type === "rejected" ? event.message : null} onDismiss={dismiss} />
     </div>

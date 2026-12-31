@@ -50,7 +50,7 @@ party-games/
 │   ├── table-tennis/     # Ping Pong (movimento; em standby)
 │   ├── tijolinhos/       # Tijolinhos (peças numeradas: grupos e sequências, reorganizar a mesa)
 │   ├── trivia/           # Noite de Trívia (quiz ao vivo montado de um arquivo .txt)
-│   ├── truco/            # Truco (Paulista e Mineiro; 1x1, 2x2 ou 3x3)
+│   ├── truco/            # Truco (Paulista e Mineiro; 2x2 ou 3x3)
 │   ├── ultima-sirene/    # Última Sirene (cooperativo de zumbis: 3 missões em 5 mapas)
 │   ├── ventania/         # Ventania (ilhas voadoras no estilo Catan: dados, bases nas nuvens, trocas e um dragão)
 │   └── <nome-do-jogo>/
@@ -144,7 +144,7 @@ interface Game {
 }
 ```
 
-`onHostInput` (opcional) aceita inputs da TV (veja "Arquitetura"). `decideBot`, `botTickMs` e `soloPlayers` (opcionais) habilitam bots; veja a seção "Bots". `tableSizes` (opcional, precisa de `decideBot`) lista os tamanhos de mesa válidos: sobrando gente, a sala completa com bots até o próximo (o Truco usa 2, 4 e 6). Jogos que usam os sensores do celular declaram `category: "motion"` e aparecem na seção "Jogos de movimento" do lobby; o padrão é `"classic"`.
+`onHostInput` (opcional) aceita inputs da TV (veja "Arquitetura"). `decideBot`, `botTickMs` e `soloPlayers` (opcionais) habilitam bots; veja a seção "Bots". `tableSizes` (opcional, precisa de `decideBot`) lista os tamanhos de mesa válidos: sobrando gente, a sala completa com bots até o próximo (o Truco usa 4 e 6). Jogos que usam os sensores do celular declaram `category: "motion"` e aparecem na seção "Jogos de movimento" do lobby; o padrão é `"classic"`.
 
 A interface acima é um resumo. A definição real está em `packages/game-sdk/src/game.ts` e também exige `description`, `createState`, `parseInput` (valida o input não confiável; devolve `null` para rejeitar), `getHostView`, `getPlayerView` e, nos jogos com `tick`, `tickRate`. Jogo que tem tela final antes do placar chama `room.announceEnd(FINAL_MS)` junto com o `room.schedule(FINAL_MS, () => room.endGame(...))` (só informa a contagem; não encerra nada; `announceEnd(null)` cancela, por exemplo numa revanche). O estado vive em `room.state`; use `room.now()`, `room.random()` e `room.schedule()` (nunca `Date.now`, `Math.random` ou `setTimeout`) para os testes serem determinísticos; no servidor, `room.random()` vem do `crypto` (`secure-random.ts`). Testes usam `createTestRoom` e `makePlayer` de `@party-games/game-sdk/testing`. Jogos por turnos que jogam por um humano desconectado usam a tolerância comum `ABSENT_GRACE_MS` (20 s, `game-sdk/src/absent.ts`, com `AbsentTurn` e `graceRemainingMs`): antes dela ninguém joga pelo ausente, a view da TV traz `absent` (`{ playerId, name, inMs }`) e cada jogo mostra o aviso em `host-absent.tsx`. Exceção: no Last One, na Rota Estelar e no Poker ninguém joga pelo ausente, vale só o relógio do turno.
 
@@ -267,7 +267,7 @@ Todos ficam em `games/<id>/`, com `server.ts` (regras, em funções puras de `ru
 | [`games/magnatas/CLAUDE.md`](games/magnatas/CLAUDE.md) | Magnatas | 2 a 8 | Compra, aluguel e negociação de propriedades; sem tutorial ainda |
 | [`games/poker/CLAUDE.md`](games/poker/CLAUDE.md) | Poker | 2 a 9 | Texas Hold'em sem limite, fichas virtuais: Cash ou Torneio |
 | [`games/ultima-sirene/CLAUDE.md`](games/ultima-sirene/CLAUDE.md) | Última Sirene | 2 a 6 | Cooperativo de zumbis: 3 missões em 5 mapas, com bots simples para testes |
-| [`games/truco/CLAUDE.md`](games/truco/CLAUDE.md) | Truco | 2, 4 ou 6 | Paulista e Mineiro completos: truco, mão de 11/10, revanche |
+| [`games/truco/CLAUDE.md`](games/truco/CLAUDE.md) | Truco | 4 ou 6 (completa com bots) | Paulista e Mineiro completos: truco, mão de 11/10, revanche |
 
 ## Como adicionar ou remover um jogo
 

@@ -14,6 +14,7 @@ import {
 import { buildDeck, manilhaLevel, shuffle, strength } from "./deck";
 import { handWinner, otherTeam, seatAfter, teamOf, trickOutcome } from "./scoring";
 import {
+  DECKS,
   VARIANTS,
   type Card,
   type GameEvent,
@@ -48,7 +49,7 @@ interface PlayerRef {
 export function createInitialState(players: readonly PlayerRef[]): State {
   return {
     phase: "setup",
-    options: { variant: "paulista", turnMs: DEFAULT_TURN_MS },
+    options: { variant: "paulista", deck: "full", turnMs: DEFAULT_TURN_MS },
     seats: players.map((p) => ({ playerId: p.id, name: p.name, isBot: p.isBot, gone: false })),
     points: [0, 0],
     wins: {},
@@ -89,6 +90,10 @@ function parseOptions(raw: unknown): Partial<MatchOptions> | null {
       const variant = VARIANTS.find((v) => v === value);
       if (!variant) return null;
       options.variant = variant;
+    } else if (key === "deck") {
+      const deck = DECKS.find((d) => d === value);
+      if (!deck) return null;
+      options.deck = deck;
     } else if (key === "turnMs") {
       const turnMs = TURN_CHOICES_MS.find((t) => t === value);
       if (turnMs === undefined) return null;
@@ -177,7 +182,7 @@ export function weakestSlot(state: State, playerId: string): number {
   let low = Infinity;
   hand.forEach((card, slot) => {
     if (!card) return;
-    const value = isBlind(state) ? 0 : strength(card, state.options.variant, state.vira);
+    const value = isBlind(state) ? 0 : strength(card, state.options, state.vira);
     if (value < low) {
       low = value;
       best = slot;
@@ -215,7 +220,7 @@ function dealHand(state: State, ctx: Ctx, events: GameEvent[]): void {
       ? (ids[Math.floor(ctx.random() * ids.length)] as string)
       : seatAfter(state, state.dealerId);
 
-  const deck = shuffle(buildDeck(), ctx.random);
+  const deck = shuffle(buildDeck(state.options), ctx.random);
   state.hands = Object.fromEntries(ids.map((id) => [id, deck.splice(0, CARDS_PER_HAND)]));
   state.vira = state.options.variant === "paulista" ? (deck[0] as Card) : null;
 
@@ -352,7 +357,7 @@ function play(state: State, playerId: string, slot: number, faceDown: boolean): 
     type: "played",
     playerId,
     card: shown,
-    manilha: shown ? manilhaLevel(shown, state.options.variant, state.vira) : null,
+    manilha: shown ? manilhaLevel(shown, state.options, state.vira) : null,
   });
 
   state.turnSeq += 1;
@@ -483,7 +488,7 @@ export function applyInput(state: State, playerId: string, input: Input, ctx: Ct
         state.seats = shuffle(state.seats, ctx.random);
       } else {
         if (!TABLE_SIZES.some((size) => size === state.seats.length)) {
-          return fail("Truco é 1x1, 2x2 ou 3x3: falta gente para fechar as duplas.");
+          return fail("Truco é 2x2 ou 3x3: falta gente para fechar as duplas.");
         }
         return { ok: true, events: startMatch(state, ctx) };
       }

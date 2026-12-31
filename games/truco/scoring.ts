@@ -1,5 +1,5 @@
 import { strength } from "./deck";
-import type { Card, State, TableCard, Team, Variant } from "./types";
+import type { Card, CardRules, State, TableCard, Team } from "./types";
 
 export function teamOf(state: Pick<State, "seats">, playerId: string): Team | null {
   const index = state.seats.findIndex((s) => s.playerId === playerId);
@@ -15,17 +15,17 @@ export function seatAfter(state: Pick<State, "seats">, playerId: string): string
 }
 
 /** A face down card (null) has no strength: any open card beats it. */
-export function tableStrength(card: Card | null, variant: Variant, vira: Card | null): number {
-  return card ? strength(card, variant, vira) : -1;
+export function tableStrength(card: Card | null, rules: CardRules, vira: Card | null): number {
+  return card ? strength(card, rules, vira) : -1;
 }
 
 /** The strongest cards on the table (empty when there is no open card). */
 export function topCards(
   cards: readonly TableCard[],
-  variant: Variant,
+  rules: CardRules,
   vira: Card | null,
 ): TableCard[] {
-  const values = cards.map((c) => tableStrength(c.card, variant, vira));
+  const values = cards.map((c) => tableStrength(c.card, rules, vira));
   const max = Math.max(-1, ...values);
   return max < 0 ? [] : cards.filter((_, i) => values[i] === max);
 }
@@ -39,7 +39,7 @@ export interface TrickOutcome {
 }
 
 export function trickOutcome(state: State, cards: readonly TableCard[]): TrickOutcome {
-  const top = topCards(cards, state.options.variant, state.vira);
+  const top = topCards(cards, state.options, state.vira);
   const first = top[0];
   // Every card face down: a tie, and the same player opens again.
   if (!first)

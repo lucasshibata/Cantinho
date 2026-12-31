@@ -2,10 +2,11 @@
 
 import { BigButton, Icon, cn } from "@party-games/ui";
 import { useState, type ReactNode } from "react";
-import { TURN_CHOICES_MS, VARIANT_RULES } from "./constants";
+import { DECK_LABEL, TURN_CHOICES_MS, VARIANT_RULES } from "./constants";
 import { teamLabel } from "./controller-logic";
 import { useSendOnce } from "./controller-hooks";
-import { VARIANTS, type Input, type MatchOptions, type PlayerView, type Team, type Variant } from "./types";
+import { deckText } from "./text";
+import { DECKS, VARIANTS, type Input, type MatchOptions, type PlayerView, type Team, type Variant } from "./types";
 
 const SUMMARY: Record<Variant, string> = {
   paulista: `Manilha pela vira. Mão vale ${VARIANT_RULES.paulista.base}.`,
@@ -95,7 +96,7 @@ export function Setup({ view, sendInput, onHelp }: { view: PlayerView; sendInput
         <p className="title-pop text-2xl">Truco</p>
         <p className="text-3xl leading-tight text-pop-yellow">{VARIANT_RULES[options.variant].label}</p>
         <p className="text-lg leading-tight">
-          {SUMMARY[options.variant]} Tempo por jogada: {turnLabel(options.turnMs).toLowerCase()}.
+          {SUMMARY[options.variant]} {DECK_LABEL[options.deck]}: {deckText(options)}. Tempo por jogada: {turnLabel(options.turnMs).toLowerCase()}.
         </p>
         <Teams view={view} picked={null} />
         <p className="text-xl leading-tight">{view.leaderName ?? "O líder"} está arrumando a mesa…</p>
@@ -116,6 +117,14 @@ export function Setup({ view, sendInput, onHelp }: { view: PlayerView; sendInput
           <Choice key={v} on={options.variant === v} onClick={() => set({ variant: v })} className="py-2">
             <span className="block text-2xl leading-none">{VARIANT_RULES[v].label.replace("Truco ", "")}</span>
             <span className="block text-base leading-tight">{SUMMARY[v]}</span>
+          </Choice>
+        ))}
+      </div>
+      <div className="flex shrink-0 gap-2" role="group" aria-label="Baralho">
+        {DECKS.map((deck) => (
+          <Choice key={deck} on={options.deck === deck} onClick={() => set({ deck })}>
+            <span className="block leading-none">{DECK_LABEL[deck]}</span>
+            <span className="block text-base leading-tight">{deckText({ variant: options.variant, deck })}</span>
           </Choice>
         ))}
       </div>

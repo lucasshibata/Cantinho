@@ -35,7 +35,7 @@ export function buildHostView(state: State, ctx: ViewCtx): HostView {
     hand: state.hand,
     handKind: state.handKind,
     vira: state.vira,
-    manilhaRank: state.vira ? manilhaRank(state.vira) : null,
+    manilhaRank: state.vira ? manilhaRank(state.vira, state.options.deck) : null,
     value: state.value,
     pending: state.pending,
     tricks: state.tricks,
@@ -73,7 +73,7 @@ export function buildPlayerView(
               {
                 slot,
                 card: blind ? null : card,
-                manilha: blind ? null : manilhaLevel(card, state.options.variant, state.vira),
+                manilha: blind ? null : manilhaLevel(card, state.options, state.vira),
               },
             ]
           : [],

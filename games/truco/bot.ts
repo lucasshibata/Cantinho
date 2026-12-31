@@ -1,5 +1,5 @@
 import { between, rollOnce, type BotPlan } from "@party-games/game-sdk";
-import { strength } from "./deck";
+import { deckRanks, strength } from "./deck";
 import { actingId, isBlind, raiseFor, weakestSlot } from "./rules";
 import { tableStrength, teamOf, topCards } from "./scoring";
 import { RANKS, type Card, type Input, type State } from "./types";
@@ -21,9 +21,12 @@ const SPECIAL_POWER = 0.52;
 const FACE_DOWN_CHANCE = 0.2;
 
 function power(state: State, card: Card): number {
-  const value = strength(card, state.options.variant, state.vira);
+  const value = strength(card, state.options, state.vira);
   const manilha = value - RANKS.length;
-  return manilha > 0 ? 0.8 + manilha * 0.05 : (value / (RANKS.length - 1)) * 0.75;
+  // Compared with the cards in play: a Q is junk in the short deck.
+  const ranks = deckRanks(state.options.deck).length;
+  const rank = value - (RANKS.length - ranks);
+  return manilha > 0 ? 0.8 + manilha * 0.05 : (rank / (ranks - 1)) * 0.75;
 }
 
 /** The two best cards, plus a bonus for tricks already won. */
@@ -42,9 +45,9 @@ function handPower(state: State, playerId: string): number {
 
 function chooseCard(state: State, botId: string, roll: number): Input {
   if (isBlind(state)) return { type: "play", slot: weakestSlot(state, botId) };
-  const { variant } = state.options;
+  const { options } = state;
   const hand = (state.hands[botId] ?? [])
-    .flatMap((card, slot) => (card ? [{ slot, value: strength(card, variant, state.vira) }] : []))
+    .flatMap((card, slot) => (card ? [{ slot, value: strength(card, options, state.vira) }] : []))
     .sort((a, b) => a.value - b.value);
   const weakest = hand[0];
   const strongest = hand.at(-1);
@@ -57,11 +60,11 @@ function chooseCard(state: State, botId: string, roll: number): Input {
     const pick = state.tricks.length === 1 ? (hand.at(-2) ?? strongest) : strongest;
     return { type: "play", slot: pick.slot };
   }
-  const top = topCards(table, variant, state.vira);
+  const top = topCards(table, options, state.vira);
   const team = teamOf(state, botId);
   const partnerWinning = top.length > 0 && top.every((c) => teamOf(state, c.playerId) === team);
   if (!partnerWinning) {
-    const best = tableStrength(top[0]?.card ?? null, variant, state.vira);
+    const best = tableStrength(top[0]?.card ?? null, options, state.vira);
     const winner = hand.find((c) => c.value > best);
     if (winner) return { type: "play", slot: winner.slot };
   }

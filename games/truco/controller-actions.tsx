@@ -175,7 +175,7 @@ export function Actions({
 
   return (
     <p className="shrink-0 rounded-2xl bg-ink-3 px-3 py-2 text-center text-lg leading-tight">
-      Segure uma carta para espiar.
+      Na sua vez, arraste uma carta para cima.
     </p>
   );
 }

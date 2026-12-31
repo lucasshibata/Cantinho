@@ -17,7 +17,7 @@ import type { PlayerView } from "./types";
 const view = (change: Partial<PlayerView>): PlayerView =>
   ({
     phase: "playing",
-    options: { variant: "paulista", turnMs: null },
+    options: { variant: "paulista", deck: "full", turnMs: null },
     matches: 0,
     hand: 1,
     turnSeq: 1,
@@ -44,10 +44,9 @@ describe("card gesture", () => {
     expect(isPlayDrag(0, 120)).toBe(false);
   });
 
-  it("tells a tap from a peek and from a drag", () => {
-    expect(isTap(2, -2, 120)).toBe(true);
-    expect(isTap(0, 0, 900)).toBe(false);
-    expect(isTap(0, -40, 120)).toBe(false);
+  it("tells a tap from a drag", () => {
+    expect(isTap(2, -2)).toBe(true);
+    expect(isTap(0, -40)).toBe(false);
   });
 });
 

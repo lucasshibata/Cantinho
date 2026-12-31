@@ -7,7 +7,7 @@ import game from "./server";
 import type { Card, GameEvent, Input, State, Variant } from "./types";
 
 export const IDS = ["a", "b", "c", "d", "e", "f"];
-const DECK = new Map(buildDeck().map((c) => [c.id, c]));
+const DECK = new Map(buildDeck({ variant: "mineiro", deck: "full" }).map((c) => [c.id, c]));
 
 export function cards(...ids: string[]): Card[] {
   return ids.map((id) => {
@@ -94,7 +94,7 @@ export type Room = TestRoom<State>;
 
 /** A server room past the setup ("a" is the VIP). */
 export function startedRoom({
-  n = 2,
+  n = 4,
   bots = 0,
   seed = 3,
   variant = "paulista",

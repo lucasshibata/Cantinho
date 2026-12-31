@@ -17,19 +17,16 @@ import {
 } from "./test-helpers";
 
 const acting = (r: Room) => actingId(r.state) as string;
-const foe = (r: Room, id: string) => (id === "a" ? "b" : "a");
+const foe = (id: string) => (id === "a" ? "b" : "a");
 const onTable = (r: Room) => r.state.tricks.reduce((n, t) => n + t.cards.length, 0);
 const ids = (r: Room, id: string) => (r.state.hands[id] ?? []).flatMap((c) => (c ? [c.id] : []));
 
-/** Puts "a" one hand from winning and lets "b" run from it. */
+/** Puts the team of "a" one hand from winning and lets the other team run from it. */
 function toFinal(r: Room): void {
   r.state.points = [11, 5];
-  const first = acting(r);
-  if (first === "b") {
-    input(r, "b", { type: "play", slot: 0 });
-  }
-  input(r, "a", { type: "raise" });
-  input(r, "b", { type: "run" });
+  if (["b", "d"].includes(acting(r))) input(r, acting(r), { type: "play", slot: 0 });
+  input(r, acting(r), { type: "raise" });
+  input(r, acting(r), { type: "run" });
   r.advance(HAND_END_MS);
 }
 
@@ -48,9 +45,15 @@ describe("servidor", () => {
     });
   });
 
+  it("mesa de 4 ou 6: a sala completa com bots", () => {
+    expect(game.minPlayers).toBe(4);
+    expect(game.tableSizes).toEqual([4, 6]);
+    expect(game.decideBot).toBeTypeOf("function");
+  });
+
   it("recusa emite rejected só com a mensagem", () => {
     const r = startedRoom();
-    input(r, foe(r, acting(r)), { type: "play", slot: 0 });
+    input(r, foe(acting(r)), { type: "play", slot: 0 });
     expect(r.events.at(-1)).toMatchObject({ type: "rejected", message: "Não é a sua vez." });
   });
 
@@ -131,15 +134,6 @@ describe("servidor", () => {
     ]);
   });
 
-  it("1x1 na mão de 11: partnerHands vazio", () => {
-    const r = startedRoom();
-    input(r, acting(r), { type: "raise" });
-    input(r, acting(r), { type: "run" });
-    r.state.points = [11, 2];
-    r.advance(HAND_END_MS);
-    expect(view(r, "a").partnerHands).toEqual([]);
-  });
-
   it("o relógio recomeça a cada ação e age no estouro", () => {
     const r = startedRoom();
     r.advance(29_000);
@@ -182,9 +176,13 @@ describe("servidor", () => {
     r.advance(1);
     // Played or asked truco: either way somebody else has to act now.
     expect(acting(r)).not.toBe(id);
-    const other = acting(r);
-    input(r, other, r.state.pending ? { type: "accept" } : { type: "play", slot: 0 });
-    if (acting(r) !== id) return;
+    for (let i = 0; i < 20 && acting(r) !== id; i++) {
+      if (r.state.phase === "trick_end") r.advance(TRICK_END_MS);
+      else if (r.state.phase === "hand_end") r.advance(HAND_END_MS);
+      else if (r.state.pending) input(r, acting(r), { type: "accept" });
+      else input(r, acting(r), { type: "play", slot: view(r, acting(r)).handSlots[0]?.slot });
+    }
+    expect(acting(r)).toBe(id);
     expect(hostView(r).absent).toMatchObject({ inMs: 0 });
     const seq = r.state.turnSeq;
     r.advance(AUTOPILOT_STEP_MS);
@@ -216,7 +214,7 @@ describe("servidor", () => {
   });
 
   it("sem humanos restantes, encerra", () => {
-    const r = startedRoom({ n: 2, bots: 1 });
+    const r = startedRoom({ n: 4, bots: 3 });
     quit(r, "a");
     expect(r.endedWith).not.toBeNull();
   });
@@ -251,7 +249,7 @@ describe("servidor", () => {
     expect(onTable(r)).toBe(0);
 
     const t = startedRoom();
-    for (let i = 0; i < 2; i++) input(t, acting(t), { type: "play", slot: 0 });
+    for (let i = 0; i < 4; i++) input(t, acting(t), { type: "play", slot: 0 });
     game.onHostConnection?.(t, false);
     t.advance(60_000);
     expect(t.state.phase).toBe("trick_end");
@@ -271,7 +269,7 @@ describe("servidor", () => {
     game.onHostConnection?.(r, true);
     expect(r.announcedEndMs).toBe(FINAL_MS - 5_000);
     r.advance(FINAL_MS - 5_000);
-    expect(r.endedWith).toEqual({ a: 113, b: 6 });
+    expect(r.endedWith).toEqual({ a: 113, b: 6, c: 113, d: 6 });
   });
 
   it("revanche cancela o encerramento; finish encerra já", () => {
@@ -287,6 +285,6 @@ describe("servidor", () => {
     input(r, "a", { type: "start" });
     toFinal(r);
     input(r, "a", { type: "finish" });
-    expect(r.endedWith).toEqual({ a: 313, b: 6 });
+    expect(r.endedWith).toEqual({ a: 313, b: 6, c: 313, d: 6 });
   });
 });

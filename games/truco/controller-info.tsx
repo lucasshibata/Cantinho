@@ -2,7 +2,7 @@
 
 import { Icon, cn } from "@party-games/ui";
 import { CardView, SuitIcon, cardName } from "./card-view";
-import { CARDS_PER_HAND, FIXED_MANILHAS, TARGET, VARIANT_RULES } from "./constants";
+import { CARDS_PER_HAND, DECK_LABEL, FIXED_MANILHAS, TARGET, VARIANT_RULES } from "./constants";
 import { teamLabel } from "./controller-logic";
 import { useCountdown } from "./controller-hooks";
 import type { PlayerView, Rank, Suit, Team } from "./types";
@@ -40,7 +40,9 @@ export function Header({ view, onHelp, onTaunt }: { view: PlayerView; onHelp: ()
   return (
     <header className="flex shrink-0 flex-col gap-1">
       <div className="flex items-center gap-1">
-        <p className="min-w-0 flex-1 truncate text-xl leading-none text-pop-yellow">{VARIANT_RULES[view.options.variant].label}</p>
+        <p className="min-w-0 flex-1 truncate text-xl leading-none text-pop-yellow">
+          {VARIANT_RULES[view.options.variant].label.replace("Truco ", "")} · {DECK_LABEL[view.options.deck].toLowerCase()}
+        </p>
         {onTaunt && (
           <button type="button" aria-label="Provocar" onClick={onTaunt} className={icon}>
             <Icon name="chat" />

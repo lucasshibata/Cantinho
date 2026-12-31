@@ -328,10 +328,13 @@ describe("preparação, fim e provocações", () => {
     const s = fresh(3);
     expect(refused(s, "b", { type: "start" })).not.toBeNull();
     expect(refused(s, "a", { type: "start" })).toContain("duplas");
+    expect(refused(fresh(2), "a", { type: "start" })).toContain("duplas");
     const t = fresh(4);
     send(t, "a", { type: "set_options", options: { variant: "mineiro" } });
     send(t, "a", { type: "set_options", options: { turnMs: null } });
-    expect(t.options).toEqual({ variant: "mineiro", turnMs: null });
+    expect(t.options).toEqual({ variant: "mineiro", deck: "full", turnMs: null });
+    send(t, "a", { type: "set_options", options: { deck: "short" } });
+    expect(t.options).toEqual({ variant: "mineiro", deck: "short", turnMs: null });
     send(t, "a", { type: "swap_seats", aId: "a", bId: "b" });
     expect(t.seats.map((x) => x.playerId)).toEqual(["b", "a", "c", "d"]);
     send(t, "a", { type: "shuffle_teams" });
@@ -384,6 +387,7 @@ describe("preparação, fim e provocações", () => {
       { type: "play", slot: 0.5 },
       { type: "play", slot: 0, faceDown: "s" },
       { type: "set_options", options: { variant: "x" } },
+      { type: "set_options", options: { deck: "x" } },
       { type: "set_options", options: { turnMs: 1 } },
       { type: "set_options", options: { other: 1 } },
       { type: "swap_seats", aId: "a", bId: "a" },

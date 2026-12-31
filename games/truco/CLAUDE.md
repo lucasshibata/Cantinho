@@ -2,12 +2,12 @@
 
 Contexto deste jogo (`games/truco`). O funcionamento geral (salas, bots, contrato, convenções) está no `CLAUDE.md` da raiz. Mudou algo aqui? Atualize este arquivo e registre em `HISTORICO.md`.
 
-**Resumo:** Truco Paulista e Truco Mineiro completos, a 12 tentos. A TV é a mesa; cada um vê as cartas no celular. 1x1, 2x2 ou 3x3, parceiros alternados. Aceita bots e tem tutorial. Sem apostas; textos com clima de boteco. **As duas variantes são obrigatórias** (pedido do usuário): toda mudança de regra vale para as duas e é testada nas duas.
+**Resumo:** Truco Paulista e Truco Mineiro completos, a 12 tentos. A TV é a mesa; cada um vê as cartas no celular. 2x2 ou 3x3 (mínimo de 4 lugares, completados com bots), parceiros alternados. Aceita bots e tem tutorial. Sem apostas; textos com clima de boteco. **As duas variantes são obrigatórias** (pedido do usuário): toda mudança de regra vale para as duas e é testada nas duas.
 
 ## Regras
 
-- **Mesa:** 2, 4 ou 6 lugares (`tableSizes`: com 3 ou 5 pessoas a sala completa com um bot). O time é o índice do lugar % 2.
-- **Baralho de 40**, força 4 5 6 7 Q J K A 2 3 e as manilhas por cima. 3 cartas cada, melhor de 3 vazas.
+- **Mesa:** 4 ou 6 lugares (`minPlayers` 4 e `tableSizes`: com 1 a 3 pessoas a sala completa com bots até 4; com 5, até 6). Sem 1x1, decisão do usuário. O time é o índice do lugar % 2.
+- **Baralho**, escolhido na preparação (`options.deck`, vale para as duas variantes): **cheio** (`full`, padrão), 40 cartas, força 4 5 6 7 Q J K A 2 3; **vazio** (`short`), só Q J K A 2 3 mais as manilhas fixas no Mineiro (27 cartas) ou 24 cartas no Paulista, onde depois do 3 a manilha é a Q. As manilhas ficam por cima. 3 cartas cada, melhor de 3 vazas.
 - **Empates:** 1ª empatada, vence quem ganhar a 2ª; 2ª ou 3ª empatada, vence quem ganhou a 1ª; 1ª e 2ª empatadas, a 3ª decide; três empates, ninguém pontua. Iguais do mesmo time não são empate.
 - **Encoberta** só da 2ª vaza em diante; perde para qualquer aberta. A identidade dela é esquecida ao jogar: não sai em view, evento nem estado da mesa.
 - **Aumentos** só na própria vez, e o time do último aumento aceito não pede de novo. Responde só o adversário seguinte a quem pediu; aumentar na resposta aceita o anterior. Correr dá o valor de antes do pedido.
@@ -42,10 +42,10 @@ Na mão especial não há truco; decide o primeiro do time a partir do "mão", v
 
 - **Cartas** (`card-view.tsx`): desenhadas por código, sem imagens; naipes em pixels, tudo em `cqw` da própria carta, borda dourada na manilha.
 - **TV** (`host*.tsx`): mesa em elipse, medidas em `em` pela altura da tela; variante sempre visível à esquerda; vira e manilha (ou as 4 fixas) à direita. Time A azul, Time B laranja, sempre com o nome.
-- **Celular** (`controller*.tsx`, em pé obrigatório): cartas viradas; segurar espia, arrastar para cima joga (ou tocar e "Jogar"). Gesto e vibração em `controller-logic.ts`.
+- **Celular** (`controller*.tsx`, em pé obrigatório): cartas sempre abertas, as próprias e as dos parceiros na mão de 11/10 (decisão do usuário: não é preciso segurar para ver; só o 11 a 11 fica virado); arrastar para cima joga (ou tocar e "Jogar"). Gesto e vibração em `controller-logic.ts`.
 - **Sons** (`sounds.ts`, `use-game-sounds.ts`, só na TV): 18 MP3 em `apps/web/public/truco/sons/`, da ElevenLabs: 9 efeitos e 9 falas da voz "Brian". `volume` e `offset` medidos nos arquivos. `LAND` e `RESULT` acompanham as animações `tr-fly` e `tr-rise`. O tutorial usa os sons sintetizados.
 - **Ícone do lobby** provisório, desenhado por código (`apps/web/public/truco/hub-icon.webp`).
 
 ## Testes
 
-`deck`, `rules`, `server` (reconexão, ausência, pausa, vazamento de cartas), `bot`, `simulate` (partidas inteiras nas duas variantes com 2, 4 e 6), `sounds`, `host-logic`, `controller-logic`. Conferido no Chrome com sala real: Paulista 2x2 (3 pessoas e um bot), Mineiro 1x1 até a revanche e Mineiro 3x3. **Falta jogar com gente, ouvir os sons na TV e ver em celulares reais** (toque e vibração).
+`deck`, `rules`, `server` (reconexão, ausência, pausa, vazamento de cartas), `bot`, `simulate` (partidas inteiras nas duas variantes e nos dois baralhos, com 4 e 6), `sounds`, `host-logic`, `controller-logic`. Conferido no Chrome com sala real: Paulista 2x2 (3 pessoas e um bot), Mineiro 1x1 (modo que não existe mais) até a revanche e Mineiro 3x3. **Falta jogar com gente, ouvir os sons na TV e ver em celulares reais** (toque e vibração).

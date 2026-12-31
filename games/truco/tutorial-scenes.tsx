@@ -113,9 +113,8 @@ export function TricksStage({ beat }: StageProps) {
   );
 }
 
-/** Hold to peek, drag up to play. */
+/** My cards on the phone: drag one up to play. */
 export function HandStage({ beat }: StageProps) {
-  const peek = beat === 1 || beat === 2;
   const dragging = beat >= 2;
   const played = beat >= 3;
   const hand = [card("4", "clubs"), card("A", "hearts"), card("7", "spades")];
@@ -128,7 +127,7 @@ export function HandStage({ beat }: StageProps) {
             const y = chosen && played ? -20 : chosen && dragging ? 46 : 74;
             return (
               <Actor key={c.id} x={20 + i * 30} y={y} z={chosen ? 2 : 1}>
-                <CardView card={peek || (chosen && dragging) ? c : null} width="27cqw" />
+                <CardView card={c} width="27cqw" />
               </Actor>
             );
           })}
@@ -139,7 +138,7 @@ export function HandStage({ beat }: StageProps) {
         <CardView card={card("A", "hearts")} width="12cqw" />
       </Actor>
       <Actor x={72} y={72} show={beat === 1} ease="pop" className="text-[2em]">
-        <Tag>Segure para espiar</Tag>
+        <Tag>Escolha a carta</Tag>
       </Actor>
       <Actor x={72} y={72} show={beat === 2} ease="pop" className="text-[2em]">
         <Tag>Arraste para cima</Tag>

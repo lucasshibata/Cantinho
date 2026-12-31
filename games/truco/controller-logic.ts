@@ -4,8 +4,7 @@ import { VARIANT_RULES } from "./constants";
 
 /** How far up (px) a card has to be dragged to be played. */
 export const PLAY_DRAG_PX = 70;
-/** A press longer than this is a peek, not a tap that selects. */
-export const TAP_MAX_MS = 450;
+/** Moved less than this: a tap that selects, not a drag. */
 export const TAP_MAX_PX = 10;
 
 /** Released here: does the card go to the table? Mostly upwards and far enough. */
@@ -13,8 +12,8 @@ export function isPlayDrag(dx: number, dy: number): boolean {
   return -dy >= PLAY_DRAG_PX && -dy >= Math.abs(dx) * 0.6;
 }
 
-export function isTap(dx: number, dy: number, heldMs: number): boolean {
-  return Math.hypot(dx, dy) <= TAP_MAX_PX && heldMs <= TAP_MAX_MS;
+export function isTap(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) <= TAP_MAX_PX;
 }
 
 export type ActionPanel = "decide" | "answer" | "suggest" | "turn" | "none";

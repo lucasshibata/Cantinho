@@ -7,16 +7,21 @@ import {
 import { describe, expect, it } from "vitest";
 import { TARGET } from "./constants";
 import game from "./server";
-import type { GameEvent, Variant } from "./types";
+import { buildDeck } from "./deck";
+import { DECKS, VARIANTS, type GameEvent } from "./types";
 
 const table = (n: number) => Array.from({ length: n }, (_, i) => makeBot(`bot${i}`));
 
-describe.each(["paulista", "mineiro"] as Variant[])("partidas só com bots: %s", (variant) => {
-  it.each([2, 4, 6])("com %i jogadores", (n) => {
+const MODES = VARIANTS.flatMap((variant) => DECKS.map((deck) => ({ variant, deck })));
+
+describe.each(MODES)("partidas só com bots: $variant, $deck", ({ variant, deck }) => {
+  const inDeck = new Set(buildDeck({ variant, deck }).map((c) => c.id));
+
+  it.each([4, 6])("com %i jogadores", (n) => {
     const seen = new Set<string>();
     for (const seed of [1, 2, 3, 4, 5]) {
       const room = createTestRoom(game, table(n), { seed });
-      room.state.options.variant = variant;
+      Object.assign(room.state.options, { variant, deck });
       let last = "";
       simulateWithBots(game, room, {
         maxMs: 3_600_000,
@@ -36,6 +41,7 @@ describe.each(["paulista", "mineiro"] as Variant[])("partidas só com bots: %s",
           );
           const all = [...held, ...shown, ...(s.vira ? [s.vira.id] : [])];
           expect(new Set(all).size).toBe(all.length);
+          expect(all.every((id) => inDeck.has(id))).toBe(true);
           if (s.phase === "playing") expect(s.tricks.length).toBeLessThanOrEqual(3);
         },
       });

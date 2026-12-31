@@ -12,7 +12,7 @@ const tutorial: GameTutorial = {
     {
       id: "order",
       title: "Quem ganha de quem",
-      caption: "Da mais fraca para a mais forte. Acima de todas ficam as manilhas.",
+      caption: "Manilhas ganham de todas. No baralho vazio saem o 4, o 5, o 6 e o 7 que não são manilha.",
       beats: [0, 500, 1800, 3200, 4600],
       durationMs: 7500,
       Stage: OrderStage,
@@ -51,7 +51,7 @@ const tutorial: GameTutorial = {
     {
       id: "hand",
       title: "Suas cartas, só no celular",
-      caption: "Segure para espiar, solte para esconder. Arraste para cima para jogar.",
+      caption: "Só você vê a sua mão. Arraste uma carta para cima para jogar.",
       beats: [0, 900, 2700, 4300],
       durationMs: 7500,
       Stage: HandStage,
@@ -83,7 +83,7 @@ const tutorial: GameTutorial = {
     },
   ],
   controls: [
-    { icon: <Icon name="eye" />, label: "Segure o dedo nas cartas", detail: "Elas aparecem enquanto segura. Soltou, escondeu." },
+    { icon: <Icon name="eye" />, label: "Suas cartas ficam aqui", detail: "Só você vê. Não mostre para os adversários." },
     { icon: <Icon name="hand" />, label: "Arraste a carta para cima", detail: "Ou toque nela e depois em Jogar." },
     { icon: <Icon name="lock" />, label: "Ligue Encoberta", detail: "Da 2ª vaza em diante. A carta não vale nada." },
     { icon: <Icon name="zap" />, label: "Toque em Truco!", detail: "Na sua vez. Depois vêm Seis, Nove e Doze." },
