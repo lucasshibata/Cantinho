@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2026-12-31, Entrada na sala: link de sala que não existe mais volta para a tela inicial.** Depois de uma queda do servidor, o celular ficava na tela de entrar com o código de uma sala morta. Agora `/j/<codigo>` confere o código ao abrir (e ao voltar para a tela) e, se a sala não existir, vai para a tela inicial. Pedido do usuário.
+
 - **2026-12-31, Última Sirene: níveis por zumbi, armadilhas e mapa mais claro.** Cada zumbi eliminado dá 1 nível, e a dificuldade muda por cor (amarelo no 6, laranja no 15, vermelho no 28). Três itens novos de armadilha (urso, arame, mina), que só ferem zumbis que passam por cima. Na TV, as placas de entrada e saída foram para fora do mapa, centralizadas; as peças têm um tamanho só; e o lugar da missão ganhou contorno e um selo grande na parede. No celular, a escolha da arma não abre e fecha mais. Pedido do usuário. A arte das armadilhas e do ônibus veio de uma folha do usuário, já recortada e apagada. **Falta jogar com gente.**
 
 - **2026-12-31, Última Sirene: preparação sem barra de rolagem na TV.** O objetivo da missão saiu de baixo do mapa para um quadro menor à direita, e o mapa e os sobreviventes encolhem em janela baixa. Pedido do usuário.

@@ -18,7 +18,7 @@ import { ControllerLobby } from "./controller-lobby";
 import { ControllerScoreboard } from "./controller-scoreboard";
 import { ControllerTutorial } from "./controller-tutorial";
 import { FullscreenButton } from "./fullscreen-button";
-import { JoinForm } from "./join-form";
+import { JoinGate } from "./join-gate";
 import { LeaveButton } from "./leave-button";
 import { RotatePrompt } from "./rotate-prompt";
 
@@ -121,8 +121,8 @@ export function ControllerRoom({ code }: { code: string }) {
         </MessageScreen>
       );
     }
-    // no_session: nothing to restore, show the join form.
-    return session ? <JoinForm code={code} session={session} /> : null;
+    // no_session: nothing to restore, show the join form if the room still exists.
+    return session ? <JoinGate code={code} session={session} /> : null;
   }
 
   const me = snapshot?.players.find((player) => player.id === snapshot.you);

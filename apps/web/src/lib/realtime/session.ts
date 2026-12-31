@@ -381,9 +381,10 @@ export class RoomSession<S extends Snapshot> {
       }
       // On a fresh page load, a server that answers "no such seat" means there is nothing to restore.
       if (mode === "restore" && serverRejections >= 3) break;
-      // Woke up after the host closed the room: there is nothing to wait for.
-      if (mode === "drop" && serverRejections > 0 && (await checkRoom(this.code)) === "missing") {
-        if (!this.terminal && run === this.run) this.finish("room_closing");
+      // The room is gone (closed by the host, or the server restarted): there is nothing to wait for.
+      if (serverRejections > 0 && (await checkRoom(this.code)) === "missing") {
+        if (!this.terminal && run === this.run)
+          this.finish(mode === "drop" ? "room_closing" : "no_session");
         return;
       }
       if (Date.now() >= deadline) break;
