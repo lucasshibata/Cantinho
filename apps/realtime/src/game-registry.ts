@@ -6,6 +6,7 @@ import bingo from "@party-games/game-bingo/server";
 import tijolinhos from "@party-games/game-tijolinhos/server";
 import elementalCards from "@party-games/game-elemental-cards/server";
 import lastOne from "@party-games/game-last-one/server";
+import andarilhos from "@party-games/game-andarilhos/server";
 import portoSino from "@party-games/game-porto-sino/server";
 import magnatas from "@party-games/game-magnatas/server";
 import mostLikely from "@party-games/game-most-likely/server";
@@ -25,4 +26,4 @@ import ventania from "@party-games/game-ventania/server";
  */
 
 /** Every game available in lobbies. Add new games here. */
-export const games: AnyGame[] = [elementalCards, mostLikely, symbolMatch, dungeonBrawl, dobradinha, caleidoscopio, reiDasLendas, bingo, tijolinhos, trivia, ventania, lastOne, rotaEstelar, magnatas, ultimaSirene, truco, poker, portoSino];
+export const games: AnyGame[] = [elementalCards, mostLikely, symbolMatch, dungeonBrawl, dobradinha, caleidoscopio, reiDasLendas, bingo, tijolinhos, trivia, ventania, lastOne, rotaEstelar, magnatas, ultimaSirene, truco, poker, portoSino, andarilhos];

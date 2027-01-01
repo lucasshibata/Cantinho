@@ -44,6 +44,7 @@ const GAME_NAMES: Readonly<Record<string, string>> = {
   poker: "Poker",
   truco: "Truco",
   "porto-sino": "Porto Sino",
+  andarilhos: "Andarilhos",
   "rota-estelar": "Rota Estelar",
 };
 

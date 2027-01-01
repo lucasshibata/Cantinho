@@ -7,6 +7,7 @@ import elementalCards from "@party-games/game-elemental-cards/server";
 import symbolMatch from "@party-games/game-symbol-match/server";
 import dobradinha from "@party-games/game-dobradinha/server";
 import caleidoscopio from "@party-games/game-caleidoscopio/server";
+import andarilhos from "@party-games/game-andarilhos/server";
 import portoSino from "@party-games/game-porto-sino/server";
 import tijolinhos from "@party-games/game-tijolinhos/server";
 import bingo from "@party-games/game-bingo/server";
@@ -40,6 +41,7 @@ const servers: readonly AnyGame[] = [
   poker,
   truco,
   portoSino,
+  andarilhos,
   rotaEstelar,
 ];
 

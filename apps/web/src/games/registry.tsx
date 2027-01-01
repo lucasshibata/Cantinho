@@ -139,6 +139,13 @@ const gameRegistry: Record<string, GameComponents> = {
       dynamic(() => import("@party-games/game-poker/controller"), { ssr: false }),
     ),
   },
+  andarilhos: {
+    orientation: "portrait",
+    Host: widenHost(dynamic(() => import("@party-games/game-andarilhos/host"), { ssr: false })),
+    Controller: widenController(
+      dynamic(() => import("@party-games/game-andarilhos/controller"), { ssr: false }),
+    ),
+  },
   "porto-sino": {
     orientation: "portrait",
     Host: widenHost(dynamic(() => import("@party-games/game-porto-sino/host"), { ssr: false })),
