@@ -230,7 +230,7 @@ export function eventText(
         : `Batem na ${doorName(e.door)}: -${e.damage}`;
     case "zombie_card": {
       if (e.reason === "house")
-        return `${nameOf(e.playerId ?? "")} abriu ${houseOf(e.place)}: ${zombieCount(e.zombies)}`;
+        return `${nameOf(e.playerId ?? "")} abriu ${houseOf(e.place)}: ${zombieCount(e.zombies)} ${atPlace(e.place)}`;
       const total = Object.values(e.zombies).reduce((sum, n) => sum + n, 0);
       const by = `pela entrada ${entranceLetter(entrances, e.place)}`;
       if (total === 0) return `Não chegou ninguém ${by}`;
@@ -283,11 +283,14 @@ export function drawCaption(
   if (e.type === "event")
     return { title: "Evento da rodada", detail: null };
   const who = zombieCount(e.zombies);
+  // One card per room: the words say which.
+  if (e.reason === "house")
+    return {
+      title: `${nameOf(e.playerId ?? "")} abriu ${houseOf(e.place)}`,
+      detail: `${placeOf(e.place).name}: ${who}`,
+    };
   return {
-    title:
-      e.reason === "house"
-        ? `${nameOf(e.playerId ?? "")} abriu ${houseOf(e.place)}`
-        : `Entrada ${entranceLetter(entrances, e.place)}`,
+    title: `Entrada ${entranceLetter(entrances, e.place)}`,
     detail: who === "ninguém" ? "Ninguém!" : who,
   };
 }
@@ -579,6 +582,19 @@ export function beforeCards(view: HostView, waiting: readonly CardDraw[]): HostV
   return {
     ...view,
     zombies: zombies.slice(0, zombies.length - count),
+    log: view.log.filter((e) => !seqs.has(e.seq)),
+  };
+}
+
+/** The view without the rooms of a house whose card is still in the queue: each one is told by its card. */
+export function beforeRooms(view: HostView, queue: readonly LogEntry[]): HostView {
+  const waiting = queue.flatMap((e) => (e.type === "zombie_card" ? [e] : []));
+  if (waiting.length === 0) return view;
+  const rooms = new Set(waiting.map((e) => e.place));
+  const seqs = new Set(waiting.map((e) => e.seq));
+  return {
+    ...view,
+    zombies: view.zombies.filter((z) => !rooms.has(z.place)),
     log: view.log.filter((e) => !seqs.has(e.seq)),
   };
 }

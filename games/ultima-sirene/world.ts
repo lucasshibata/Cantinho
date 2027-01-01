@@ -21,7 +21,7 @@ import {
   type ZombieCardId,
   type ZombieKind,
 } from "./constants";
-import { placeOf, type BuildingId, type PlaceId } from "./map";
+import { placeOf, roomsOf, type BuildingId, type PlaceId } from "./map";
 import type { GameEvent, Item, Result, State, Survivor, Trap, Zombie } from "./types";
 
 export interface Ctx {
@@ -196,13 +196,17 @@ export function playCard(
   log(state, { type: "zombie_card", reason, playerId, place, card, danger, zombies });
 }
 
-/** The first time somebody opens or enters a house, a card says who is inside. Nothing outdoors. */
+/**
+ * The first time somebody opens or enters a house, a card for each room says who is inside: first the
+ * room of the door, then the others. Nothing outdoors.
+ */
 export function reveal(state: State, ctx: Ctx, playerId: string, place: PlaceId): void {
   const building: BuildingId | null = buildingOf(place);
   const at = building ? state.unexplored.indexOf(building) : -1;
-  if (at < 0) return;
+  if (!building || at < 0) return;
   state.unexplored.splice(at, 1);
-  playCard(state, drawZombieCard(state, ctx), "house", playerId, place);
+  const others = roomsOf(state.layout, building).filter((room) => room !== place);
+  for (const room of [place, ...others]) playCard(state, drawZombieCard(state, ctx), "house", playerId, room);
 }
 
 export const itemOf = (survivor: Survivor, itemId: number): Item | undefined =>

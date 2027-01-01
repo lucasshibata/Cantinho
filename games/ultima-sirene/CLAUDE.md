@@ -23,7 +23,7 @@ O jogo nasceu de um documento do usuário, com 7 etapas, todas feitas. O arquivo
 - **Armadilhas (2026-12-31)** (`TRAPS`, 2 cartas de cada no monte de itens): arma-se no local onde se está, por 1 de energia e sem barulho, uma por local. Só ferem **zumbis que andam até ali** (não quem já estava, nem quem chega por carta), nunca sobreviventes. Urso: 3 de dano no primeiro; Arame: 1 de dano nos 4 próximos, em qualquer rodada; Mina: 2 de dano em todos os que entrarem na mesma rodada. Os níveis vão para quem armou. A carta sai da mão para `state.traps` e, gasta, vai para o descarte.
 - **Vitória:** missão cumprida (`progress.escape`) e todos os que estão de pé na saída. **Sem limite de rodadas:** só se perde com todos caídos (e, no Último Ônibus, com menos da metade viva).
 - **Zumbis vêm de um monte de cartas** (`ZOMBIE_CARDS`, 26): cada grupo que chega vira uma carta, e a carta diz o que vem em cada nível. O Colosso é uma carta à parte, posta no topo na rodada 8.
-- **Casa fechada é surpresa** (`state.unexplored`, "?" no mapa): na primeira vez que alguém abre uma porta do prédio (ou entra por uma porta derrubada), vira-se uma carta de zumbi para o cômodo daquela porta. Não há mais zumbis adormecidos.
+- **Casa fechada é surpresa** (`state.unexplored`, "?" no mapa): na primeira vez que alguém abre uma porta do prédio (ou entra por uma porta derrubada), vira-se **uma carta de zumbi para cada cômodo** (2 ou 3), primeiro a do cômodo daquela porta (`reveal`). A TV mostra uma por vez, e os zumbis de cada cômodo só aparecem no mapa com a carta dele (`beforeRooms`). Não há mais zumbis adormecidos.
 - **Itens também vêm de um monte só** (`ITEM_DECK`, 50), para qualquer prédio: cada busca tira uma carta. **Vasculha-se quantas vezes a energia deixar, mas cada lugar uma vez só por pessoa, na partida toda** (`Survivor.searched`); os outros ainda podem vasculhar o mesmo lugar e achar itens. O que é gasto vai para o descarte, que é embaralhado quando o monte acaba.
 - **Dados em 3D** (`packages/dice`) em toda rolagem: ordem dos turnos e ataques, na TV e no celular.
 - **Horda mais leve no começo:** com o grupo no azul e no amarelo, as cartas de zumbi trazem pouca gente (veja "Equilíbrio").
@@ -47,7 +47,7 @@ O jogo nasceu de um documento do usuário, com 7 etapas, todas feitas. O arquivo
 - **Mapa (`MAPS`) = arrumação dos blocos** mais entradas e carros. As ruas saem sozinhas da grade (`streetsOf`): `s<coluna>-<linha>`, em meios blocos; as duas pares = cruzamento, uma ímpar = trecho. Medidas em blocos (1 = lado de um bloco).
 - `Block.barriers` fecha um lado ao ar livre (a grade embaixo do posto), para não haver dois caminhos no mesmo lado. `wayTo` dá as direções até um local (o celular usa no lugar do nome da rua).
 - **Nunca suponha onde fica um local.** `buildLayout` calcula tudo pela geometria: vizinhos ao ar livre são os retângulos que se encostam; cômodos se ligam por `openings` (vão livre) e à rua por `doors` (nos vãos das paredes da arte). A ordem que desempata é a de `layout.places` (de cima para baixo, da esquerda para a direita).
-- O **prédio** (`placeOf(x).building`) reúne cômodos: abrir qualquer porta revela o prédio (uma carta só). Vasculhar olha só os zumbis do cômodo.
+- O **prédio** (`placeOf(x).building`) reúne cômodos: abrir qualquer porta revela o prédio inteiro (uma carta por cômodo). Vasculhar olha só os zumbis do cômodo.
 - Diferente do documento (que tem 15 locais): a Farmácia virou o Hospital, e as peças de antena ficam no Depósito, na Carceragem e na Oficina do Posto. Instala-se no Estúdio da Rádio.
 - Mapa novo: escolha os blocos, as entradas e os carros e confira com `map.test.ts` (sem buracos nem sobreposição, portas com saída, um vizinho por lado, tudo alcançável). Bloco novo no jogo: meça na imagem onde ficam cômodos e portas.
 
@@ -157,3 +157,5 @@ Conferido no Chrome em 2026-12-31, com situações montadas: placas, peças sozi
 | 6 | 27,6 → 12,9 | 39,7 → 21,1 | 26 → 38 |
 
 **Depois das etapas 5 a 7 (2026-12-30):** a Determinação deixou o Normal mais fácil: só com bots, a Sinal de Rádio foi vencida em todas as partidas (60 com 2 jogadores, 48 com 4, 32 com 6), e as outras duas em quase todas (4 a 6 partidas por caso). No Difícil, com 4 jogadores, 23 de 25. Se ficar fácil demais, o primeiro número a mexer é `GROUPS_BY_PLAYERS`.
+
+**Uma carta por cômodo (2027-01-01), 24 partidas só com bots no Normal, antes → agora:** vitórias com 2 jogadores 24 → 21, com 4 24 → 23, com 6 24 → 24; mortos por partida com 4 jogadores 0,04 → 0,33.

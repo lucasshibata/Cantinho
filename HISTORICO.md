@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2027-01-01, Última Sirene: uma carta de zumbi por cômodo.** Abrir um prédio virava uma carta só, para o cômodo da porta; agora vira uma para cada cômodo, uma por vez na TV e no celular de quem abriu, e os textos dizem qual. Ficou um pouco mais difícil (medição no `CLAUDE.md` do jogo). Pedido do usuário. **Falta ver na TV.**
+
 - **2027-01-01, Celular do VIP: voltar ao lobby.** O VIP só podia voltar ao lobby pelo placar; agora também no tutorial e durante a partida, com confirmação. O servidor já aceitava. Pedido do usuário. **Falta ver em celulares reais.**
 
 - **2027-01-01, Celular: voltar pede confirmação.** O botão ou gesto de voltar levava direto à tela inicial, sem querer. Agora, dentro da sala, abre um aviso com "Continuar na sala" e "Sair da sala". Pedido do usuário. **Falta testar em celulares reais (Android e iPhone).**

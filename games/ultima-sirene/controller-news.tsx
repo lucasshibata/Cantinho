@@ -12,6 +12,7 @@ import {
   type NewsEntry,
 } from "./controller-logic";
 import type { PanelProps } from "./controller-props";
+import { atPlace } from "./host-logic";
 import type { Layout } from "./map";
 import { Action, BIG_CARD, CardOverlay } from "./controller-ui";
 
@@ -28,8 +29,8 @@ function Drawn({ entry, onClose }: { entry: FoundEntry | HouseEntry; onClose(): 
   const text = found
     ? kind && ITEMS[kind].name
     : zombieCount(entry.zombies)
-      ? `Dentro da casa: ${zombieCount(entry.zombies)}.`
-      : "Não havia ninguém dentro.";
+      ? `${zombieCount(entry.zombies)} ${atPlace(entry.place)}.`
+      : `Ninguém ${atPlace(entry.place)}.`;
   return (
     <CardOverlay
       label={title}

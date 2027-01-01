@@ -226,9 +226,12 @@ function trapInput(state: State, s: Survivor, actions: Actions): Input | null {
   return state.zombies.some((z) => (away.get(z.place) ?? Infinity) <= TRAP_RANGE) ? { type: "use", item: trap.item } : null;
 }
 
-/** A card just drawn is still being shown on the TV. */
-const showingCard = (state: State): boolean =>
-  state.log.slice(-3).some((e) => e.type === "zombie_card" || e.type === "event" || e.type === "searched");
+/** How many cards just drawn are still to be shown on the TV: a house has one per room, one after the other. */
+function cardsShowing(state: State): number {
+  const rooms = state.log.length - 1 - state.log.findLastIndex((e) => e.type !== "zombie_card" || e.reason !== "house");
+  if (rooms > 0) return rooms;
+  return state.log.slice(-3).some((e) => e.type === "zombie_card" || e.type === "event" || e.type === "searched") ? 1 : 0;
+}
 
 export function decideBot(state: State, ctx: Ctx, botId: string): BotPlan<Input> | null {
   const survivor = survivorOf(state, botId);
@@ -236,5 +239,5 @@ export function decideBot(state: State, ctx: Ctx, botId: string): BotPlan<Input>
   if (!survivor || !input) return null;
   const key = `${botId}:${state.stepSeq}:${survivor.energy}:${JSON.stringify(input)}`;
   const reaction = between(DELAY.min, DELAY.max, rollOnce(state, key, ctx.random));
-  return { input, key, delayMs: reaction + Math.max(showingCard(state) ? CARD_SHOW_MS : 0, state.diceUntil - ctx.now) };
+  return { input, key, delayMs: reaction + Math.max(cardsShowing(state) * CARD_SHOW_MS, state.diceUntil - ctx.now) };
 }

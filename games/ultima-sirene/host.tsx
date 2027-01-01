@@ -9,7 +9,7 @@ import { CardBack } from "./cards";
 import { CARD_SHOW_MS } from "./constants";
 import { CardDraws } from "./host-draw";
 import { Final } from "./host-final";
-import { arrivalCards, beforeCards, enqueue, isCardDraw, noticeDuration } from "./host-logic";
+import { arrivalCards, beforeCards, beforeRooms, enqueue, isCardDraw, noticeDuration } from "./host-logic";
 import { Notice } from "./host-notice";
 import { Determination } from "./host-determination";
 import { SidePanel } from "./host-panel";
@@ -117,6 +117,8 @@ function useAnimations(view: HostView) {
     arrival,
     arrivalCount: { index, total: cards.length },
     waiting: cards.slice(index + 1),
+    // In the horde the zombies walk: everybody has to be on the map.
+    rooms: view.phase === "survivors" ? queue.slice(1) : [],
   };
 }
 
@@ -151,7 +153,7 @@ export default function UltimaSireneHost({
   sendInput,
 }: HostViewProps<HostView, Input>) {
   usePreloadArt("tv");
-  const { notice, horde, arrival, arrivalCount, waiting } = useAnimations(view);
+  const { notice, horde, arrival, arrivalCount, waiting, rooms } = useAnimations(view);
   useLoopClip(AMBIENCE, view.phase !== "setup" && view.phase !== "final");
 
   const rolling = useRollingAttack(view);
@@ -161,7 +163,7 @@ export default function UltimaSireneHost({
   if (view.phase === "order") return <Order view={view} players={players} />;
   if (view.phase === "final") return <Final view={view} players={players} />;
 
-  const seen = beforeCards(held, waiting);
+  const seen = beforeRooms(beforeCards(held, waiting), rooms);
   const tall = isTall(layoutOf(view));
   return (
     <div className="flex h-[calc(100dvh-9.25rem)] min-h-0 items-stretch gap-[1rem] text-white">

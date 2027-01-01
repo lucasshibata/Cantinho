@@ -7,6 +7,7 @@ import {
   enqueue,
   eventText,
   beforeCards,
+  beforeRooms,
   gateMark,
   isCardDraw,
   isNotice,
@@ -217,6 +218,15 @@ describe("beforeCards", () => {
     expect(seen.log).toEqual([shown]);
     expect(beforeCards(view, [])).toBe(view);
   });
+  it("hides the rooms of a house whose card is still in the queue", () => {
+    const waiting = { ...zombieCard({ walker: 1 }, "house", "cells"), seq: 2 };
+    const view = {
+      zombies: [zombie(1, "walker"), zombie(2, "walker", { place: "cells" })],
+      log: [waiting],
+    } as unknown as HostView;
+    expect(beforeRooms(view, [waiting])).toMatchObject({ zombies: [{ id: 1 }], log: [] });
+    expect(beforeRooms(view, [])).toBe(view);
+  });
 });
 
 const { entrances } = MAPS.grid;
@@ -279,7 +289,7 @@ describe("cards", () => {
       "Ana vasculhou o Mercado e achou Faca e Taco",
     );
     expect(eventText(zombieCard({ walker: 2 }, "house", "cells"), nameOf, entrances)).toBe(
-      "Ana abriu a Delegacia: 2 Errantes",
+      "Ana abriu a Delegacia: 2 Errantes na Carceragem",
     );
     expect(
       eventText({ seq: 1, type: "decoy", playerId: "p", place: "s8-3" }, nameOf, entrances),
@@ -292,7 +302,7 @@ describe("cards", () => {
     });
     expect(drawCaption(zombieCard({}, "house", "cells"), nameOf, entrances)).toEqual({
       title: "Ana abriu a Delegacia",
-      detail: "Ninguém!",
+      detail: "Carceragem: ninguém",
     });
     expect(drawCaption(zombieCard({ walker: 1 }), nameOf, entrances).title).toBe("Entrada C");
   });

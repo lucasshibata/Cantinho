@@ -491,6 +491,10 @@ export const MISSIONS: Readonly<Record<MissionId, Mission>> = {
 };
 export const MISSION_IDS = Object.keys(MISSIONS) as MissionId[];
 
+/** The rooms of a building, in the order of the places of the map. */
+export const roomsOf = (layout: Layout, building: BuildingId): PlaceId[] =>
+  layout.places.filter((place) => placeOf(place).building === building);
+
 /** The buildings of a map, in the order of its places. */
 export const buildingsOf = (layout: Layout): BuildingId[] => [
   ...new Set(layout.places.flatMap((place) => placeOf(place).building ?? [])),

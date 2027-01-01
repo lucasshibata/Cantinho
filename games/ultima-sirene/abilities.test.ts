@@ -170,11 +170,11 @@ describe("pile of items", () => {
 describe("pile of zombies and houses", () => {
   const total = Object.values(ZOMBIE_CARDS).reduce((sum, c) => sum + c.copies, 0);
 
-  it("draws one card the first time a house is opened, after telling about the door", () => {
+  it("draws one card per room the first time a house is opened, the room of the door first", () => {
     const t = new Table(2).start().put("a", CENTER);
     t.state.groups = [];
-    t.cards("pair").do("a", { type: "open", door: t.door(CENTER, "school").id });
-    expect(t.state.log.slice(-2)).toMatchObject([
+    t.cards("pair", "silence").do("a", { type: "open", door: t.door(CENTER, "school").id });
+    expect(t.state.log.slice(-3)).toMatchObject([
       { type: "door" },
       {
         type: "zombie_card",
@@ -184,19 +184,24 @@ describe("pile of zombies and houses", () => {
         card: "pair",
         zombies: { walker: 1 },
       },
+      { type: "zombie_card", reason: "house", place: "classroom", card: "silence", zombies: {} },
     ]);
+    expect(t.state.zombies.map((z) => z.place)).toEqual(["school"]);
     expect(t.host().unexplored).not.toContain("school");
     t.state.zombies = [];
     t.do("a", { type: "close", door: t.door(CENTER, "school").id });
     t.do("a", { type: "open", door: t.door(CENTER, "school").id });
-    expect(t.events("zombie_card")).toHaveLength(1);
+    expect(t.events("zombie_card")).toHaveLength(2);
   });
 
   it("tells about an empty house too", () => {
     const t = new Table(2).start().put("a", CENTER);
-    t.cards("silence").do("a", { type: "open", door: t.door(CENTER, "school").id });
+    t.cards("silence", "silence").do("a", { type: "open", door: t.door(CENTER, "school").id });
     expect(t.state.zombies).toEqual([]);
-    expect(t.events("zombie_card")).toMatchObject([{ card: "silence", zombies: {} }]);
+    expect(t.events("zombie_card")).toMatchObject([
+      { card: "silence", zombies: {} },
+      { card: "silence", zombies: {} },
+    ]);
   });
 
   it("draws when somebody enters by a door the zombies destroyed, not when they destroy it", () => {
@@ -205,10 +210,11 @@ describe("pile of zombies and houses", () => {
     const door = t.door(CENTER, "school");
     Object.assign(door, { state: "destroyed", hp: 0 });
     expect(t.state.unexplored).toContain("school");
-    t.cards("pair").do("a", { type: "move", to: "school" });
-    expect(t.state.log.slice(-2)).toMatchObject([
+    t.cards("pair", "pair").do("a", { type: "move", to: "school" });
+    expect(t.state.log.slice(-3)).toMatchObject([
       { type: "moved" },
       { type: "zombie_card", reason: "house", place: "school", zombies: { walker: 1 } },
+      { type: "zombie_card", reason: "house", place: "classroom", zombies: { walker: 1 } },
     ]);
   });
 
@@ -216,7 +222,7 @@ describe("pile of zombies and houses", () => {
     const t = new Table(2).start().put("a", CENTER);
     t.state.zombieDiscard = t.state.zombieDeck.splice(0);
     t.do("a", { type: "open", door: t.door(CENTER, "school").id });
-    expect(t.state.zombieDeck).toHaveLength(total - 1);
-    expect(t.state.zombieDiscard).toHaveLength(1);
+    expect(t.state.zombieDeck).toHaveLength(total - 2);
+    expect(t.state.zombieDiscard).toHaveLength(2);
   });
 });

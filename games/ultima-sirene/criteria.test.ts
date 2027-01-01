@@ -165,7 +165,7 @@ describe("section 15", () => {
     const t = new Table().start();
     expect(t.state.zombies).toEqual([]);
     t.state.groups = [];
-    t.cards("pair")
+    t.cards("pair", "silence")
       .put("a", MILL)
       .do("a", { type: "open", door: t.door(MILL, "police").id });
     expect(t.state.zombies.map((z) => [z.kind, z.place])).toEqual([["walker", "police"]]);

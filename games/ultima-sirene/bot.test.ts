@@ -76,6 +76,18 @@ describe("bots", () => {
     const after = decideBot(t.state, t.ctx(), "b")!;
     expect(after.key).toBe(plain.key);
     expect(after.delayMs).toBe(plain.delayMs + CARD_SHOW_MS);
+    for (const place of ["school", "classroom"] as const)
+      t.state.log.push({
+        type: "zombie_card",
+        reason: "house",
+        playerId: "a",
+        place,
+        card: "silence",
+        danger: 1,
+        zombies: {},
+        seq: ++t.state.logSeq,
+      });
+    expect(decideBot(t.state, t.ctx(), "b")!.delayMs).toBe(plain.delayMs + 2 * CARD_SHOW_MS);
   });
 
   it("never shoot where a friend may be hit", () => {
