@@ -1,11 +1,13 @@
 "use client";
 
 import { Icon, cn } from "@party-games/ui";
+import { ART, frame } from "./art";
 import { statusText } from "./controller-logic";
+import { Glyph } from "./look";
 import { useCountdown } from "./turn-clock";
 import type { PlayerView } from "./types";
 
-const SQUARE = "grid size-11 shrink-0 place-items-center rounded-xl bg-ink-3 text-2xl";
+const SQUARE = "grid size-11 shrink-0 place-items-center text-2xl";
 
 export function Header({
   view,
@@ -28,15 +30,15 @@ export function Header({
       </p>
       {seconds !== null && (
         <span className={cn("shrink-0 text-2xl tabular-nums", seconds <= 5 ? "text-rose-400" : "text-pop-yellow")}>
-          <Icon name="timer" label="Tempo" /> {seconds}
+          <Glyph src={ART.hourglass} label="Tempo" /> {seconds}
         </span>
       )}
-      <button type="button" aria-label="Como jogar" onClick={onHelp} className={SQUARE}>
+      <button type="button" aria-label="Como jogar" onClick={onHelp} className={SQUARE} style={frame("dark", "12px")}>
         <Icon name="question" />
       </button>
       {onMenu && (
-        <button type="button" aria-label="Menu do líder" onClick={onMenu} className={SQUARE}>
-          <Icon name="crown" />
+        <button type="button" aria-label="Menu do líder" onClick={onMenu} className={SQUARE} style={frame("dark", "12px")}>
+          <Glyph src={ART.crown} />
         </button>
       )}
     </header>

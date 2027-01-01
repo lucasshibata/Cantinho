@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2027-01-01, Porto Sino: arte.** O usuário gerou 7 folhas (prompts do Claude) e o Claude recortou 69 `.webp` em `apps/web/public/porto-sino/` e ligou tudo na TV, no celular, no tutorial e no seletor de jogos: cartas em duas camadas, botões e painéis com moldura, mesa, cenário do porto e um caranguejo mascote que reage às jogadas. As folhas e o `art-prompts.md` foram apagados, a pedido. Regras não mudaram. Conferido no Chrome com partidas simuladas (TV 1920x1080 e 1280x720, celulares de 320 e 360 px). **Falta ver na TV e em celulares reais.**
+
 - **2027-01-01, Última Sirene: uma carta de zumbi por cômodo.** Abrir um prédio virava uma carta só, para o cômodo da porta; agora vira uma para cada cômodo, uma por vez na TV e no celular de quem abriu, e os textos dizem qual. Ficou um pouco mais difícil (medição no `CLAUDE.md` do jogo). Pedido do usuário. **Falta ver na TV.**
 
 - **2027-01-01, Celular do VIP: voltar ao lobby.** O VIP só podia voltar ao lobby pelo placar; agora também no tutorial e durante a partida, com confirmação. O servidor já aceitava. Pedido do usuário. **Falta ver em celulares reais.**

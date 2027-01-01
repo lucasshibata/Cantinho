@@ -1,6 +1,8 @@
 "use client";
 
 import { cn } from "@party-games/ui";
+import { ART } from "./art";
+import { Picture } from "./look";
 import { useCountdown } from "./turn-clock";
 import type { HostView } from "./types";
 
@@ -13,6 +15,7 @@ export function HostClock({ view, className }: { view: HostView; className?: str
   const late = left <= clock.totalMs / 3;
   return (
     <div className={cn("flex w-full items-center gap-[0.8em]", className)} role="timer" aria-label={`${seconds} segundos`}>
+      <Picture src={ART.hourglass} className="h-[2.4em]" />
       <div className="h-[1.1em] flex-1 overflow-hidden rounded-full bg-black/40">
         <div
           className={cn("h-full rounded-full transition-[width] duration-200 ease-linear", late ? "bg-rose-500" : "bg-pop-yellow")}

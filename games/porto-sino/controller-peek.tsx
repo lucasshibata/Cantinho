@@ -1,4 +1,4 @@
-import { Icon, cn } from "@party-games/ui";
+import { Icon } from "@party-games/ui";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { InfluenceCard } from "./look";
 import { CHARACTER_NAME } from "./text";
@@ -75,7 +75,8 @@ export function PeekCards({
             key={i}
             character={peeking ? card.character : null}
             width={width}
-            className={cn("pointer-events-none", selectedIds.includes(card.id) && "rounded-lg outline outline-4 outline-pop-yellow")}
+            selected={selectedIds.includes(card.id)}
+            className="pointer-events-none"
           />
         ))}
       </button>

@@ -1,7 +1,8 @@
 "use client";
 
-import { Actor, CastFace, Icon, Tag, cn, type CastId, type GameTutorial, type IconName } from "@party-games/ui";
+import { Actor, CastFace, Tag, Icon, type CastId, type GameTutorial } from "@party-games/ui";
 import { Fragment } from "react";
+import { ACTION_ART, ALL_ART, ART, frame } from "./art";
 import {
   AID_GAIN,
   COUP_COST,
@@ -12,7 +13,7 @@ import {
   STRIKE_COST,
   TAX_GAIN,
 } from "./constants";
-import { ACTION_ICON, CHARACTER_ART, CharacterTag, HARBOR, InfluenceCard } from "./look";
+import { CharacterTag, Glyph, InfluenceCard, Picture, TutorialHarbor, TutorialMascot } from "./look";
 import { ACTION_TEXT, CHARACTER_GUIDE, CHARACTER_NAME } from "./text";
 import { CHARACTERS, type ActionKind, type Character } from "./types";
 
@@ -25,7 +26,7 @@ interface StageProps {
 function Coins({ count }: { count: number }) {
   return (
     <Tag>
-      <Icon name="coins" /> {count}
+      <Glyph src={ART.coin} /> {count}
     </Tag>
   );
 }
@@ -37,6 +38,8 @@ function InfluenceStage({ beat }: StageProps) {
   const hand: readonly Character[] = ["treasurer", "guardian"];
   return (
     <>
+      <TutorialHarbor />
+      <TutorialMascot pose={out ? "triste" : beat >= 2 ? "susto" : "acena"} x={90} y={82} size={15} />
       <Actor x={18} y={42} opacity={out ? 0.35 : 1}>
         <CastFace who="ana" size={14} showName className="text-[1.8em]" />
       </Actor>
@@ -64,7 +67,7 @@ function InfluenceStage({ beat }: StageProps) {
       </Actor>
       <Actor x={57} y={88} show={out} ease="pop" className="text-[2.4em]">
         <Tag tone="bad">
-          <Icon name="skull" /> Fora do jogo
+          <Glyph src={ART.skull} /> Fora do jogo
         </Tag>
       </Actor>
     </>
@@ -92,6 +95,7 @@ function TurnStage({ beat }: StageProps) {
   const coup = beat >= 4;
   return (
     <>
+      <TutorialHarbor />
       <Actor x={13} y={24}>
         <CastFace who="ana" size={11} showName className="text-[1.6em]" />
       </Actor>
@@ -106,14 +110,11 @@ function TurnStage({ beat }: StageProps) {
         return (
           <Actor key={kind} x={38 + i * 23} y={28} scale={picked ? 1.1 : 1} opacity={beat === 0 || picked ? 1 : 0.4} ease="pop">
             <div
-              className={cn(
-                "flex w-[21cqw] flex-col items-center gap-[0.6cqw] rounded-[1.4cqw] py-[1.4cqw] ring-[0.4cqw]",
-                picked ? "ring-pop-yellow" : "ring-transparent",
-              )}
-              style={{ background: HARBOR.water }}
+              className="flex w-[21cqw] flex-col items-center gap-[0.6cqw] py-[1.6cqw]"
+              style={frame(picked ? "turn" : "plate", "1.6cqw")}
             >
-              <Icon name={ACTION_ICON[kind]} className="text-[3em]" />
-              <span className="text-[1.6em] leading-none">{ACTION_TEXT[kind].name}</span>
+              <Picture src={ACTION_ART[kind]} className="size-[8cqw]" />
+              <span className="whitespace-nowrap text-[1.45em] leading-none">{ACTION_TEXT[kind].name}</span>
               <span className="text-[1.5em] leading-none text-pop-yellow">{effect}</span>
             </div>
           </Actor>
@@ -140,6 +141,7 @@ function CharactersStage({ beat }: StageProps) {
   const paid = beat >= 4;
   return (
     <>
+      <TutorialHarbor />
       {CHARACTERS.map((character, i) => {
         const guide = CHARACTER_GUIDE[character];
         const dim = bluffing && character !== "treasurer" ? 0.3 : 1;
@@ -174,7 +176,7 @@ function CharactersStage({ beat }: StageProps) {
       </Actor>
       <Actor x={85} y={80} show={paid} delay={300} ease="pop" className="text-[2.4em]">
         <Tag tone="good">
-          +{TAX_GAIN} <Icon name="coins" />
+          +{TAX_GAIN} <Glyph src={ART.coin} />
         </Tag>
       </Actor>
     </>
@@ -229,6 +231,7 @@ function ChallengeStage({ beat }: StageProps) {
   const swapped = beat >= 5;
   return (
     <>
+      <TutorialHarbor />
       <Actor x={50} y={50}>
         <div className="h-[46cqw] w-[0.3cqw] bg-white/20" />
       </Actor>
@@ -278,6 +281,8 @@ function BlockStage({ beat }: StageProps) {
   const hit = beat >= 5;
   return (
     <>
+      <TutorialHarbor />
+      <TutorialMascot pose={hit ? "susto" : caught ? "ri" : doubted ? "acusa" : blocked ? "nervoso" : "desconfia"} x={12} y={82} size={16} />
       <Actor x={12} y={26}>
         <CastFace who="ana" size={11} showName className="text-[1.6em]" />
       </Actor>
@@ -315,11 +320,11 @@ function BlockStage({ beat }: StageProps) {
   );
 }
 
-const control = (name: IconName) => <Icon name={name} />;
+const control = (src: string) => <Glyph src={src} className="text-[1.4em]" />;
 
 const tutorial: GameTutorial = {
   goal: `Blefe e desconfie. Quem perde as ${HAND_SIZE} influências sai, e vence quem sobrar.`,
-  art: Object.values(CHARACTER_ART),
+  art: ALL_ART,
   scenes: [
     {
       id: "influences",
@@ -394,11 +399,11 @@ const tutorial: GameTutorial = {
     },
   ],
   controls: [
-    { icon: control("eye"), label: "Segure para espiar", detail: "Suas cartas ficam escondidas até você segurar." },
-    { icon: control("hand"), label: "Toque numa ação", detail: "Só aparece o que vale agora. Depois escolha o alvo, se precisar." },
-    { icon: control("alert"), label: "Toque em Contestar", detail: "Quando achar que a pessoa está blefando." },
-    { icon: control("armor"), label: "Toque em Bloquear", detail: "Escolha o personagem que você diz ter." },
-    { icon: control("check"), label: "Toque em Deixar passar", detail: "Se o tempo acabar, você passa sozinho." },
+    { icon: control(ART.cardBack), label: "Segure para espiar", detail: "Suas cartas ficam escondidas até você segurar." },
+    { icon: control(ACTION_ART.odd_job), label: "Toque numa ação", detail: "Só aparece o que vale agora. Depois escolha o alvo, se precisar." },
+    { icon: control(ART.challenge), label: "Toque em Contestar", detail: "Quando achar que a pessoa está blefando." },
+    { icon: control(ART.block), label: "Toque em Bloquear", detail: "Escolha o personagem que você diz ter." },
+    { icon: <Icon name="check" />, label: "Toque em Deixar passar", detail: "Se o tempo acabar, você passa sozinho." },
   ],
 };
 

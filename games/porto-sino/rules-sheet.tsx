@@ -2,8 +2,9 @@
 
 import { Icon } from "@party-games/ui";
 import { useEffect, useRef } from "react";
+import { frame } from "./art";
 import { COPIES, FORCED_COUP_COINS, HAND_SIZE } from "./constants";
-import { CharacterTag } from "./look";
+import { ActionGlyph, CharacterTag } from "./look";
 import { ACTION_TEXT, CHARACTER_GUIDE } from "./text";
 import { CHARACTERS } from "./types";
 
@@ -16,7 +17,7 @@ const BASICS = [
   `Com ${FORCED_COUP_COINS} moedas ou mais, o Golpe é obrigatório. Golpe não tem bloqueio nem contestação.`,
 ];
 
-const ITEM = "rounded-xl bg-ink-3 px-3 py-2";
+const ITEM = "rounded-xl bg-[#123a55] px-3 py-2";
 
 export function RulesSheet({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -31,11 +32,12 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
         aria-label="Como jogar"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
-        className="flex max-h-[85dvh] w-full touch-manipulation flex-col gap-2 overflow-y-auto rounded-t-3xl bg-ink-2 p-4 text-white outline-none ring-2 ring-white/30"
+        className="flex max-h-[85dvh] w-full touch-manipulation flex-col gap-2 overflow-y-auto p-5 text-white outline-none"
+        style={frame("panel", "20px")}
       >
         <div className="flex items-center justify-between">
           <h2 className="text-2xl">Como jogar</h2>
-          <button type="button" aria-label="Fechar" onClick={onClose} className="grid size-12 place-items-center rounded-full bg-ink-3 text-2xl">
+          <button type="button" aria-label="Fechar" onClick={onClose} className="grid size-12 place-items-center text-2xl" style={frame("dark", "12px")}>
             <Icon name="close" />
           </button>
         </div>
@@ -50,7 +52,7 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
         <ul className="grid gap-2 text-lg leading-snug">
           {(["odd_job", "aid", "coup"] as const).map((kind) => (
             <li key={kind} className={ITEM}>
-              {ACTION_TEXT[kind].name}: {ACTION_TEXT[kind].effect}.
+              <ActionGlyph kind={kind} /> {ACTION_TEXT[kind].name}: {ACTION_TEXT[kind].effect}.
             </li>
           ))}
         </ul>

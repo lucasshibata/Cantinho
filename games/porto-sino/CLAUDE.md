@@ -40,9 +40,11 @@ Decididas na implementação (o pedido não dizia):
 - TV (`host*.tsx`): arena em `em` (`host-layout.ts`), histórico à esquerda, guia à direita, mesa no meio com o anúncio, a contagem e a carta do suspense.
 - Celular (`controller*.tsx`, em pé): segurar para espiar (a face não existe no DOM enquanto escondida); na perda a carta é escolhida por posição; na Espiã as cartas só abrem em "Ver cartas". Os botões ignoram toques nos primeiros 350 ms.
 
-## Arte e sons (pendentes)
+## Arte e sons
 
-- **Cartas:** preencha `CHARACTER_ART` em `look.tsx` (imagem 2:3 em `apps/web/public/porto-sino/`); TV, celular e tutorial mudam juntos. O nome é escrito pelo código. O verso, as cores e os ícones também ficam em `look.tsx`.
-- **Ícone do lobby:** uma linha em `apps/web/src/games/hub-art.ts`.
-- **Sons:** `sounds.ts` liga cada evento a um som sintetizado; para gravados, devolva um `SoundClip` e use `playClip` em `use-game-sounds.ts`.
-- Falta jogar com gente e testar em celulares reais.
+- **Arte** (`art.ts`, com teste de que todo arquivo existe e é usado): folhas do usuário recortadas em `apps/web/public/porto-sino/`. `frame(id)` dá a moldura 9-slice: não ponha `bg-`, `ring-` nem `rounded-` no mesmo elemento; `yellow`, `orange` e `paper` são claras e pedem texto escuro (`isLight`); as de corda repetem em vez de esticar (`tile`).
+- **Cartas** (`InfluenceCard`, em `look.tsx`): duas imagens, o fundo vazio (260x358) e o personagem por cima, e o nome escrito pelo código na faixa. `lost` apaga e risca sem cobrir o rosto nem o nome; `selected` põe a corda dourada.
+- **Ícones:** os emblemas têm a cor dos botões, por isso vão num quadradinho creme (`GlyphTile`, `ActionGlyph`); os soltos numa linha de texto usam `Glyph`.
+- **Caranguejo:** `poseFor` escolhe a pose só com informação pública (no suspense ele nunca entrega a resposta); `eventArt` dá a imagem do que acabou de acontecer no centro da mesa.
+- **Sons (pendentes):** `sounds.ts` liga cada evento a um som sintetizado; para gravados, devolva um `SoundClip` e use `playClip` em `use-game-sounds.ts`.
+- Falta ver a arte na TV, jogar com gente e testar em celulares reais.

@@ -1,8 +1,9 @@
 "use client";
 
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { Toast } from "@party-games/ui";
+import { Toast, usePreloadArt } from "@party-games/ui";
 import { useCallback, useEffect, useState } from "react";
+import { ALL_ART, frame } from "./art";
 import { TargetPicker, TurnActions } from "./controller-actions";
 import { ExchangeChoice, LoseChoice } from "./controller-choose";
 import { Final } from "./controller-final";
@@ -13,7 +14,7 @@ import { LeaderMenu, PauseCover } from "./controller-pause";
 import { ReactPanel, Watching } from "./controller-react";
 import { Setup } from "./controller-setup";
 import { History, MyRow, Opponents } from "./controller-table";
-import { HARBOR } from "./look";
+import { Backdrop } from "./look";
 import { RulesSheet } from "./rules-sheet";
 import { isGameEvent, type ActionKind, type ActionOption, type Input, type PlayerView } from "./types";
 
@@ -31,7 +32,7 @@ function Table({ view, me, players, send, locked }: Pick<Props, "view" | "me" | 
   if (view.spectator || !seat || seat.eliminated || seat.gone) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <p className="shrink-0 rounded-2xl bg-[#123a55] px-3 py-3 text-center text-2xl leading-tight">
+        <p className="shrink-0 px-4 py-3 text-center text-2xl leading-tight" style={frame("plate")}>
           Você está fora. Acompanhe pela TV.
         </p>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -82,6 +83,7 @@ export default function PortoSinoController({ view, me, players, sendInput, last
   const [menuOpen, setMenuOpen] = useState(false);
   const [dismissedKey, setDismissedKey] = useState<number | null>(null);
   const { send, locked } = useLockedSend(view, sendInput);
+  usePreloadArt(ALL_ART);
 
   const attention = attentionKey(view);
   useEffect(() => {
@@ -96,8 +98,7 @@ export default function PortoSinoController({ view, me, players, sendInput, last
 
   return (
     <div className="flex min-h-0 flex-1 touch-manipulation flex-col gap-1.5 text-white">
-      {/* Flat backdrop over the forest photo, right above `body::before`. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0" style={{ background: HARBOR.night, zIndex: -1 }} />
+      <Backdrop phone />
       {view.phase === "setup" ? (
         <Setup view={view} send={sendInput} onHelp={openHelp} />
       ) : view.phase === "final" ? (

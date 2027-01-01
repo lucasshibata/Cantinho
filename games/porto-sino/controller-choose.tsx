@@ -1,11 +1,12 @@
 "use client";
 
-import { BigButton, cn } from "@party-games/ui";
+import { cn } from "@party-games/ui";
 import { useEffect, useState } from "react";
+import { frame } from "./art";
 import { lossText, toggleChoice } from "./controller-logic";
 import { useArmed } from "./controller-hooks";
 import { PeekCards } from "./controller-peek";
-import { InfluenceCard } from "./look";
+import { ArtButton, InfluenceCard } from "./look";
 import { CHARACTER_NAME } from "./text";
 import type { Input, PlayerView } from "./types";
 
@@ -26,15 +27,16 @@ export function LoseChoice({ view, locked, send }: { view: PlayerView; locked: b
             type="button"
             aria-pressed={cardId === card.id}
             onClick={() => setChosen(card.id)}
-            className={cn("min-h-12 flex-1 rounded-xl text-xl", cardId === card.id ? "bg-pop-yellow text-ink" : "bg-ink-3")}
+            className={cn("min-h-12 flex-1 text-xl", cardId === card.id && "text-ink")}
+            style={frame(cardId === card.id ? "yellow" : "dark", "12px")}
           >
             {view.hand.length === 1 ? "Minha carta" : i === 0 ? "Esquerda" : "Direita"}
           </button>
         ))}
       </div>
-      <BigButton variant="danger" disabled={locked || !cardId} onClick={() => cardId && ready() && send({ type: "lose", cardId })}>
+      <ArtButton look="red" disabled={locked || !cardId} onClick={() => cardId && ready() && send({ type: "lose", cardId })}>
         Perder esta
-      </BigButton>
+      </ArtButton>
     </div>
   );
 }
@@ -70,25 +72,25 @@ export function ExchangeChoice({ view, locked, send }: { view: PlayerView; locke
                   aria-pressed={on}
                   aria-label={CHARACTER_NAME[card.character]}
                   onClick={() => setChosen((c) => toggleChoice(c, card.id, keep))}
-                  className={cn("rounded-xl p-1", on ? "bg-pop-yellow" : "bg-ink-3")}
+                  className="p-1.5"
                 >
-                  <InfluenceCard character={card.character} width="3.5rem" />
+                  <InfluenceCard character={card.character} width="4rem" selected={on} className={cn("transition-opacity", chosen.length === keep && !on && "opacity-50")} />
                 </button>
               );
             })}
           </div>
           <p className="text-base leading-tight">{cards.map((c) => CHARACTER_NAME[c.character]).join(", ")}</p>
-          <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-xl bg-ink-3 px-4 text-lg">
+          <button type="button" onClick={() => setOpen(false)} className="min-h-11 px-4 text-lg" style={frame("dark", "12px")}>
             Esconder
           </button>
-          <BigButton disabled={locked || chosen.length !== keep} onClick={() => ready() && send({ type: "exchange", keepIds: chosen })}>
+          <ArtButton disabled={locked || chosen.length !== keep} onClick={() => ready() && send({ type: "exchange", keepIds: chosen })}>
             Ficar com estas
-          </BigButton>
+          </ArtButton>
         </>
       ) : (
         <>
           <p className="text-lg leading-tight">Vire o celular para você antes de abrir.</p>
-          <BigButton onClick={() => ready() && setOpen(true)}>Ver cartas</BigButton>
+          <ArtButton onClick={() => ready() && setOpen(true)}>Ver cartas</ArtButton>
         </>
       )}
     </div>

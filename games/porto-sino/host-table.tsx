@@ -6,7 +6,8 @@ import { Center } from "./host-center";
 import { CENTER_BOX, SIDE_W, STAGE, arrowHead, linkBetween, seatSpots, type Spot } from "./host-layout";
 import { Seat, type SeatRole } from "./host-seat";
 import { Guide, History } from "./host-side";
-import { HARBOR } from "./look";
+import { ART } from "./art";
+import { Picture } from "./look";
 import type { NameOf } from "./text";
 import type { HostView } from "./types";
 
@@ -64,11 +65,7 @@ export function Table({ view, byId, nameOf }: { view: HostView; byId: ReadonlyMa
       </div>
       <div className="absolute inset-y-0" style={{ left: `${SIDE_W}em`, width: `${STAGE.w}em` }}>
         {/* The table of the dock. */}
-        <div
-          aria-hidden
-          className="absolute inset-x-[6em] inset-y-[4em] rounded-[50%]"
-          style={{ background: HARBOR.wood, border: `0.8em solid ${HARBOR.rope}` }}
-        />
+        <Picture src={ART.table} className="absolute left-1/2 top-1/2 w-[62em] -translate-x-1/2 -translate-y-1/2" />
         {view.phase !== "turn" && from && to && <Link from={from} to={to} />}
         {view.seats.map((seat, i) => {
           const spot = spots[i];

@@ -3,7 +3,8 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn, type IconName } from "@party-games/ui";
 import { useState } from "react";
-import { HARBOR, InfluenceCard } from "./look";
+import { ART, frame } from "./art";
+import { Glyph, InfluenceCard, Picture } from "./look";
 import type { SeatInfo } from "./types";
 
 export type SeatRole = "actor" | "target" | "blocker" | null;
@@ -52,16 +53,11 @@ export function Seat({
   return (
     <div
       className={cn(
-        "relative flex h-[11em] w-[15em] flex-col justify-between rounded-[1.2em] p-[0.6em] transition duration-300",
-        seat.isTurn ? "bg-pop-yellow text-ink" : "bg-ink-2 text-white",
+        "relative flex h-[11em] w-[15em] flex-col justify-between px-[0.9em] py-[0.8em] transition duration-300",
         choosing && "scale-105",
-        seat.eliminated && "opacity-45",
+        seat.eliminated && "opacity-75",
       )}
-      style={{
-        boxShadow: `0 0 0 0.3em ${
-          choosing || role === "target" ? "#fb3a5d" : role === "actor" ? "#ff2e93" : role === "blocker" ? "#00e5ff" : HARBOR.rope
-        }`,
-      }}
+      style={frame(seat.eliminated ? "out" : choosing || role === "target" ? "target" : seat.isTurn ? "turn" : "plate", "1.1em")}
     >
       <div className="flex items-center gap-[0.5em]">
         {player ? (
@@ -69,19 +65,19 @@ export function Seat({
         ) : (
           <Icon name="exit" className="text-[2.3em]" />
         )}
-        <span className="min-w-0 flex-1 truncate text-[1.7em] leading-[1.15]">{seat.name}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-[1.7em] leading-[1.15]", seat.isTurn && "text-pop-yellow")}>{seat.name}</span>
         {offline && <Icon name="plug" label="Sem conexão" className="text-[1.6em]" />}
       </div>
       <div className="flex items-end justify-between">
         <div className="flex gap-[0.4em]">
           {Array.from({ length: seat.hidden }, (_, i) => (
-            <InfluenceCard key={`hidden-${i}`} character={null} width="4em" />
+            <InfluenceCard key={`hidden-${i}`} character={null} width="3.9em" />
           ))}
           {seat.revealed.map((character, i) => (
             <InfluenceCard
               key={`lost-${i}`}
               character={character}
-              width="4em"
+              width="3.9em"
               lost
               className={i >= initialLost ? "cv-lost" : undefined}
             />
@@ -91,12 +87,12 @@ export function Seat({
           <CoinDelta coins={seat.coins} />
           {seat.eliminated ? (
             <span className="flex flex-col items-end gap-[0.2em]">
-              <Icon name="skull" className="text-[2.2em]" />
+              <Picture src={ART.skull} className="size-[3.2em]" />
               <span className="text-[1.5em]">{seat.gone ? "saiu" : seat.place ? `${seat.place}º lugar` : "fora"}</span>
             </span>
           ) : (
-            <span className="flex items-center gap-[0.25em] text-[2.4em] tabular-nums" aria-label={`${seat.coins} moedas`}>
-              <Icon name="coins" /> {seat.coins}
+            <span className="flex items-center gap-[0.25em] text-[2em] tabular-nums" aria-label={`${seat.coins} moedas`}>
+              <Glyph src={ART.coin} /> {seat.coins}
             </span>
           )}
         </div>

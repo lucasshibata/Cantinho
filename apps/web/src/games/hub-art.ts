@@ -21,6 +21,7 @@ const GAME_ICONS: Readonly<Record<string, string>> = {
   "rota-estelar": "/rota-estelar/hub-icon.webp",
   magnatas: "/magnatas/hub-icon.webp",
   trivia: "/noite-de-trivia/hub-icon.webp",
+  "porto-sino": "/porto-sino/hub-icon.webp",
   "ultima-sirene": "/ultima-sirene/hub-icon.webp",
 };
 

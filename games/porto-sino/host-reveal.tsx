@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@party-games/ui";
-import { InfluenceCard } from "./look";
+import { ART, frame } from "./art";
+import { CARD_RATIO, InfluenceCard, Picture } from "./look";
 import { CHARACTER_WITH_ARTICLE, type NameOf } from "./text";
 import type { RevealInfo } from "./types";
 
@@ -13,10 +14,11 @@ export function Reveal({ reveal, nameOf }: { reveal: RevealInfo; nameOf: NameOf 
   const turned = honest === true;
   return (
     <div className="flex h-full flex-col items-center justify-center gap-[0.7em] text-center">
-      <p className="text-balance text-[2.1em] leading-[1.1]">
+      <p className="relative z-10 text-balance text-[2.1em] leading-[1.1]">
         {nameOf(reveal.challengerId)} contesta {nameOf(reveal.claimantId)}: tem mesmo {CHARACTER_WITH_ARTICLE[character]}?
       </p>
-      <div className={cn("relative h-[12em] w-[8em] [perspective:60em]", honest === null && "cv-suspense")}>
+      <div className={cn("relative w-[8em] [perspective:60em]", honest === null && "cv-suspense")} style={{ height: `${8 * CARD_RATIO}em` }}>
+        {honest === false && <Picture src={ART.burst} className="absolute left-1/2 top-1/2 size-[15em] -translate-x-1/2 -translate-y-1/2" />}
         <div className={FACE} style={{ transform: turned ? "rotateY(180deg)" : "rotateY(0deg)" }}>
           <InfluenceCard character={null} width="8em" />
         </div>
@@ -24,13 +26,16 @@ export function Reveal({ reveal, nameOf }: { reveal: RevealInfo; nameOf: NameOf 
           <InfluenceCard character={character} width="8em" />
         </div>
         {honest === false && (
-          <span className="cv-stamp absolute -left-[0.6em] -right-[0.6em] top-[1.4em] rounded-[0.2em] border-[0.12em] border-white bg-rose-600 text-[3em] leading-[1.3]">
+          <span className="cv-stamp absolute -left-[0.8em] -right-[0.8em] top-[1.1em] text-[3em] leading-[1.5]" style={frame("red", "0.4em")}>
             Blefe!
           </span>
         )}
+        {honest !== null && (
+          <Picture src={honest ? ART.truth : ART.bluff} className="absolute -bottom-[0.8em] -right-[4em] size-[5.5em] animate-pop-in" />
+        )}
       </div>
       <p
-        className={cn("h-[1.2em] text-[2.4em] leading-[1.2]", turned ? "text-pop-lime" : "text-rose-300")}
+        className={cn("relative z-10 h-[1.2em] text-[2.4em] leading-[1.2]", turned ? "text-pop-lime" : "text-rose-300")}
         role="status"
       >
         {honest === null ? "" : honest ? "Era verdade!" : `${nameOf(reveal.claimantId)} blefou`}

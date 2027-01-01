@@ -2,11 +2,12 @@
 
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, PlayerAvatar, cn } from "@party-games/ui";
+import { frame } from "./art";
 import { ACTION_RULES, FORCED_COUP_COINS } from "./constants";
 import { groupActions } from "./controller-logic";
 import { useArmed } from "./controller-hooks";
 import { SeatNumbers } from "./controller-table";
-import { ACTION_ICON, CHARACTER_THEME } from "./look";
+import { ActionGlyph, CHARACTER_THEME } from "./look";
 import { ACTION_TEXT } from "./text";
 import type { ActionKind, ActionOption, PlayerView } from "./types";
 
@@ -18,11 +19,11 @@ function ActionButton({ kind, disabled, onClick, className }: { kind: ActionKind
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={cn("flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl px-1 py-0.5 text-center disabled:opacity-50", !theme && "bg-ink-3", className)}
-      style={theme ? { background: theme.fill, color: theme.ink } : undefined}
+      className={cn("flex min-h-12 min-w-0 flex-col items-center justify-center px-1 py-0.5 text-center disabled:opacity-50", className)}
+      style={{ ...frame(theme?.frame ?? (kind === "coup" ? "red" : "dark"), "12px"), color: theme?.ink }}
     >
-      <span className="text-lg leading-none">
-        <Icon name={ACTION_ICON[kind]} /> {ACTION_TEXT[kind].name}
+      <span className="flex items-center justify-center gap-1 text-lg leading-none">
+        <ActionGlyph kind={kind} className="text-sm" /> {ACTION_TEXT[kind].name}
       </span>
       <span className="text-sm leading-tight">{ACTION_TEXT[kind].effect}</span>
     </button>
@@ -40,7 +41,7 @@ export function TurnActions({ view, locked, onPick }: { view: PlayerView; locked
   return (
     <div className="flex shrink-0 flex-col gap-1">
       {view.mustCoup && (
-        <p className="rounded-xl bg-rose-600 px-2 py-1 text-center text-lg leading-tight">
+        <p className="px-3 py-1 text-center text-lg leading-tight" style={frame("target", "10px")}>
           Com {FORCED_COUP_COINS} moedas ou mais, o Golpe é obrigatório.
         </p>
       )}
@@ -84,7 +85,7 @@ export function TargetPicker({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5">
       <div className="flex shrink-0 items-center gap-2">
-        <button type="button" onClick={onBack} className="min-h-11 rounded-xl bg-ink-3 px-3 text-lg">
+        <button type="button" onClick={onBack} className="min-h-11 px-3 text-lg" style={frame("dark", "12px")}>
           <Icon name="back" /> Voltar
         </button>
         <p className="min-w-0 flex-1 text-right text-xl leading-tight text-pop-yellow">{ACTION_TEXT[option.kind].name}: em quem?</p>
@@ -98,7 +99,8 @@ export function TargetPicker({
                 type="button"
                 disabled={locked}
                 onClick={() => ready() && onTarget(seat.playerId)}
-                className="flex min-h-14 w-full items-center gap-2 rounded-xl bg-ink-3 px-3 py-1 text-left text-xl disabled:opacity-50"
+                className="flex min-h-14 w-full items-center gap-2 px-3 py-1 text-left text-xl disabled:opacity-50"
+                style={frame("plate", "12px")}
               >
                 {player && <PlayerAvatar player={player} size="sm" />}
                 <span className="min-w-0 flex-1 truncate">{seat.name}</span>

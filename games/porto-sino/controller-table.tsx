@@ -1,8 +1,9 @@
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, cn } from "@party-games/ui";
+import { ART, frame } from "./art";
 import { capitalize } from "./controller-logic";
 import { PeekCards } from "./controller-peek";
-import { InfluenceCard } from "./look";
+import { Glyph, InfluenceCard } from "./look";
 import { describeEvent, type NameOf } from "./text";
 import type { LogEntry, PlayerView, SeatInfo } from "./types";
 
@@ -12,10 +13,10 @@ export function SeatNumbers({ seat }: { seat: SeatInfo }) {
   return (
     <span className="flex shrink-0 items-center gap-2 tabular-nums">
       <span>
-        <Icon name="coins" label="Moedas" className="text-pop-yellow" /> {seat.coins}
+        <Glyph src={ART.coin} label="Moedas" /> {seat.coins}
       </span>
       <span>
-        <Icon name="cards" label="Influências" /> {seat.hidden}
+        <Glyph src={ART.cardBack} label="Influências" /> {seat.hidden}
       </span>
     </span>
   );
@@ -32,10 +33,10 @@ export function Opponents({ view, meId, players }: { view: PlayerView; meId: str
             <li
               key={seat.playerId}
               className={cn(
-                "min-w-0 rounded-xl bg-ink-2 px-1.5 py-1 text-base leading-tight",
-                seat.isTurn && "ring-2 ring-inset ring-pop-yellow",
-                (seat.eliminated || seat.gone) && "opacity-60",
+                "min-w-0 px-2 py-1.5 text-base leading-tight",
+                (seat.eliminated || seat.gone) && "opacity-75",
               )}
+              style={frame(seat.eliminated || seat.gone ? "out" : seat.isTurn ? "turn" : "plate", "9px")}
             >
               <span className="flex items-center gap-1">
                 {player && <InlineAvatar player={player} />}
@@ -53,10 +54,10 @@ export function Opponents({ view, meId, players }: { view: PlayerView; meId: str
 export function MyRow({ view, meId }: { view: PlayerView; meId: string }) {
   const lost = view.seats.find((s) => s.playerId === meId)?.revealed ?? [];
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl bg-[#123a55] px-3 py-1">
+    <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 py-1" style={frame("plate")}>
       <p className="shrink-0 text-center leading-none">
         <span className="block text-3xl tabular-nums text-pop-yellow">
-          <Icon name="coins" /> {view.coins}
+          <Glyph src={ART.coin} /> {view.coins}
         </span>
         <span className="text-base">{view.coins === 1 ? "moeda" : "moedas"}</span>
       </p>
@@ -82,7 +83,7 @@ export function History({ log, nameOf, limit }: { log: readonly LogEntry[]; name
   return (
     <ul className="flex flex-col gap-1">
       {lines.map((line) => (
-        <li key={line.seq} className="rounded-xl bg-ink-2 px-3 py-1.5 text-lg leading-tight">
+        <li key={line.seq} className="px-3 py-1.5 text-lg leading-tight" style={frame("panel", "9px")}>
           {capitalize(line.text)}
         </li>
       ))}

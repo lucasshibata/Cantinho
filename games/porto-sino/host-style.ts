@@ -22,12 +22,18 @@ export const HOST_CSS = `
   to { opacity: 1; transform: rotate(-12deg) scale(1); }
 }
 @keyframes cv-march { to { stroke-dashoffset: -2.4; } }
+@keyframes cv-bell {
+  0%, 100% { transform: rotate(0); }
+  20%, 60% { transform: rotate(-10deg); }
+  40%, 80% { transform: rotate(10deg); }
+}
+.cv-bell { transform-origin: 50% 0; animation: cv-bell 0.9s ease-in-out; }
 .cv-coin { animation: cv-coin 1.8s ease-out both; }
 .cv-lost { animation: cv-lost 0.8s ease-out both; }
 .cv-suspense { animation: cv-suspense 0.7s ease-in-out infinite; }
 .cv-stamp { animation: cv-stamp 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) 0.35s both; }
 .cv-march { animation: cv-march 0.6s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .cv-lost, .cv-suspense, .cv-stamp, .cv-march { animation: none; }
+  .cv-lost, .cv-suspense, .cv-stamp, .cv-bell, .cv-march { animation: none; }
 }
 `;

@@ -1,7 +1,9 @@
 "use client";
 
-import { BigButton, Icon, cn } from "@party-games/ui";
+import { Icon, cn } from "@party-games/ui";
+import { frame, mascotArt } from "./art";
 import { REACT_CHOICES_MS, TURN_CHOICES_MS } from "./constants";
+import { ArtButton, Picture } from "./look";
 import type { Input, MatchOptions, PlayerView } from "./types";
 
 const REACT_NAMES = ["Rápido", "Normal", "Com calma"];
@@ -32,7 +34,8 @@ function Choices({
             disabled={!onPick}
             aria-pressed={current === ms}
             onClick={() => onPick?.(ms)}
-            className={cn("min-h-12 flex-1 rounded-xl px-1 py-1 leading-tight", current === ms ? "bg-pop-yellow text-ink" : "bg-ink-3")}
+            className={cn("min-h-12 flex-1 px-1 py-1 leading-tight", current === ms && "text-ink")}
+            style={frame(current === ms ? "yellow" : "dark", "12px")}
           >
             {name && <span className="block text-lg leading-none">{name(i)}</span>}
             <span className="block text-lg leading-none">{seconds(ms)}</span>
@@ -47,6 +50,7 @@ export function Setup({ view, send, onHelp }: { view: PlayerView; send: (input: 
   const pick = view.isLeader ? (options: Partial<MatchOptions>) => send({ type: "set_options", options }) : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-y-auto p-1">
+      <Picture src={mascotArt("acena")} className="h-[18dvh] shrink-0" />
       <p className="title-pop text-center text-2xl">Porto Sino</p>
       <Choices title="Tempo por jogada" values={TURN_CHOICES_MS} current={view.options.turnMs} onPick={pick && ((turnMs) => pick({ turnMs }))} />
       <Choices
@@ -57,10 +61,10 @@ export function Setup({ view, send, onHelp }: { view: PlayerView; send: (input: 
         onPick={pick && ((reactMs) => pick({ reactMs }))}
       />
       {!view.isLeader && <p className="text-center text-xl leading-tight">{view.leaderName ?? "O líder"} está arrumando a mesa</p>}
-      <button type="button" onClick={onHelp} className="min-h-11 shrink-0 rounded-xl bg-ink-3 text-xl">
+      <button type="button" onClick={onHelp} className="min-h-12 shrink-0 text-xl" style={frame("blue", "12px")}>
         <Icon name="question" /> Como jogar
       </button>
-      {view.isLeader && <BigButton onClick={() => send({ type: "start" })}>Começar</BigButton>}
+      {view.isLeader && <ArtButton onClick={() => send({ type: "start" })}>Começar</ArtButton>}
     </div>
   );
 }
