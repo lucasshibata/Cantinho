@@ -17,6 +17,7 @@
     "@colyseus/ws-transport": "^0.18.5",
     "@party-games/game-bowling": "workspace:*",
     "@party-games/game-caleidoscopio": "workspace:*",
+    "@party-games/game-porto-sino": "workspace:*",
     "@party-games/game-dobradinha": "workspace:*",
     "@party-games/game-last-one": "workspace:*",
     "@party-games/game-poker": "workspace:*",

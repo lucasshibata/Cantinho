@@ -32,6 +32,7 @@ COPY games/trivia/package.json games/trivia/
 COPY games/ventania/package.json games/ventania/
 COPY games/elemental-cards/package.json games/elemental-cards/
 COPY games/last-one/package.json games/last-one/
+COPY games/porto-sino/package.json games/porto-sino/
 COPY games/poker/package.json games/poker/
 COPY games/truco/package.json games/truco/
 COPY games/rota-estelar/package.json games/rota-estelar/

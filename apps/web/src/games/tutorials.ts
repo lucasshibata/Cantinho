@@ -23,6 +23,7 @@ export const tutorialLoaders: Readonly<Record<string, Loader>> = {
   "last-one": () => import("@party-games/game-last-one/tutorial"),
   poker: () => import("@party-games/game-poker/tutorial"),
   truco: () => import("@party-games/game-truco/tutorial"),
+  "porto-sino": () => import("@party-games/game-porto-sino/tutorial"),
   "rota-estelar": () => import("@party-games/game-rota-estelar/tutorial"),
   "ultima-sirene": () => import("@party-games/game-ultima-sirene/tutorial"),
   ventania: () => import("@party-games/game-ventania/tutorial"),
