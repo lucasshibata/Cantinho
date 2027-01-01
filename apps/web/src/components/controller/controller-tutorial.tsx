@@ -10,6 +10,7 @@ import { strings } from "@/lib/strings";
 import { tutorialStatus } from "@/lib/tutorial-status";
 import { FullscreenButton } from "./fullscreen-button";
 import { LeaveButton } from "./leave-button";
+import { LobbyButton } from "./lobby-button";
 
 interface ControllerTutorialProps {
   tutorial: TutorialInfo;
@@ -19,6 +20,8 @@ interface ControllerTutorialProps {
   onReady(ready: boolean): void;
   onSkip(): void;
   onLeave(): void;
+  /** VIP: back to the lobby, after a question. */
+  onAskLobby(): void;
 }
 
 function ControlRow({ icon, label, detail }: { icon: ReactNode; label: string; detail: string }) {
@@ -44,6 +47,7 @@ export function ControllerTutorial({
   onReady,
   onSkip,
   onLeave,
+  onAskLobby,
 }: ControllerTutorialProps) {
   const script = useTutorial(tutorial.gameId);
   const { orientation } = getGameComponents(tutorial.gameId);
@@ -61,8 +65,9 @@ export function ControllerTutorial({
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <LeaveButton onLeave={onLeave} />
+        {me.isVip && <LobbyButton onAsk={onAskLobby} />}
         <FullscreenButton />
       </div>
 

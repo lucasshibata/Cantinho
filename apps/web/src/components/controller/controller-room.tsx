@@ -1,8 +1,13 @@
 "use client";
 
-import { ClientMessage, isValidRoomCode, type PlayerSnapshot } from "@party-games/protocol";
+import {
+  ClientMessage,
+  isValidRoomCode,
+  type PlayerSnapshot,
+  type RoomPhase,
+} from "@party-games/protocol";
 import { BigButton, Icon, Toast, cn } from "@party-games/ui";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { unlockAudio, useMuted } from "@/lib/sound";
 import { ConnectionOverlay } from "@/components/shared/connection-overlay";
 import { HomeLink } from "@/components/shared/home-link";
@@ -10,16 +15,19 @@ import { LoadingScreen } from "@/components/shared/loading-screen";
 import { MessageScreen } from "@/components/shared/message-screen";
 import { ScoreboardCountdown } from "@/components/shared/scoreboard-countdown";
 import { getGameComponents } from "@/games/registry";
+import { useBackGuard } from "@/lib/device/back-guard";
 import { unlockOrientation } from "@/lib/device/orientation";
 import { useWakeLock } from "@/lib/device/wake-lock";
 import { usePlayerRoom } from "@/lib/realtime/hooks";
 import { strings } from "@/lib/strings";
+import { ConfirmPrompt } from "./confirm-prompt";
 import { ControllerLobby } from "./controller-lobby";
 import { ControllerScoreboard } from "./controller-scoreboard";
 import { ControllerTutorial } from "./controller-tutorial";
 import { FullscreenButton } from "./fullscreen-button";
 import { JoinGate } from "./join-gate";
 import { LeaveButton } from "./leave-button";
+import { LobbyButton } from "./lobby-button";
 import { RotatePrompt } from "./rotate-prompt";
 
 function BackHome({ label }: { label: string }) {
@@ -33,6 +41,13 @@ export function ControllerRoom({ code }: { code: string }) {
   const inRoom = validCode && (status === "connected" || status === "reconnecting");
 
   useWakeLock(inRoom);
+  const backGuard = useBackGuard(inRoom);
+  const phase = snapshot?.phase;
+  /** Phase in which the VIP asked to go back to the lobby; null = no question open. */
+  const [lobbyAskedIn, setLobbyAskedIn] = useState<RoomPhase | null>(null);
+  // The match ended, or the TV went back first: the question no longer makes sense.
+  if (lobbyAskedIn && lobbyAskedIn !== phase) setLobbyAskedIn(null);
+  const askLobby = () => setLobbyAskedIn(phase ?? null);
   // iPhones only allow audio started inside a tap, and suspend it again when the screen locks:
   // every tap (re)opens it, otherwise the sounds of the games would stay silent.
   useEffect(() => {
@@ -153,6 +168,7 @@ export function ControllerRoom({ code }: { code: string }) {
           onReady={(ready) => send(ClientMessage.TutorialReady, { ready })}
           onSkip={() => send(ClientMessage.SkipTutorial, {})}
           onLeave={onLeave}
+          onAskLobby={askLobby}
         />
       )}
       {snapshot.phase === "playing" && (
@@ -162,6 +178,7 @@ export function ControllerRoom({ code }: { code: string }) {
           send={send}
           lastEvent={lastEvent}
           onLeave={onLeave}
+          onAskLobby={askLobby}
         />
       )}
       {snapshot.phase === "scoreboard" && (
@@ -174,6 +191,39 @@ export function ControllerRoom({ code }: { code: string }) {
         <ScoreboardCountdown remainingMs={snapshot.scoreboardInMs} size="phone" />
       )}
       {required && <RotatePrompt to={required} onLeave={onLeave} />}
+      {lobbyAskedIn && me.isVip && (
+        <ConfirmPrompt
+          icon="back"
+          title={strings.controller.lobbyTitle}
+          body={
+            phase === "playing"
+              ? strings.controller.lobbyBody
+              : strings.controller.lobbyBodyTutorial
+          }
+          cancelLabel={
+            phase === "playing"
+              ? strings.controller.lobbyStay
+              : strings.controller.lobbyStayTutorial
+          }
+          confirmLabel={strings.controller.backToLobbyVip}
+          onCancel={() => setLobbyAskedIn(null)}
+          onConfirm={() => {
+            setLobbyAskedIn(null);
+            send(ClientMessage.ReturnToLobby, {});
+          }}
+        />
+      )}
+      {backGuard.asked && (
+        <ConfirmPrompt
+          icon="exit"
+          title={strings.controller.backTitle}
+          body={strings.controller.backBody}
+          cancelLabel={strings.controller.backStay}
+          confirmLabel={strings.controller.leaveButton}
+          onCancel={backGuard.dismiss}
+          onConfirm={onLeave}
+        />
+      )}
     </main>
   );
 }
@@ -184,9 +234,10 @@ interface PlayingViewProps {
   send: ReturnType<typeof usePlayerRoom>["send"];
   lastEvent: ReturnType<typeof usePlayerRoom>["lastEvent"];
   onLeave(): void;
+  onAskLobby(): void;
 }
 
-function PlayingView({ snapshot, me, send, lastEvent, onLeave }: PlayingViewProps) {
+function PlayingView({ snapshot, me, send, lastEvent, onLeave, onAskLobby }: PlayingViewProps) {
   const { muted, toggle } = useMuted();
   if (!snapshot.game)
     return <p className="text-center text-lg font-bold">{strings.controller.waitingGame}</p>;
@@ -195,7 +246,10 @@ function PlayingView({ snapshot, me, send, lastEvent, onLeave }: PlayingViewProp
     // Motion games lock touch gestures; the others must stay scrollable.
     <div className={cn("flex min-h-0 flex-1 flex-col", lockTouch && "controls")}>
       <div className="mb-1 flex items-center justify-between">
-        <LeaveButton onLeave={onLeave} compact />
+        <div className="flex items-center gap-2">
+          <LeaveButton onLeave={onLeave} compact />
+          {me.isVip && <LobbyButton onAsk={onAskLobby} compact />}
+        </div>
         <div className="flex items-center gap-1">
           <FullscreenButton compact />
           <button

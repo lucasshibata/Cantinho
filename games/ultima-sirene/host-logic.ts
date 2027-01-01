@@ -346,7 +346,7 @@ export function noticeDuration(e: LogEntry, waiting: number): number {
   return isCardDraw(e) ? CARD_SHOW_MS : noticeMs(waiting);
 }
 
-export const SOUND_GAP_MS = 150;
+export const SOUND_GAP_MS = 300;
 const SOUND_MAX_WAIT_MS = 900;
 
 /** When the next sound may start; null when the line is too long (the sound is dropped). */

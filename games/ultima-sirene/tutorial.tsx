@@ -19,6 +19,7 @@ import {
 import { DICE_SKIN } from "./dice-skin";
 import { ActionIcon, ItemArt, ItemGlyph, ZombieArt } from "./glyphs";
 import { MAPS, type PlaceId } from "./map";
+import { SOUNDS } from "./sounds";
 
 /* Tutorial shown before the match (see packages/ui/src/tutorial/README.md). */
 
@@ -373,11 +374,7 @@ const tutorial: GameTutorial = {
       beats: [0, 1000, 2600, 4200, 5600],
       durationMs: 8000,
       Stage: TurnStage,
-      sounds: [
-        { beat: 1, sound: "bounce" },
-        { beat: 2, sound: "whoosh" },
-        { beat: 3, sound: "bounce" },
-      ],
+      sounds: [{ beat: 2, sound: SOUNDS.door }],
     },
     {
       id: "search",
@@ -388,9 +385,8 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: SearchStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 3, sound: "card" },
-        { beat: 4, sound: "coin" },
+        { beat: 1, sound: SOUNDS.search },
+        { beat: 3, sound: SOUNDS.search },
       ],
     },
     {
@@ -402,8 +398,8 @@ const tutorial: GameTutorial = {
       durationMs: 8000,
       Stage: AttackStage,
       sounds: [
-        { beat: 1, sound: "roll" },
-        { beat: 3, sound: "hit" },
+        { beat: 1, sound: SOUNDS.dice },
+        { beat: 3, sound: SOUNDS.bat },
       ],
     },
     {
@@ -415,8 +411,9 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: HordeStage,
       sounds: [
-        { beat: 1, sound: "serve" },
-        { beat: 3, sound: "wrong" },
+        { beat: 1, sound: SOUNDS.whistle },
+        { beat: 2, sound: SOUNDS.steps },
+        { beat: 3, sound: SOUNDS.zombies },
       ],
     },
     {
@@ -428,8 +425,8 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: ReviveStage,
       sounds: [
-        { beat: 1, sound: "death" },
-        { beat: 3, sound: "plim" },
+        { beat: 1, sound: SOUNDS.falls },
+        { beat: 3, sound: SOUNDS.revive },
       ],
     },
     {
@@ -440,8 +437,8 @@ const tutorial: GameTutorial = {
       durationMs: 10000,
       Stage: MissionStage,
       sounds: [
-        { beat: 2, sound: "coin" },
-        { beat: 4, sound: "win" },
+        { beat: 2, sound: SOUNDS.mission },
+        { beat: 4, sound: SOUNDS.win },
       ],
     },
   ],

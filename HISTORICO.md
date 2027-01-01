@@ -2,6 +2,12 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2027-01-01, Celular do VIP: voltar ao lobby.** O VIP só podia voltar ao lobby pelo placar; agora também no tutorial e durante a partida, com confirmação. O servidor já aceitava. Pedido do usuário. **Falta ver em celulares reais.**
+
+- **2027-01-01, Celular: voltar pede confirmação.** O botão ou gesto de voltar levava direto à tela inicial, sem querer. Agora, dentro da sala, abre um aviso com "Continuar na sala" e "Sair da sala". Pedido do usuário. **Falta testar em celulares reais (Android e iPhone).**
+
+- **2027-01-01, Última Sirene: sons gravados.** 48 MP3 gerados pelo usuário na ElevenLabs (prompts do Claude), renomeados e com o volume nivelado, no lugar dos sintetizados: cada arma tem o seu, e zumbis, portas, armadilhas, eventos e missão também, com uma ambiência de fundo. Valem na TV e no tutorial. Regras não mudaram. Pedido do usuário. **Falta ouvir na TV.**
+
 - **2026-12-31, Porto Sino: jogo novo.** Blefe e dedução num porto fictício (2 a 6 jogadores, 15 cartas, 5 personagens): declarar, contestar, bloquear e contestar o bloqueio, com tempos escolhidos pelo líder, pausa, revanche, bots e tutorial. A resposta de uma contestação só sai do servidor depois do suspense. Visual com cores e ícones e sons sintetizados, provisórios: o usuário vai gerar a arte e os sons. Pedido do usuário. Jogado no Chrome contra o servidor real com 2, 4 e 6 lugares. **Faltam arte, ícone do lobby, sons gravados, jogar com gente e testar em celulares reais.**
 
 - **2026-12-31, Poker e Truco: tutoriais com sons e arte; espiar sem vibrar.** As cenas ganharam o cenário, a mesa, as molduras e o mascote de cada jogo. O tutorial do Truco trocou os sons sintetizados pelos gravados, com as vozes, e o do Poker ganhou os que faltavam. `GameTutorial` tem o campo opcional `art` (imagens carregadas no começo). No Poker, segurar as cartas disparava o toque longo do Android, que vibra como ao selecionar texto: o toque agora é cancelado no início. Pedido do usuário. **Falta conferir a vibração num celular real e ouvir na TV.**

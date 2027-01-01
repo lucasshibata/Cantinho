@@ -116,6 +116,7 @@ function PhonePreview({ gameId }: { gameId: string }) {
         onReady={setReady}
         onSkip={() => undefined}
         onLeave={() => undefined}
+        onAskLobby={() => undefined}
       />
     </main>
   );

@@ -2,7 +2,7 @@
 
 import { DICE_THROW_MS } from "@party-games/dice";
 import type { HostViewProps } from "@party-games/game-sdk";
-import { cn } from "@party-games/ui";
+import { cn, useLoopClip } from "@party-games/ui";
 import { useEffect, useRef, useState } from "react";
 import { usePreloadArt } from "./art";
 import { CardBack } from "./cards";
@@ -19,11 +19,15 @@ import { layoutOf } from "./map";
 import { isTall, MapView } from "./map-view";
 import { tablePlate } from "./plates";
 import type { HostView, Input, LogEntry } from "./types";
-import { cueFor, useGameSounds } from "./use-game-sounds";
+import { AMBIENCE, SOUNDS, burstSounds, soundsFor } from "./sounds";
+import { useGameSounds } from "./use-game-sounds";
 import { useLogFeed } from "./use-log-feed";
 
 /** The card or the dice of the last action of the round are still shown when the horde begins. */
 const staysInHorde = (e: LogEntry) => isCardDraw(e) || e.type === "attacked";
+
+/** What an attack caused (falls, levels...) sounds after the dice land and the blow is heard. */
+const AFTER_ATTACK_MS = DICE_THROW_MS + 700;
 
 /** True from the moment an attack arrives until its dice land. Nothing is thrown again on mount. */
 function useRollingAttack(view: HostView): boolean {
@@ -62,15 +66,9 @@ function useAnimations(view: HostView) {
       }));
     setQueue((current) => enqueue(current, inHorde ? fresh.filter(staysInHorde) : fresh));
     // Attacks and cards sound when they show up; the others at once, each kind of sound once.
-    const later = (e: LogEntry) =>
-      e.type === "attacked" ||
-      e.type === "searched" ||
-      e.type === "zombie_card" ||
-      e.type === "event";
-    const cues = fresh.filter((e) => !later(e)).map(cueFor);
-    // What an attack caused waits for its dice.
-    const wait = fresh.some((e) => e.type === "attacked") ? DICE_THROW_MS : 0;
-    for (const cue of new Set(cues)) if (cue) play(cue, wait);
+    // The final screen does not wait for the dice.
+    const attacked = view.phase !== "final" && fresh.some((e) => e.type === "attacked");
+    for (const clips of burstSounds(fresh)) play(clips, attacked ? AFTER_ATTACK_MS : 0);
   });
 
   const playing = view.phase === "survivors" || view.phase === "horde";
@@ -86,9 +84,8 @@ function useAnimations(view: HostView) {
   useEffect(() => {
     if (!head) return;
     const rolled = head.type === "attacked";
-    if (rolled) play("bounce");
-    const cue = rolled || isCardDraw(head) ? cueFor(head) : null;
-    if (cue) play(cue, rolled ? DICE_THROW_MS : 0);
+    if (rolled) play([SOUNDS.dice]);
+    if (rolled || isCardDraw(head)) play(soundsFor(head), rolled ? DICE_THROW_MS : 0);
     const timer = setTimeout(
       () => setQueue((current) => current.slice(1)),
       noticeDuration(head, waiting - 1),
@@ -105,8 +102,7 @@ function useAnimations(view: HostView) {
   const arrival = cards[index] ?? null;
   useEffect(() => {
     if (!arrival) return;
-    const cue = cueFor(arrival);
-    if (cue) play(cue);
+    play(soundsFor(arrival));
     if (index >= cards.length - 1) return;
     const timer = setTimeout(
       () => setArrived({ stepSeq: view.stepSeq, index: index + 1 }),
@@ -156,6 +152,7 @@ export default function UltimaSireneHost({
 }: HostViewProps<HostView, Input>) {
   usePreloadArt("tv");
   const { notice, horde, arrival, arrivalCount, waiting } = useAnimations(view);
+  useLoopClip(AMBIENCE, view.phase !== "setup" && view.phase !== "final");
 
   const rolling = useRollingAttack(view);
   const held = useHeldView(view, rolling);
