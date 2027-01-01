@@ -1,11 +1,13 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
 import type { CSSProperties } from "react";
+import { ART, STACK_CHIP, frame } from "./art";
 import { CardView } from "./card-view";
-import { DealerButton } from "./host-chips";
+import { BlindMarker, DealerButton } from "./host-chips";
 import { chips } from "./format";
 import { DEAL_STEP_MS, REVEAL_STEP_MS } from "./host-motion";
 import { Once } from "./host-once";
+import { Picture } from "./look";
 import { actionLabel } from "./text";
 import { TurnClock } from "./turn-clock";
 import type { Card, HandReveal, SeatStatus, SeatView } from "./types";
@@ -68,7 +70,6 @@ function HoleCards({
             <CardView
               card={card}
               width="4em"
-              highSuit
               highlight={best?.includes(card)}
               dim={best !== null && !best.includes(card)}
             />
@@ -158,13 +159,8 @@ export function Seat({
         </span>
       )}
       {blind && (
-        <span
-          className={cn(
-            "absolute right-[1.2em] top-[2.6em] rounded-full px-[0.45em] text-[1.2em] ring-[0.12em] ring-ink",
-            blind === "SB" ? "bg-pop-cyan text-ink" : "bg-pop-violet text-white",
-          )}
-        >
-          {blind}
+        <span className="absolute right-[1.2em] top-[2em]">
+          <BlindMarker blind={blind} />
         </span>
       )}
       {last && !open && !outcome && (
@@ -175,9 +171,12 @@ export function Seat({
             seat.hasCards ? "-top-[0.4em]" : "top-[3.1em]",
           )}
         >
+          {last.type === "all_in" && (
+            <Picture src={ART.burst} className="absolute left-1/2 top-1/2 size-[6em] -translate-x-1/2 -translate-y-1/2 animate-pop-in" />
+          )}
           <span
             className={cn(
-              "block animate-pop-in whitespace-nowrap rounded-full px-[0.6em] text-[1.2em] leading-[1.3] ring-[0.12em] ring-ink",
+              "relative block animate-pop-in whitespace-nowrap rounded-full px-[0.6em] text-[1.2em] leading-[1.3] ring-[0.12em] ring-ink",
               last.type === "fold"
                 ? "bg-ink-3 text-white"
                 : last.type === "all_in"
@@ -191,14 +190,15 @@ export function Seat({
       )}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-[1.3em] flex h-[4em] items-center gap-[0.5em] rounded-[0.9em] px-[0.5em] ring-[0.15em]",
+          "absolute inset-x-0 bottom-[1.3em] flex h-[4.2em] items-center gap-[0.5em] px-[0.6em]",
           winner
-            ? "pk-win bg-emerald-700 text-white ring-pop-yellow"
+            ? "pk-win text-white"
             : turn
-              ? "pk-turn bg-pop-yellow text-ink ring-white"
-              : "bg-ink-2 text-white ring-ink",
-          out && !winner && "opacity-55",
+              ? "pk-turn text-ink"
+              : "text-white",
+          out && !winner && "opacity-60",
         )}
+        style={frame(winner ? "green" : turn ? "turn" : "plate", "1.2em")}
       >
         {player ? (
           <InlineAvatar
@@ -211,7 +211,7 @@ export function Seat({
         <div className="min-w-0 flex-1 leading-none">
           <div className="truncate text-[1.55em] leading-[1.1]">{player?.name ?? "Saiu"}</div>
           <div className="flex items-center gap-[0.35em] whitespace-nowrap text-[1.35em] tabular-nums">
-            <Icon name="coins" />
+            <Picture src={STACK_CHIP} className="size-[1em]" />
             {chips(seat.stack)}
             {disconnected && (
               <Icon

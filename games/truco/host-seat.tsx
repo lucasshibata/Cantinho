@@ -1,7 +1,9 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { ART, frame, teamFrame } from "./art";
 import { useCountdown } from "./host-hooks";
 import { TEAM_THEME } from "./host-theme";
+import { Picture } from "./look";
 import { teamName } from "./text";
 import type { SeatInfo } from "./types";
 
@@ -42,7 +44,7 @@ function CardBacks({ count }: { count: number }) {
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
-          className="block h-[1.3em] w-[0.9em] rounded-[0.15em] border-[0.12em] border-[#fff4d8] bg-[#1f6b46]"
+          className="block h-[1.3em] w-[0.9em] rounded-[0.15em] border-[0.12em] border-[#fff4d8] bg-[#17653f]"
         />
       ))}
     </span>
@@ -74,10 +76,10 @@ export function SeatCard({
   return (
     <div
       className={cn(
-        "relative flex h-[6.2em] w-[14.5em] items-center gap-[0.5em] rounded-[1em] border-[0.35em] px-[0.5em]",
-        seat.isActing ? "tr-pulse bg-pop-yellow text-ink" : "bg-ink-2 text-white",
+        "relative flex h-[6.2em] w-[14.5em] items-center gap-[0.5em] px-[0.8em]",
+        seat.isActing ? "tr-pulse text-ink" : "text-white",
       )}
-      style={{ borderColor: theme.fill }}
+      style={seat.isActing ? frame("yellow", "1.4em") : teamFrame(seat.team, "1.2em")}
     >
       {player ? (
         <InlineAvatar
@@ -92,7 +94,7 @@ export function SeatCard({
         <div className="flex items-center gap-[0.3em]">
           <span
             className="whitespace-nowrap rounded-full px-[0.5em] text-[1.15em] text-white"
-            style={{ background: theme.fill }}
+            style={{ background: seat.isActing ? theme.fill : "rgb(0 0 0 / 0.35)" }}
           >
             {teamName(seat.team)}
           </span>
@@ -106,10 +108,12 @@ export function SeatCard({
       </div>
       {seat.isDealer && (
         <span
-          className="absolute -left-[0.6em] -top-[0.6em] grid size-[1.9em] place-items-center rounded-full bg-[#fff4d8] text-[1.2em] text-ink ring-[0.15em] ring-ink"
+          role="img"
+          aria-label="Deu as cartas"
+          className="absolute -left-[1.2em] -top-[1.4em] block"
           title="Deu as cartas"
         >
-          <Icon name="cards" label="Deu as cartas" />
+          <Picture src={ART.deck} className="h-[3.2em]" />
         </span>
       )}
       {seat.isActing && clock && <ClockBar {...clock} />}

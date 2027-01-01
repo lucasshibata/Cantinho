@@ -2,6 +2,7 @@
 
 import { Icon } from "@party-games/ui";
 import { useEffect, useRef } from "react";
+import { frame } from "./art";
 import { CARDS_PER_HAND, DECK_LABEL, TARGET, VARIANT_RULES } from "./constants";
 import { deckRanks } from "./deck";
 import { deckText } from "./text";
@@ -47,13 +48,13 @@ export function RulesSheet({ options, onClose }: { options: CardRules; onClose: 
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-2xl leading-tight">{VARIANT_RULES[options.variant].label}</h2>
-          <button type="button" aria-label="Fechar" onClick={onClose} className="grid size-12 shrink-0 place-items-center rounded-full bg-ink-3 text-2xl">
+          <button type="button" aria-label="Fechar" onClick={onClose} className="grid size-12 shrink-0 place-items-center text-2xl" style={frame("dark", "12px")}>
             <Icon name="close" />
           </button>
         </div>
         <ul className="grid gap-2 text-lg leading-snug">
           {rules(options).map((rule) => (
-            <li key={rule} className="rounded-xl bg-ink-3 px-3 py-2">
+            <li key={rule} className="px-4 py-3" style={frame("board", "12px")}>
               {rule}
             </li>
           ))}

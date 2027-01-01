@@ -1,5 +1,6 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { BigButton, InlineAvatar, cn } from "@party-games/ui";
+import { frame } from "./art";
 import { LEVEL_MINUTES_CHOICES, SMALL_BLIND_CHOICES, STACK_CHOICES, TURN_SECONDS_CHOICES } from "./constants";
 import { chips } from "./format";
 import type { Input, MatchConfig, Mode, PlayerView } from "./types";
@@ -35,9 +36,10 @@ function Choices<T extends string | number | boolean>({
             aria-pressed={value === current}
             onClick={() => value !== current && onPick(value)}
             className={cn(
-              "min-h-11 touch-manipulation rounded-xl px-1 text-xl leading-tight ring-2",
-              value === current ? "bg-pop-yellow text-ink ring-white" : "bg-ink-3 ring-white/30",
+              "min-h-11 touch-manipulation px-1 text-xl leading-tight",
+              value === current && "text-ink",
             )}
+            style={frame(value === current ? "turn" : "dark", "12px")}
           >
             {format(value)}
           </button>
@@ -75,7 +77,7 @@ export function Setup({
   const ready = view.seats.length >= 2;
   const set = (change: Partial<MatchConfig>) => sendInput({ type: "set_config", config: change });
   const ranking = (
-    <button type="button" onClick={onRanking} className="min-h-11 shrink-0 touch-manipulation rounded-full bg-ink-3 px-4 text-lg ring-2 ring-white/30">
+    <button type="button" onClick={onRanking} className="min-h-11 shrink-0 touch-manipulation px-4 text-lg" style={frame("blue", "12px")}>
       Ranking das mãos
     </button>
   );
@@ -86,7 +88,7 @@ export function Setup({
         <p className="text-2xl leading-tight">O líder está escolhendo as regras…</p>
         <dl className="flex flex-col gap-1.5">
           {summary(config).map(([label, value]) => (
-            <div key={label} className="flex items-baseline justify-between gap-2 rounded-xl bg-ink-3 px-3 py-1.5">
+            <div key={label} className="flex items-baseline justify-between gap-2 px-4 py-1.5" style={frame("plate", "12px")}>
               <dt className="text-lg text-white/80">{label}</dt>
               <dd className="text-2xl text-pop-yellow">{value}</dd>
             </div>
@@ -133,7 +135,7 @@ export function Setup({
         {ranking}
       </div>
       <div className="shrink-0 pb-2">
-        <BigButton className="min-h-0! h-13 py-0!" disabled={!ready} onClick={() => sendInput({ type: "start" })}>
+        <BigButton className="min-h-0! h-13 py-0! shadow-none!" style={frame(ready ? "green" : "off")} disabled={!ready} onClick={() => sendInput({ type: "start" })}>
           {ready ? "Começar" : "Falta mais 1 jogador"}
         </BigButton>
       </div>

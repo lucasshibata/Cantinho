@@ -1,9 +1,11 @@
 "use client";
 
 import { Actor, CastFace, Finger, Icon, Phone, Tag, cn, type CastId, type GameTutorial } from "@party-games/ui";
+import { ALL_ART, ART, chipArt, frame, potArt } from "./art";
 import { CardView } from "./card-view";
 import { DEFAULT_CONFIG } from "./constants";
 import { chips } from "./format";
+import { Picture, TutorialMascot, TutorialRoom } from "./look";
 import { SOUNDS } from "./sounds";
 import type { Card } from "./types";
 
@@ -20,8 +22,11 @@ function PeekStage({ beat }: StageProps) {
   const open = beat === 1 || beat === 2;
   return (
     <>
+      <TutorialRoom />
+      <TutorialMascot pose={open ? "blefe" : beat === 3 ? "comemora" : "acena"} x={17} y={62} size={22} />
       <Actor x={50} y={50}>
         <Phone width={30} active>
+          <div className="absolute inset-0 bg-cover bg-center opacity-40" style={{ backgroundImage: `url(${ART.phoneScenery})` }} />
           {(["As", "Kd"] as const).map((card, i) => (
             <Actor key={card} x={30 + i * 40} y={42} rotate={i === 0 ? -5 : 5}>
               <CardView card={open ? card : null} width="36cqw" />
@@ -54,6 +59,8 @@ function BoardStage({ beat }: StageProps) {
   const names = ["", "Flop", "Turn", "River", "Dois pares!"];
   return (
     <>
+      <TutorialRoom table />
+      <TutorialMascot pose={done ? "comemora" : beat === 0 ? "pensa" : "distribui"} x={82} y={76} size={19} />
       <Actor x={50} y={9} show={beat >= 1} className="text-[2.2em]">
         <Tag tone={done ? "good" : "dark"}>{names[beat] ?? ""}</Tag>
       </Actor>
@@ -85,6 +92,7 @@ function BetStage({ beat }: StageProps) {
   const collected = beat >= 4;
   return (
     <>
+      <TutorialRoom table />
       {MOVES.map(({ who, label, tone, bet }, i) => {
         const x = 20 + i * 30;
         const acted = beat > i;
@@ -99,7 +107,7 @@ function BetStage({ beat }: StageProps) {
           bet > 0 && (
             <Actor key={`${who}-bet`} x={collected ? 50 : x} y={collected ? 22 : acted ? 36 : 64} show={acted && !collected} className="text-[1.9em] font-black">
               <span className="flex items-center gap-[0.3em] rounded-full bg-ink-2 px-[0.6em] py-[0.15em]">
-                <Icon name="coins" className="text-pop-yellow" /> {chips(bet)}
+                <Picture src={chipArt(bet, BIG)} className="size-[1.2em]" /> {chips(bet)}
               </span>
             </Actor>
           ),
@@ -107,7 +115,7 @@ function BetStage({ beat }: StageProps) {
       })}
       <Actor x={50} y={16} scale={collected ? 1.2 : 1} className="text-[2.2em]">
         <Tag>
-          <Icon name="coins" /> Pote {chips(collected ? BIG * 4 : 0)}
+          {collected && <Picture src={potArt(BIG * 40, BIG)} className="h-[1.3em]" />} Pote {chips(collected ? BIG * 4 : 0)}
         </Tag>
       </Actor>
     </>
@@ -124,9 +132,14 @@ const LADDER: readonly { name: string; cards: readonly Card[]; used: number }[] 
 function RankingStage({ beat }: StageProps) {
   return (
     <>
+      <TutorialRoom />
+      <TutorialMascot pose={beat >= 4 ? "all-in" : "pensa"} x={9} y={78} size={15} />
       {LADDER.map(({ name, cards, used }, row) => (
         <Actor key={name} x={beat > row ? 50 : -60} y={14 + row * 24} scale={beat === row + 1 ? 1.05 : 1}>
-          <div className={cn("flex w-[66cqw] items-center justify-between rounded-[1cqw] px-[2cqw] py-[0.8cqw]", beat === row + 1 ? "bg-pop-yellow text-ink" : "bg-ink-2")}>
+          <div
+            className={cn("flex w-[66cqw] items-center justify-between px-[2.5cqw] py-[0.8cqw]", beat === row + 1 && "text-ink")}
+            style={frame(beat === row + 1 ? "turn" : "plate", "1.6cqw")}
+          >
             <span className="text-[2em] font-black">{name}</span>
             <span className="flex gap-[0.8cqw]">
               {cards.map((card, i) => (
@@ -149,6 +162,8 @@ function ShowdownStage({ beat }: StageProps) {
   const decided = beat >= 3;
   return (
     <>
+      <TutorialRoom table />
+      <TutorialMascot pose={decided ? "comemora" : beat === 0 ? "pensa" : "susto"} x={50} y={80} size={17} />
       {hands.map(({ who, x, cards, name, wins }, i) => (
         <Actor key={who} x={x} y={50} opacity={decided && !wins ? 0.5 : 1} scale={decided && wins ? 1.1 : 1}>
           <div className="flex flex-col items-center gap-[1.5cqw]">
@@ -164,7 +179,7 @@ function ShowdownStage({ beat }: StageProps) {
       ))}
       <Actor x={decided ? 26 : 50} y={decided ? 8 : 50} className="text-[2em]" z={2}>
         <Tag tone={decided ? "good" : "dark"}>
-          <Icon name="coins" /> {decided ? "+" : ""}
+          <Picture src={potArt(BIG * 40, BIG)} className="h-[1.3em]" /> {decided ? "+" : ""}
           {chips(BIG * 4)}
         </Tag>
       </Actor>
@@ -182,7 +197,11 @@ const tutorial: GameTutorial = {
       beats: [0, 1200, 2600, 4600],
       durationMs: 7500,
       Stage: PeekStage,
-      sounds: [{ beat: 1, sound: SOUNDS.flip }],
+      sounds: [
+        { beat: 0, sound: SOUNDS.deal },
+        { beat: 1, sound: SOUNDS.flip },
+        { beat: 3, sound: SOUNDS.flip },
+      ],
     },
     {
       id: "board",
@@ -192,9 +211,11 @@ const tutorial: GameTutorial = {
       durationMs: 9500,
       Stage: BoardStage,
       sounds: [
+        { beat: 0, sound: SOUNDS.shuffle },
         { beat: 1, sound: SOUNDS.flip },
         { beat: 2, sound: SOUNDS.flip },
         { beat: 3, sound: SOUNDS.flip },
+        { beat: 4, sound: SOUNDS.turn },
       ],
     },
     {
@@ -205,6 +226,7 @@ const tutorial: GameTutorial = {
       durationMs: 9000,
       Stage: BetStage,
       sounds: [
+        { beat: 0, sound: SOUNDS.turn },
         { beat: 1, sound: SOUNDS.chips },
         { beat: 2, sound: SOUNDS.chips },
         { beat: 3, sound: SOUNDS.fold },
@@ -245,6 +267,7 @@ const tutorial: GameTutorial = {
     { icon: <Icon name="coins" />, label: "Aposte com a barra", detail: "Ou use os atalhos: mínimo, meio pote, pote e all-in." },
     { icon: <Icon name="zap" />, label: "Escolha antes da sua vez", detail: "Deixe marcado desistir, passar ou pagar qualquer aposta." },
   ],
+  art: ALL_ART,
 };
 
 export default tutorial;

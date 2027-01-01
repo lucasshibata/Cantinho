@@ -1,6 +1,8 @@
 import type { PublicPlayer } from "@party-games/protocol";
-import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { InlineAvatar, cn } from "@party-games/ui";
+import { frame, mascotArt } from "./art";
 import { chips } from "./format";
+import { Picture } from "./look";
 import type { PlayerView, StandingLine } from "./types";
 
 const net = (value: number) => (value > 0 ? `+${chips(value)}` : value < 0 ? `-${chips(-value)}` : "0");
@@ -16,8 +18,8 @@ export function Final({ view, meId, players }: { view: PlayerView; meId: string;
   const mine = standings.find((l) => l.playerId === meId);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 text-center">
+      <Picture src={mascotArt(mine?.place === 1 ? "campea" : mine && mine.chips === 0 ? "quebrada" : "acena")} className="mx-auto h-[22dvh] shrink-0" />
       <p className="shrink-0 text-3xl leading-tight text-pop-yellow">
-        {mine?.place === 1 && <Icon name="trophy" className="mr-2" />}
         {result(mine)}
       </p>
       <ol className="flex min-h-0 flex-col gap-1.5 overflow-y-auto p-1">
@@ -26,7 +28,8 @@ export function Final({ view, meId, players }: { view: PlayerView; meId: string;
           return (
             <li
               key={line.playerId}
-              className={cn("flex items-center gap-2 rounded-2xl px-3 py-1.5 text-left text-xl", line.playerId === meId ? "bg-pop-yellow text-ink" : "bg-ink-3")}
+              className={cn("flex items-center gap-2 px-3 py-1.5 text-left text-xl", line.playerId === meId && "text-ink")}
+              style={frame(line.playerId === meId ? "turn" : "plate", "12px")}
             >
               <span className="w-8 shrink-0">{line.place}º</span>
               {player && <InlineAvatar player={player} />}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Backdrop } from "./look";
 
 /*
  * The whole TV is one box of 96em x 45em: its `em` follows the screen, so everything inside is
@@ -53,6 +54,7 @@ export function Stage({
   return (
     <div className="flex flex-1 items-center justify-center overflow-hidden text-white">
       <style>{CSS}</style>
+      <Backdrop />
       <div
         className="relative shrink-0 leading-tight"
         style={{

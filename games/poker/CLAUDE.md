@@ -30,11 +30,12 @@ Contexto deste jogo (`games/poker`). O funcionamento geral (salas, bots, contrat
 
 ## Telas
 
-- **Cartas** (`card-view.tsx`) desenhadas em código, naipes em pixels e **quatro cores** (espadas preto, copas vermelho, ouros azul, paus verde). `width` é o único tamanho.
+- **Cartas** (`card-view.tsx`) são a `PlayingCard` de `packages/ui/src/cards/` (a mesma do Truco), em **quatro cores** (espadas preto, copas vermelho, ouros azul, paus verde). `width` é o único tamanho.
 - **TV** (`host*.tsx`): caixa medida em `em` que segue a tela (`host-layout.ts` tem os lugares), animações por diferença entre views (`host-motion.ts`). Os textos dos eventos ficam em `text.ts`, usados também no celular.
-- **Celular** (`controller*.tsx`, em pé): segurar as cartas para espiar (`controller-peek.tsx`); escondidas, elas não existem nem no texto da página. Contas da barra e dos atalhos em `controller-logic.ts`. Confirmação para tudo o que põe todas as fichas e para desistir podendo passar. Folha "Mesa" do líder em `controller-menu.tsx`, ranking em `ranking-sheet.tsx`.
+- **Celular** (`controller*.tsx`, em pé): segurar as cartas para espiar (`controller-peek.tsx`; cancela o `touchstart` com um ouvinte nativo, senão o toque longo do Android vibra como ao selecionar texto); escondidas, elas não existem nem no texto da página. Contas da barra e dos atalhos em `controller-logic.ts`. Confirmação para tudo o que põe todas as fichas e para desistir podendo passar. Folha "Mesa" do líder em `controller-menu.tsx`, ranking em `ranking-sheet.tsx`.
 - **Sons** (`sounds.ts`, puro, com teste): 13 MP3 em `apps/web/public/poker/sons/`, gerados na ElevenLabs, só na TV e no tutorial. `use-game-sounds.ts` lê o `log` e toca em sequência o que chega junto. Trocou um arquivo, confira `volume` e `offset`.
-- Sem ícone no lobby ainda (`hub-art.ts`): aparece só o texto.
+- **Arte** (`art.ts`, com teste de que todo arquivo existe e é usado): folhas do usuário recortadas em `apps/web/public/poker/` (molduras, fichas, objetos, mesa, cenários, ícone do lobby e a coruja) e `apps/web/public/baralho/` (compartilhada com o Truco). `frame(id)` dá a moldura 9-slice de botões e painéis: não ponha `bg-`, `ring-` nem `rounded-` no mesmo elemento. `gold` e `turn` são claras e pedem texto escuro. A cor da ficha e o tamanho do pote seguem o big blind (`chipArt`, `potArt`).
+- **Coruja** (`Mascot`, em `look.tsx`): `poseFor` escolhe a pose só com informação pública; nunca a ligue às cartas de alguém.
 
 ## Testes
 

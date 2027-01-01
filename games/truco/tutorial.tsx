@@ -1,7 +1,9 @@
 "use client";
 
 import { Icon, type GameTutorial } from "@party-games/ui";
+import { ALL_ART } from "./art";
 import { CARDS_PER_HAND, TARGET } from "./constants";
+import { RAISE_VOICE, SOUNDS, SPECIAL_VOICE } from "./sounds";
 import { HandStage, ManilhaStage, OrderStage, ScoreStage, TricksStage, TrucoStage } from "./tutorial-scenes";
 
 /* Tutorial shown before the match (see packages/ui/src/tutorial/README.md). */
@@ -17,9 +19,9 @@ const tutorial: GameTutorial = {
       durationMs: 7500,
       Stage: OrderStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 2, sound: "card" },
-        { beat: 4, sound: "match" },
+        { beat: 1, sound: SOUNDS.card },
+        { beat: 2, sound: SOUNDS.card },
+        { beat: 4, sound: SOUNDS.manilha },
       ],
     },
     {
@@ -30,8 +32,10 @@ const tutorial: GameTutorial = {
       durationMs: 9500,
       Stage: ManilhaStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 3, sound: "whoosh" },
+        { beat: 0, sound: SOUNDS.shuffle },
+        { beat: 1, sound: SOUNDS.card },
+        { beat: 2, sound: SOUNDS.manilha },
+        { beat: 3, sound: SOUNDS.card },
       ],
     },
     {
@@ -42,10 +46,10 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: TricksStage,
       sounds: [
-        { beat: 1, sound: "card" },
-        { beat: 2, sound: "card" },
-        { beat: 3, sound: "card" },
-        { beat: 4, sound: "match" },
+        { beat: 1, sound: SOUNDS.card },
+        { beat: 2, sound: SOUNDS.card },
+        { beat: 3, sound: SOUNDS.tie },
+        { beat: 4, sound: SOUNDS.hand },
       ],
     },
     {
@@ -57,7 +61,7 @@ const tutorial: GameTutorial = {
       Stage: HandStage,
       sounds: [
         { beat: 1, sound: "tap" },
-        { beat: 3, sound: "card" },
+        { beat: 3, sound: SOUNDS.card },
       ],
     },
     {
@@ -68,8 +72,9 @@ const tutorial: GameTutorial = {
       durationMs: 8500,
       Stage: TrucoStage,
       sounds: [
-        { beat: 1, sound: "strike" },
-        { beat: 3, sound: "match" },
+        { beat: 1, sound: RAISE_VOICE.truco },
+        { beat: 2, sound: SOUNDS.slam },
+        { beat: 3, sound: SOUNDS.voiceAccept },
       ],
     },
     {
@@ -79,7 +84,11 @@ const tutorial: GameTutorial = {
       beats: [0, 900, 2500, 4300],
       durationMs: 8000,
       Stage: ScoreStage,
-      sounds: [{ beat: 3, sound: "turn" }],
+      sounds: [
+        { beat: 1, sound: SPECIAL_VOICE.paulista },
+        { beat: 2, sound: SPECIAL_VOICE.mineiro },
+        { beat: 3, sound: SOUNDS.trick },
+      ],
     },
   ],
   controls: [
@@ -89,6 +98,7 @@ const tutorial: GameTutorial = {
     { icon: <Icon name="zap" />, label: "Toque em Truco!", detail: "Na sua vez. Depois vêm Seis, Nove e Doze." },
     { icon: <Icon name="chat" />, label: "Provoque pelo balão", detail: "A frase aparece na TV. Sem exagero." },
   ],
+  art: ALL_ART,
 };
 
 export default tutorial;

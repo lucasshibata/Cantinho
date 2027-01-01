@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { CardView } from "./card-view";
 import type { Card } from "./types";
 
@@ -24,6 +24,16 @@ export function PeekCards({ cards, handName, handNo }: { cards: readonly Card[];
     };
   }, []);
 
+  // Canceling the touch itself is what stops the long press of the phone (its buzz, text selection and
+  // menu): `user-select` and `contextmenu` are too late. React's `onTouchStart` is passive and cannot.
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const element = button.current;
+    const cancel = (e: TouchEvent) => e.preventDefault();
+    element?.addEventListener("touchstart", cancel, { passive: false });
+    return () => element?.removeEventListener("touchstart", cancel);
+  }, []);
+
   const press = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
     // The finger may slide off the card: it still releases here.
@@ -34,8 +44,9 @@ export function PeekCards({ cards, handName, handNo }: { cards: readonly Card[];
   const width = "min(42cqw, calc((100cqh - 1.75rem) * 0.714), 7.5rem)";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 [container-type:size]">
+    <div className="flex min-h-0 flex-1 select-none flex-col items-center justify-center gap-1 [-webkit-touch-callout:none] [container-type:size]">
       <button
+        ref={button}
         type="button"
         aria-label="Segure para espiar suas cartas"
         onPointerDown={press}

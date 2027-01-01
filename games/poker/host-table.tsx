@@ -1,5 +1,6 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import type { CSSProperties } from "react";
+import { ART } from "./art";
 import { chips } from "./format";
 import { Center } from "./host-center";
 import { ChipAmount, DealerButton } from "./host-chips";
@@ -22,6 +23,7 @@ import {
   type useFirstSeen,
 } from "./host-motion";
 import { Seat } from "./host-seat";
+import { Picture } from "./look";
 import { gains, showcase, winnerIds } from "./host-summary";
 import { useCountdown } from "./turn-clock";
 import type { HostView } from "./types";
@@ -121,11 +123,7 @@ export function Table({
 
   return (
     <>
-      <div className="absolute left-[8em] top-[7.5em] h-[36em] w-[70em] rounded-[50%] bg-[#4a2a17] ring-[0.3em] ring-ink">
-        <div className="absolute inset-[1.6em] rounded-[50%] bg-[#0f6b45] ring-[0.3em] ring-[#2a160b]">
-          <div className="absolute inset-[3em] rounded-[50%] border-[0.2em] border-white/15" />
-        </div>
-      </div>
+      <Picture src={ART.table} className="absolute left-[8em] top-[7.5em] h-[36em] w-[70em] object-fill!" />
       <Header view={view} />
       <Center
         view={view}
@@ -191,7 +189,7 @@ export function Table({
             style={place(betSpot(spot(seat.seat)))}
           >
             <span key={seat.bet} className="block animate-pop-in text-[1.4em]">
-              <ChipAmount amount={seat.bet} />
+              <ChipAmount amount={seat.bet} big={view.blinds.big} />
             </span>
           </div>
         ) : null,
@@ -216,7 +214,7 @@ export function Table({
               ...offset(from, potSpot, 1.4),
             }}
           >
-            <ChipAmount amount={sweep.amount} />
+            <ChipAmount amount={sweep.amount} big={view.blinds.big} />
           </span>
         );
       })}
@@ -236,7 +234,7 @@ export function Table({
                 ...offset(potSpot, spot(s.seat, SEAT_ORBIT), 1.6),
               }}
             >
-              <ChipAmount amount={won.get(s.playerId) ?? 0} />
+              <ChipAmount amount={won.get(s.playerId) ?? 0} big={view.blinds.big} />
             </span>
           ))}
     </>

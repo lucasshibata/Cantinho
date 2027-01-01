@@ -1,8 +1,9 @@
 "use client";
 
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { Toast } from "@party-games/ui";
+import { Toast, usePreloadArt } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ALL_ART, frame } from "./art";
 import { Actions } from "./controller-actions";
 import { ConfirmDialog } from "./controller-confirm";
 import { Final } from "./controller-final";
@@ -11,6 +12,7 @@ import { TableMenu } from "./controller-menu";
 import { PeekCards } from "./controller-peek";
 import { Setup } from "./controller-setup";
 import { Board, MyChips, TurnStrip } from "./controller-table";
+import { Backdrop } from "./look";
 import { RankingSheet } from "./ranking-sheet";
 import { isGameEvent, type Action, type Input, type PlayerView } from "./types";
 
@@ -97,7 +99,7 @@ function Play({ view, me, players, sendInput, onRanking }: Omit<Props, "lastEven
           <Actions view={view} me={mine} step={view.blinds.big} locked={locked} onAct={onAct} send={send} />
         </>
       ) : (
-        <p className="m-auto max-w-xs rounded-2xl bg-ink-3 px-4 py-3 text-center text-2xl leading-tight">{spectatorText}</p>
+        <p className="m-auto max-w-xs px-5 py-4 text-center text-2xl leading-tight" style={frame("panel", "20px")}>{spectatorText}</p>
       )}
 
       {question && (
@@ -118,6 +120,7 @@ function Play({ view, me, players, sendInput, onRanking }: Omit<Props, "lastEven
 export default function PokerController({ view, me, players, sendInput, lastEvent }: Props) {
   const [rankingOpen, setRankingOpen] = useState(false);
   const [dismissedKey, setDismissedKey] = useState<number | null>(null);
+  usePreloadArt(ALL_ART);
   const openRanking = () => setRankingOpen(true);
 
   const event = lastEvent && isGameEvent(lastEvent.event) ? lastEvent.event : null;
@@ -127,8 +130,7 @@ export default function PokerController({ view, me, players, sendInput, lastEven
 
   return (
     <div className="flex min-h-0 flex-1 touch-manipulation flex-col text-white">
-      {/* Flat backdrop over the forest photo, right above `body::before`. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 bg-ink-2" style={{ zIndex: -1 }} />
+      <Backdrop phone />
       {view.phase === "setup" ? (
         <Setup view={view} meId={me.id} players={players} sendInput={sendInput} onRanking={openRanking} />
       ) : view.phase === "final" ? (

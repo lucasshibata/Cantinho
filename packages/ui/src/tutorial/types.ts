@@ -40,4 +40,6 @@ export interface GameTutorial {
   goal: string;
   scenes: readonly TutorialScene[];
   controls: readonly TutorialControl[];
+  /** Pictures of the scenes, loaded by the TV at once so none pops up late. Must be a constant. */
+  art?: readonly string[];
 }

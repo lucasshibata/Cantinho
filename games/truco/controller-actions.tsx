@@ -2,16 +2,18 @@
 
 import { Icon, cn } from "@party-games/ui";
 import type { ReactNode } from "react";
+import { frame } from "./art";
 import { RAISE_LABEL, VARIANT_RULES } from "./constants";
 import { actionPanel, suggestChoices } from "./controller-logic";
 import type { Input, PlayerView, SuggestionChoice } from "./types";
 
+/** Color of the texts on each painted wood. */
 const TONES = {
-  yellow: "bg-pop-yellow text-ink",
-  green: "bg-emerald-600 text-white",
-  red: "bg-rose-700 text-white",
-  orange: "bg-orange-500 text-ink",
-  dark: "bg-ink-3 text-white",
+  yellow: "text-ink",
+  green: "text-white",
+  red: "text-white",
+  orange: "text-ink",
+  dark: "text-white",
 } as const;
 
 function Button({
@@ -36,10 +38,11 @@ function Button({
       disabled={disabled}
       aria-pressed={pressed}
       className={cn(
-        "flex min-h-12 min-w-0 touch-manipulation select-none flex-col items-center justify-center rounded-2xl px-2 py-1 text-2xl leading-none ring-2 ring-white/40 active:translate-y-0.5 disabled:opacity-40",
-        TONES[tone],
+        "flex min-h-12 min-w-0 touch-manipulation select-none flex-col items-center justify-center px-2 py-1 text-2xl leading-none active:translate-y-0.5",
+        disabled ? "text-white" : TONES[tone],
         className,
       )}
+      style={frame(disabled ? "off" : tone)}
     >
       {children}
     </button>
@@ -174,7 +177,7 @@ export function Actions({
   }
 
   return (
-    <p className="shrink-0 rounded-2xl bg-ink-3 px-3 py-2 text-center text-lg leading-tight">
+    <p className="shrink-0 px-3 py-2 text-center text-lg leading-tight" style={frame("dark")}>
       Na sua vez, arraste uma carta para cima.
     </p>
   );

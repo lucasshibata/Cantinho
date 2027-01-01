@@ -1,10 +1,12 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { cn } from "@party-games/ui";
 import { useCallback, type CSSProperties } from "react";
+import { ART, frame } from "./art";
 import { CardView } from "./card-view";
 import { useTransients } from "./host-hooks";
 import { manilhaOf, seatOffset } from "./host-logic";
 import { SeatCard, type SeatClock } from "./host-seat";
+import { Picture } from "./look";
 import { tauntText } from "./text";
 import type { GameEvent, HostView, TableCard, Trick } from "./types";
 
@@ -24,15 +26,9 @@ const at = (x: number, y: number): CSSProperties => ({
 });
 const CENTERED = "absolute -translate-x-1/2 -translate-y-1/2";
 
-/** A boteco table seen from above: flat colors only. */
+/** A boteco table seen from above. */
 function Wood() {
-  return (
-    <div aria-hidden className="absolute inset-x-[7em] inset-y-[5.5em]">
-      <div className="absolute inset-0 rounded-[50%] border-[0.4em] border-[#3b1f0e] bg-[#8a4b22] shadow-[0_0.9em_0_0_#2a1508]" />
-      <div className="absolute inset-[1.6em] rounded-[50%] border-[0.3em] border-[#6d3816] bg-[#a35d2b]" />
-      <div className="absolute inset-[5em] rounded-[50%] border-[0.15em] border-dashed border-[#8a4b22]" />
-    </div>
-  );
+  return <Picture src={ART.table} className="absolute left-[5.5em] top-[5.5em] h-[34em] w-[45em] object-fill!" />;
 }
 
 function PlayedCard({
@@ -69,6 +65,9 @@ function PlayedCard({
           </div>
         </div>
       </div>
+      {manilha === 4 && (
+        <Picture src={ART.burst} className="absolute left-1/2 top-1/2 -z-10 size-[16em] -translate-x-1/2 -translate-y-1/2 animate-pop-in" />
+      )}
       {manilha && (
         <span className="absolute -bottom-[1.1em] left-1/2 -translate-x-1/2 animate-pop-in whitespace-nowrap rounded-full bg-[#f2b01e] px-[0.6em] text-[1.2em] text-ink ring-[0.12em] ring-ink">
           {manilha === 4 ? "Zap!" : "Manilha"}
@@ -102,8 +101,14 @@ function Taunts({ view }: { view: HostView }) {
           >
             <div
               key={taunt.key}
-              className="w-max max-w-[15em] animate-pop-in rounded-[1em] border-[0.25em] border-ink bg-white px-[0.8em] py-[0.3em] text-center text-ink"
+              className="relative w-max max-w-[17em] animate-pop-in px-[1.1em] py-[0.4em] text-center text-ink"
+              style={frame("balloon", "1.1em")}
             >
+              {/* Points at who speaks. */}
+              <Picture
+                src={ART.balloonTail}
+                className={cn("absolute left-1/2 h-[1.5em] -translate-x-1/2", spot.y < -1 ? "-top-[1.2em] rotate-180" : "-bottom-[1.2em]")}
+              />
               <span className="text-[1.6em]">{taunt.value}</span>
             </div>
           </div>
@@ -127,9 +132,10 @@ export function Table({ view, byId }: { view: HostView; byId: ReadonlyMap<string
   return (
     <div className="absolute inset-0">
       <Wood />
-      <div className={cn(CENTERED, "text-center text-[#fff4d8]")} style={at(0, 0)}>
-        <div className="text-[1.4em]">Vale</div>
-        <div key={view.value} className="animate-pop-in text-[4em] leading-none tabular-nums">
+      <div className={cn(CENTERED, "grid size-[9em] place-content-center text-center text-ink")} style={at(0, 0)}>
+        <Picture src={ART.seal} className="absolute inset-0 size-full" />
+        <div className="relative text-[1.3em] leading-none">Vale</div>
+        <div key={view.value} className="relative animate-pop-in text-[3.8em] leading-none tabular-nums">
           {view.value}
         </div>
       </div>

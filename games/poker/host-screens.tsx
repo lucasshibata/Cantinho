@@ -1,6 +1,8 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { Icon, InlineAvatar, cn } from "@party-games/ui";
+import { ART, STACK_CHIP, chipArt, frame, mascotArt, medalArt } from "./art";
 import { chips } from "./format";
+import { Picture } from "./look";
 import { joinNames } from "./text";
 import type { HostView, StandingLine } from "./types";
 
@@ -21,7 +23,8 @@ function Seated({ view, byId }: { view: HostView; byId: ById }) {
         return (
           <li
             key={seat.playerId}
-            className="flex w-[18em] items-center gap-[0.6em] rounded-[1em] bg-ink-2 p-[0.7em] text-left ring-[0.15em] ring-ink"
+            className="flex w-[18em] items-center gap-[0.6em] px-[1em] py-[0.7em] text-left"
+            style={frame("plate", "1.2em")}
           >
             {player && (
               <InlineAvatar
@@ -34,7 +37,7 @@ function Seated({ view, byId }: { view: HostView; byId: ById }) {
                 {player?.name ?? "Saiu"}
               </span>
               <span className="flex items-center gap-[0.3em] text-[1.4em] tabular-nums">
-                <Icon name="coins" /> {chips(seat.stack)}
+                <Picture src={chipArt(seat.stack, view.blinds.big)} className="size-[1.1em]" /> {chips(seat.stack)}
                 {player && !player.connected && <Icon name="plug" label="Sem conexão" />}
               </span>
             </span>
@@ -62,14 +65,15 @@ export function Setup({ view, byId }: { view: HostView; byId: ById }) {
   ];
   return (
     <div className={SCREEN}>
-      <h2 className="rounded-[0.6em] bg-ink/85 px-[0.8em] text-[3.4em] text-pop-yellow">
+      <h2 className="px-[1em] text-[3.4em] text-pop-yellow" style={frame("title", "0.6em")}>
         O líder está escolhendo
       </h2>
       <dl className="flex max-w-[76em] flex-wrap justify-center gap-[1em]">
         {rules.map(([label, value]) => (
           <div
             key={label}
-            className="min-w-[14em] rounded-[1em] bg-ink-2 px-[1.2em] py-[0.5em] ring-[0.15em] ring-ink"
+            className="min-w-[14em] px-[1.6em] py-[0.7em]"
+            style={frame("panel", "1.6em")}
           >
             <dt className="text-[1.4em] text-pop-cyan">{label}</dt>
             <dd className="text-[2.6em] leading-[1.15]">{value}</dd>
@@ -84,7 +88,7 @@ export function Setup({ view, byId }: { view: HostView; byId: ById }) {
 export function Waiting({ view, byId }: { view: HostView; byId: ById }) {
   return (
     <div className={SCREEN}>
-      <h2 className="rounded-[0.6em] bg-ink/85 px-[0.8em] text-[3.4em] text-pop-yellow">
+      <h2 className="px-[1em] text-[3.4em] text-pop-yellow" style={frame("title", "0.6em")}>
         Esperando jogadores com fichas
       </h2>
       <p className="rounded-full bg-ink/85 px-[1em] text-[1.8em]">
@@ -105,15 +109,17 @@ function Line({
   tournament: boolean;
 }) {
   const first = line.place === 1;
+  const medal = medalArt(line.place);
   return (
     <li
       className={cn(
-        "flex w-[41em] items-center gap-[0.6em] rounded-[1em] px-[1em] py-[0.4em] ring-[0.15em] ring-ink",
-        first ? "bg-emerald-700" : "bg-ink-2",
+        "flex w-[41em] items-center gap-[0.6em] px-[1.2em] py-[0.4em]",
       )}
+      style={frame(first ? "green" : "plate", "1.2em")}
     >
-      <span className="w-[2em] text-right text-[2em] tabular-nums text-pop-yellow">
-        {line.place}º
+      <span className="relative grid h-[3.6em] w-[4em] shrink-0 place-items-center tabular-nums">
+        {medal && <Picture src={medal} className="absolute -bottom-[0.4em] h-[4.6em]" />}
+        <span className={cn("relative text-[2em] leading-none", medal ? "top-[0.45em] text-[1.5em] text-ink" : "text-pop-yellow")}>{line.place}º</span>
       </span>
       {player ? (
         <InlineAvatar player={player} className="text-[2.4em]" />
@@ -123,11 +129,11 @@ function Line({
       <span className="min-w-0 flex-1 truncate text-left text-[1.8em]">
         {player?.name ?? "Saiu"}
         {first && tournament && (
-          <Icon name="crown" label="Campeão" className="ml-[0.3em] inline text-pop-yellow" />
+          <Picture src={ART.crown} className="ml-[0.3em] inline h-[1.1em]" />
         )}
       </span>
       <span className="flex items-center gap-[0.3em] text-[1.6em] tabular-nums">
-        <Icon name="coins" /> {chips(line.chips)}
+        <Picture src={STACK_CHIP} className="inline-block size-[1em] align-[-0.12em]" /> {chips(line.chips)}
       </span>
       {line.net !== null && (
         <span
@@ -160,8 +166,11 @@ export function Final({ view, byId }: { view: HostView; byId: ById }) {
     standings.length > 5 ? [standings.slice(0, half), standings.slice(half)] : [standings];
   return (
     <div className={SCREEN}>
-      <h2 className="flex max-w-[80em] animate-pop-in items-center gap-[0.4em] rounded-[0.6em] bg-ink/85 px-[0.8em] text-[3.4em] text-pop-yellow">
-        <Icon name="trophy" /> {title}
+      <Picture src={ART.confetti} className="absolute left-[2em] top-0 size-[14em]" />
+      <Picture src={ART.confetti} className="absolute right-[2em] top-0 size-[14em] -scale-x-100" />
+      <Picture src={mascotArt("campea")} className="absolute -left-[9em] bottom-[-0.5em] size-[17em]" />
+      <h2 className="flex max-w-[80em] animate-pop-in items-center gap-[0.4em] px-[1em] text-[3.4em] text-pop-yellow" style={frame("title", "0.6em")}>
+        <Picture src={ART.trophy} className="-my-[0.4em] h-[1.7em]" /> {title}
       </h2>
       <div className="flex items-start gap-[2em]">
         {columns.map((lines, i) => (
@@ -188,7 +197,8 @@ export function Paused({ view }: { view: HostView }) {
       className="absolute inset-0 z-30 grid place-items-center rounded-[2em] bg-ink/70"
       role="status"
     >
-      <div className="flex animate-pop-in flex-col items-center gap-[0.5em] rounded-[1.5em] bg-ink-2 px-[4em] py-[2em] text-center ring-[0.3em] ring-pop-yellow">
+      <div className="flex animate-pop-in flex-col items-center gap-[0.5em] px-[4em] py-[2em] text-center" style={frame("panel", "2.4em")}>
+        <Picture src={ART.hourglass} className="h-[8em]" />
         <p className="text-[4.5em] leading-none text-pop-yellow">Partida pausada</p>
         <p className="text-[2em]">
           {view.paused === "tv" ? "Reconectando a TV" : "O líder pausou o jogo"}

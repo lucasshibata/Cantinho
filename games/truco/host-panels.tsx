@@ -1,43 +1,38 @@
 import { cn } from "@party-games/ui";
+import { beanArt, frame, teamFrame } from "./art";
 import { CardView, SuitIcon } from "./card-view";
 import { DECK_LABEL, FIXED_MANILHAS, MANILHA_SUITS, TARGET, VARIANT_RULES } from "./constants";
 import { TEAM_THEME } from "./host-theme";
+import { Picture } from "./look";
 import { describeEvent, teamName, turnLimitText } from "./text";
 import { RANKS, SUITS, type Card, type HostView, type Team } from "./types";
 
-const PANEL = "rounded-[1em] bg-ink-2/90 px-[1em] py-[0.7em]";
+const PANEL = "px-[1.2em] py-[1em]";
+const BOARD = frame("board", "1.3em");
 
 function TeamScore({ view, team }: { view: HostView; team: Team }) {
   const points = view.points[team];
   const names = view.seats.filter((s) => s.team === team).map((s) => s.name);
-  const theme = TEAM_THEME[team];
   return (
-    <div className={cn(PANEL, "border-l-[0.8em]")} style={{ borderColor: theme.fill }}>
-      <div className="flex items-center justify-between">
-        <span className="text-[2em]" style={{ color: theme.soft }}>
+    <div className="px-[0.9em] py-[0.8em]" style={BOARD}>
+      <div className="flex items-center justify-between px-[0.8em] py-[0.2em]" style={teamFrame(team, "0.9em")}>
+        <span className="text-[2em]">
           {teamName(team)}
         </span>
         <span key={points} className="animate-pop-in text-[4em] leading-none tabular-nums">
           {points}
         </span>
       </div>
-      <ul>
+      <ul className="mt-[0.2em] px-[0.3em]">
         {names.map((name, i) => (
           <li key={i} className="truncate text-[1.25em]">
             {name}
           </li>
         ))}
       </ul>
-      <div className="mt-[0.4em] flex gap-[0.25em]" aria-hidden>
+      <div className="mt-[0.4em] grid grid-cols-6 gap-[0.2em] px-[0.3em]" aria-hidden>
         {Array.from({ length: TARGET }, (_, i) => (
-          <span
-            key={i}
-            className={cn(
-              "h-[1.4em] flex-1 rounded-[0.2em]",
-              i % 3 === 2 && i < TARGET - 1 && "mr-[0.4em]",
-            )}
-            style={{ background: i < points ? theme.fill : "rgb(255 255 255 / 0.15)" }}
-          />
+          <Picture key={i} src={beanArt(team)} className={cn("h-[1.9em] w-full", i >= points && "opacity-20 grayscale")} />
         ))}
       </div>
     </div>
@@ -48,13 +43,13 @@ export function ScorePanel({ view }: { view: HostView }) {
   const { variant } = view.options;
   return (
     <aside className="flex h-full flex-col justify-center gap-[1em]">
-      <div className="text-center">
+      <div className="rounded-[1em] bg-ink/75 py-[0.4em] text-center">
         <div className="text-[1.6em]">Truco</div>
         <div className="title-pop text-[2em]">{variant}</div>
       </div>
       <TeamScore view={view} team={0} />
       <TeamScore view={view} team={1} />
-      <div className={cn(PANEL, "text-center")}>
+      <div className={cn(PANEL, "text-center")} style={BOARD}>
         <div className="text-[2.6em] text-pop-yellow">A mão vale {view.value}</div>
         <div className="text-[1.3em]">
           Mão {view.hand} · vai até {TARGET}
@@ -78,7 +73,7 @@ function cardFromId(id: string): Card {
 function Manilhas({ view }: { view: HostView }) {
   if (view.options.variant === "mineiro") {
     return (
-      <div className={cn(PANEL, "text-center")}>
+      <div className={cn(PANEL, "text-center")} style={BOARD}>
         <div className="text-[1.6em]">Manilhas fixas</div>
         <div className="my-[0.4em] flex justify-center gap-[0.5em]">
           {FIXED_MANILHAS.map((id, i) => (
@@ -90,7 +85,7 @@ function Manilhas({ view }: { view: HostView }) {
     );
   }
   return (
-    <div className={cn(PANEL, "flex items-center justify-center gap-[1.2em]")}>
+    <div className={cn(PANEL, "flex items-center justify-center gap-[0.9em]")} style={BOARD}>
       <div className="flex flex-col items-center gap-[0.3em]">
         {view.vira ? (
           <CardView key={view.vira.id} card={view.vira} width="6em" className="animate-pop-in" />
@@ -118,7 +113,7 @@ function Manilhas({ view }: { view: HostView }) {
 
 function TrickMarks({ view }: { view: HostView }) {
   return (
-    <div className={cn(PANEL, "text-center")}>
+    <div className={cn(PANEL, "text-center")} style={BOARD}>
       <div className="text-[1.4em]">Vazas</div>
       <ol className="mt-[0.3em] grid grid-cols-3 gap-[0.5em]">
         {[0, 1, 2].map((i) => {

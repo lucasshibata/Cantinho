@@ -1,10 +1,12 @@
 import type { PublicPlayer } from "@party-games/protocol";
 import { cn } from "@party-games/ui";
+import { frame, potArt } from "./art";
 import { CardView } from "./card-view";
 import { chips } from "./format";
 import { FLIP_STEP_MS } from "./host-motion";
 import { Once } from "./host-once";
 import { potName, showcase } from "./host-summary";
+import { Picture } from "./look";
 import { describeEvent, joinNames } from "./text";
 import type { HostView } from "./types";
 
@@ -21,7 +23,8 @@ function Pots({ view }: { view: HostView }) {
   return (
     <>
       <div className={cn(BLOCK, "whitespace-nowrap")} style={at(18.8)}>
-        <span className="block rounded-full bg-ink/80 px-[0.8em] text-[2.3em] leading-[1.2] tabular-nums">
+        <span className="flex items-center gap-[0.3em] rounded-full bg-ink/80 pl-[0.3em] pr-[0.8em] text-[2.3em] leading-[1.2] tabular-nums">
+          <Picture src={potArt(view.potTotal, view.blinds.big)} className="-my-[0.5em] h-[1.9em]" />
           Pote <span className="text-pop-yellow">{chips(view.potTotal)}</span>
         </span>
       </div>
@@ -125,7 +128,7 @@ function Winners({ view, byId }: { view: HostView; byId: ById }) {
   return (
     <>
       <div className={cn(BLOCK, "w-max max-w-[50em]")} style={at(18)}>
-        <h2 className="block animate-pop-in truncate rounded-[0.5em] bg-pop-yellow px-[0.6em] text-[2.6em] leading-[1.25] text-ink ring-[0.08em] ring-ink">
+        <h2 className="block animate-pop-in truncate px-[0.9em] text-[2.6em] leading-[1.45] text-pop-yellow" style={frame("title", "0.55em")}>
           {title}
         </h2>
       </div>

@@ -1,8 +1,9 @@
 import { Icon, cn } from "@party-games/ui";
 import { useCallback, useEffect, useState } from "react";
+import { ART, frame, mascotArt, teamFrame } from "./art";
 import { RAISE_LABEL, VARIANT_RULES } from "./constants";
 import { useCountdown, useTransients } from "./host-hooks";
-import { TEAM_THEME } from "./host-theme";
+import { Picture } from "./look";
 import { handReasonText, teamName, tentos } from "./text";
 import type { GameEvent, HostView, Pending, Team } from "./types";
 
@@ -26,17 +27,20 @@ function useHuge(key: string): boolean {
 
 function RaiseBanner({ view, pending }: { view: HostView; pending: Pending }) {
   const huge = useHuge(`${view.hand}-${pending.value}`);
-  const theme = TEAM_THEME[pending.byTeam];
   return (
     <div className={MIDDLE} role="alert">
       <div
         key={pending.value}
         className={cn(
-          "tr-slam w-[46em] rounded-[1.5em] border-[0.4em] border-white text-center transition-all duration-500",
+          "tr-slam relative w-[46em] text-center transition-all duration-500",
           huge ? "py-[1.5em]" : "py-[0.3em]",
         )}
-        style={{ background: theme.fill }}
+        style={teamFrame(pending.byTeam, "2em")}
       >
+        <Picture
+          src={mascotArt("grita")}
+          className={cn("absolute bottom-full left-1/2 -translate-x-1/2 transition-all duration-500", huge ? "-mb-[2em] size-[17em]" : "-mb-[1em] size-[9em]")}
+        />
         <div
           className={cn(
             "title-pop transition-all duration-500",
@@ -64,8 +68,8 @@ function DecisionBanner({ view }: { view: HostView }) {
   return (
     <div className={MIDDLE} role="status">
       <div
-        className="tr-slam w-[40em] rounded-[1.5em] border-[0.4em] border-white py-[1em] text-center"
-        style={{ background: TEAM_THEME[team].fill }}
+        className="tr-slam w-[40em] py-[1em] text-center"
+        style={teamFrame(team, "2em")}
       >
         <div className="title-pop text-[3.5em]">{rules.specialLabel}</div>
         <div className="text-[2em]">O {teamName(team)} está olhando as cartas…</div>
@@ -85,11 +89,8 @@ function HandEndBanner({ view }: { view: HostView }) {
     <div className={MIDDLE} role="status">
       {/* Waits a moment: the last card is seen first. */}
       <div
-        className="tr-rise w-[38em] rounded-[1.5em] border-[0.4em] border-white bg-ink-2 py-[1.2em] text-center"
-        style={{
-          animationDelay: "1.1s",
-          ...(winnerTeam !== null && { background: TEAM_THEME[winnerTeam].fill }),
-        }}
+        className="tr-rise w-[38em] py-[1.2em] text-center"
+        style={{ animationDelay: "1.1s", ...(winnerTeam === null ? frame("board", "2em") : teamFrame(winnerTeam, "2em")) }}
       >
         <div className="text-[4em]">
           {winnerTeam === null ? "Ninguém pontua" : `${teamName(winnerTeam)} leva!`}
@@ -127,10 +128,8 @@ function AnswerFlash({ view }: { view: HostView }) {
     <div className={cn(MIDDLE, "pointer-events-none")} role="status">
       <div
         key={flash.key}
-        className={cn(
-          "tr-slam rounded-[1.5em] border-[0.4em] border-white px-[2em] py-[0.5em] text-center",
-          flash.value.good ? "bg-emerald-700" : "bg-rose-700",
-        )}
+        className="tr-slam px-[3em] py-[0.8em] text-center"
+        style={frame(flash.value.good ? "green" : "red", "2.4em")}
       >
         <div className="title-pop text-[3.5em]">{flash.value.word}</div>
         <div className="max-w-[20em] truncate text-[1.8em]">
@@ -146,7 +145,8 @@ function AbsentBanner({ absent }: { absent: NonNullable<HostView["absent"]> }) {
   const seconds = Math.ceil(left / 1000);
   return (
     <div
-      className="rounded-[1.5em] bg-amber-300 px-[1em] py-[0.4em] text-center text-ink"
+      className="px-[1em] py-[0.5em] text-center text-ink"
+      style={frame("yellow", "1.4em")}
       role="status"
     >
       <span className="text-[1.6em]">
@@ -165,7 +165,7 @@ export function Banners({ view, ribbon }: { view: HostView; ribbon: string | nul
     <>
       {/* The corners beside the top seat are always free. */}
       {ribbon && (
-        <div className="absolute left-0 top-0 z-30 w-[18em] animate-pop-in rounded-[1.5em] bg-rose-600 px-[1em] py-[0.4em] text-center">
+        <div className="absolute left-0 top-0 z-30 w-[18em] animate-pop-in px-[1em] py-[0.5em] text-center" style={frame("red", "1.4em")}>
           <div className="text-[1.5em]">{ribbon}</div>
         </div>
       )}
@@ -183,8 +183,8 @@ export function Banners({ view, ribbon }: { view: HostView; ribbon: string | nul
           className="absolute inset-0 z-50 grid place-items-center rounded-[2em] bg-black/75"
           role="status"
         >
-          <div className="text-center">
-            <Icon name="hourglass" className="text-[5em]" />
+          <div className="px-[4em] py-[2em] text-center" style={frame("board", "2em")}>
+            <Picture src={ART.hourglass} className="mx-auto h-[9em]" />
             <div className="text-[3em]">Jogo pausado</div>
             <div className="text-[1.8em]">Segura o copo que a gente já volta</div>
           </div>

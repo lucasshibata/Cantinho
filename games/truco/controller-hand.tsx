@@ -2,6 +2,7 @@
 
 import { cn } from "@party-games/ui";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { frame } from "./art";
 import { CardView, cardName } from "./card-view";
 import { isPlayDrag, isTap } from "./controller-logic";
 import type { Card, HandSlot, PlayerView } from "./types";
@@ -140,7 +141,8 @@ export function PartnerHands({ view }: { view: PlayerView }) {
     <div
       role="group"
       aria-label="Cartas dos parceiros"
-      className="flex w-full select-none justify-around gap-2 rounded-2xl bg-ink-3 px-2 py-1 ring-2 ring-white/30"
+      className="flex w-full select-none justify-around gap-2 px-3 py-2"
+      style={frame("board", "12px")}
     >
       {view.partnerHands.map((p) => (
         <span key={p.playerId} className="flex min-w-0 flex-col items-center">

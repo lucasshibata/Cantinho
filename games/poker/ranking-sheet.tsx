@@ -1,4 +1,5 @@
 import { Icon } from "@party-games/ui";
+import { frame } from "./art";
 import { CardView } from "./card-view";
 import type { Card } from "./types";
 
@@ -29,14 +30,14 @@ export function RankingSheet({ onClose }: { onClose: () => void }) {
     <div role="dialog" aria-label="Ranking das mãos" className="fixed inset-0 z-40 flex touch-manipulation flex-col bg-ink-2 p-3">
       <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-2xl leading-tight text-pop-yellow">Ranking das mãos</h2>
-        <button type="button" onClick={onClose} aria-label="Fechar" className="grid size-12 shrink-0 place-items-center rounded-xl bg-ink-3 text-3xl ring-2 ring-white/30">
+        <button type="button" onClick={onClose} aria-label="Fechar" className="grid size-12 shrink-0 place-items-center text-3xl" style={frame("dark", "12px")}>
           <Icon name="close" />
         </button>
       </div>
       <p className="mb-2 shrink-0 text-lg leading-tight">Da melhor para a pior. Valem as 5 melhores das 7 cartas; naipe não desempata.</p>
       <ol className="mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col gap-2 overflow-y-auto p-1">
         {HANDS.map((hand, i) => (
-          <li key={hand.name} className="shrink-0 rounded-2xl bg-ink-3 p-2">
+          <li key={hand.name} className="shrink-0 p-3" style={frame("panel", "20px")}>
             <p className="text-2xl leading-tight">
               <span className="text-pop-yellow">{i + 1}.</span> {hand.name}
             </p>

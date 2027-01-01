@@ -1,11 +1,13 @@
 import { Icon, cn } from "@party-games/ui";
+import { frame, potArt } from "./art";
 import { CardView } from "./card-view";
 import { chips } from "./format";
+import { Picture } from "./look";
 import { describeEvent } from "./text";
 import { TurnClock, useCountdown } from "./turn-clock";
 import type { PlayerView } from "./types";
 
-const HEAD_BUTTON = "flex h-full min-h-12 w-12 shrink-0 touch-manipulation flex-col items-center justify-center rounded-xl bg-ink-3 text-sm leading-none text-white ring-2 ring-white/30";
+const HEAD_BUTTON = "flex h-full min-h-12 w-12 shrink-0 touch-manipulation flex-col items-center justify-center text-sm leading-none text-white";
 
 function statusText(view: PlayerView, meId: string, nameOf: (id: string) => string): string {
   if (view.paused) return view.paused === "tv" ? "TV desconectada" : "Partida pausada";
@@ -34,7 +36,7 @@ export function TurnStrip({
   const last = view.log.at(-1);
   return (
     <header className="flex shrink-0 items-stretch gap-1.5">
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center rounded-xl px-2.5 py-1", mine ? "bg-pop-yellow text-ink ring-4 ring-white" : "bg-ink-3")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center px-3 py-1", mine && "text-ink")} style={frame(mine ? "turn" : "plate", "12px")}>
         <p className={cn("truncate leading-tight", mine ? "text-2xl" : "text-xl")} role="status">
           {statusText(view, meId, nameOf)}
         </p>
@@ -51,12 +53,12 @@ export function TurnStrip({
           <p className="h-5 truncate text-base leading-5 text-white/90">{last ? describeEvent(last.event, nameOf) : null}</p>
         )}
       </div>
-      <button type="button" onClick={onRanking} aria-label="Ranking das mãos" className={HEAD_BUTTON}>
+      <button type="button" onClick={onRanking} aria-label="Ranking das mãos" className={HEAD_BUTTON} style={frame("dark", "10px")}>
         <Icon name="question" className="text-xl" />
         Mãos
       </button>
       {onMenu && (
-        <button type="button" onClick={onMenu} className={HEAD_BUTTON}>
+        <button type="button" onClick={onMenu} className={HEAD_BUTTON} style={frame("dark", "10px")}>
           <Icon name="users" className="text-xl" />
           Mesa
         </button>
@@ -79,10 +81,13 @@ function Level({ view }: { view: PlayerView }) {
 /** Pot, blinds and the community cards. */
 export function Board({ view }: { view: PlayerView }) {
   const { small, big, ante } = view.blinds;
+  const pot = view.result ? view.result.awards.reduce((sum, a) => sum + a.amount, 0) : view.potTotal;
   return (
     <section aria-label="Mesa" className="flex shrink-0 flex-col gap-1 [--pk-board:3.25rem] [@media(max-height:640px)]:[--pk-board:2.5rem]">
       <div className="flex items-center justify-between gap-2 px-1">
-        <p className="shrink-0 text-2xl leading-tight text-pop-yellow">Pote {chips(view.result ? view.result.awards.reduce((sum, a) => sum + a.amount, 0) : view.potTotal)}</p>
+        <p className="flex shrink-0 items-center gap-1.5 text-2xl leading-tight text-pop-yellow">
+          <Picture src={potArt(pot, big)} className="h-7" /> Pote {chips(pot)}
+        </p>
         <div className="min-w-0 text-right text-sm leading-none text-white/90">
           <p className="truncate">
             {view.level ? "" : "Blinds "}
@@ -115,8 +120,8 @@ export function Board({ view }: { view: PlayerView }) {
 /** My numbers: chips, what I have in front and what it costs to stay. */
 export function MyChips({ me }: { me: NonNullable<PlayerView["me"]> }) {
   const cell = (label: string, value: number, strong = false) => (
-    <div className={cn("min-w-0 rounded-xl px-1 py-0.5 text-center [@media(max-height:640px)]:flex [@media(max-height:640px)]:items-baseline [@media(max-height:640px)]:justify-center [@media(max-height:640px)]:gap-1", strong ? "bg-sky-800" : "bg-ink-3")}>
-      <dt className="truncate text-sm leading-none text-white/80">{label}</dt>
+    <div className={cn("min-w-0 px-1 py-0.5 text-center [@media(max-height:640px)]:flex [@media(max-height:640px)]:items-baseline [@media(max-height:640px)]:justify-center [@media(max-height:640px)]:gap-0.5 [@media(max-height:640px)]:px-0")} style={frame(strong ? "blue" : "plate", "10px")}>
+      <dt className="truncate text-sm leading-none text-white/80 [@media(max-height:640px)]:text-xs">{label}</dt>
       <dd className="shrink-0 text-2xl leading-tight tabular-nums [@media(max-height:640px)]:text-xl">{chips(value)}</dd>
     </div>
   );

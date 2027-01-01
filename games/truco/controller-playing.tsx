@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { frame } from "./art";
 import { RAISE_LABEL, VARIANT_RULES } from "./constants";
 import { Actions } from "./controller-actions";
 import { Hand, PartnerHands } from "./controller-hand";
@@ -74,11 +75,11 @@ export function Playing({
     <div className="flex min-h-0 flex-1 flex-col gap-1.5">
       <Header view={view} onHelp={onHelp} onTaunt={view.tauntWaitMs === null ? undefined : onTaunt} />
       {view.paused ? (
-        <p className="rounded-2xl bg-rose-700 px-3 py-1 text-center text-2xl leading-tight" role="status">
+        <p className="px-3 py-1 text-center text-2xl leading-tight" style={frame("red")} role="status">
           Mesa pausada: a TV caiu
         </p>
       ) : result ? (
-        <div className="shrink-0 rounded-2xl bg-pop-yellow px-3 py-1 text-center text-ink" role="status">
+        <div className="shrink-0 px-3 py-1 text-center text-ink" style={frame("yellow")} role="status">
           <p className="text-3xl leading-tight">{result.title}</p>
           <p className="text-lg leading-tight">{result.detail}</p>
         </div>
@@ -100,7 +101,7 @@ export function Playing({
       ) : (
         <>
           {blind && (
-            <p className="rounded-xl bg-rose-700 px-2 text-center text-lg leading-tight">
+            <p className="px-2 py-0.5 text-center text-lg leading-tight" style={frame("red", "10px")}>
               11 a 11: ninguém vê carta, nem você.
             </p>
           )}

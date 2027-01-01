@@ -1,13 +1,15 @@
 "use client";
 
 import type { ControllerViewProps } from "@party-games/game-sdk";
-import { Toast } from "@party-games/ui";
+import { Toast, usePreloadArt } from "@party-games/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ALL_ART } from "./art";
 import { Playing } from "./controller-playing";
 import { buzzFor, type BuzzMemory } from "./controller-logic";
 import { Result } from "./controller-result";
 import { Setup } from "./controller-setup";
 import { TauntSheet } from "./controller-taunts";
+import { Backdrop } from "./look";
 import { RulesSheet } from "./rules-sheet";
 import { isGameEvent, type Input, type PlayerView } from "./types";
 
@@ -23,6 +25,7 @@ function useBuzz(view: PlayerView) {
 
 export default function TrucoController({ view, me, sendInput, lastEvent }: ControllerViewProps<PlayerView, Input>) {
   useBuzz(view);
+  usePreloadArt(ALL_ART);
   const [sheet, setSheet] = useState<"rules" | "taunts" | null>(null);
   const [dismissedKey, setDismissedKey] = useState<number | null>(null);
   const event = lastEvent && isGameEvent(lastEvent.event) ? lastEvent.event : null;
@@ -34,8 +37,7 @@ export default function TrucoController({ view, me, sendInput, lastEvent }: Cont
 
   return (
     <div className="flex min-h-0 flex-1 touch-manipulation select-none flex-col gap-2 text-white">
-      {/* Flat backdrop over the forest photo, right above `body::before`. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 bg-ink-2" style={{ zIndex: -1 }} />
+      <Backdrop phone />
       {view.phase === "setup" ? (
         <Setup view={view} sendInput={sendInput} onHelp={help} />
       ) : view.phase === "final" ? (

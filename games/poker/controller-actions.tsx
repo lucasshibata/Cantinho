@@ -1,5 +1,6 @@
 import { Icon, cn } from "@party-games/ui";
 import { useState, type ReactNode } from "react";
+import { ART, frame } from "./art";
 import {
   PRE_LABELS,
   amountAt,
@@ -15,11 +16,12 @@ import {
   type Raise,
 } from "./controller-logic";
 import { chips } from "./format";
+import { Picture } from "./look";
 import type { Action, ActionOptions, Input, PlayerView } from "./types";
 
 type Me = NonNullable<PlayerView["me"]>;
 
-const BUTTON = "min-w-0 touch-manipulation select-none rounded-2xl px-1 leading-tight ring-2 disabled:opacity-40";
+const BUTTON = "min-w-0 touch-manipulation select-none px-1 leading-tight active:brightness-125 disabled:opacity-50";
 
 /* Thumb-sized range input, flat colors. */
 const SLIDER_CSS = `
@@ -32,7 +34,7 @@ const SLIDER_CSS = `
 `;
 
 function Amount({ raise, step, value, onChange }: { raise: Raise; step: number; value: number; onChange: (value: number) => void }) {
-  const arrow = cn(BUTTON, "h-10 w-11 shrink-0 bg-ink-3 text-3xl ring-white/40 [@media(max-height:640px)]:h-9");
+  const arrow = cn(BUTTON, "h-10 w-11 shrink-0 text-3xl [@media(max-height:640px)]:h-9");
   return (
     <>
       <style>{SLIDER_CSS}</style>
@@ -43,14 +45,15 @@ function Amount({ raise, step, value, onChange }: { raise: Raise; step: number; 
             type="button"
             aria-pressed={value === p.value}
             onClick={() => onChange(p.value)}
-            className={cn(BUTTON, "h-9 whitespace-nowrap text-lg [@media(max-height:640px)]:h-8", value === p.value ? "bg-pop-yellow text-ink ring-white" : "bg-ink-3 ring-white/30")}
+            className={cn(BUTTON, "h-9 whitespace-nowrap text-lg [@media(max-height:640px)]:h-8", value === p.value && "text-ink")}
+            style={frame(value === p.value ? "turn" : "dark", "10px")}
           >
             {p.label}
           </button>
         ))}
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" aria-label="Diminuir" disabled={value <= raise.min} onClick={() => onChange(stepDown(value, raise, step))} className={arrow}>
+        <button type="button" aria-label="Diminuir" disabled={value <= raise.min} onClick={() => onChange(stepDown(value, raise, step))} className={arrow} style={frame("dark", "10px")}>
           −
         </button>
         <input
@@ -64,7 +67,7 @@ function Amount({ raise, step, value, onChange }: { raise: Raise; step: number; 
           onChange={(e) => onChange(amountAt(Number(e.target.value), raise, step))}
           className="pk-range min-w-0 flex-1 touch-pan-y"
         />
-        <button type="button" aria-label="Aumentar" disabled={value >= raise.max} onClick={() => onChange(stepUp(value, raise, step))} className={arrow}>
+        <button type="button" aria-label="Aumentar" disabled={value >= raise.max} onClick={() => onChange(stepUp(value, raise, step))} className={arrow} style={frame("dark", "10px")}>
           +
         </button>
       </div>
@@ -104,23 +107,24 @@ function TurnButtons({
             type="button"
             disabled={disabled}
             onClick={() => onAct(raiseAction(value, raise))}
-            className={cn(BUTTON, "h-12 shrink-0 bg-emerald-600 text-2xl ring-white/60 [@media(max-height:640px)]:h-11")}
+            className={cn(BUTTON, "h-12 shrink-0 text-2xl [@media(max-height:640px)]:h-11")}
+            style={frame("green")}
           >
             {raiseLabel(value, raise)}
           </button>
         </>
       ) : (
-        <p className="grid min-h-0 flex-1 place-items-center rounded-2xl bg-ink-3 px-3 text-center text-xl">{noRaise}</p>
+        <p className="grid min-h-0 flex-1 place-items-center px-3 text-center text-xl" style={frame("off")}>{noRaise}</p>
       )}
       <div className="grid shrink-0 grid-cols-[1fr_1.35fr_0.8fr] gap-2">
-        <button type="button" disabled={disabled} onClick={() => onAct({ type: "fold" })} className={cn(BUTTON, "h-12 bg-rose-700 text-xl ring-white/40 [@media(max-height:640px)]:h-11")}>
+        <button type="button" disabled={disabled} onClick={() => onAct({ type: "fold" })} className={cn(BUTTON, "h-12 text-xl [@media(max-height:640px)]:h-11")} style={frame("red")}>
           Desistir
         </button>
-        <button type="button" disabled={disabled} onClick={() => onAct(middle.action)} className={cn(BUTTON, "h-12 bg-sky-700 text-xl ring-white/60 [@media(max-height:640px)]:h-11")}>
+        <button type="button" disabled={disabled} onClick={() => onAct(middle.action)} className={cn(BUTTON, "h-12 text-xl [@media(max-height:640px)]:h-11")} style={frame("blue")}>
           {middle.label}
         </button>
         {allIn && (
-          <button type="button" disabled={disabled} onClick={() => onAct({ type: "all_in" })} className={cn(BUTTON, "h-12 bg-violet-700 text-xl ring-white/40 [@media(max-height:640px)]:h-11")}>
+          <button type="button" disabled={disabled} onClick={() => onAct({ type: "all_in" })} className={cn(BUTTON, "h-12 text-xl text-ink [@media(max-height:640px)]:h-11")} style={frame("gold")}>
             All-in
           </button>
         )}
@@ -144,7 +148,8 @@ function PreActions({ me, disabled, send }: { me: Me; disabled: boolean; send: (
               aria-checked={on}
               disabled={disabled}
               onClick={() => send({ type: "pre", pre: on ? null : pre })}
-              className={cn(BUTTON, "flex h-11 items-center gap-3 px-3 text-xl [@media(max-height:640px)]:h-10", on ? "bg-pop-yellow text-ink ring-white" : "bg-ink-3 ring-white/30")}
+              className={cn(BUTTON, "flex h-11 items-center gap-3 px-3 text-xl [@media(max-height:640px)]:h-10", on && "text-ink")}
+              style={frame(on ? "turn" : "dark")}
             >
               <span aria-hidden className={cn("grid size-6 place-items-center rounded-md border-2", on ? "border-ink bg-ink text-pop-yellow" : "border-white")}>
                 {on && <Icon name="check" />}
@@ -159,12 +164,12 @@ function PreActions({ me, disabled, send }: { me: Me; disabled: boolean; send: (
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl bg-ink-3 px-3 py-2 text-center text-xl leading-tight">{children}</p>;
+  return <p className="px-4 py-2 text-center text-xl leading-tight" style={frame("plate")}>{children}</p>;
 }
 
 function Big({ onClick, disabled, children }: { onClick: () => void; disabled: boolean; children: ReactNode }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={cn(BUTTON, "min-h-16 bg-emerald-600 px-2 text-3xl ring-white/60 [@media(max-height:640px)]:min-h-14 [@media(max-height:640px)]:text-2xl")}>
+    <button type="button" disabled={disabled} onClick={onClick} className={cn(BUTTON, "min-h-16 px-2 text-3xl [@media(max-height:640px)]:min-h-14 [@media(max-height:640px)]:text-2xl")} style={frame("green", "16px")}>
       {children}
     </button>
   );
@@ -211,7 +216,8 @@ export function Actions({
     const total = won.reduce((sum, w) => sum + w.amount, 0);
     content = (
       <>
-        {total > 0 && <p className="rounded-2xl bg-pop-yellow px-3 py-2 text-center text-2xl text-ink">Você ganhou {chips(total)}!</p>}
+        {total > 0 && <p className="flex items-center justify-center gap-2 px-3 py-2 text-2xl text-ink" style={frame("turn")}>
+            <Picture src={ART.trophy} className="-my-1 h-8" /> Você ganhou {chips(total)}!</p>}
         {(me.canShow || me.canRebuy) && (
           // Side by side: everything has to fit in the fixed block.
           <div className="grid auto-cols-fr grid-flow-col gap-2">

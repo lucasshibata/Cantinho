@@ -1,10 +1,12 @@
 "use client";
 
 import { Icon, cn } from "@party-games/ui";
+import { beanArt, frame, teamFrame } from "./art";
 import { CardView, SuitIcon, cardName } from "./card-view";
 import { CARDS_PER_HAND, DECK_LABEL, FIXED_MANILHAS, TARGET, VARIANT_RULES } from "./constants";
 import { teamLabel } from "./controller-logic";
 import { useCountdown } from "./controller-hooks";
+import { Picture } from "./look";
 import type { PlayerView, Rank, Suit, Team } from "./types";
 
 const TEAM_BG: Record<Team, string> = { 0: "bg-sky-700", 1: "bg-orange-700" };
@@ -31,12 +33,13 @@ export function Header({ view, onHelp, onTaunt }: { view: PlayerView; onHelp: ()
   const mine: Team = view.myTeam ?? 0;
   const theirs: Team = mine === 0 ? 1 : 0;
   const score = (team: Team) => (
-    <span className={cn("flex min-w-0 flex-1 items-center justify-between gap-1 rounded-xl px-2", TEAM_BG[team])}>
-      <span className="truncate text-lg leading-none">{teamLabel(team, view.myTeam)}</span>
+    <span className="flex min-w-0 flex-1 items-center gap-1 px-2.5 py-0.5" style={teamFrame(team, "9px")}>
+      <Picture src={beanArt(team)} className="h-4 brightness-150" />
+      <span className="min-w-0 flex-1 truncate text-lg leading-none">{teamLabel(team, view.myTeam)}</span>
       <span className="text-3xl leading-none tabular-nums">{view.points[team]}</span>
     </span>
   );
-  const icon = "grid size-9 shrink-0 touch-manipulation place-items-center rounded-full bg-ink-3 text-xl ring-2 ring-white/30";
+  const icon = "grid size-9 shrink-0 touch-manipulation place-items-center text-xl";
   return (
     <header className="flex shrink-0 flex-col gap-1">
       <div className="flex items-center gap-1">
@@ -44,11 +47,11 @@ export function Header({ view, onHelp, onTaunt }: { view: PlayerView; onHelp: ()
           {VARIANT_RULES[view.options.variant].label.replace("Truco ", "")} · {DECK_LABEL[view.options.deck].toLowerCase()}
         </p>
         {onTaunt && (
-          <button type="button" aria-label="Provocar" onClick={onTaunt} className={icon}>
+          <button type="button" aria-label="Provocar" onClick={onTaunt} className={icon} style={frame("dark", "10px")}>
             <Icon name="chat" />
           </button>
         )}
-        <button type="button" aria-label="Como jogar" onClick={onHelp} className={icon}>
+        <button type="button" aria-label="Como jogar" onClick={onHelp} className={icon} style={frame("dark", "10px")}>
           <Icon name="question" />
         </button>
       </div>
@@ -56,7 +59,7 @@ export function Header({ view, onHelp, onTaunt }: { view: PlayerView; onHelp: ()
         {score(mine)}
         {score(theirs)}
       </div>
-      <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl bg-ink-3 px-2">
+      <div className="flex min-h-10 items-center justify-between gap-2 px-3" style={frame("dark", "12px")}>
         <p className="shrink-0 text-2xl leading-none">
           Vale <span className="text-pop-yellow">{view.value}</span>
         </p>
@@ -84,7 +87,7 @@ export function Table({ view }: { view: PlayerView }) {
   const trick = view.tricks[view.tricks.length - 1];
   const nameOf = (id: string) => view.seats.find((s) => s.playerId === id)?.name ?? "Jogador";
   return (
-    <section aria-label="Mesa" className="flex shrink-0 flex-col gap-1 rounded-2xl bg-emerald-900 px-2 py-1">
+    <section aria-label="Mesa" className="flex shrink-0 flex-col gap-1 px-3 py-2" style={frame("board", "12px")}>
       <ol className="flex gap-1" aria-label="Vazas">
         {Array.from({ length: CARDS_PER_HAND }, (_, i) => {
           const t = view.tricks[i];
@@ -133,7 +136,7 @@ export function StatusBar({ view, text, mine }: { view: PlayerView; text: string
   const seconds = left === null ? null : Math.ceil(left / 1000);
   const late = left !== null && total !== null && left <= total / 3;
   return (
-    <div className={cn("shrink-0 rounded-2xl px-3 py-1", mine ? "bg-pop-yellow text-ink" : "bg-ink-3")}>
+    <div className={cn("shrink-0 px-3.5 py-1.5", mine && "text-ink")} style={frame(mine ? "yellow" : "dark", "12px")}>
       <div className="flex items-center gap-2">
         <p className="line-clamp-2 min-w-0 flex-1 text-xl leading-tight" role="status">
           {text}

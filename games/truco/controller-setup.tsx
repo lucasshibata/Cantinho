@@ -2,6 +2,7 @@
 
 import { BigButton, Icon, cn } from "@party-games/ui";
 import { useState, type ReactNode } from "react";
+import { frame, teamFrame } from "./art";
 import { DECK_LABEL, TURN_CHOICES_MS, VARIANT_RULES } from "./constants";
 import { teamLabel } from "./controller-logic";
 import { useSendOnce } from "./controller-hooks";
@@ -22,10 +23,11 @@ function Choice({ on, onClick, className, children }: { on: boolean; onClick: ()
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "min-h-11 flex-1 touch-manipulation rounded-2xl px-2 py-1 text-xl leading-tight ring-2",
-        on ? "bg-pop-yellow text-ink ring-white" : "bg-ink-3 text-white ring-white/30",
+        "min-h-11 flex-1 touch-manipulation px-2 py-1 text-xl leading-tight",
+        on ? "text-ink" : "text-white",
         className,
       )}
+      style={frame(on ? "yellow" : "dark", "12px")}
     >
       {children}
     </button>
@@ -45,7 +47,7 @@ function Teams({
   return (
     <div className="grid grid-cols-2 gap-2">
       {([0, 1] as Team[]).map((team) => (
-        <ul key={team} className={cn("flex min-w-0 flex-col gap-1 rounded-2xl p-1", team === 0 ? "bg-sky-800" : "bg-orange-800")}>
+        <ul key={team} className="flex min-w-0 flex-col gap-1 p-2" style={teamFrame(team, "12px")}>
           <li className="text-center text-lg leading-none">
             {teamLabel(team, null)}
             {view.myTeam === team && " (o seu)"}
@@ -84,7 +86,8 @@ export function Setup({ view, sendInput, onHelp }: { view: PlayerView; sendInput
     <button
       type="button"
       onClick={onHelp}
-      className="min-h-9 shrink-0 touch-manipulation rounded-full bg-ink-3 px-3 text-lg ring-2 ring-white/30"
+      className="min-h-9 shrink-0 touch-manipulation px-3 text-lg"
+      style={frame("dark", "12px")}
     >
       <Icon name="question" /> Como jogar
     </button>
@@ -144,14 +147,15 @@ export function Setup({ view, sendInput, onHelp }: { view: PlayerView; sendInput
         <button
           type="button"
           onClick={() => sendInput({ type: "shuffle_teams" })}
-          className="min-h-11 flex-1 touch-manipulation rounded-2xl bg-ink-3 px-2 text-xl ring-2 ring-white/30"
+          className="min-h-11 flex-1 touch-manipulation px-2 text-xl"
+          style={frame("dark", "12px")}
         >
           <Icon name="reroll" /> Sortear times
         </button>
         {help}
       </div>
       <div className="mt-auto shrink-0 pb-2">
-        <BigButton className="min-h-0! h-12 py-0!" onClick={() => send({ type: "start" })}>
+        <BigButton className="min-h-0! h-12 py-0! shadow-none!" style={frame("green")} onClick={() => send({ type: "start" })}>
           Começar
         </BigButton>
       </div>

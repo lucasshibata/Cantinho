@@ -10,7 +10,8 @@ para quem escreve o tutorial de um jogo. Referência: `games/most-likely/tutoria
 
 - `goal`: como se vence, em uma frase;
 - `scenes`: 3 a 6 cenas; cada uma ensina **uma** ideia;
-- `controls`: 2 a 5 gestos do celular (só o que o dedo faz; a orientação do celular já aparece sozinha).
+- `controls`: 2 a 5 gestos do celular (só o que o dedo faz; a orientação do celular já aparece sozinha);
+- `art` (opcional): imagens usadas nas cenas, carregadas pela TV logo no começo.
 
 Cena: `title` (curto), `caption` (uma frase), `beats` (ms em que cada passo começa, o primeiro é 0),
 `durationMs` e `Stage`, um componente que é **função pura de `beat`**. Nada de `useState`, `useEffect`,

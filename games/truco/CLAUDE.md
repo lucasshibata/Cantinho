@@ -40,11 +40,12 @@ Na mão especial não há truco; decide o primeiro do time a partir do "mão", v
 
 ## Telas
 
-- **Cartas** (`card-view.tsx`): desenhadas por código, sem imagens; naipes em pixels, tudo em `cqw` da própria carta, borda dourada na manilha.
+- **Cartas** (`card-view.tsx`): são a `PlayingCard` de `packages/ui/src/cards/` (a mesma do Poker), em duas cores, com moldura dourada na manilha.
 - **TV** (`host*.tsx`): mesa em elipse, medidas em `em` pela altura da tela; variante sempre visível à esquerda; vira e manilha (ou as 4 fixas) à direita. Time A azul, Time B laranja, sempre com o nome.
 - **Celular** (`controller*.tsx`, em pé obrigatório): cartas sempre abertas, as próprias e as dos parceiros na mão de 11/10 (decisão do usuário: não é preciso segurar para ver; só o 11 a 11 fica virado); arrastar para cima joga (ou tocar e "Jogar"). Gesto e vibração em `controller-logic.ts`.
-- **Sons** (`sounds.ts`, `use-game-sounds.ts`, só na TV): 18 MP3 em `apps/web/public/truco/sons/`, da ElevenLabs: 9 efeitos e 9 falas da voz "Brian". `volume` e `offset` medidos nos arquivos. `LAND` e `RESULT` acompanham as animações `tr-fly` e `tr-rise`. O tutorial usa os sons sintetizados.
-- **Ícone do lobby** provisório, desenhado por código (`apps/web/public/truco/hub-icon.webp`).
+- **Sons** (`sounds.ts`, `use-game-sounds.ts`, só na TV e no tutorial): 18 MP3 em `apps/web/public/truco/sons/`, da ElevenLabs: 9 efeitos e 9 falas da voz "Brian". `volume` e `offset` medidos nos arquivos. `LAND` e `RESULT` acompanham as animações `tr-fly` e `tr-rise`. O tutorial usa os mesmos sons e vozes.
+- **Arte** (`art.ts`, com teste de que todo arquivo existe e é usado): folhas do usuário recortadas em `apps/web/public/truco/` (molduras, objetos, mesa, cenários, ícone do lobby e o galo) e `apps/web/public/baralho/` (compartilhada com o Poker). `frame(id)` e `teamFrame(team)` dão a moldura 9-slice: não ponha `bg-`, `ring-` nem `rounded-` no mesmo elemento. `yellow`, `orange` e `balloon` são claras e pedem texto escuro. Os tentos são feijões na cor do time.
+- **Galo** (`Mascot`, em `look.tsx`): `poseFor` escolhe a pose só com informação pública.
 
 ## Testes
 

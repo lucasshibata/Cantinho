@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePreloadArt } from "../art";
 import { playClip, playCue, usePreloadClips } from "../sound";
 import type { GameTutorial } from "./types";
+
+const NO_ART: readonly string[] = [];
 
 export interface TutorialClock {
   scene: number;
@@ -26,6 +29,7 @@ export function useTutorialClock(tutorial: GameTutorial): TutorialClock {
     [tutorial],
   );
   usePreloadClips(clips);
+  usePreloadArt(tutorial.art ?? NO_ART);
 
   useEffect(() => {
     if (!scene) return;

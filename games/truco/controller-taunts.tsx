@@ -2,6 +2,7 @@
 
 import { Icon } from "@party-games/ui";
 import { useEffect, useRef } from "react";
+import { frame } from "./art";
 import { TAUNTS } from "./constants";
 import { useCountdown } from "./controller-hooks";
 import type { Input, PlayerView } from "./types";
@@ -26,7 +27,7 @@ export function TauntSheet({ view, sendInput, onClose }: { view: PlayerView; sen
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-2xl leading-tight">{wait > 0 ? `Respira… ${wait}s` : "Provoque na TV"}</h2>
-          <button type="button" aria-label="Fechar" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-ink-3 text-2xl">
+          <button type="button" aria-label="Fechar" onClick={onClose} className="grid size-11 place-items-center text-2xl" style={frame("dark", "12px")}>
             <Icon name="close" />
           </button>
         </div>
@@ -40,7 +41,8 @@ export function TauntSheet({ view, sendInput, onClose }: { view: PlayerView; sen
                 sendInput({ type: "taunt", tauntId: t.id });
                 onClose();
               }}
-              className="min-h-14 rounded-2xl bg-ink-3 px-2 text-xl leading-tight ring-2 ring-white/30 disabled:opacity-40"
+              className="min-h-14 px-3 text-xl leading-tight text-ink disabled:opacity-50"
+              style={frame("balloon", "12px")}
             >
               {t.text}
             </button>

@@ -1,12 +1,15 @@
 "use client";
 
 import type { HostViewProps } from "@party-games/game-sdk";
+import { usePreloadArt } from "@party-games/ui";
+import { ALL_ART, poseFor } from "./art";
 import { Banners } from "./host-banners";
 import { Final } from "./host-final";
 import { InfoPanel, ScorePanel, specialRibbon } from "./host-panels";
 import { Setup } from "./host-setup";
 import { Stage } from "./host-stage";
 import { Table, TABLE_W } from "./host-table";
+import { Mascot } from "./look";
 import type { HostView } from "./types";
 import { useGameSounds } from "./use-game-sounds";
 
@@ -14,6 +17,7 @@ import { useGameSounds } from "./use-game-sounds";
 const FINAL_RESERVED_REM = 17;
 
 export default function TrucoHost({ view, players }: HostViewProps<HostView>) {
+  usePreloadArt(ALL_ART);
   useGameSounds(view.log, view.options.variant);
   const byId = new Map(players.map((p) => [p.id, p]));
 
@@ -46,6 +50,8 @@ export default function TrucoHost({ view, players }: HostViewProps<HostView>) {
           >
             <Table view={view} byId={byId} />
           </div>
+          {/* Under the bottom left seat: always free. During a call it shouts from the banner. */}
+          {!view.pending && <Mascot pose={poseFor(view)} className="absolute -bottom-[1em] -left-[1.5em] size-[10.5em]" />}
           <Banners
             view={view}
             ribbon={
