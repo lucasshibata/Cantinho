@@ -2,6 +2,8 @@
 
 Mais recente primeiro. Uma entrada curta por mudança relevante: data, o que mudou e por quê. O funcionamento atual fica no `CLAUDE.md` da raiz ou no do jogo; as entradas antigas citam seções que ficavam todas no `CLAUDE.md` da raiz. Este arquivo é longo: leia só as entradas do topo ou procure pelo nome do jogo.
 
+- **2027-01-01, Andarilhos: sons gravados.** 21 MP3 gerados pelo usuário na ElevenLabs (prompts do Claude), renomeados e com o volume nivelado, no lugar dos sintetizados, na TV e no tutorial: vez, passos, cada parada, paisagens, premiação e vitória, com um ambiente de campo ao fundo. Pedido do usuário. **Falta ouvir na TV.**
+
 - **2027-01-01, Andarilhos: quem chega primeiro sai primeiro.** Nas paradas de duas vagas, jogava antes quem chegava depois; agora é quem chegou primeiro, que pulou casas para estar ali. Nas hospedarias continua invertido, porque quem chega primeiro já escolhe o prato primeiro. Tutorial e celular atualizados. Pedido do usuário. **Falta jogar com gente.**
 
 - **2027-01-01, Andarilhos: arte.** O usuário gerou 10 folhas em aquarela (prompts do Claude) e o Claude recortou 125 `.webp` em `apps/web/public/andarilhos/` e ligou tudo na TV, no celular, no tutorial e no seletor de jogos: viajantes, encontros, lembranças, pratos, paradas, cenas, pinturas, medalhas, molduras, um fundo de mapa por estação e o peão com a roupa na cor do jogador. Os SVG provisórios saíram. As folhas e o `art-prompts.md` foram apagados, a pedido. Regras não mudaram. **Faltam sons e música e ver na TV e em celulares reais.**

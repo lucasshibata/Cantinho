@@ -4,6 +4,7 @@ import type { GameTutorial } from "@party-games/ui";
 import { INN_NAMES, MEAL_POINTS, TRAVELERS_OFFERED } from "./config";
 import { ALL_ART } from "./art";
 import { CoinIcon, SpaceIcon, TravelerPortrait } from "./look";
+import { SOUNDS } from "./sounds";
 import { PlacesStage, TurnStage } from "./tutorial-road";
 import { EndStage, InnStage, MarketStage, PaintingStage } from "./tutorial-stops";
 
@@ -21,9 +22,9 @@ const tutorial: GameTutorial = {
       durationMs: 10000,
       Stage: TurnStage,
       sounds: [
-        { beat: 2, sound: "coin" },
-        { beat: 3, sound: "bounce" },
-        { beat: 4, sound: "tap" },
+        { beat: 2, sound: SOUNDS.rice },
+        { beat: 3, sound: SOUNDS.step },
+        { beat: 4, sound: SOUNDS.turn },
       ],
     },
     {
@@ -34,9 +35,9 @@ const tutorial: GameTutorial = {
       durationMs: 8400,
       Stage: PlacesStage,
       sounds: [
-        { beat: 1, sound: "tap" },
-        { beat: 2, sound: "bounce" },
-        { beat: 3, sound: "plim" },
+        { beat: 1, sound: SOUNDS.nothing },
+        { beat: 2, sound: SOUNDS.step },
+        { beat: 3, sound: SOUNDS.step },
       ],
     },
     {
@@ -47,9 +48,9 @@ const tutorial: GameTutorial = {
       durationMs: 8800,
       Stage: MarketStage,
       sounds: [
-        { beat: 1, sound: "coin" },
-        { beat: 2, sound: "coin" },
-        { beat: 3, sound: "coin" },
+        { beat: 1, sound: SOUNDS.market },
+        { beat: 2, sound: SOUNDS.market },
+        { beat: 3, sound: SOUNDS.market },
       ],
     },
     {
@@ -60,9 +61,9 @@ const tutorial: GameTutorial = {
       durationMs: 8800,
       Stage: PaintingStage,
       sounds: [
-        { beat: 1, sound: "match" },
-        { beat: 2, sound: "match" },
-        { beat: 3, sound: "point" },
+        { beat: 1, sound: SOUNDS.bamboo },
+        { beat: 2, sound: SOUNDS.bamboo },
+        { beat: 3, sound: SOUNDS.painted },
       ],
     },
     {
@@ -73,10 +74,10 @@ const tutorial: GameTutorial = {
       durationMs: 9400,
       Stage: InnStage,
       sounds: [
-        { beat: 1, sound: "match" },
-        { beat: 2, sound: "match" },
-        { beat: 3, sound: "match" },
-        { beat: 4, sound: "bounce" },
+        { beat: 1, sound: SOUNDS.meal },
+        { beat: 2, sound: SOUNDS.meal },
+        { beat: 3, sound: SOUNDS.meal },
+        { beat: 4, sound: SOUNDS.step },
       ],
     },
     {
@@ -87,10 +88,10 @@ const tutorial: GameTutorial = {
       durationMs: 9600,
       Stage: EndStage,
       sounds: [
-        { beat: 1, sound: "point" },
-        { beat: 2, sound: "point" },
-        { beat: 3, sound: "point" },
-        { beat: 4, sound: "win" },
+        { beat: 1, sound: SOUNDS.award },
+        { beat: 2, sound: SOUNDS.award },
+        { beat: 3, sound: SOUNDS.award },
+        { beat: 4, sound: SOUNDS.win },
       ],
     },
   ],

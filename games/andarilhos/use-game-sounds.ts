@@ -1,30 +1,39 @@
 "use client";
 
-import { playCue, useEventSound } from "@party-games/ui";
+import { playClip, useEventSound, useLoopClip, usePreloadClips } from "@party-games/ui";
 import { useEffect, useRef } from "react";
-import { STEP_CUE, eventCue, outcomeCue } from "./sounds";
+import { AMBIENCE, SOUNDS, SOUND_URLS, eventSound, outcomeSounds } from "./sounds";
 import { isGameEvent, type HostView } from "./types";
 
 /** Calls `play` when `key` changes, never on mount. */
-function useChange(key: number, play: () => void): void {
+function useChange<K extends string | number>(key: K, play: (previous: K) => void): void {
   const last = useRef(key);
   const latest = useRef(play);
   latest.current = play;
   useEffect(() => {
-    if (last.current === key) return;
+    const previous = last.current;
+    if (previous === key) return;
     last.current = key;
-    latest.current();
+    latest.current(previous);
   }, [key]);
 }
 
-/** TV only. No music yet: a background loop would go here with `useLoopClip`. */
+/** TV only. `step`: spaces the piece has already walked on the screen. */
 export function useGameSounds(view: HostView, lastEvent: { key: number; event: unknown } | null, step: number): void {
-  useEventSound(lastEvent, (event) => (isGameEvent(event) ? eventCue(event) : null));
+  const { phase, decision, outcome } = view;
+  usePreloadClips(SOUND_URLS);
+  useLoopClip(AMBIENCE, phase !== "final");
+  useEventSound(lastEvent, (event) => (isGameEvent(event) ? eventSound(event) : null));
   useChange(step, () => {
-    if (step > 0) playCue(STEP_CUE);
+    if (step > 0) playClip(SOUNDS.step);
   });
-  const shown = view.phase === "show" ? view.outcome : null;
+  useChange(`${phase}:${view.stepSeq}`, (previous) => {
+    // The first turn starts together with the journey, which has its own sound.
+    if (phase === "move" && !previous.startsWith("pick")) playClip(SOUNDS.turn);
+    if (phase === "decide" && decision?.kind === "meal") playClip(SOUNDS.inn);
+  });
+  const shown = phase === "show" ? outcome : null;
   useChange(shown?.seq ?? -1, () => {
-    if (shown) playCue(outcomeCue(shown));
+    if (shown) outcomeSounds(shown).forEach(playClip);
   });
 }

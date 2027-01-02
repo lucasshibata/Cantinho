@@ -35,7 +35,7 @@ Decididas na implementação (o pedido não dizia):
 - **Arte** (`art.ts`, com teste de que todo arquivo existe e é usado): folhas do usuário recortadas em `apps/web/public/andarilhos/`; quase todo arquivo tem o nome do id que desenha, então **conteúdo novo em `config.ts` pede um desenho novo**. As telas usam os componentes de `look.tsx`. `frame(id)` dá a moldura 9-slice: não ponha `bg-`, `ring-` nem `rounded-` no mesmo elemento.
 - **Peão:** 3 poses na mesma caixa (112x176). A roupa é cinza no desenho, e uma máscara (`peca/*-roupa.webp`) é pintada com a cor do jogador em `mix-blend-multiply`; as duas passadas alternam a cada casa.
 - **Mapa:** um fundo por trecho (primavera a inverno); o lado esquerdo de cada um já vem esmaecido no arquivo e cobre o fim do anterior.
-- **Sons provisórios:** `sounds.ts` liga cada evento a um som sintetizado. Para gravados, devolva um `SoundClip` e use `playClip` em `use-game-sounds.ts`. Não há música: entraria com `useLoopClip`.
+- **Sons gravados**, só na TV e no tutorial (`sounds.ts`, com teste; `use-game-sounds.ts`): 20 MP3 e um ambiente de campo em loop, gerados pelo usuário na ElevenLabs (prompts do Claude), em `apps/web/public/andarilhos/sons/`. Volumes medidos nos arquivos: trocou um, meça de novo. Vez, passos e paradas seguem a tela, não o servidor. O que acontece junto (encontro, pintura, habilidade) toca em sequência (`outcomeSounds`). `passo` e `ambiente` vieram quase mudos e são amplificados (4,5 e 5 vezes).
 - **TV** (`host*.tsx`): arena de 100 x 51 `em` (`host-logic.ts`); a câmera segue quem joga, e `use-walk.ts` anda a peça casa por casa. O cartão da parada cobre o mapa.
 - **Celular** (`controller*.tsx`, em pé): "Minha viagem" abre no retrato do alto. Toques nos primeiros 350 ms de uma tela nova são ignorados.
 
@@ -45,4 +45,4 @@ Medido em 4.000 partidas só de bots: cada viajante fica a até 1,2 ponto da mé
 
 ## Falta
 
-Sons e música gravados, jogar com gente, ver na TV e em celulares reais.
+Ouvir na TV, jogar com gente, ver na TV e em celulares reais.
