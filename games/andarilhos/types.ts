@@ -62,7 +62,7 @@ export interface SeatInfo {
   /** Null until chosen. */
   travelerId: string | null;
   position: number;
-  /** Place inside the space: 0 is ahead; the highest plays first. */
+  /** Order of arrival in the space: 0 is ahead. Who plays first depends on the kind (`byTurn`). */
   slot: number;
   coins: number;
   /** Awards only after they are revealed. */

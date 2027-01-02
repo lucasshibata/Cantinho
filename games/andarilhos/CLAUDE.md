@@ -6,9 +6,9 @@ Contexto deste jogo (`games/andarilhos`). O funcionamento geral (salas, bots, co
 
 ## Regras
 
-- **Vez:** joga quem está mais atrás; na mesma casa, quem ocupa a vaga de trás (`slot` maior). Anda para qualquer casa livre à frente, até a próxima hospedaria. Continuou em último, joga de novo.
+- **Vez:** joga quem está mais atrás; numa parada dividida, quem chegou primeiro sai primeiro; na hospedaria (e na vila) é o contrário (`byTurn`, em `queries.ts`). Anda para qualquer casa livre à frente, até a próxima hospedaria. Continuou em último, joga de novo.
 - **Vagas:** 1 por casa; as marcadas como `double` têm 2, só se a partida **começou** com 4 ou 5 jogadores.
-- **Trechos:** 4, de 12 paradas cada, fechados por 3 hospedarias e pelo destino. Ninguém passa de uma hospedaria. Quem chega por último sai primeiro, e isso vem da própria regra da vez: quem ainda não chegou está atrás.
+- **Trechos:** 4, de 12 paradas cada, fechados por 3 hospedarias e pelo destino. Ninguém passa de uma hospedaria. Quem chega primeiro já escolhe o prato com o cardápio cheio, por isso sai por último. Decisão do usuário (2027-01-01): em Tokaido, a parada dividida também é invertida.
 - **Paradas, viajantes, prêmios e valores:** em `config.ts`.
 - **Lembrança:** entra na primeira coleção que ainda não tem a categoria dela e vale 1, 3, 5 ou 7, conforme quantas já estão ali.
 - **Fim:** premiação uma a uma, depois a classificação. Desempate por prêmios (sem contar o santuário); ainda empatados, dividem a colocação.

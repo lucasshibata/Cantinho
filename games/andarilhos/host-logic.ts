@@ -8,6 +8,7 @@ import {
   encounterInfo,
   type AwardId,
 } from "./config";
+import { byTurn } from "./queries";
 import { plural } from "./text";
 import type { Outcome, SeatInfo } from "./types";
 
@@ -85,9 +86,9 @@ export const STRETCH_ENDS: readonly number[] = STRETCHES.reduce<number[]>(
 );
 export const progress = (position: number): number => Math.max(0, Math.min(1, position / DESTINATION));
 
-/** Order of play: furthest back first, then the highest slot. Who left goes last. */
+/** Order of play. Who left the room goes last. */
 export function playOrder(seats: readonly SeatInfo[]): SeatInfo[] {
-  return [...seats].sort((a, b) => Number(a.removed) - Number(b.removed) || a.position - b.position || b.slot - a.slot);
+  return [...seats].sort((a, b) => Number(a.removed) - Number(b.removed) || byTurn(a, b));
 }
 
 export function finalRanking(seats: readonly SeatInfo[]): SeatInfo[] {

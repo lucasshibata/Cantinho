@@ -29,7 +29,7 @@ const tutorial: GameTutorial = {
     {
       id: "places",
       title: "Parada ocupada",
-      caption: "Na segunda vaga, quem chega depois joga antes.",
+      caption: "Quem chega primeiro também sai primeiro.",
       beats: [0, 1800, 3600, 5600],
       durationMs: 8400,
       Stage: PlacesStage,

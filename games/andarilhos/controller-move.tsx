@@ -20,7 +20,7 @@ function SpaceRow({ option, me, view, players, selected, onSelect }: RowProps) {
   const distance = option.position - me.position;
   const blocked = blockedText(option.blocked);
   const there = occupantsAt(view.seats, option.position, me.playerId);
-  const ahead = !blocked && option.slot > 0 ? there[0] : undefined;
+  const after = !blocked && option.slot > 0 && option.kind !== "inn";
   return (
     <Choice selected={selected} disabled={blocked !== null} onClick={(e) => onSelect(e.currentTarget)} className={blocked ? "grayscale" : undefined}>
       <span className="flex items-start gap-2">
@@ -44,7 +44,7 @@ function SpaceRow({ option, me, view, players, selected, onSelect }: RowProps) {
           <span className="block text-lg opacity-80 leading-tight">{spaceHint(option, me, view.seats)}</span>
           {there.length > 0 && (
             <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-lg leading-tight">
-              <span>{ahead ? "Você fica atrás de" : "Aqui:"}</span>
+              <span>{after ? "Você sai depois de" : "Aqui:"}</span>
               {there.map((s) => (
                 <Person key={s.playerId} players={players} id={s.playerId} />
               ))}

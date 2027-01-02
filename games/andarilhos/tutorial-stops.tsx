@@ -194,7 +194,7 @@ export function InnStage({ beat }: TutorialStageProps) {
         Quem chega primeiro escolhe primeiro
       </Note>
       <Note x={50} y={92} show={leaving}>
-        Caio chegou por último: sai primeiro
+        Caio escolheu por último: sai primeiro
       </Note>
     </Paper>
   );

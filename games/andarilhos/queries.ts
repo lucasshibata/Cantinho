@@ -24,10 +24,20 @@ export function abilityAmount(seat: Seat, kind: Ability["kind"]): number {
   return ability?.kind === kind ? ability.amount : 0;
 }
 
-/** The rearmost plays; in the same space, who is behind (the highest slot). Null: all arrived. */
+/**
+ * Who plays before: the rearmost. Sharing a stop, who arrived first leaves first. At an inn (and at the
+ * village) it is the opposite: who arrived first already had the best menu, so leaves last.
+ */
+export function byTurn(a: Pick<Seat, "position" | "slot">, b: Pick<Seat, "position" | "slot">): number {
+  if (a.position !== b.position) return a.position - b.position;
+  const kind = PATH[a.position]?.kind;
+  return kind === "inn" || kind === "village" ? b.slot - a.slot : a.slot - b.slot;
+}
+
+/** Null: all arrived. */
 export function nextPlayer(state: State): string | null {
   const walking = activeSeats(state).filter((s) => s.position < DESTINATION);
-  walking.sort((a, b) => a.position - b.position || b.slot - a.slot);
+  walking.sort(byTurn);
   return walking[0]?.playerId ?? null;
 }
 

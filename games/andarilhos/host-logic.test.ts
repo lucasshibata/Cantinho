@@ -69,7 +69,9 @@ describe("map layout", () => {
 describe("texts", () => {
   it("orders by who plays next", () => {
     const seats = [seat("a", { position: 4 }), seat("b", { position: 2 }), seat("c", { position: 2, slot: 1 }), seat("d", { removed: true })];
-    expect(playOrder(seats).map((s) => s.playerId)).toEqual(["c", "b", "a", "d"]);
+    expect(playOrder(seats).map((s) => s.playerId)).toEqual(["b", "c", "a", "d"]);
+    const inn = INNS[0] ?? 0;
+    expect(playOrder([seat("a", { position: inn }), seat("b", { position: inn, slot: 1 })]).map((s) => s.playerId)).toEqual(["b", "a"]);
   });
 
   it("names one winner or a tie", () => {

@@ -76,7 +76,8 @@ describe("ordem dos turnos", () => {
     seat(big, "c").position = double + 1;
     seat(big, "d").position = double + 1;
     pass(big);
-    expect(big.state.turnId).toBe("b");
+    // Sharing a stop: who arrived first leaves first.
+    expect(big.state.turnId).toBe("a");
     // The one ahead leaves: the newcomer still goes behind.
     seat(big, "a").position = double + 1;
     expect(option(big, "c", double)).toBeUndefined();

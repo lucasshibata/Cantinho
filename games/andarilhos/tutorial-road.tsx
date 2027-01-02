@@ -68,8 +68,8 @@ export function PlacesStage({ beat }: TutorialStageProps) {
         </Actor>
       ))}
       <Walker who="caio" x={SINGLE_X} y={38} />
-      <Walker who="beto" x={75} y={38} />
-      <Walker who="ana" x={moved ? 63 : beat === 1 ? 38 : 46} y={38} active={beat >= 1} />
+      <Walker who="beto" x={beat >= 3 ? 90 : 75} y={38} active={beat >= 3} />
+      <Walker who="ana" x={moved ? 63 : beat === 1 ? 38 : 46} y={38} active={beat === 1 || beat === 2} />
       <Note x={50} y={12} show={beat === 0} tone="yellow">
         Em geral cada parada tem uma vaga só
       </Note>
@@ -80,7 +80,7 @@ export function PlacesStage({ beat }: TutorialStageProps) {
         Algumas paradas têm uma segunda vaga
       </Note>
       <Note x={50} y={12} show={beat >= 3} tone="yellow">
-        Ana chegou depois, então joga antes de Beto
+        Beto chegou primeiro: sai primeiro
       </Note>
       <Note x={50} y={93} show={beat >= 2} tone="good">
         A segunda vaga só vale com {DOUBLE_MIN_PLAYERS} ou {MAX_PLAYERS} jogadores
